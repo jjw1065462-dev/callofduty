@@ -2,6 +2,9 @@
 // Dummies 와 같은 인터페이스: list, hitMeshes, alive, root, chest(), head(), hit(), stun, reset()
 import * as THREE from 'three';
 import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
+import { Ragdoll } from './ragdoll.js';
+import { R, RAGDOLL_GROUPS } from '../physics.js';
+import { bloodMaterial } from '../fx/effects.js';
 
 const HP = 100;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -42,9 +45,14 @@ function basisQuat(K, N) {
   return new THREE.Quaternion().setFromRotationMatrix(_mat.makeBasis(k, n, s));
 }
 
+const HIDE_T = 7, RESPAWN_T = 9;   // 쓰러진 뒤 사라지는 시간 / 다시 나타나는 시간
+const WOUNDS = 8;                  // 병사 한 명에 남는 총상 자국 수
+
 export class Soldier {
-  constructor(scene, tpl, spot, idx) {
-    this.tpl = tpl;
+  // opts: { physics, effects } (없으면 래그돌 대신 간단히 넘어짐)
+  constructor(scene, tpl, spot, idx, opts = {}) {
+    this.tpl = tpl; this.scene = scene;
+    this.physics = opts.physics || null; this.effects = opts.effects || null;
     this.base = new THREE.Vector3(...spot.p);
     this.patrol = spot.patrol || null;
     this.yaw0 = spot.yaw || 0;
@@ -90,11 +98,22 @@ export class Soldier {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 28), new THREE.MeshBasicMaterial({ color: 0xf0b429, transparent: true, opacity: 0.35, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; this.root.add(ring); this.ring = ring;
 
+    // 래그돌 뼈/끝점
+    this.nodes = {};
+    this.model.traverse(o => { if (o.name.startsWith('mixamorig')) this.nodes[o.name.replace('mixamorig', '')] = o; });
+    this.ragdoll = null; this.rifleBody = null;
+    this.wounds = []; this.wi = 0;
+
     this.aimT = 0; this.pitch = 0; this.flinch = 0;
     this.reset();
   }
 
   reset() {
+    if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
+    if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
+    if (this.rifle.parent !== this.body) this.body.add(this.rifle);
+    for (const w of this.wounds) w.visible = false;
+    this.pooled = false;
     this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
@@ -104,15 +123,82 @@ export class Soldier {
   chest(out) { return this.b.Spine2.getWorldPosition(out); }
   head(out) { return this.b.Head.getWorldPosition(out).add(new THREE.Vector3(0, 0.1, 0)); }
 
-  hit(dmg) {
+  // info: { point, dir(총알 방향), proxy(맞은 판정 메시), force(충격 크기), blast(폭발 중심) }
+  hit(dmg, info = {}) {
     if (!this.alive) return false;
     this.hp -= dmg; this.flinch = 1;
+    if (info.point && info.proxy) this.wound(info.point, info.dir, info.proxy);
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false;
       this.fallDir = Math.random() < 0.5 ? -1 : 1;
+      this.die(info);
       return true;
     }
     return false;
+  }
+
+  // 총상 자국: 맞은 뼈에 붙여서 몸과 같이 움직임
+  wound(point, dir, proxy) {
+    const bone = proxy.parent;
+    let m = this.wounds[this.wi];
+    if (!m) { m = new THREE.Mesh(Soldier.woundGeo ??= new THREE.PlaneGeometry(1, 1), bloodMaterial('wound')); m.renderOrder = 1; this.wounds[this.wi] = m; }
+    this.wi = (this.wi + 1) % WOUNDS;
+    const c = proxy.getWorldPosition(V()), p = V(point.x, point.y, point.z);
+    const rad = p.clone().sub(c);
+    if (proxy.geometry.type === 'CylinderGeometry') { const ax = V(0, 1, 0).applyQuaternion(proxy.getWorldQuaternion(_q)); rad.addScaledVector(ax, -rad.dot(ax)); }
+    const n = rad.normalize().multiplyScalar(0.65).addScaledVector(dir || V(0, 0, 1), dir ? -0.35 : 0).normalize();
+    // 판정 상자가 실제 몸보다 조금 크므로 안쪽으로 당김
+    const inset = proxy.userData.zone === 'limb' ? 0.008 : proxy.userData.zone === 'head' ? 0.004 : -0.006;
+    p.addScaledVector(n, -inset);
+    if (m.parent) m.parent.remove(m);
+    m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(Math.random() * 6.28);
+    m.scale.setScalar(0.12 + Math.random() * 0.06);
+    m.updateMatrix(); m.updateMatrixWorld(true);
+    bone.attach(m); m.visible = true;
+  }
+
+  // 쓰러짐: 래그돌로 전환 + 소총을 떨어뜨림
+  die(info) {
+    if (!this.physics) return;
+    this.root.updateMatrixWorld(true);
+    const ref = this.root.getWorldQuaternion(new THREE.Quaternion());
+    this.ragdoll = new Ragdoll(this.physics.world, this.nodes, ref);
+    const dir = info.dir ? V(info.dir.x, info.dir.y, info.dir.z).normalize() : V(0, 0, 1).applyQuaternion(ref);
+    if (info.blast) {
+      // 폭발: 중심에서 바깥쪽 + 위로 몸 전체가 날아감
+      const away = this.ragdoll.center().sub(info.blast); away.y = Math.max(0, away.y); away.normalize();
+      this.ragdoll.push(away.multiplyScalar(info.force || 5).add(V(0, (info.force || 5) * 0.55, 0)));
+    } else {
+      // 총알: 몸 전체를 총알 방향으로 살짝 밀고, 윗몸은 더 세게 → 발은 남고 윗몸이 넘어감
+      const v = info.force ?? 2;
+      const flat = V(dir.x, 0, dir.z).normalize();
+      this.ragdoll.push(flat.clone().multiplyScalar(v * 0.35));
+      this.ragdoll.push(flat.clone().multiplyScalar(v).add(V(0, -0.2, 0)), ['chest', 'head', 'LeftArm', 'RightArm']);
+      // 맞은 곳은 조금 더 (머리를 맞으면 고개가 젖혀짐)
+      if (info.point) this.ragdoll.impulse(info.point, dir.clone().multiplyScalar(v * 4));
+      // 무릎이 먼저 꺾이도록 엉덩이를 아래로
+      this.ragdoll.push(V(0, -0.8, 0), ['pelvis']);
+    }
+    // 소총: 손에서 놓쳐서 따로 떨어짐
+    const r = this.rifle;
+    r.updateMatrixWorld(true);
+    this.root.parent.attach(r);
+    const box = Soldier.rifleBox ??= new THREE.Box3().setFromObject(this.tpl.rifle, true);
+    const size = box.getSize(V()), cen = box.getCenter(V());
+    const rb = this.physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(r.position.x, r.position.y, r.position.z)
+      .setRotation({ x: r.quaternion.x, y: r.quaternion.y, z: r.quaternion.z, w: r.quaternion.w })
+      .setLinvel(dir.x * 1.2, 0.6, dir.z * 1.2).setAngvel({ x: Math.random() * 3 - 1.5, y: Math.random() * 2 - 1, z: Math.random() * 3 - 1.5 }).setAngularDamping(0.8));
+    this.physics.world.createCollider(R.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(cen.x, cen.y, cen.z)
+      .setDensity(300).setFriction(0.9).setRestitution(0.1).setCollisionGroups(RAGDOLL_GROUPS), rb);
+    this.rifleBody = rb;
+  }
+
+  // 쓰러진 시체에 폭발 충격
+  blast(center, force) {
+    if (!this.ragdoll) return;
+    const away = this.ragdoll.center().sub(center); const d = away.length(); away.normalize();
+    if (d > 7) return;
+    this.ragdoll.push(away.multiplyScalar(force / Math.max(1, d)).add(V(0, force * 0.4 / Math.max(1, d), 0)));
   }
 
   // 소총 위치 (body 기준): 개머리판을 오른쪽 어깨에, aim=1 이면 거총, 0 이면 총구를 내린 경계 자세
@@ -164,12 +250,26 @@ export class Soldier {
   update(dt, playerPos) {
     if (!this.alive) {
       this.deathT += dt;
-      const t = Math.min(1, this.deathT / 0.55), e = t * t;
-      this.body.rotation.x = e * (Math.PI / 2 - 0.08);
-      this.body.rotation.z = e * 0.25 * this.fallDir;
-      this.body.position.y = -e * 0.05;
-      if (this.deathT > 3.5) this.root.visible = false;
-      if (this.deathT > 6) { this.reset(); this.rise = 0; }
+      if (this.ragdoll) {
+        if (!this.ragdoll.sleeping()) this.ragdoll.sync(setWorldQuat);
+        if (this.rifleBody && !this.rifleBody.isSleeping()) {
+          const t = this.rifleBody.translation(), q = this.rifleBody.rotation();
+          this.rifle.position.set(t.x, t.y, t.z); this.rifle.quaternion.set(q.x, q.y, q.z, q.w);
+        }
+        // 몸이 거의 멈추면 바닥에 피 웅덩이
+        if (!this.pooled && this.deathT > 0.9 && this.effects) { this.pooled = true; this.effects.bloodPool(this.ragdoll.center()); }
+      } else {
+        const t = Math.min(1, this.deathT / 0.55), e = t * t;
+        this.body.rotation.x = e * (Math.PI / 2 - 0.08);
+        this.body.rotation.z = e * 0.25 * this.fallDir;
+        this.body.position.y = -e * 0.05;
+      }
+      if (this.deathT > HIDE_T) {
+        this.root.visible = false; this.rifle.visible = false;
+        if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
+        if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
+      }
+      if (this.deathT > RESPAWN_T) { this.reset(); this.rise = 0; this.rifle.visible = true; }
       this.root.updateMatrixWorld(true);
       return;
     }
@@ -216,8 +316,8 @@ export class Soldier {
 }
 
 export class Soldiers {
-  constructor(scene, tpl, spots) {
-    this.list = spots.map((s, i) => new Soldier(scene, tpl, s, i));
+  constructor(scene, tpl, spots, opts = {}) {
+    this.list = spots.map((s, i) => new Soldier(scene, tpl, s, i, opts));
     this.hitMeshes = this.list.flatMap(d => d.hitMeshes);
   }
   update(dt, playerPos) { for (const d of this.list) d.update(dt, playerPos); }

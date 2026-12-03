@@ -22,6 +22,7 @@ export const defaults = {
   fov: 75,
   crosshair: 0,
   showFps: false,
+  strongRecoil: false,        // 반동 강화 (끄면 기본 반동)
   volume: 0.7,
 };
 

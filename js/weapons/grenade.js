@@ -18,13 +18,51 @@ export function solveThrow(from, to, speed) {
   return new THREE.Vector3(hx * Math.cos(ang) * speed, Math.sin(ang) * speed, hz * Math.cos(ang) * speed);
 }
 
+// 울퉁불퉁한 모양 (완전한 구가 아니라서 잘 굴러가지 않음): 렌더용 메시와 물리용 볼록 껍질 점들
+const lump = (v) => 1 + 0.16 * Math.sin(7 * v.x + 1.3) * Math.sin(6 * v.y + 0.4) * Math.sin(7.5 * v.z + 2) + 0.07 * Math.sin(11 * (v.x - v.z) + 0.7);
+function grenadeShape() {
+  const R0 = 0.036, H = 1.22;                       // 반지름, 세로로 길쭉한 정도
+  const shape = (geo) => {
+    const p = geo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).normalize();
+      const k = lump(v) * (v.x > 0.55 ? 0.9 : 1);    // 한쪽 옆면은 납작
+      p.setXYZ(i, v.x * R0 * k, v.y * R0 * H * k, v.z * R0 * k);
+    }
+    geo.computeVertexNormals(); return geo;
+  };
+  const body = shape(new THREE.IcosahedronGeometry(1, 3));
+  const hull = [...shape(new THREE.IcosahedronGeometry(1, 1)).attributes.position.array];
+  // 신관 + 손잡이(안전 레버): 한쪽으로 튀어나와 굴러가는 것을 막음
+  hull.push(0.011, 0.058, 0.011, -0.011, 0.058, -0.011, 0.011, 0.058, -0.011, -0.011, 0.058, 0.011, 0.026, 0.05, 0, 0.034, 0.0, 0, 0.03, -0.03, 0);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color: 0x4b5133, roughness: 0.72, flatShading: false })));
+  const metal = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.4, metalness: 0.8 });
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.018, 12), metal); fuse.position.y = 0.05; g.add(fuse);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.016), metal); lever.position.set(0.03, 0.02, 0); lever.rotation.z = 0.25; g.add(lever);
+  return { group: g, hull: new Float32Array(hull) };
+}
+function flashShape() {
+  // 팔각 기둥 + 레버 (원통보다 덜 구름)
+  const r = 0.024, h = 0.055, pts = [];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; for (const y of [-h, h]) pts.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+  pts.push(0.03, 0.05, 0, 0.034, -0.02, 0);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h * 2, 8), new THREE.MeshStandardMaterial({ color: 0x5a5f63, roughness: 0.5, metalness: 0.5, flatShading: true })));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, 0.012, 8), new THREE.MeshStandardMaterial({ color: 0x2d6db5, roughness: 0.5 })); top.position.y = h - 0.01; g.add(top);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.014), new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.4, metalness: 0.8 }));
+  lever.position.set(0.029, 0.015, 0); lever.rotation.z = 0.12; g.add(lever);
+  return { group: g, hull: new Float32Array(pts) };
+}
+
 export class Grenades {
   constructor(scene, physics, effects, audio) {
     this.scene = scene; this.physics = physics; this.effects = effects; this.audio = audio;
     this.list = [];
+    this.shapes = { grenade: grenadeShape(), flash: flashShape() };
     this.meshes = {
-      grenade: () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshStandardMaterial({ color: 0x4b5133, roughness: 0.7 })); m.scale.y = 1.15; return m; },
-      flash: () => new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0x5a5f63, roughness: 0.5, metalness: 0.5 })),
+      grenade: () => this.shapes.grenade.group.clone(),
+      flash: () => this.shapes.flash.group.clone(),
     };
     // 궤적 미리보기
     const N = 60;
@@ -70,11 +108,13 @@ export class Grenades {
   hidePreview() { this.preview.visible = false; this.marker.visible = false; }
 
   throw(type, origin, vel, fuse) {
-    const mesh = this.meshes[type](); mesh.castShadow = true;
+    const mesh = this.meshes[type](); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
     mesh.position.copy(origin); this.scene.add(mesh);
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(origin.x, origin.y, origin.z)
-      .setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: 6, y: 2, z: 3 }).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(1.2));
-    this.physics.world.createCollider(R.ColliderDesc.ball(0.05).setDensity(3).setRestitution(0.35).setFriction(0.8).setCollisionGroups(PROJECTILE_GROUPS), body);
+      .setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: 6, y: 2, z: 3 }).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(2.4));
+    // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
+    const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
+    this.physics.world.createCollider(desc.setDensity(3).setRestitution(0.22).setFriction(1.1).setCollisionGroups(PROJECTILE_GROUPS), body);
     this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), bounceCd: 0 });
   }
 
@@ -90,7 +130,7 @@ export class Grenades {
       g.fuse -= dt;
       if (g.fuse <= 0 || t.y < -20) {
         this.physics.world.removeRigidBody(g.body);
-        this.scene.remove(g.mesh); g.mesh.geometry.dispose();
+        this.scene.remove(g.mesh);
         this.list.splice(i, 1);
         onExplode(g.type, new THREE.Vector3(t.x, t.y, t.z));
       }

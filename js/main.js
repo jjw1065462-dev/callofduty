@@ -54,13 +54,15 @@ async function boot() {
 
   const player = new Player(physics, level.spawn);
   const soldierTpl = await loadSoldierTemplate(kit, pbr);
-  const dummies = new Soldiers(scene, soldierTpl, level.dummySpots);
+  const dummies = new Soldiers(scene, soldierTpl, level.dummySpots, { physics, effects: null });
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
   const OP = { x: 1.2, z: 35 };
   const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
   operator.ring.visible = false; operator.hitMeshes.length = 0;
   const effects = new Effects(scene, kit.vfx.textures);
+  effects.physics = physics;
+  for (const d of dummies.list) d.effects = effects;
   const audio = new Audio();
   const grenades = new Grenades(scene, physics, effects, audio);
   const aim = new Aim(physics);
@@ -170,11 +172,13 @@ async function boot() {
         if (!d.alive) continue;
         const dd = d.chest(tmp).distanceTo(pos);
         if (dd < W.radius && los(src, tmp)) {
-          const killed = d.hit(W.damage * Math.pow(1 - dd / W.radius, 0.6));
+          const k = 1 - dd / W.radius;
+          const killed = d.hit(W.damage * Math.pow(k, 0.6), { blast: pos, force: 2.5 + 3.5 * k, dir: tmp.clone().sub(pos) });
           if (killed) { stats.kills++; hud.kill(false, 'grenade'); audio.kill(); }
           hud.hitmarker(killed, false);
         }
       }
+      for (const d of dummies.list) if (!d.alive) d.blast(pos, 5);   // 이미 쓰러진 시체도 날아감
       if (dist < W.radius && los(src, eye)) player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now());
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
@@ -319,6 +323,7 @@ async function boot() {
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
     else if (state === 'title') titleCamera(dt);
@@ -343,14 +348,14 @@ async function boot() {
     let s = dyn.scale;
     if (ms > 24) s = Math.max(0.6, s - (ms > 34 ? 0.15 : 0.08));
     else if (ms < 17.5 && s < 1) s = Math.min(1, s + 0.05);
-    if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; resize(); }
+    if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; dyn.pending = true; } // 크기 변경은 다음 프레임 그리기 직전에 (화면 깜빡임 방지)
   }
 
   await loadStep(1, '완료');
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { dyn, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  window.__game = { dyn, effects, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
   void eyeTmp;
 }
 

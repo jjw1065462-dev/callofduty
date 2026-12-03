@@ -6,12 +6,14 @@ export async function initPhysics() { await RAPIER.init(); R = RAPIER; }
 
 // 충돌 그룹: (소속 << 16) | 필터
 export const GROUP = {
-  WORLD: 0x0001, PLAYER: 0x0002, PROJECTILE: 0x0004,
+  WORLD: 0x0001, PLAYER: 0x0002, PROJECTILE: 0x0004, RAGDOLL: 0x0008,
 };
 export const groups = (member, filter) => (member << 16) | filter;
-export const PLAYER_GROUPS = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE);
-export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER);
-export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE);
+export const PLAYER_GROUPS = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
+export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER & ~GROUP.RAGDOLL);
+export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
+// 쓰러진 병사(래그돌): 지형·소품과만 부딪힘 (플레이어·수류탄·다른 시체와는 통과)
+export const RAGDOLL_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 
 export const quatY = a => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
 

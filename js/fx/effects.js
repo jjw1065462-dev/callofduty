@@ -1,6 +1,47 @@
 // 파티클, 탄흔, 예광탄, 폭발, 화면 흔들림
 import * as THREE from 'three';
 import { decalTexture } from '../world/textures.js';
+import { PLAYER_QUERY } from '../physics.js';
+
+// ───── 피 텍스처 (튄 자국 / 웅덩이 / 총상) ─────
+function bloodTexture(kind, seed = 1) {
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d');
+  let r = seed * 7919 + 13; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const red = (a, k = 1) => `rgba(${(66 + rnd() * 26) * k | 0},${(2 + rnd() * 4) * k | 0},${(2 + rnd() * 3) * k | 0},${a})`;
+  const blob = (cx, cy, rad, n = 7, a = 0.95) => { // 가장자리가 울퉁불퉁한 덩어리
+    x.fillStyle = red(a); x.beginPath();
+    for (let i = 0; i <= n * 4; i++) { const t = i / (n * 4) * Math.PI * 2, k = rad * (0.78 + rnd() * 0.36); const px = cx + Math.cos(t) * k, py = cy + Math.sin(t) * k; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.closePath(); x.fill();
+  };
+  const m = N / 2;
+  if (kind === 'pool') {
+    for (let i = 0; i < 9; i++) blob(m + (rnd() - .5) * 30, m + (rnd() - .5) * 30, 16 + rnd() * 18, 6, 0.98);
+    const g = x.createRadialGradient(m, m, 0, m, m, 40); g.addColorStop(0, 'rgba(22,0,0,.7)'); g.addColorStop(1, 'rgba(22,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, N, N);
+  } else if (kind === 'wound') {
+    for (let i = 0; i < 4; i++) blob(m + (rnd() - .5) * 14, m + (rnd() - .5) * 14, 12 + rnd() * 10, 5, 0.9);
+    for (let i = 0; i < 3; i++) { x.fillStyle = red(0.85); x.fillRect(m - 4 + (rnd() - .5) * 20, m, 3 + rnd() * 4, 20 + rnd() * 34); } // 흘러내림
+    x.fillStyle = 'rgba(12,0,0,.95)'; x.beginPath(); x.arc(m, m, 6, 0, 7); x.fill();                           // 구멍
+  } else {
+    blob(m, m, 18 + rnd() * 8, 8);
+    for (let i = 0; i < 10; i++) { // 바깥으로 뻗은 줄기
+      const a = rnd() * 6.28, d0 = 14 + rnd() * 10, d1 = d0 + 12 + rnd() * 30;
+      x.strokeStyle = red(0.9); x.lineWidth = 2 + rnd() * 4; x.lineCap = 'round'; x.beginPath();
+      x.moveTo(m + Math.cos(a) * d0, m + Math.sin(a) * d0); x.lineTo(m + Math.cos(a) * d1, m + Math.sin(a) * d1); x.stroke();
+    }
+    for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, d = 18 + rnd() * 42; x.fillStyle = red(0.95); x.beginPath(); x.arc(m + Math.cos(a) * d, m + Math.sin(a) * d, 0.8 + rnd() * 3.2, 0, 7); x.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const bloodMats = {};
+// 젖은 느낌: 거칠기 낮게 → 하늘이 살짝 비침
+export function bloodMaterial(kind) {
+  return bloodMats[kind] ??= new THREE.MeshStandardMaterial({
+    map: bloodTexture(kind, kind.length * 31 + 7), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.22, metalness: 0,
+  });
+}
 
 function spriteTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -40,6 +81,16 @@ export class Effects {
     this.scorches = [];
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(plane, scorchMat); m.visible = false; scene.add(m); this.scorches.push(m); }
     this.di = 0; this.si = 0;
+    // 피 자국 (벽·바닥에 오래 남음) + 시체 밑 웅덩이 (천천히 번짐)
+    this.physics = null;
+    const splats = [bloodMaterial('splat'), new THREE.MeshStandardMaterial().copy(bloodMaterial('splat'))];
+    splats[1].map = bloodTexture('splat', 5);
+    this.bloods = [];
+    for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(plane, splats[i % 2]); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.bloods.push(m); }
+    this.bi = 0;
+    this.pools = [];
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(plane, bloodMaterial('pool')); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.pools.push({ m, t: 0, max: 1 }); }
+    this.poi = 0;
     // 예광탄
     this.tracers = [];
     const tg = new THREE.BoxGeometry(0.018, 0.018, 1); tg.translate(0, 0, -0.5);
@@ -65,10 +116,7 @@ export class Effects {
   impact(point, normal, kind = 'world') {
     const n = new THREE.Vector3(normal.x, normal.y, normal.z);
     const p = new THREE.Vector3(point.x, point.y, point.z);
-    if (kind === 'flesh') {
-      for (let i = 0; i < 5; i++) this.emit(p, { vel: [n.x + (Math.random() - .5), n.y + Math.random() * .6, n.z + (Math.random() - .5)], life: 0.35, size: [0.08, 0.32], color: 0x5a0d08, opacity: 0.85, drag: 3 });
-      return;
-    }
+    if (kind === 'flesh') { this.blood(p, n.clone().negate()); return; }
     // 탄흔
     const d = this.decals[this.di]; this.di = (this.di + 1) % this.decals.length;
     d.position.copy(p).addScaledVector(n, 0.012);
@@ -83,6 +131,45 @@ export class Effects {
       const v = n.clone().multiplyScalar(2 + Math.random() * 3).add(new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 3, (Math.random() - .5) * 4));
       this.emit(p, { vel: v.toArray(), life: 0.18 + Math.random() * 0.15, size: [0.05, 0.02], tex: 'spark', additive: true, gravity: 9, color: 0xffd08a });
     }
+  }
+
+  // 총에 맞은 부위의 피: 진한 분무 + 떨어지는 방울 + 뒤쪽 벽/바닥에 남는 자국. dir = 총알 방향
+  blood(p, dir) {
+    const R = () => Math.random() - 0.5;
+    // 들어간 쪽으로 조금, 뚫고 나간 쪽으로 많이
+    for (let i = 0; i < 3; i++) this.emit(p, { vel: [-dir.x * 0.7 + R() * 0.6, 0.15 + R() * 0.5, -dir.z * 0.7 + R() * 0.6], life: 0.4, size: [0.07, 0.34], color: 0x5c0604, opacity: 0.95, drag: 4 });
+    for (let i = 0; i < 4; i++) this.emit(p, { vel: [dir.x * 2.4 + R() * 1.2, dir.y * 2 + 0.3 + R(), dir.z * 2.4 + R() * 1.2], life: 0.55, size: [0.1, 0.55], color: 0x4e0503, opacity: 0.9, drag: 3.2 });
+    for (let i = 0; i < 14; i++) {
+      const s = 1.5 + Math.random() * 3.5;
+      this.emit(p, { vel: [dir.x * s + R() * 1.6, dir.y * s + 0.6 + Math.random() * 1.6, dir.z * s + R() * 1.6], life: 0.5 + Math.random() * 0.35, size: [0.028, 0.02], color: 0x3a0302, opacity: 1, gravity: 9.8, drag: 0.4 });
+    }
+    if (!this.physics) return;
+    // 뒤쪽 벽/바닥 (2.8m 안)
+    const o = p.clone().addScaledVector(dir, 0.12);
+    const h = this.physics.ray(o, dir, 2.8, null, PLAYER_QUERY);
+    if (h) this.bloodDecal(h.point, h.normal, 0.32 + h.toi * 0.18);
+    // 발밑에 떨어진 방울
+    const d2 = new THREE.Vector3(dir.x * 0.35 + R() * 0.2, 0, dir.z * 0.35 + R() * 0.2);
+    const g = this.physics.ray(p.clone().add(d2), { x: 0, y: -1, z: 0 }, 2.5, null, PLAYER_QUERY);
+    if (g) this.bloodDecal(g.point, g.normal, 0.16 + Math.random() * 0.14);
+  }
+  bloodDecal(point, normal, size) {
+    const d = this.bloods[this.bi]; this.bi = (this.bi + 1) % this.bloods.length;
+    const n = new THREE.Vector3(normal.x, normal.y, normal.z);
+    d.position.set(point.x, point.y, point.z).addScaledVector(n, 0.008 + Math.random() * 0.004);
+    d.lookAt(d.position.clone().add(n)); d.rotateZ(Math.random() * 6.28);
+    d.scale.set(size * (0.85 + Math.random() * 0.3), size * (0.85 + Math.random() * 0.3), 1); d.visible = true;
+  }
+  // 시체 밑 피 웅덩이: 몇 초에 걸쳐 번짐
+  bloodPool(center) {
+    if (!this.physics) return;
+    const h = this.physics.ray({ x: center.x, y: center.y + 0.3, z: center.z }, { x: 0, y: -1, z: 0 }, 2.5, null, PLAYER_QUERY);
+    if (!h) return;
+    const P = this.pools[this.poi]; this.poi = (this.poi + 1) % this.pools.length;
+    const n = new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z);
+    P.m.position.set(h.point.x, h.point.y, h.point.z).addScaledVector(n, 0.006 + this.poi * 0.0004);
+    P.m.lookAt(P.m.position.clone().add(n)); P.m.rotateZ(Math.random() * 6.28);
+    P.t = 0; P.max = 1.1 + Math.random() * 0.5; P.m.scale.setScalar(0.05); P.m.visible = true;
   }
 
   tracer(from, to) {
@@ -135,6 +222,11 @@ export class Effects {
     if (this.ring.visible) {
       this.ringT += dt; const t = this.ringT / 0.6;
       if (t >= 1) this.ring.visible = false; else { this.ring.scale.setScalar(0.5 + 6 * Math.sqrt(t)); this.ring.material.opacity = 0.8 * (1 - t); }
+    }
+    for (const P of this.pools) {
+      if (!P.m.visible || P.t >= 1) continue;
+      P.t = Math.min(1, P.t + dt / 5);
+      P.m.scale.setScalar(P.max * (0.08 + 0.92 * (1 - (1 - P.t) ** 2.5)));
     }
     this.flashLight.intensity *= Math.exp(-40 * dt);
     this.boomLight.intensity *= Math.exp(-7 * dt);

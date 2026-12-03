@@ -4,6 +4,7 @@ import { WEAPONS, SLOT_ORDER } from './config.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
 import { PLAYER_QUERY } from '../physics.js';
+import { settings } from '../settings.js';
 
 const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -151,7 +152,9 @@ export class Weapons {
     if (dHit && dHit.distance < wDist) {
       const d = dHit.object.userData.dummy, zone = dHit.object.userData.zone;
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
-      const killed = d.hit(w.damage * mul);
+      // 충격: 소총이 권총보다 세고, 머리는 조금 약하게 (몸 전체가 아니라 머리만 튀므로)
+      const force = (this.current === 'rifle' ? 2.2 : 1.6) * (zone === 'head' ? 0.8 : 1);
+      const killed = d.hit(w.damage * mul, { point: dHit.point, dir, proxy: dHit.object, force });
       stats.hits++;
       if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(); hud.kill(zone === 'head', this.current); }
       else audio.hit(zone === 'head');
@@ -177,11 +180,13 @@ export class Weapons {
     audio.shot(w.sound);
 
     // 반동
+    // 반동 강화(설정): 위로 튀는 양 +40%, 좌우 흔들림 +35%, 손에 오는 충격 +30%
+    const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, 0.6, this.adsT);
-    this.recoil += w.recoilPitch * DEG * adsK;
-    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK;
+    this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
+    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
-    this.kick = 1;
+    this.kick = 1 + 0.3 * strong;
   }
 
   muzzleWorld() {

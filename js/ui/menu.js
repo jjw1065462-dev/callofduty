@@ -13,6 +13,7 @@ const SCHEMA = [
     { k: 'autoPitch', label: '자동 상하 조준', type: 'toggle', note: '정면의 표적 높이로 시점을 자동으로 맞춥니다. 마우스로 조준하면 꺼집니다.' },
     { k: 'aimAssist', label: '조준 자석 강도', type: 'range', min: 0, max: 1, step: 0.05 },
     { k: 'autoFire', label: '자동 사격', type: 'toggle', note: '조준점에 표적이 들어오면 자동으로 쏩니다.' },
+    { k: 'strongRecoil', label: '반동 강화', type: 'toggle', note: '소총과 권총의 반동이 커집니다. 끄면 기본 반동입니다.' },
   ] },
   { group: '터치 화면', items: [
     { k: 'joystick', label: '이동 조이스틱', type: 'select', options: [['floating', '누른 곳에 나타남'], ['fixed', '고정 위치']] },
