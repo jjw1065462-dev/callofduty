@@ -1,0 +1,187 @@
+// 키보드 · 마우스 · 터치 입력을 하나로 모읍니다.
+// 키는 글자가 아니라 물리적인 위치(e.code)로 받으므로 한글 입력 상태에서도 동작합니다.
+import { settings } from './settings.js';
+
+const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE',
+  'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab']);
+
+export class Input {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.keys = new Set();
+    this.pressed = new Set();      // 이번 프레임에 새로 눌린 키
+    this.lookDX = 0; this.lookDY = 0;
+    this.lastManualPitch = -1e9;   // 직접 상하 조작한 마지막 시간
+    this.lastMouseLook = -1e9;
+    this.usedKeyboard = false; this.usedTouch = false;
+    this.mouse = { fire: false, ads: false };
+    this.locked = false;
+    this.active = false;           // 게임 플레이 중일 때만 입력 처리
+    this.touch = { mx: 0, my: 0, fire: false, ads: false, sprint: false };
+    this.tap = new Set();          // 터치 버튼 탭: jump, crouch, reload, weapon, interact
+    this.grenadeDrag = 0;          // 수류탄 거리 수동 조절 누적값
+
+    addEventListener('keydown', e => {
+      if (GAME_CODES.has(e.code) && this.active) e.preventDefault();
+      this.usedKeyboard = true;
+      if (!e.repeat) this.pressed.add(e.code);
+      this.keys.add(e.code);
+    });
+    addEventListener('keyup', e => { this.keys.delete(e.code); });
+    addEventListener('blur', () => { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); });
+
+    // 마우스 (포인터 락 상태에서만 시점)
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
+    addEventListener('mousemove', e => {
+      if (!this.locked || !this.active) return;
+      const s = 0.0022 * settings.mouseSens;
+      this.lookDX += e.movementX * s; this.lookDY += e.movementY * s;
+      this.lastMouseLook = this.lastManualPitch = performance.now();
+    });
+    canvas.addEventListener('mousedown', e => {
+      if (!this.locked) return;
+      if (e.button === 0) this.mouse.fire = true;
+      if (e.button === 2) this.mouse.ads = true;
+    });
+    addEventListener('mouseup', e => { if (e.button === 0) this.mouse.fire = false; if (e.button === 2) this.mouse.ads = false; });
+    addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') this.usedTouch = true; }, true);
+    // iOS 확대 제스처 막기
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('dblclick', e => e.preventDefault());
+
+    this.setupTouch();
+  }
+
+  // ───────── 터치 ─────────
+  setupTouch() {
+    const $ = id => document.getElementById(id);
+    this.joyBase = $('joyBase'); this.joyKnob = $('joyKnob');
+    const look = new Map(); // pointerId → {x,y}
+    let joyId = null, joyCx = 0, joyCy = 0, sprintT = 0;
+    const touchy = e => e.pointerType !== 'mouse';
+
+    const lookMove = e => {
+      const p = look.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      const s = 0.0052 * settings.touchSens;
+      this.lookDX += dx * s; this.lookDY += dy * s;
+      this.grenadeDrag += dy;
+      if (Math.abs(dy) > 0.5) this.lastManualPitch = performance.now();
+    };
+    const lookEnd = e => look.delete(e.pointerId);
+
+    const lz = $('lookZone');
+    lz.addEventListener('pointerdown', e => {
+      if (!touchy(e)) return;
+      lz.setPointerCapture(e.pointerId);
+      look.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    lz.addEventListener('pointermove', lookMove);
+    lz.addEventListener('pointerup', lookEnd); lz.addEventListener('pointercancel', lookEnd);
+
+    // 조이스틱
+    const jz = $('joyZone');
+    const R = () => 55 * settings.buttonScale;
+    const placeBase = (x, y) => { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; };
+    jz.addEventListener('pointerdown', e => {
+      if (!touchy(e) || joyId !== null) return;
+      jz.setPointerCapture(e.pointerId);
+      joyId = e.pointerId;
+      if (settings.joystick === 'floating') { placeBase(e.clientX, e.clientY); joyCx = e.clientX; joyCy = e.clientY; }
+      else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R()); }
+      this.joyBase.classList.add('active');
+      sprintT = performance.now();
+    });
+    jz.addEventListener('pointermove', e => {
+      if (e.pointerId !== joyId) return;
+      this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R());
+      // 앞으로 끝까지 0.4초 유지하면 달리기
+      if (this.touch.my > 0.88 && Math.abs(this.touch.mx) < 0.45) { if (performance.now() - sprintT > 400) this.touch.sprint = true; }
+      else { sprintT = performance.now(); this.touch.sprint = false; }
+    });
+    const joyEnd = e => {
+      if (e.pointerId !== joyId) return;
+      joyId = null; this.touch.mx = this.touch.my = 0; this.touch.sprint = false;
+      this.joyKnob.style.transform = ''; this.joyBase.classList.remove('active');
+      if (settings.joystick === 'floating') { this.joyBase.style.left = ''; this.joyBase.style.top = ''; }
+    };
+    jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+    this.releaseJoy = () => joyEnd({ pointerId: joyId });
+
+    // 버튼
+    for (const btn of document.querySelectorAll('#touch .tb')) {
+      const act = btn.dataset.act;
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        btn.classList.add('on');
+        if (act === 'fire') { this.touch.fire = true; look.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
+        else if (act === 'ads') this.touch.ads = true;
+        else this.tap.add(act);
+      });
+      btn.addEventListener('pointermove', e => { if (act === 'fire') lookMove(e); });
+      const up = e => {
+        btn.classList.remove('on');
+        if (act === 'fire') { this.touch.fire = false; lookEnd(e); }
+        else if (act === 'ads') this.touch.ads = false;
+      };
+      btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
+    }
+    this.releaseTouches = () => {
+      look.clear(); this.touch.fire = this.touch.ads = false;
+      if (joyId !== null) this.releaseJoy();
+      document.querySelectorAll('#touch .tb.on').forEach(b => b.classList.remove('on'));
+    };
+  }
+
+  joyUpdate(dx, dy, r) {
+    const len = Math.hypot(dx, dy), k = len > r ? r / len : 1;
+    dx *= k; dy *= k;
+    this.joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const dead = 0.12;
+    let mx = dx / r, my = -dy / r;
+    const m = Math.hypot(mx, my);
+    if (m < dead) { mx = my = 0; } else { const s = (m - dead) / (1 - dead) / m; mx *= s; my *= s; }
+    this.touch.mx = mx; this.touch.my = my;
+  }
+
+  // ───────── 프레임 단위 조회 ─────────
+  down(code) { return this.keys.has(code); }
+  hit(code) { return this.pressed.has(code); }
+
+  move() {
+    let x = 0, y = 0;
+    if (this.down('KeyD')) x += 1;
+    if (this.down('KeyA')) x -= 1;
+    if (this.down('KeyW')) y += 1;
+    if (this.down('KeyS')) y -= 1;
+    x += this.touch.mx; y += this.touch.my;
+    const m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; }
+    return { x, y };
+  }
+  turnAxis() { // J / ;  (방향키 ← → 도 지원)
+    let t = 0;
+    if (this.down('KeyJ') || this.down('ArrowLeft')) t -= 1;
+    if (this.down('Semicolon') || this.down('ArrowRight')) t += 1;
+    return t;
+  }
+  fireHeld() { return this.down('KeyK') || this.mouse.fire || this.touch.fire; }
+  adsHeld() { return this.down('KeyL') || this.mouse.ads || this.touch.ads; }
+  sprintHeld() { return this.down('ShiftLeft') || this.down('ShiftRight') || this.touch.sprint; }
+
+  consumeLook() { const r = { dx: this.lookDX, dy: this.lookDY }; this.lookDX = this.lookDY = 0; return r; }
+  mouseAiming() { return this.locked && performance.now() - this.lastMouseLook < 3000; }
+
+  effectiveMode() {
+    const m = settings.controlMode;
+    if (m !== 'auto') return m;
+    if (this.usedTouch && this.usedKeyboard) return 'hybrid';
+    if (this.usedTouch) return 'touch';
+    return 'keyboard';
+  }
+
+  endFrame() { this.pressed.clear(); this.tap.clear(); }
+}

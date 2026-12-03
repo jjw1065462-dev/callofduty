@@ -1,0 +1,114 @@
+// HUD 갱신 (값이 바뀔 때만 DOM 수정)
+import { WEAPONS, SLOT_ORDER } from '../weapons/config.js';
+import { settings } from '../settings.js';
+
+const $ = id => document.getElementById(id);
+
+export class Hud {
+  constructor(level) {
+    this.el = {};
+    for (const id of ['hud', 'crosshair', 'hitmarker', 'vignette', 'flashOverlay', 'score', 'killfeed', 'minimap', 'hpNum', 'hpBar', 'arNum', 'arBar',
+      'weaponName', 'mag', 'reserve', 'gCount', 'fCount', 'twG', 'twF', 'slots', 'reloadHint', 'prompt', 'toast', 'fps', 'version']) this.el[id] = $(id);
+    this.cache = {};
+    this.level = level;
+    this.mm = this.el.minimap.getContext('2d');
+    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b>${WEAPONS[k].short}</div>`).join('');
+    this.slotEls = [...this.el.slots.children];
+    this.hitT = 0; this.toastT = 0; this.flash = 0; this.flashDur = 1;
+    this.fpsAcc = 0; this.fpsN = 0;
+  }
+  set(key, val, fn) { if (this.cache[key] !== val) { this.cache[key] = val; fn(val); } }
+
+  hitmarker(kill, head) {
+    const h = this.el.hitmarker;
+    h.className = kill ? 'kill' : head ? 'head' : '';
+    h.style.opacity = 1; this.hitT = kill ? 0.35 : 0.18;
+  }
+  kill(head) {
+    const d = document.createElement('div');
+    d.innerHTML = head ? '표적 처치 <b>헤드샷</b>' : '표적 처치';
+    this.el.killfeed.prepend(d);
+    setTimeout(() => d.remove(), 3000);
+    while (this.el.killfeed.children.length > 5) this.el.killfeed.lastChild.remove();
+  }
+  toast(text, sec = 1.4) { this.el.toast.textContent = text; this.el.toast.classList.add('on'); this.toastT = sec; }
+  flashbang(intensity) { this.flash = Math.max(this.flash, intensity); this.flashDur = 1 + 2.5 * intensity; }
+
+  update(dt, { player, weapons, stats, prompt, aim, fps, yaw, dummies, eye }) {
+    const e = this.el;
+    // 체력 / 아머
+    const hp = Math.ceil(player.health), ar = Math.ceil(player.armor);
+    this.set('hp', hp, v => { e.hpNum.textContent = v; e.hpBar.style.width = v + '%'; e.hpBar.classList.toggle('low', v < 35); });
+    this.set('ar', ar, v => { e.arNum.textContent = v; e.arBar.style.width = v + '%'; });
+    this.set('vig', Math.round((1 - player.health / 100) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
+
+    // 무기
+    const key = weapons.current, w = WEAPONS[key], s = weapons.state[key];
+    this.set('wname', w.name, v => { e.weaponName.textContent = v; });
+    if (w.kind === 'gun') {
+      this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v <= Math.ceil(w.mag * 0.25)); });
+      this.set('res', s.reserve, v => { e.reserve.textContent = v; });
+    } else {
+      this.set('mag', 'T' + s.count, () => { e.mag.textContent = s.count; e.mag.classList.remove('low'); });
+      this.set('res', '-', () => { e.reserve.textContent = '–'; });
+    }
+    const g = weapons.state.grenade.count, f = weapons.state.flash.count;
+    this.set('g', g, v => { e.gCount.textContent = v; e.twG.classList.toggle('empty', v === 0); });
+    this.set('f', f, v => { e.fCount.textContent = v; e.twF.classList.toggle('empty', v === 0); });
+    this.set('slot', key + g + f, () => this.slotEls.forEach((el, i) => {
+      const k = SLOT_ORDER[i]; el.classList.toggle('on', k === key);
+      el.classList.toggle('empty', WEAPONS[k].kind === 'throw' && weapons.state[k].count === 0);
+    }));
+    const needReload = w.kind === 'gun' && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
+    const reloading = weapons.isReloading();
+    this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && s.mag === 0 && s.reserve === 0) ? 'e' : '', v => {
+      e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : 'R 재장전';
+    });
+
+    // 조준점
+    const ads = weapons.adsAmount();
+    const gap = Math.round(6 + (w.kind === 'gun' ? (w.hipSpread + weapons.bloom + (player.moving > 0.5 ? w.moveSpread : 0)) * 4 : 4));
+    this.set('gap', gap, v => e.crosshair.style.setProperty('--gap', v + 'px'));
+    this.set('ch', `ch${settings.crosshair}${aim.target && aim.onTarget ? ' target' : ''}${ads > 0.5 || player.sprinting || weapons.isReloading() ? ' hideCh' : ''}`, v => { e.crosshair.className = v; });
+
+    // 상호작용 안내
+    this.set('prompt', prompt || '', v => { e.prompt.hidden = !v; if (v) e.prompt.lastChild.textContent = v; });
+
+    // 점수
+    const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
+    this.set('score', `${stats.kills}|${stats.heads}|${acc}`, () => { e.score.textContent = `처치 ${stats.kills} · 헤드샷 ${stats.heads} · 명중률 ${acc}%`; });
+
+    // 타이머들
+    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) e.hitmarker.style.opacity = 0; }
+    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) e.toast.classList.remove('on'); }
+    if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt / this.flashDur); e.flashOverlay.style.opacity = Math.min(1, this.flash * 1.4); }
+    else if (this.cache.fo !== 0) { this.cache.fo = 0; e.flashOverlay.style.opacity = 0; }
+
+    // FPS
+    e.fps.hidden = !settings.showFps;
+    if (settings.showFps) { this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 0.5) { e.fps.textContent = Math.round(this.fpsN / this.fpsAcc) + ' FPS'; this.fpsAcc = 0; this.fpsN = 0; } }
+
+    this.drawMinimap(eye, yaw, dummies);
+  }
+
+  // 미니맵: 플레이어 방향이 위
+  drawMinimap(eye, yaw, dummies) {
+    const c = this.mm, W = 300, scale = 3.4; // 1m = 3.4px (반경 약 44m)
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, W, W);
+    c.translate(W / 2, W / 2); c.rotate(yaw); c.scale(scale, scale); c.translate(-eye.x, -eye.z);
+    c.fillStyle = '#2a2d31';
+    for (const r of this.level.roads) c.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d);
+    for (const f of this.level.footprints) {
+      c.save(); c.translate(f.x, f.z); c.rotate(-f.rot); c.fillStyle = f.c; c.fillRect(-f.w / 2, -f.d / 2, f.w, f.d); c.restore();
+    }
+    c.fillStyle = '#ff4b3a';
+    for (const d of dummies.list) if (d.alive) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, 0.9, 0, Math.PI * 2); c.fill(); }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    // 플레이어 화살표
+    c.translate(W / 2, W / 2);
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 70, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); c.fill();
+    c.fillStyle = '#f0b429'; c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+  }
+}
