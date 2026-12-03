@@ -2,6 +2,15 @@
 import { WEAPONS, SLOT_ORDER } from '../weapons/config.js';
 import { settings } from '../settings.js';
 
+// 무기 / 처치 아이콘 (SVG 실루엣, 에셋 시트 E 칸)
+const ICON = {
+  rifle: '<svg viewBox="0 0 64 20"><path d="M2 8h8l2-2h20l1-3h7l1 3h12v2h7v2h-7v1h-9l-2 1h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 4H2z"/></svg>',
+  pistol: '<svg viewBox="0 0 40 24"><path d="M4 3h30v6H22l-1 2h-5l-1-2h-1l2 13H9l1-13H4z"/></svg>',
+  grenade: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="8"/><path d="M8 5h6v3H8zM14 5l6 6-1 1-6-5z"/></svg>',
+  flash: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="11" height="16" rx="2"/><path d="M8 2h7v3H8zM15 3l6 5-1 1-6-4z"/></svg>',
+  skull: '<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.4 4.6 3 5.6V20h3v-2h2v2h2v-2h2v2h3v-3.9c1.6-1 3-2.8 3-5.6C21 5.8 17.5 2 12 2zM8.5 13.5a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>',
+};
+
 const $ = id => document.getElementById(id);
 
 export class Hud {
@@ -12,7 +21,7 @@ export class Hud {
     this.cache = {};
     this.level = level;
     this.mm = this.el.minimap.getContext('2d');
-    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b>${WEAPONS[k].short}</div>`).join('');
+    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k]}</i>${WEAPONS[k].short}</div>`).join('');
     this.slotEls = [...this.el.slots.children];
     this.hitT = 0; this.toastT = 0; this.flash = 0; this.flashDur = 1;
     this.fpsAcc = 0; this.fpsN = 0;
@@ -24,9 +33,9 @@ export class Hud {
     h.className = kill ? 'kill' : head ? 'head' : '';
     h.style.opacity = 1; this.hitT = kill ? 0.35 : 0.18;
   }
-  kill(head) {
+  kill(head, weapon = 'rifle') {
     const d = document.createElement('div');
-    d.innerHTML = head ? '표적 처치 <b>헤드샷</b>' : '표적 처치';
+    d.innerHTML = `<i class="ic">${ICON[weapon] || ''}</i><i class="ic sk">${ICON.skull}</i>표적 처치${head ? ' <b>헤드샷</b>' : ''}`;
     this.el.killfeed.prepend(d);
     setTimeout(() => d.remove(), 3000);
     while (this.el.killfeed.children.length > 5) this.el.killfeed.lastChild.remove();

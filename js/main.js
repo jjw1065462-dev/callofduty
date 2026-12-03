@@ -4,10 +4,14 @@ import { initPhysics, Physics, PLAYER_QUERY } from './physics.js';
 import { settings, onSettings, device, loadBest, saveBest } from './settings.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
+import { createAssetKit } from './assets/index.js';
 import { buildLevel } from './world/level.js';
 import { setupLighting } from './world/lighting.js';
+import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
-import { Dummies } from './enemies/dummy.js';
+import { Soldiers, Soldier } from './enemies/soldier.js';
+import { loadSoldierTemplate } from './enemies/soldierModel.js';
+import { PBRLibrary } from './assets/pbr.js';
 import { Effects } from './fx/effects.js';
 import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
@@ -31,7 +35,8 @@ async function boot() {
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  let shadowTick = 99;
   renderer.autoClear = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 600);
@@ -40,14 +45,22 @@ async function boot() {
   const physics = new Physics();
   await loadStep(0.5, '텍스처 만드는 중…');
   const M = createMaterials(renderer, settings.quality);
+  const pbr = new PBRLibrary(renderer, { quality: settings.quality });
+  const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   await loadStep(0.7, '도시 짓는 중…');
-  const level = buildLevel(scene, physics, M);
-  const light = setupLighting(scene, settings.quality, renderer);
+  const level = buildLevel(scene, physics, M, kit);
+  const light = await setupLighting(scene, settings.quality, renderer);
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
-  const dummies = new Dummies(scene, M, level.dummySpots);
-  const effects = new Effects(scene);
+  const soldierTpl = await loadSoldierTemplate(kit, pbr);
+  const dummies = new Soldiers(scene, soldierTpl, level.dummySpots);
+  // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
+  const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
+  const OP = { x: 1.2, z: 35 };
+  const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
+  operator.ring.visible = false; operator.hitMeshes.length = 0;
+  const effects = new Effects(scene, kit.vfx.textures);
   const audio = new Audio();
   const grenades = new Grenades(scene, physics, effects, audio);
   const aim = new Aim(physics);
@@ -55,9 +68,10 @@ async function boot() {
   const hud = new Hud(level);
   const stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
   const ctx = { physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
-  const weapons = new Weapons(M, ctx);
+  const weapons = new Weapons(kit, ctx);
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
+  const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
   $('version').textContent = `v${VERSION} 베타`;
 
   // ───── 설정 적용 ─────
@@ -76,6 +90,7 @@ async function boot() {
     renderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     weapons.vmCam.aspect = w / h; weapons.vmCam.updateProjectionMatrix();
+    post.setQuality(settings.quality, w, h);
   };
   addEventListener('resize', resize);
   onSettings(applySettings);
@@ -98,7 +113,7 @@ async function boot() {
   const play = (pointerType) => {
     audio.init();
     menu.hideAll(); $('hud').hidden = false;
-    state = 'playing'; input.active = true;
+    state = 'playing'; input.active = true; operator.root.visible = false;
     if (pointerType === 'mouse') lockPointer();
   };
   const pause = () => {
@@ -109,7 +124,7 @@ async function boot() {
   };
   const quit = () => {
     saveRecord();
-    state = 'title'; input.active = false; $('hud').hidden = true;
+    state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true;
     player.respawn(); for (const d of dummies.list) d.reset(); weapons.refill();
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest();
@@ -149,7 +164,7 @@ async function boot() {
         const dd = d.chest(tmp).distanceTo(pos);
         if (dd < W.radius && los(src, tmp)) {
           const killed = d.hit(W.damage * Math.pow(1 - dd / W.radius, 0.6));
-          if (killed) { stats.kills++; hud.kill(false); audio.kill(); }
+          if (killed) { stats.kills++; hud.kill(false, 'grenade'); audio.kill(); }
           hud.hitmarker(killed, false);
         }
       }
@@ -271,13 +286,20 @@ async function boot() {
     light.sky.position.copy(camera.position);
   }
 
-  // 타이틀 배경: 교차로를 천천히 도는 카메라
+  // 타이틀 배경: 플레이어 대원 주위를 천천히 오가는 카메라 (대원은 화면 오른쪽)
   let orbit = 0;
+  const opTarget = new THREE.Vector3(OP.x, 0, OP.z + 60);
   function titleCamera(dt) {
-    orbit += dt * 0.05;
-    camera.position.set(Math.sin(orbit) * 26, 7, Math.cos(orbit) * 26);
-    camera.lookAt(0, 2, 0);
-    camera.fov = settings.fov; camera.updateProjectionMatrix();
+    orbit += dt * 0.12;
+    const a = Math.sin(orbit) * 0.4 - 0.3, R = 3.3, fov = 48;
+    camera.fov = fov; camera.updateProjectionMatrix();
+    camera.position.set(OP.x + Math.sin(a) * R, 1.3, OP.z + Math.cos(a) * R);
+    // 대원이 메뉴와 겹치지 않게 화면 오른쪽에 오도록 시선을 옆으로 비킴
+    const halfW = Math.tan(fov * Math.PI / 360) * camera.aspect * R;
+    const off = Math.min(halfW * 0.6, 2.2);
+    const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+    camera.lookAt(OP.x - right.x * off, 1.0, OP.z - right.z * off);
+    operator.update(dt, opTarget);
     light.sky.position.copy(camera.position);
     dummies.update(dt, camera.position);
     physics.world.step(); physics.sync();
@@ -297,9 +319,9 @@ async function boot() {
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
       if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3) { player.respawn(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
-    renderer.clear();
-    renderer.render(scene, camera);
-    if (state !== 'title') { renderer.clearDepth(); renderer.render(weapons.vmScene, weapons.vmCam); }
+    // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
+    if (++shadowTick >= (settings.quality === 'high' ? 2 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
+    post.render(state !== 'title');
     input.endFrame();
   }
 

@@ -1,27 +1,48 @@
-// 도시 교차로 맵 (사격장 테스트용)
+// 도시 교차로 맵 (사격장 테스트용) — 에셋 키트(건물 모듈, 소품, PBR 재질)로 조립
+// 반복되는 모델은 Instancer 로 묶어서 그리기 호출을 줄임 (아이패드 대응)
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { R } from '../physics.js';
+import { Instancer, mat4, mergedObject } from './instancer.js';
 
 const BOUND = 47;           // 플레이 가능 범위 ±47m
 const ROAD = 7;             // 도로 반폭
 const CURB = 0.15;          // 인도 높이
+const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
-export function buildLevel(scene, physics, M) {
+export function buildLevel(scene, physics, M, kit) {
   const k = new Kit(scene, physics, M);
+  const L = kit.lib, P = kit.props, BK = kit.building;
+  const inst = new Instancer(scene);
   const roadFoot = [];
   const interactables = [];
   const rand = (() => { let s = 4242; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  // 키트 재질을 Kit.box 형식({mat,u,v})으로: UV 가 미터 단위라 repeat 로 크기 조절
+  const W = (name, rep, opts = {}) => ({ mat: L.get(name, { repeat: [rep, rep], ...opts }), u: 1, v: 1 });
+  const WM = {
+    asphalt: W('asphalt', 1 / 4), tiles: W('tiles', 1.25), curb: W('concrete', 0.6), roof: W('gravel', 1 / 3),
+    concrete: W('concrete', 0.5), brick: W('brick', 0.8),
+  };
+  const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const boxT = (mat) => () => { const g = new THREE.Group(); const m = new THREE.Mesh(unitBox, mat); m.castShadow = true; g.add(m); return g; };
+  const trimMat = flat(0xb3aea4, 0.9), plinthMat = flat(0x7c7973, 0.92), cornerMat = flat(0xa9a49a, 0.9);
+  const interiorMat = new THREE.MeshBasicMaterial({ color: 0x0c0c0d });
+  // 정적 소품 배치: 템플릿의 userData.collider 로 충돌 상자도 같이
+  const prop = (key, make, x, y, z, rot = 0, { collide = true, map = null } = {}) => {
+    const tpl = inst.add(key, make, mat4(x, y, z, rot));
+    const c = tpl.userData.collider;
+    if (collide && c) physics.addStaticBox(x, y + c[1], z, c[0], c[1], c[2], rot);
+    if (map && c) k.footprints.push({ x, z, w: c[0] * 2, d: c[2] * 2, rot, c: map });
+    return tpl;
+  };
 
   // ───── 바닥, 도로, 인도 ─────
-  k.box(0, -0.4, 0, 240, 0.4, 240, 'asphalt', { shadow: false });
+  k.box(0, -0.4, 0, 240, 0.4, 240, WM.asphalt, { shadow: false });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const c = (ROAD + 70) / 2 + 0.0;
-    k.box(sx * (ROAD + 35), 0, sz * (ROAD + 35), 70, CURB, 70, 'tiles', { shadow: false, map: '#4a4f55' });
-    // 연석
-    k.box(sx * (ROAD + 0.15), 0, sz * (ROAD + 35), 0.3, CURB + 0.01, 70, 'concreteDark', { shadow: false, collide: false });
-    k.box(sx * (ROAD + 35), 0, sz * (ROAD + 0.15), 70, CURB + 0.01, 0.3, 'concreteDark', { shadow: false, collide: false });
-    void c;
+    k.box(sx * (ROAD + 35), 0, sz * (ROAD + 35), 70, CURB, 70, WM.tiles, { shadow: false, map: '#4a4f55' });
+    k.box(sx * (ROAD + 0.15), 0, sz * (ROAD + 35), 0.3, CURB + 0.01, 70, WM.curb, { shadow: false, collide: false });
+    k.box(sx * (ROAD + 35), 0, sz * (ROAD + 0.15), 70, CURB + 0.01, 0.3, WM.curb, { shadow: false, collide: false });
   }
   roadFoot.push({ x: 0, z: 0, w: ROAD * 2, d: 240 }, { x: 0, z: 0, w: 240, d: ROAD * 2 });
 
@@ -29,185 +50,243 @@ export function buildLevel(scene, physics, M) {
   const stripeGeo = new THREE.PlaneGeometry(1, 1); stripeGeo.rotateX(-Math.PI / 2);
   const lineMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const whites = [], yellows = [];
-  for (let t = 12; t < 110; t += 6) for (const s of [-1, 1]) { // 중앙 점선
-    yellows.push([0, s * t, 0.15, 3]); yellows.push([s * t, 0, 3, 0.15]);
-  }
+  for (let t = 12; t < 110; t += 6) for (const s of [-1, 1]) { yellows.push([0, s * t, 0.15, 3]); yellows.push([s * t, 0, 3, 0.15]); }
   for (const s of [-1, 1]) {
-    for (let i = -5; i <= 5; i++) { // 횡단보도
-      whites.push([i * 1.2, s * 9.5, 0.6, 3]); whites.push([s * 9.5, i * 1.2, 3, 0.6]);
-    }
-    whites.push([s * -3.5, s * 11.6, 7, 0.35]); whites.push([s * 11.6, s * 3.5, 0.35, 7]); // 정지선
-    for (let t = 12; t < 110; t += 1) { whites.push([s * 6.6, t * Math.sign(s) + 0.5, 0.12, 1]); } // 가장자리선
+    for (let i = -5; i <= 5; i++) { whites.push([i * 1.2, s * 9.5, 0.6, 3]); whites.push([s * 9.5, i * 1.2, 3, 0.6]); }
+    whites.push([s * -3.5, s * 11.6, 7, 0.35]); whites.push([s * 11.6, s * 3.5, 0.35, 7]);
+    for (let t = 12; t < 110; t += 1) whites.push([s * 6.6, t * Math.sign(s) + 0.5, 0.12, 1]);
   }
-  const inst = (arr, mat) => {
-    const im = new THREE.InstancedMesh(stripeGeo, mat, arr.length);
-    const m4 = new THREE.Matrix4();
+  const stripes = (arr, mat) => {
+    const im = new THREE.InstancedMesh(stripeGeo, mat, arr.length); const m4 = new THREE.Matrix4();
     arr.forEach(([x, z, w, d], i) => { m4.makeScale(w, 1, d); m4.setPosition(x, 0.012, z); im.setMatrixAt(i, m4); });
     im.receiveShadow = true; scene.add(im);
   };
-  inst(whites, lineMat(0xdedbd2)); inst(yellows, lineMat(0xd4a323));
-  // 맨홀
-  for (const [x, z] of [[3, 16], [-2, -14], [16, 2]]) {
-    const mh = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
-    mh.rotation.x = -Math.PI / 2; mh.position.set(x, 0.013, z); mh.receiveShadow = true; scene.add(mh);
-  }
+  stripes(whites, lineMat(0xdedbd2)); stripes(yellows, lineMat(0xd4a323));
+  // 맨홀 + 깨진 보도 조각
+  for (const [x, z, r] of [[3, 16, 0], [-2, -14, Math.PI], [16, 2, Math.PI / 2]]) prop('manhole', P.manholePatch, x, 0, z, r, { collide: false });
 
-  // ───── 건물 ─────
-  const building = (x0, x1, z0, z1, floors, facade, { y = 0, parapet = true, gap = null } = {}) => {
-    const w = x1 - x0, d = z1 - z0, h = floors * 3.2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    k.box(cx, y, cz, w, h, d, [facade, facade, 'roof', 'roof', facade, facade], { map: '#7d838a' });
-    if (parapet) {
-      const ph = 0.9, t = 0.3, top = y + h;
-      k.box(cx, top, z0 + t / 2, w, ph, t, 'concrete');
-      k.box(cx, top, z1 - t / 2, w, ph, t, 'concrete');
-      k.box(x0 + t / 2, top, cz, t, ph, d - 2 * t, 'concrete');
-      if (gap) { // 계단 연결부 틈
-        const [g0, g1] = gap;
-        k.box(x1 - t / 2, top, (z0 + t + g0) / 2, t, ph, g0 - z0 - t, 'concrete');
-        k.box(x1 - t / 2, top, (g1 + z1 - t) / 2, t, ph, z1 - t - g1, 'concrete');
-      } else k.box(x1 - t / 2, top, cz, t, ph, d - 2 * t, 'concrete');
-      // 옥상 실외기
-      for (let i = 0; i < Math.floor(w / 7); i++) {
-        const g = k.group(x0 + 3 + i * 6, top, cz + (rand() - 0.5) * d * 0.5);
-        k.part(g, 0, 0.5, 0, 1.2, 1, 0.9, 'metal'); k.cyl(g, 0, 0.5, 0.46, 0.35, 0.35, 0.03, 'darkSteel', 16, Math.PI / 2);
-        k.freeze(g);
-        physics.addStaticBox(g.position.x, top + 0.5, g.position.z, 0.6, 0.5, 0.45);
+  // ───── 건물 (모듈 조립) ─────
+  const swaps = {
+    stained: null,
+    brick: new Map([[L.get('stainedConcrete', { repeat: [0.5, 0.5] }), L.get('brick', { repeat: [0.8, 0.8] })]]),
+    panel: new Map([[L.get('stainedConcrete', { repeat: [0.5, 0.5] }), L.get('concrete', { tint: 0xd2cbbf, repeat: [0.5, 0.5] })]]),
+  };
+  const mod = (name, style, make) => ['m:' + name + ':' + style, make, { swap: swaps[style] }];
+  const parapetNoRoof = () => BK.parapet({ roof: false });
+  const shopNoUpper = () => P.shopfront({ upper: false });
+  // shops: [[면, 칸]] (상점은 칸 2개 차지), doors: [[면, 칸]], gaps: 파라펫 빈 칸 [[면, 칸]]
+  function building(x0, x1, z0, z1, floors, style, { shops = [], doors = [], gaps = [], ground = true, roofProps = true } = {}) {
+    const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const g0 = ground ? GROUND : FH, H = g0 + (floors - 1) * FH;
+    physics.addStaticBox(cx, H / 2, cz, w / 2, H / 2, d / 2);
+    k.footprints.push({ x: cx, z: cz, w, d, rot: 0, c: '#7d838a' });
+    inst.add('interior', boxT(interiorMat), mat4(cx, H / 2, cz, 0, w - 0.7, H - 0.05, d - 0.7), { shadow: false });
+    k.box(cx, H - 0.2, cz, w - 0.3, 0.2, d - 0.3, WM.roof, { collide: false, shadow: false });
+    const sides = {
+      N: { o: [x0, z1], dir: [1, 0], n: [0, 1], ry: 0, len: w },
+      S: { o: [x0, z0], dir: [1, 0], n: [0, -1], ry: Math.PI, len: w },
+      E: { o: [x1, z0], dir: [0, 1], n: [1, 0], ry: Math.PI / 2, len: d },
+      W: { o: [x0, z0], dir: [0, 1], n: [-1, 0], ry: -Math.PI / 2, len: d },
+    };
+    const has = (list, s, i) => list.some(([a, b]) => a === s && b === i);
+    for (const [sn, sd] of Object.entries(sides)) {
+      const cells = Math.round(sd.len / 3);
+      const at = (t, inset) => [sd.o[0] + sd.dir[0] * t - sd.n[0] * inset, sd.o[1] + sd.dir[1] * t - sd.n[1] * inset];
+      for (let i = 0; i < cells; i++) {
+        const [x, z] = at((i + 0.5) * 3, 0.15);
+        // 1층
+        if (ground) {
+          if (has(shops, sn, i)) { const [sx, sz] = at((i + 1) * 3, 0.2); inst.add('shopfront', shopNoUpper, mat4(sx, 0, sz, sd.ry)); }
+          else if (!has(shops, sn, i - 1)) {
+            if (has(doors, sn, i)) {
+              inst.add(...mod('wallDoor', style, BK.wallDoor).slice(0, 2), mat4(x, 0, z, sd.ry), mod('wallDoor', style)[2]);
+              inst.add('plinth', boxT(plinthMat), mat4(x, FH + 0.4, z, sd.ry, 3, 0.8, 0.34));
+            } else {
+              inst.add('plinth', boxT(plinthMat), mat4(x, 0.4, z, sd.ry, 3, 0.8, 0.34));
+              const [key, make, o] = mod(i % 2 ? 'wallPlain' : 'wallWindow', style, i % 2 ? BK.wallPlain : BK.wallWindow);
+              inst.add(key, make, mat4(x, 0.8, z, sd.ry), o);
+            }
+          }
+        }
+        // 위층
+        for (let f = ground ? 1 : 0; f < floors; f++) {
+          const y = ground ? GROUND + (f - 1) * FH : f * FH, r = rand();
+          let name;
+          if (!ground) name = has(doors, sn, i) ? 'wallDoor' : (i % 3 === 1 ? 'wallOpening' : 'wallPanel');
+          else if (style === 'panel') name = (i + f) % 2 ? 'wallPanel' : (r < 0.25 ? 'wallOpening' : 'wallWindow');
+          else name = r < 0.18 ? 'wallOpening' : r < 0.28 ? 'wallPlain' : 'wallWindow';
+          const [key, make, o] = mod(name, style, BK[name]);
+          inst.add(key, make, mat4(x, y, z, sd.ry), o);
+          if (ground && f < floors - 1 && name !== 'wallPlain' && rand() < 0.16) {
+            const [bx, bz] = at((i + 0.5) * 3, -0.6); inst.add('balcony', BK.balcony, mat4(bx, y, bz, sd.ry));
+          }
+        }
+        // 파라펫
+        if (!has(gaps, sn, i)) inst.add('parapet', parapetNoRoof, mat4(x, H, z, sd.ry));
+      }
+      // 층 경계 띠
+      const [mx, mz] = at(sd.len / 2, -0.02);
+      for (let f = 1; f < floors; f++) {
+        const y = ground ? GROUND + (f - 1) * FH : f * FH;
+        inst.add('trim', boxT(trimMat), mat4(mx, y, mz, sd.ry, sd.len + 0.1, 0.16, 0.14));
+      }
+      // 파라펫 충돌 (빈 칸 제외)
+      let run = null;
+      const flush = (end) => { if (run === null) return; const t0 = run * 3, t1 = end * 3; const [px, pz] = at((t0 + t1) / 2, 0.15);
+        const along = (t1 - t0) / 2; physics.addStaticBox(px, H + 0.45, pz, sd.dir[0] ? along : 0.15, 0.45, sd.dir[0] ? 0.15 : along); run = null; };
+      for (let i = 0; i < cells; i++) { if (has(gaps, sn, i)) flush(i); else if (run === null) run = i; }
+      flush(cells);
+    }
+    // 모서리 기둥 (모듈 이음새 가림)
+    for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      const ix = px === x0 ? 0.17 : -0.17, iz = pz === z0 ? 0.17 : -0.17;
+      inst.add('corner', boxT(cornerMat), mat4(px + ix, (H + 0.98) / 2, pz + iz, 0, 0.42, H + 0.98, 0.42));
+    }
+    // 옥상 실외기 / 굴뚝
+    if (roofProps) {
+      const n = Math.max(1, Math.floor(w * d / 70));
+      for (let i = 0; i < n; i++) {
+        const ax = x0 + 2 + rand() * (w - 4), az = z0 + 2 + rand() * (d - 4), vent = rand() < 0.35;
+        inst.add(vent ? 'vent' : 'ac', vent ? BK.vent : BK.acUnit, mat4(ax, H, az, Math.floor(rand() * 4) * Math.PI / 2));
+        physics.addStaticBox(ax, H + 0.5, az, vent ? 0.35 : 0.5, 0.5, vent ? 0.35 : 0.3);
       }
     }
-    return h;
-  };
-  const shop = (x, z, rot) => { // 1층 상점 정면 + 차양
-    const g = k.group(x, 0, z, rot);
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.6), M.shop.mat);
-    plane.position.set(0, 1.8 + CURB, 0.03); plane.receiveShadow = true; g.add(plane);
-    const awn = k.part(g, 0, 3.55, 0.75, 5.6, 0.08, 1.5, 'red', 0.28);
-    awn.material = M.red.mat;
-    k.freeze(g);
-  };
+    return H;
+  }
 
   // A 건물 (북동)
-  building(15, 33, 15, 30, 4, 'facadeConcrete');
-  shop(21, 14.98, Math.PI); shop(28, 14.98, Math.PI); shop(14.98, 22.5, -Math.PI / 2);
+  building(15, 33, 15, 30, 4, 'stained', { shops: [['S', 1], ['S', 4], ['W', 2]], doors: [['E', 2], ['N', 3]] });
   // B 건물 (북서, 벽돌)
-  building(-33, -15, 15, 33, 5, 'facadeBrick');
-  shop(-14.98, 21, Math.PI / 2); shop(-24, 14.98, Math.PI);
-  // C 창고 (남서, 옥상 올라갈 수 있음)
-  const cTop = 4.2;
-  k.box(-22.5, 0, -21, 15, cTop, 12, ['facadeConcrete', 'facadeConcrete', 'roof', 'roof', 'facadeConcrete', 'facadeConcrete'], { map: '#7d838a' });
-  { // 옥상 난간 (계단 쪽 틈)
-    const x0 = -30, x1 = -15, z0 = -27, z1 = -15, t = 0.3, ph = 0.9;
-    k.box(-22.5, cTop, z0 + t / 2, 15, ph, t, 'concrete'); k.box(-22.5, cTop, z1 - t / 2, 15, ph, t, 'concrete');
-    k.box(x0 + t / 2, cTop, -21, t, ph, 12 - 2 * t, 'concrete');
-    k.box(x1 - t / 2, cTop, (-15.3 + -20.2) / 2, t, ph, 4.9, 'concrete');
-    k.box(x1 - t / 2, cTop, (-22.4 + -26.7) / 2, t, ph, 4.3, 'concrete');
-  }
-  // 계단 (지면 → 옥상)
-  for (let i = 0; i < 21; i++) {
-    const h = (i + 1) * 0.2, zc = -14.2 - i * 0.3 - 0.15;
-    k.box(-14.1, 0, zc, 1.4, h, 0.3, 'concreteDark', { shadow: i % 3 === 0, map: i === 10 ? '#666' : null });
-  }
-  k.box(-14.1, 0, -21.3, 1.4, cTop, 2.2, 'concreteDark', { map: '#666' }); // 계단참
-  { // 계단 난간 (계단 기울기를 따라감)
-    const g = k.group(-13.45, 0, 0);
-    const stepTop = z => Math.min(cTop, Math.max(0.2, (Math.floor((-14.2 - z) / 0.3) + 1) * 0.2));
-    for (let i = 0; i <= 6; i++) { const z = -14.35 - i * 1.0; const b = stepTop(z); k.cyl(g, 0, b + 0.45, z, 0.025, 0.025, 0.9, 'steel', 6); }
-    k.rod(g, [0, stepTop(-14.35) + 0.9, -14.35], [0, cTop + 0.9, -20.4], 0.03, 'steel');
-    k.rod(g, [0, cTop + 0.9, -20.4], [0, cTop + 0.9, -22.4], 0.03, 'steel');
-    k.cyl(g, 0, cTop + 0.45, -22.4, 0.025, 0.025, 0.9, 'steel', 6);
+  building(-33, -15, 15, 33, 5, 'brick', { shops: [['E', 1], ['S', 2]], doors: [['E', 4], ['N', 2]] });
+  // C 창고 (남서, 옥상 올라갈 수 있음) — 한 층(3.2m), 동쪽 벽에 계단
+  const cTop = FH;
+  building(-30, -15, -27, -15, 1, 'panel', { ground: false, doors: [['N', 2], ['S', 1]], gaps: [['E', 2]], roofProps: false });
+  {
+    const steps = 16, run = 0.28, sx = -14.25, zTop = -18, zBot = zTop + steps * run;
+    inst.add('stairs', BK.stairs, mat4(sx, 0, (zTop + zBot) / 2, Math.PI / 2));
+    for (let i = 0; i < steps; i++) { const h = (i + 1) * 0.2; physics.addStaticBox(sx, h / 2, zBot - (i + 0.5) * run, 0.7, h / 2, run / 2); }
+    k.box(sx, 0, -19.5, 1.4, cTop, 3, WM.concrete, { map: '#666' }); // 계단참
+    const g = k.group(-13.6, 0, 0);
+    for (const z of [-18.05, -19.5, -20.95]) k.cyl(g, 0, cTop + 0.47, z, 0.02, 0.02, 0.95, { mat: flat(0x6d7377, 0.4, 0.8), u: 1, v: 1 }, 8);
+    k.rod(g, [0, cTop + 0.95, -18], [0, cTop + 0.95, -21], 0.026, { mat: flat(0x6d7377, 0.4, 0.8), u: 1, v: 1 });
     k.freeze(g);
-    physics.addStaticBox(-13.45, 2.6, -18.3, 0.05, 2.6, 4.1);
+    physics.addStaticBox(-13.5, 2.2, -17.25, 0.05, 2.2, 3.9); // 난간
+    k.footprints.push({ x: sx, z: (zBot + zTop) / 2 - 1, w: 1.4, d: 7, rot: 0, c: '#666' });
   }
-  // 옥상 모래주머니 진지
-  sandbags(k, physics, -27, cTop, -17, 4, 0.7, 0);
+  prop('sandbags:4:5', () => P.sandbags(4, 5), -27, cTop, -17, 0, { map: '#a8996f' });
   // D 건물 (남동)
-  building(16, 34, -34, -16, 6, 'facadeConcrete');
-  shop(22, -15.98, 0); shop(29, -15.98, 0);
-  // 바깥 배경 건물 (플레이 범위 밖)
+  building(16, 34, -34, -16, 6, 'panel', { shops: [['N', 1], ['N', 4]], doors: [['W', 3]] });
+  // 바깥 배경 건물 (플레이 범위 밖, 가벼운 상자)
   const bg = [[50, 72, 8, 40, 9, 'facadeBrick'], [50, 70, 44, 75, 7, 'facadeConcrete'], [8, 44, 50, 70, 8, 'facadeConcrete'],
     [-44, -8, 50, 68, 11, 'facadeBrick'], [-72, -50, 8, 48, 6, 'facadeConcrete'], [-72, -50, -48, -8, 10, 'facadeBrick'],
     [-44, -8, -70, -50, 7, 'facadeConcrete'], [8, 40, -72, -50, 12, 'facadeBrick'], [50, 72, -45, -8, 8, 'facadeConcrete'],
     [-75, -50, 50, 75, 9, 'facadeConcrete'], [-75, -50, -75, -50, 6, 'facadeBrick'], [50, 75, -75, -50, 10, 'facadeConcrete']];
-  for (const [x0, x1, z0, z1, f, fac] of bg) building(x0, x1, z0, z1, f, fac, { parapet: false });
-  // 안쪽 사이 공간 낮은 담장
-  k.box(-24, 0, 40, 18, 2.4, 0.4, 'brick', { map: '#5d6168' });
-  k.box(24, 0, -40, 18, 2.4, 0.4, 'brick', { map: '#5d6168' });
+  const facadeSets = { facadeBrick: [['red_brick_03', 1.1, 0xd8c8be], ['brick_wall_cream', 1.1, 0xffffff]], facadeConcrete: [['grey_plaster_02', 2, 0xe8e4dc], ['painted_plaster_wall', 2, 0xd8d2c6], ['concrete_wall_008', 2, 0xd0ccc4]] };
+  let fi = 0;
+  for (const [x0, x1, z0, z1, f, kind] of bg) {
+    const opts = facadeSets[kind].filter(o => o[0] !== 'brick_wall_cream'), [set, tileM, tint] = opts[fi % opts.length];
+    const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: ++fi }), u: 12, v: 6.4 } : kind;
+    k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false });
+  }
+  // 안쪽 낮은 담장
+  k.box(-24, 0, 40, 18, 2.4, 0.4, WM.brick, { map: '#5d6168' });
+  k.box(24, 0, -40, 18, 2.4, 0.4, WM.brick, { map: '#5d6168' });
 
-  // ───── 경계 (보이지 않는 벽 + 도로 끝 바리케이드) ─────
+  // ───── 경계 (보이지 않는 벽 + 도로 끝 컨테이너) ─────
+  const containerT = (tint) => () => {
+    const g = new THREE.Group();
+    k.part(g, 0, 1.3, 0, 6.06, 2.6, 2.44, { mat: L.get('corrugated', { tint, repeat: [0.45, 0.45] }), u: 1, v: 1 });
+    k.part(g, 3.04, 1.3, 0, 0.04, 2.5, 2.3, { mat: flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
+    for (const y of [0.05, 2.55]) k.part(g, 0, y, 0, 6.1, 0.1, 2.48, { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 });
+    g.userData.collider = [3.03, 1.3, 1.22]; return g;
+  };
+  const CT = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, container: 0xc9964a };
+  const container = (x, z, rot, color) => prop('container:' + color, containerT(CT[color]), x, 0, z, rot, { map: '#' + new THREE.Color(CT[color]).multiplyScalar(0.7).getHexString() });
   for (const s of [-1, 1]) {
     physics.addStaticBox(s * (BOUND + 0.5), 15, 0, 0.5, 15, 60);
     physics.addStaticBox(0, 15, s * (BOUND + 0.5), 60, 15, 0.5);
-    container(k, s * 45.5, 0, -3.2, Math.PI / 2, 'blue'); container(k, s * 45.5, 0, 3.2, Math.PI / 2, 'red');
-    container(k, -3.2, 0, s * 45.5, 0, 'green'); container(k, 3.2, 0, s * 45.5, 0, 'container');
+    container(s * 45.5, -3.2, Math.PI / 2, 'blue'); container(s * 45.5, 3.2, Math.PI / 2, 'red');
+    container(-3.2, s * 45.5, 0, 'green'); container(3.2, s * 45.5, 0, 'container');
   }
 
   // ───── 엄폐물과 소품 ─────
-  const dyn = [];
-  // 스폰 앞 도로 (z 양의 방향)
-  car(k, 3.4, 0, 27, 0.25, 'carRed');
-  jersey(k, -3, 21, 0); jersey(k, -1, 21, 0); jersey(k, -5.2, 20.6, 0.35, true);
-  sandbags(k, physics, 4, 0, 14, 3.2, 1.0, 0);
+  const jersey = (x, z, rot, hazard = false) => prop(hazard ? 'jerseyH' : 'jersey', hazard ? P.jerseyHazard : P.jersey, x, 0, z, rot, { map: '#8b8e92' });
+  const sandbags = (x, y, z, len, h, rot) => { const rows = Math.max(2, Math.round(h / 0.15)); prop(`sandbags:${len}:${rows}`, () => P.sandbags(len, rows), x, y, z, rot, { map: '#a8996f' }); };
+  const car = (x, y, z, rot, paint, burnt = false) => {
+    const key = 'car:' + paint + (burnt ? ':b' : '');
+    prop(key, () => kit.vehicles.sedan(k.M[paint].mat.color.getHex(), { burnt }), x, y, z, rot, { collide: false });
+    k.footprints.push({ x, z, w: 1.82, d: 4.3, rot, c: burnt ? '#3a3c3e' : '#' + k.M[paint].mat.color.getHexString() });
+    physics.addStaticBox(x, y + 0.62, z, 0.91, 0.42, 2.18, rot);
+    physics.addStaticBox(x, y + 1.3, z, 0.8, 0.3, 1.1, rot);
+  };
+  // 스폰 앞 도로
+  car(3.4, 0, 27, 0.25, 'carRed');
+  jersey(-3, 21, 0); jersey(-1, 21, 0); jersey(-5.2, 20.6, 0.35, true);
+  sandbags(4, 0, 14, 3.2, 1.0, 0);
   // 교차로
-  car(k, -1.5, 0, -1, 0.7, 'carGrey', true);
-  car(k, 9.5, 0, -4.2, Math.PI / 2 + 0.1, 'carBlue');
-  jersey(k, 11, 3.5, Math.PI / 2, true); jersey(k, 11, 5.5, Math.PI / 2);
-  sandbags(k, physics, -11.5, CURB, 10.5, 3.6, 1.0, Math.PI / 4);
+  car(-1.5, 0, -1, 0.7, 'carGrey', true);
+  car(9.5, 0, -4.2, Math.PI / 2 + 0.1, 'carBlue');
+  jersey(11, 3.5, Math.PI / 2, true); jersey(11, 5.5, Math.PI / 2);
+  sandbags(-11.5, CURB, 10.5, 3.6, 1.0, Math.PI / 4);
   // 서쪽 도로
-  car(k, -26, 0, 3.2, -0.15, 'carWhite');
-  jersey(k, -18, -2, Math.PI / 2); jersey(k, -18, -4, Math.PI / 2, true);
+  car(-26, 0, 3.2, -0.15, 'carWhite');
+  jersey(-18, -2, Math.PI / 2); jersey(-18, -4, Math.PI / 2, true);
+  prop('water', P.waterBarrier, -18.2, 0, 1.2, Math.PI / 2 + 0.1, { map: '#d9541f' });
   // 동쪽 도로
-  container(k, 30, 0, -2.5, 0.08, 'red');
-  jersey(k, 22, 4, Math.PI / 2 + 0.2);
+  container(30, -2.5, 0.08, 'red');
+  jersey(22, 4, Math.PI / 2 + 0.2);
+  prop('crowd', P.crowdBarrier, 19, 0, -4.5, Math.PI / 2, { map: '#a7adb1' }); prop('crowd', P.crowdBarrier, 19.3, 0, -6.7, Math.PI / 2 - 0.15, { map: '#a7adb1' });
   // 남쪽 도로
-  car(k, -3, 0, -24, Math.PI + 0.3, 'carGrey', true);
-  sandbags(k, physics, 3, 0, -33, 4, 1.0, 0);
-  jersey(k, -4.5, -36, 0, true); jersey(k, -2.5, -36, 0);
+  car(-3, 0, -24, Math.PI + 0.3, 'carGrey', true);
+  sandbags(3, 0, -33, 4, 1.0, 0);
+  jersey(-4.5, -36, 0, true); jersey(-2.5, -36, 0);
+  prop('water', P.waterBarrier, 1.2, 0, -36.2, 0, { map: '#d9541f' }); prop('water', P.waterBarrier, 2.5, 0, -36.1, 0.05, { map: '#d9541f' });
+  prop('chevron', P.chevron, -6.2, 0, -38, 0.2); prop('chevron', P.chevron, 6.2, 0, 36, Math.PI - 0.2);
   // 정적 상자, 쓰레기통 등
-  const crate = (x, y, z, s, rot = 0) => k.box(x, y, z, s, s, s, 'wood', { rot, map: '#6b5a40' });
+  const crate = (x, y, z, s, rot = 0) => prop('crate:' + s, () => P.crate(s), x, y, z, rot, { map: '#6b5a40' });
   crate(-9.5, CURB, 17, 1.1, 0.2); crate(-9.6, CURB + 1.1, 17.1, 0.9, 0.5); crate(-11, CURB, 16, 1.1, -0.1);
   crate(12, CURB, -12.5, 1.1); crate(13.3, CURB, -12.2, 1.1, 0.3);
   crate(-24, cTop, -24, 1, 0.2);
-  dumpster(k, 13.5, CURB, 34, Math.PI / 2); dumpster(k, -9.6, CURB, -30, 0);
-  for (const [x, z] of [[9.5, 18], [-9.5, -18], [9.5, -24], [-9.5, 26]]) streetLight(k, physics, x, CURB, z, x > 0 ? Math.PI : 0);
-  for (const [x, z, r] of [[8.3, 8.3, -Math.PI / 4], [-8.3, 8.3, Math.PI / 4], [8.3, -8.3, -3 * Math.PI / 4], [-8.3, -8.3, 3 * Math.PI / 4]]) trafficLight(k, physics, x, CURB, z, r);
-  bench(k, physics, 11, CURB, 22, -Math.PI / 2); bench(k, physics, -11, CURB, -11, Math.PI / 2);
-  stopSign(k, physics, 8.2, CURB, 12, Math.PI);
-  // 움직이는 소품 (총알, 수류탄에 반응)
-  const coneGeo = new THREE.ConeGeometry(0.17, 0.62, 14);
-  for (const [x, z] of [[-1.5, 31], [0, 31.3], [1.5, 31], [6.2, -9], [6.2, -11], [-6, 11.5], [-20, -6], [-14, -6.2]]) {
-    const g = new THREE.Group(); g.position.set(x, 0.36, z);
-    const cone = new THREE.Mesh(coneGeo, M.orange.mat); cone.castShadow = true; g.add(cone);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.1, 14), M.paintWhite.mat); band.position.y = 0.02; g.add(band);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.05, 0.38), M.orange.mat); base.position.y = -0.31; base.castShadow = true; g.add(base);
-    scene.add(g);
-    dyn.push(physics.addDynamic(g, R.ColliderDesc.cylinder(0.33, 0.17), { density: 0.6 }));
+  prop('dumpster', P.dumpster, 13.5, CURB, 34, Math.PI / 2, { map: '#3d5e3a' }); prop('dumpster', P.dumpster, -9.6, CURB, -30, 0, { map: '#3d5e3a' });
+  for (const [x, z] of [[9.5, 18], [-9.5, -18], [9.5, -24], [-9.5, 26]]) prop('streetLight', P.streetLight, x, CURB, z, x > 0 ? Math.PI : 0);
+  for (const [x, z, r] of [[8.3, 8.3, -Math.PI / 4], [-8.3, 8.3, Math.PI / 4], [8.3, -8.3, -3 * Math.PI / 4], [-8.3, -8.3, 3 * Math.PI / 4]]) prop('trafficLight', P.trafficLight, x, CURB, z, r - Math.PI / 2);
+  for (const [x, z] of [[-8.3, 30], [8.3, -30]]) prop('trafficSmall', P.trafficLightSmall, x, CURB, z, x > 0 ? Math.PI / 2 : -Math.PI / 2);
+  prop('bench', P.bench, 11, CURB, 22, -Math.PI / 2); prop('bench', P.bench, -11, CURB, -11, Math.PI / 2);
+  prop('stop', P.stopSign, 8.2, CURB, 12, Math.PI); prop('stop', P.stopSign, -8.2, CURB, -12, 0);
+  prop('speed', P.speedSign, -8.2, CURB, 34, 0); prop('speed', P.speedSign, 8.2, CURB, -36, Math.PI);
+  for (const [x, z] of [[12.6, 30.5], [-12.4, 21], [12.4, -20.5], [-12.6, -9.2], [10.2, 13.6]]) prop('trash', P.trashCan, x, CURB, z, rand() * 6, { map: '#2a4f86' });
+  // 보도 경계 볼라드 (횡단보도 옆)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) {
+    prop('bollard', P.bollard, sx * (ROAD + 0.55), CURB, sz * (ROAD + 1.4 + i * 1.3));
+    prop('bollard', P.bollard, sx * (ROAD + 1.4 + i * 1.3), CURB, sz * (ROAD + 0.55));
   }
-  const barrelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 16);
-  for (const [x, z, mat] of [[-6, 24.5, 'blue'], [-5.4, 25.1, 'metal'], [12.5, -14, 'metal'], [-13, 4, 'blue'], [-13.6, 3.3, 'metal'], [5.5, -31, 'red'], [25, 9.5, 'blue']]) {
-    const m = new THREE.Mesh(barrelGeo, M[mat].mat); m.position.set(x, (x > 7 || x < -7 ? CURB : 0) + 0.45, z);
-    m.castShadow = m.receiveShadow = true; scene.add(m);
-    dyn.push(physics.addDynamic(m, R.ColliderDesc.cylinder(0.45, 0.3), { density: 0.8 }));
-  }
-  const smallCrate = new THREE.BoxGeometry(0.55, 0.55, 0.55);
-  for (const [x, y, z] of [[-9.6, CURB + 2.0, 17.1], [12, CURB + 1.1, -12.5], [1.5, 0, 20.5], [-2.2, 0, 13]]) {
-    const m = new THREE.Mesh(smallCrate, M.wood.mat); m.position.set(x, y + 0.275, z); m.rotation.y = rand();
-    m.castShadow = m.receiveShadow = true; scene.add(m);
-    dyn.push(physics.addDynamic(m, R.ColliderDesc.cuboid(0.275, 0.275, 0.275), { density: 0.5 }));
-  }
+
+  // ───── 움직이는 소품 (총알, 수류탄에 반응) ─────
+  const dyn = [];
+  const dynTpl = {};
+  const dynamic = (key, make, x, y, z, hy, colDesc, density, ry = 0) => {
+    const tpl = dynTpl[key] ??= mergedObject(make());
+    const outer = new THREE.Group(); const body = tpl.clone(); body.position.y = -hy; outer.add(body);
+    outer.position.set(x, y + hy, z); outer.rotation.y = ry; scene.add(outer);
+    dyn.push(physics.addDynamic(outer, colDesc, { density }));
+  };
+  for (const [x, z] of [[-1.5, 31], [0, 31.3], [1.5, 31], [6.2, -9], [6.2, -11], [-6, 11.5], [-20, -6], [-14, -6.2]])
+    dynamic('cone', P.cone, x, 0, z, 0.355, R.ColliderDesc.cylinder(0.355, 0.16), 0.6, rand() * 6);
+  for (const [x, z, kind] of [[-6, 24.5, 'blue'], [-5.4, 25.1, 'rust'], [12.5, -14, 'rust'], [-13, 4, 'blue'], [-13.6, 3.3, 'rust'], [5.5, -31, 'rust'], [25, 9.5, 'blue']])
+    dynamic('barrel:' + kind, kind === 'blue' ? P.barrelBlue : P.barrelRust, x, x > 7 || x < -7 ? CURB : 0, z, 0.443, R.ColliderDesc.cylinder(0.443, 0.3), 0.8, rand() * 6);
+  for (const [x, y, z] of [[-9.6, CURB + 2.0, 17.1], [12, CURB + 1.1, -12.5], [1.5, 0, 20.5], [-2.2, 0, 13]])
+    dynamic('smallCrate', () => P.crate(0.55), x, y, z, 0.275, R.ColliderDesc.cuboid(0.275, 0.275, 0.275), 0.5, rand() * 6);
 
   // ───── 탄약 보급 상자 ─────
   for (const [x, y, z, rot] of [[-3.5, 0, 38.5, 0.2], [9.6, CURB, 9.8, -Math.PI / 4], [-20, cTop, -25.5, 0]]) {
-    const g = k.group(x, y, z, rot);
-    k.part(g, 0, 0.27, 0, 1.0, 0.54, 0.55, 'green'); k.part(g, 0, 0.56, 0, 1.04, 0.05, 0.59, 'darkSteel');
-    k.part(g, 0, 0.3, 0.28, 0.7, 0.12, 0.01, 'paintYellow');
-    k.part(g, -0.53, 0.3, 0, 0.04, 0.1, 0.2, 'darkSteel'); k.part(g, 0.53, 0.3, 0, 0.04, 0.1, 0.2, 'darkSteel');
-    k.freeze(g);
-    physics.addStaticBox(x, y + 0.29, z, 0.5, 0.29, 0.28, rot);
+    prop('ammo', P.ammoCrate, x, y, z, rot);
     k.footprints.push({ x, z, w: 1, d: 0.6, rot, c: '#e0b021' });
     interactables.push({ type: 'ammo', pos: new THREE.Vector3(x, y + 0.5, z) });
   }
 
+  const drawCalls = inst.build();
   return {
-    spawn: { x: 0, y: 0, z: 40, yaw: 0 },
+    spawn: { x: 0, y: 0, z: 40, yaw: 0 }, instancedDrawCalls: drawCalls,
     footprints: k.footprints, roads: roadFoot, interactables, dynamic: dyn, bound: BOUND,
     dummySpots: [
       { p: [0, 0, 17], yaw: 0 },
@@ -224,106 +303,4 @@ export function buildLevel(scene, physics, M) {
   };
 }
 
-// ───── 소품 만들기 ─────
-function jersey(k, x, z, rot, hazard = false) {
-  const g = k.group(x, 0, z, rot);
-  k.part(g, 0, 0.18, 0, 1.9, 0.36, 0.62, 'concrete');
-  k.part(g, 0, 0.6, 0, 1.9, 0.5, 0.26, hazard ? 'hazard' : 'concrete');
-  k.part(g, 0, 0.4, 0, 1.9, 0.12, 0.42, 'concrete');
-  k.freeze(g);
-  k.physics.addStaticBox(x, 0.43, z, 0.95, 0.43, 0.27, rot);
-  k.footprints.push({ x, z, w: 1.9, d: 0.6, rot, c: '#8b8e92' });
-}
-function sandbags(k, physics, x, y, z, len, h, rot) {
-  const g = k.group(x, y, z, rot);
-  const rows = Math.round(h / 0.17); let s = 99;
-  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  for (let j = 0; j < rows; j++) {
-    const n = Math.floor(len / 0.62), off = (j % 2) * 0.31;
-    for (let i = 0; i < n; i++) {
-      const bx = -len / 2 + 0.31 + i * 0.62 + off - (j % 2 ? 0.15 : 0);
-      if (bx > len / 2 - 0.2) continue;
-      const b = k.part(g, bx, 0.085 + j * 0.165, (r() - 0.5) * 0.06, 0.6, 0.18, 0.4, 'fabric', 0, (r() - 0.5) * 0.15, (r() - 0.5) * 0.06);
-      b.scale.set(1, 1, 1);
-    }
-  }
-  k.freeze(g);
-  physics.addStaticBox(x, y + h / 2, z, len / 2, h / 2, 0.22, rot);
-  k.footprints.push({ x, z, w: len, d: 0.45, rot, c: '#a8996f' });
-}
-function container(k, x, y, z, rot, color) {
-  const g = k.group(x, y, z, rot);
-  const tint = { red: 0x9b3a2c, blue: 0x2f5a8a, green: 0x3f6b48, container: 0xb07a2a }[color];
-  const mat = { mat: k.M.container.mat.clone(), u: 2.4, v: 2.4 };
-  mat.mat.color.setHex(tint);
-  k.part(g, 0, 1.3, 0, 6.06, 2.6, 2.44, mat);
-  k.part(g, 3.04, 1.3, 0, 0.04, 2.5, 2.3, 'darkSteel');
-  k.freeze(g);
-  k.physics.addStaticBox(x, y + 1.3, z, 3.03, 1.3, 1.22, rot);
-  k.footprints.push({ x, z, w: 6.06, d: 2.44, rot, c: '#' + new THREE.Color(tint).getHexString() });
-}
-function car(k, x, y, z, rot, paint, burnt = false) {
-  const g = k.group(x, y, z, rot);
-  const body = burnt ? 'darkSteel' : paint;
-  k.part(g, 0, 0.62, 0, 1.82, 0.62, 4.3, body);
-  k.part(g, 0, 1.18, 0.15, 1.6, 0.52, 2.2, burnt ? 'rubber' : 'glass');
-  k.part(g, 0, 1.46, 0.2, 1.5, 0.06, 1.9, body);
-  k.part(g, 0, 0.45, 2.16, 1.7, 0.22, 0.06, 'darkSteel');
-  k.part(g, 0, 0.45, -2.16, 1.7, 0.22, 0.06, 'darkSteel');
-  for (const [lx, lz, m] of [[-0.6, 2.16, 'lamp'], [0.6, 2.16, 'lamp'], [-0.6, -2.16, 'red'], [0.6, -2.16, 'red']]) k.part(g, lx, 0.72, lz, 0.32, 0.12, 0.04, m);
-  for (const wx of [-0.88, 0.88]) for (const wz of [-1.35, 1.35]) k.cyl(g, wx, 0.33, wz, 0.33, 0.33, 0.24, 'rubber', 14, 0, Math.PI / 2);
-  if (burnt) g.rotation.z = 0.02;
-  k.freeze(g);
-  k.physics.addStaticBox(x, y + 0.62, z, 0.91, 0.42, 2.18, rot);
-  k.physics.addStaticBox(x, y + 1.3, z, 0.8, 0.3, 1.1, rot);
-  k.footprints.push({ x, z, w: 1.82, d: 4.3, rot, c: burnt ? '#3a3c3e' : '#' + k.M[paint].mat.color.getHexString() });
-}
-function dumpster(k, x, y, z, rot) {
-  const g = k.group(x, y, z, rot);
-  k.part(g, 0, 0.65, 0, 1.9, 1.1, 1.2, 'green');
-  k.part(g, 0, 1.24, -0.05, 1.95, 0.08, 1.25, 'darkSteel', 0.08);
-  for (const wx of [-0.8, 0.8]) for (const wz of [-0.45, 0.45]) k.cyl(g, wx, 0.06, wz, 0.07, 0.07, 0.1, 'rubber', 8, Math.PI / 2);
-  k.freeze(g);
-  k.physics.addStaticBox(x, y + 0.65, z, 0.95, 0.65, 0.6, rot);
-  k.footprints.push({ x, z, w: 1.9, d: 1.2, rot, c: '#3d5e3a' });
-}
-function streetLight(k, physics, x, y, z, rot) {
-  const g = k.group(x, y, z, rot);
-  k.cyl(g, 0, 3.6, 0, 0.07, 0.11, 7.2, 'steel', 10);
-  k.part(g, 0.8, 7.1, 0, 1.7, 0.08, 0.08, 'steel');
-  k.part(g, 1.55, 7.0, 0, 0.55, 0.12, 0.25, 'darkSteel'); k.part(g, 1.55, 6.93, 0, 0.45, 0.02, 0.2, 'lamp');
-  k.freeze(g);
-  physics.addStaticBox(x, y + 3.6, z, 0.1, 3.6, 0.1);
-}
-function trafficLight(k, physics, x, y, z, rot) {
-  const g = k.group(x, y, z, rot);
-  k.cyl(g, 0, 2.6, 0, 0.07, 0.08, 5.2, 'darkSteel', 10);
-  k.part(g, 0, 5.15, 1.4, 0.08, 0.08, 2.8, 'darkSteel');
-  k.part(g, 0, 4.6, 2.6, 0.32, 0.95, 0.3, 'darkSteel');
-  const lights = [[0xff3322, 0.9], [0xffaa22, 0], [0x33ff66, 0]];
-  lights.forEach(([c, e], i) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.1, 14), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: e ? 1.6 : 0.05 }));
-    m.position.set(0.17, 4.9 - i * 0.3, 2.6); m.rotation.y = Math.PI / 2; g.add(m);
-  });
-  k.part(g, 0, 2.4, 0.12, 0.24, 0.32, 0.18, 'darkSteel');
-  k.freeze(g);
-  physics.addStaticBox(x, y + 2.6, z, 0.1, 2.6, 0.1);
-}
-function bench(k, physics, x, y, z, rot) {
-  const g = k.group(x, y, z, rot);
-  for (let i = 0; i < 3; i++) k.part(g, 0, 0.45, -0.15 + i * 0.15, 1.8, 0.05, 0.12, 'wood');
-  for (let i = 0; i < 2; i++) k.part(g, 0, 0.7 + i * 0.16, 0.28, 1.8, 0.1, 0.04, 'wood', -0.15);
-  for (const lx of [-0.75, 0.75]) { k.part(g, lx, 0.22, 0, 0.06, 0.45, 0.5, 'darkSteel'); k.part(g, lx, 0.65, 0.3, 0.06, 0.5, 0.05, 'darkSteel', -0.15); }
-  k.freeze(g);
-  physics.addStaticBox(x, y + 0.45, z, 0.9, 0.45, 0.3, rot);
-}
-function stopSign(k, physics, x, y, z, rot) {
-  const g = k.group(x, y, z, rot);
-  k.cyl(g, 0, 1.3, 0, 0.03, 0.03, 2.6, 'steel', 8);
-  const sign = k.cyl(g, 0, 2.5, 0.04, 0.38, 0.38, 0.03, 'red', 8, Math.PI / 2);
-  sign.rotation.y = Math.PI / 8;
-  const rim = k.cyl(g, 0, 2.5, 0.03, 0.4, 0.4, 0.02, 'paintWhite', 8, Math.PI / 2);
-  rim.rotation.y = Math.PI / 8;
-  k.freeze(g);
-  physics.addStaticBox(x, y + 1.3, z, 0.05, 1.3, 0.05);
-}
+// 자동차 (에셋 시트에 없어서 기존 재질로 만든 템플릿, 인스턴싱됨)

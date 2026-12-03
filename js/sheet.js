@@ -60,7 +60,7 @@ async function build() {
   status.textContent = '뷰모델…'; await tick();
   {
     const scene = studio({ sun: [-1, 2, 2], range: 1, intensity: 2.8 });
-    const vm = kit.viewmodel(); scene.add(vm.rifle);
+    const vm = kit.viewmodel(); scene.add(vm.rifle.group);
     const r1 = rectOf(cellEl('A1')), r2 = rectOf(cellEl('A2')), r3 = rectOf(cellEl('A3'));
     addCell(cellEl('A1'), scene, cam(30, [0.78, 0.26, 0.5], [-0.04, -0.05, -0.17], r1.w / r1.h), [], [['3/4 시점', 'bl']]);
     addCell(cellEl('A2'), scene, cam(30, [1.45, 0.02, -0.13], [0, -0.04, -0.13], r2.w / r2.h), [], [['측면', 'tr']]);

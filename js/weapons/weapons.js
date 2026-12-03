@@ -9,13 +9,16 @@ const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Weapons {
-  constructor(M, ctx) {
+  constructor(kit, ctx) {
     this.ctx = ctx; // { physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats }
     this.vmScene = new THREE.Scene();
-    this.vmCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
-    this.vmScene.add(new THREE.HemisphereLight(0xd8e0e8, 0x4a463e, 1.5));
-    const dl = new THREE.DirectionalLight(0xfff0dc, 1.8); dl.position.set(-0.5, 1, 0.3); this.vmScene.add(dl);
-    this.models = buildViewmodels(M);
+    this.vmCam = new THREE.PerspectiveCamera(46, 1, 0.01, 10); this.vmFov = 45; this.vmFovAds = 38;
+    // 1인칭 조명: 위-왼쪽 주광 + 뒤쪽 테두리광(윤곽) + 약한 하늘광. 반사는 HDRI 환경맵
+    this.vmScene.add(new THREE.HemisphereLight(0xd8e0e8, 0x4a463e, 0.7));
+    const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-1.0, 1.5, 0.8); this.vmScene.add(key);
+    const rim = new THREE.DirectionalLight(0xc8d8ff, 1.4); rim.position.set(1.4, 0.7, -1.4); this.vmScene.add(rim);
+    const fill = new THREE.DirectionalLight(0xffe6cc, 0.5); fill.position.set(0.6, -0.4, 1); this.vmScene.add(fill);
+    this.models = buildViewmodels(kit);
     for (const v of Object.values(this.models)) this.vmScene.add(v.root);
 
     this.state = {};
@@ -141,7 +144,7 @@ export class Weapons {
 
     // 표적 판정 (Three 레이캐스트) vs 지형 (Rapier)
     const rc = new THREE.Raycaster(origin, dir, 0, w.range);
-    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => h.object.userData.dummy.alive && h.object.parent.parent.visible);
+    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => h.object.userData.dummy.alive && h.object.userData.dummy.root.visible);
     const wh = physics.ray(origin, dir, w.range, player.collider, PLAYER_QUERY);
     const dHit = hits[0], wDist = wh ? wh.toi : Infinity;
     let end;
@@ -150,7 +153,7 @@ export class Weapons {
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
       const killed = d.hit(w.damage * mul);
       stats.hits++;
-      if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(); hud.kill(zone === 'head'); }
+      if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(); hud.kill(zone === 'head', this.current); }
       else audio.hit(zone === 'head');
       hud.hitmarker(killed, zone === 'head');
       const n = dir.clone().negate();
@@ -182,9 +185,13 @@ export class Weapons {
   }
 
   muzzleWorld() {
-    const cam = this.ctx.camera;
-    const local = new THREE.Vector3(lerp(0.17, 0, this.adsT), lerp(-0.13, -0.06, this.adsT), -0.75);
-    return local.applyQuaternion(cam.quaternion).add(cam.position);
+    // 손 모델의 총구가 화면에 보이는 위치 → 같은 방향으로 월드 카메라에서 0.9m 앞
+    const cam = this.ctx.camera, m = this.models[this.current];
+    if (!m.muzzle) return cam.position.clone();
+    m.root.updateMatrixWorld(true); this.vmCam.updateMatrixWorld(); cam.updateMatrixWorld();
+    const p = m.muzzle.getWorldPosition(new THREE.Vector3()).project(this.vmCam);
+    const dir = new THREE.Vector3(p.x, p.y, 0.5).unproject(cam).sub(cam.position).normalize();
+    return cam.position.clone().addScaledVector(dir, 0.9);
   }
 
   // ─ 수류탄 / 섬광탄 ─
@@ -248,7 +255,7 @@ export class Weapons {
     const m = this.models[this.current];
     const t = this.adsT;
     const p = new THREE.Vector3(lerp(m.hip[0], m.ads[0], t), lerp(m.hip[1], m.ads[1], t), lerp(m.hip[2], m.ads[2], t));
-    const rot = new THREE.Euler(0, lerp(0.03, 0, t), 0);
+    const hr = m.hipRot, rot = new THREE.Euler(lerp(hr[0], 0, t), lerp(hr[1], 0, t), lerp(hr[2], 0, t));
     // 흔들림 (시점 회전에 따라 지연)
     const dyaw = player.yaw - this.lastYaw, dp = player.pitch - this.lastPitch;
     this.lastYaw = player.yaw; this.lastPitch = player.pitch;
@@ -269,9 +276,11 @@ export class Weapons {
     if (this.reloadT > 0) {
       const k = Math.sin(Math.PI * (1 - this.reloadT / this.reloadDur));
       p.y -= 0.06 * k; rot.z += 0.55 * k; rot.x += 0.2 * k;
-      if (m.mag) m.mag.position.y = -0.12 - 0.25 * Math.max(0, Math.min(1, (k - 0.6) * 4));
-    } else if (m.mag) m.mag.position.y = -0.12;
-    if (m.slide) m.slide.position.z = -0.05 + (this.cur.mag === 0 ? 0.03 : this.kick * 0.03);
+      if (m.mag) m.mag.position.y = m.mag.userData.base.y - 0.25 * Math.max(0, Math.min(1, (k - 0.6) * 4));
+    } else if (m.mag) m.mag.position.y = m.mag.userData.base.y;
+    if (m.anim?.reload) m.anim.reload(this.reloadT > 0 ? 1 - this.reloadT / this.reloadDur : 0, m.mag ? m.mag.position.y - m.mag.userData.base.y : 0);
+    if (m.anim?.throw) m.anim.throw(this.throwAnim);
+    if (m.slide) m.slide.position.z = m.slide.userData.base.z + (this.cur.mag === 0 ? 0.03 : this.kick * 0.03);
     // 교체
     const down = 1 - this.raise;
     p.y -= down * 0.3; rot.x -= down * 0.7;
@@ -280,7 +289,7 @@ export class Weapons {
     if (this.throwAnim > 0) { const k = Math.sin(this.throwAnim * Math.PI); p.z -= 0.15 * k; p.y += 0.08 * k; rot.x += 0.6 * k; }
     m.root.position.copy(p); m.root.rotation.copy(rot);
     // 정조준 시 손 모델 시야각도 좁힘
-    this.vmCam.fov = lerp(58, 46, t);
+    this.vmCam.fov = lerp(this.vmFov ?? 46, this.vmFovAds ?? 38, t);
     this.vmCam.updateProjectionMatrix();
   }
 }

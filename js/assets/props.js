@@ -217,14 +217,14 @@ export function makeProps(L) {
   };
 
   // 상점 정면 (건물 1층 모듈, 폭 6m)
-  const shopfront = () => {
+  const shopfront = ({ upper = true } = {}) => {
     const g = G();
     const wall = L.get('stainedConcrete', { repeat: [0.5, 0.5] }), brick = L.get('brick', { repeat: [0.8, 0.8] });
     const glass = L.get('crackedGlass', { repeat: [0.4, 0.4] }), frame = L.flat(0x3a3f43, 0.45, 0.6);
     const W = 6, H = 4;
     add(g, extrude([[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2, H]], 0.4, { bevel: 0.01, holes: [[[-2.7, 0.45], [1.1, 0.45], [1.1, 3.0], [-2.7, 3.0]], [[1.5, 0], [2.6, 0], [2.6, 2.6], [1.5, 2.6]]] }), wall, 0, 0, 0);
-    add(g, roundBox(W, 3.2, 0.42, 0.01), brick, 0, H + 1.6, 0);
-    for (let i = 0; i < 2; i++) { // 윗층 창문
+    if (upper) add(g, roundBox(W, 3.2, 0.42, 0.01), brick, 0, H + 1.6, 0);
+    for (let i = 0; i < (upper ? 2 : 0); i++) { // 윗층 창문
       const x = -1.5 + i * 3;
       add(g, roundBox(1.4, 1.7, 0.06, 0.01), L.get('crackedGlass', { repeat: [0.6, 0.6] }), x, H + 1.6, 0.12);
       add(g, roundBox(1.6, 0.12, 0.3, 0.02), L.flat(0xbdb8ae, 0.8), x, H + 0.7, 0.28);

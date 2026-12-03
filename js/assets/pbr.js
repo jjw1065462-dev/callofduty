@@ -1,0 +1,89 @@
+// 실사 PBR 텍스처 세트 (Poly Haven, CC0) 로더
+// assets/tex/<이름>/{diff,nor,arm}.jpg   arm = R: AO, G: 거칠기, B: 금속성
+import * as THREE from 'three';
+
+const BASE = new URL('../../assets/tex/', import.meta.url).href;
+
+export class PBRLibrary {
+  constructor(renderer, { anisotropy = 8, quality = 'medium' } = {}) {
+    this.loader = new THREE.TextureLoader();
+    this.aniso = Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy());
+    this.quality = quality;
+    this.tex = new Map(); this.mats = new Map();
+    this.pending = [];
+  }
+  texture(name, kind, srgb) {
+    const key = name + '/' + kind;
+    if (!this.tex.has(key)) {
+      const t = this.loader.load(BASE + key + '.jpg');
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      this.tex.set(key, t);
+    }
+    return this.tex.get(key);
+  }
+  // repeat: 1m 당 반복 횟수 (UV는 미터 단위). tint: 색 곱하기. normal: 노멀 세기
+  get(name, { repeat = [1, 1], tint = 0xffffff, normal = 1, rough = 1, metal = 0, ao = 1, noColor = false } = {}) {
+    const key = JSON.stringify([name, repeat, tint, normal, rough, metal, ao, noColor]);
+    if (this.mats.has(key)) return this.mats.get(key);
+    const rep = (t) => { const c = t.clone(); c.repeat.set(repeat[0], repeat[1]); c.needsUpdate = true; return c; };
+    const m = new THREE.MeshStandardMaterial({
+      color: tint, roughness: rough, metalness: metal,
+      normalMap: rep(this.texture(name, 'nor')), normalScale: new THREE.Vector2(normal, normal),
+      roughnessMap: rep(this.texture(name, 'arm')), aoMap: ao > 0 ? rep(this.texture(name, 'arm')) : null, aoMapIntensity: ao,
+    });
+    if (!noColor) m.map = rep(this.texture(name, 'diff', true));
+    if (metal > 0) m.metalnessMap = m.roughnessMap;
+    m.name = name;
+    this.mats.set(key, m);
+    return m;
+  }
+  // 배경 건물 외벽: 사진 벽면 + 창문 4칸 × 2층 (12m × 6.4m 한 장). 유리는 매끈해서 하늘이 비침
+  facade(set, { tileM = 2, tint = 0xffffff, seed = 1 } = {}) {
+    const key = 'facade:' + set + ':' + seed + ':' + tint;
+    if (this.mats.has(key)) return this.mats.get(key);
+    const W = 1024, H = 546, px = W / 12;
+    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+    const [cm, xm] = mk(), [cn, xn] = mk(), [cr, xr] = mk();
+    const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const mat = new THREE.MeshStandardMaterial({ map: T(cm, true), normalMap: T(cn), roughnessMap: T(cr), roughness: 1, metalness: 0, color: tint });
+    let r = seed * 9301 + 49297; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const win = [];
+    for (let fy = 0; fy < 2; fy++) for (let fx = 0; fx < 4; fx++) win.push({ x: (fx * 3 + 0.8) * px, y: (fy * 3.2 + 0.75) * px, w: 1.4 * px, h: 1.65 * px, k: rnd() });
+    const draw = (imgD, imgN) => {
+      const t = tileM * px;
+      for (let y = 0; y < H; y += t) for (let x = 0; x < W; x += t) { xm.drawImage(imgD, x, y, t, t); xn.drawImage(imgN, x, y, t, t); }
+      xr.fillStyle = '#e4e4e4'; xr.fillRect(0, 0, W, H);
+      for (let fy = 0; fy < 2; fy++) { // 층 슬래브 띠
+        const y = (fy * 3.2 + 3.05) * px;
+        xm.fillStyle = 'rgba(40,38,36,.28)'; xm.fillRect(0, y, W, 0.15 * px);
+        xm.fillStyle = 'rgba(255,255,255,.12)'; xm.fillRect(0, y - 0.02 * px, W, 0.04 * px);
+      }
+      for (const w of win) {
+        const { x, y, w: ww, h } = w;
+        xm.fillStyle = 'rgba(0,0,0,.35)'; xm.fillRect(x - 5, y - 4, ww + 10, h + 9);
+        const lit = w.k < 0.1, curtain = w.k > 0.75, broken = w.k > 0.66 && w.k <= 0.75;
+        const g = xm.createLinearGradient(x, y, x, y + h);
+        if (lit) { g.addColorStop(0, '#a88a58'); g.addColorStop(1, '#6a5232'); }
+        else { g.addColorStop(0, '#7d8e9c'); g.addColorStop(0.45, '#33404b'); g.addColorStop(1, '#1b2228'); }
+        xm.fillStyle = g; xm.fillRect(x, y, ww, h);
+        if (curtain) { xm.fillStyle = 'rgba(190,175,150,.85)'; xm.fillRect(x + 4, y + 4, ww * 0.42, h - 8); xm.fillRect(x + ww * 0.62, y + 4, ww * 0.38 - 4, h - 8); }
+        if (broken) { xm.fillStyle = 'rgba(8,8,8,.85)'; xm.fillRect(x + 6, y + 6, ww / 2 - 10, h * 0.5); }
+        xm.strokeStyle = '#cfcac0'; xm.lineWidth = 5; xm.strokeRect(x, y, ww, h);
+        xm.fillStyle = '#cfcac0'; xm.fillRect(x + ww / 2 - 2, y, 4, h); xm.fillRect(x, y + h * 0.36, ww, 4);
+        xm.fillStyle = '#b9b3a8'; xm.fillRect(x - 8, y + h + 3, ww + 16, 0.1 * px);   // 창턱
+        xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(x, y, ww, h);
+        xr.fillStyle = broken || curtain ? '#9a9a9a' : '#1c1c1c'; xr.fillRect(x, y, ww, h);
+        xr.fillStyle = '#8a8a8a'; xr.fillRect(x + ww / 2 - 2, y, 4, h);
+      }
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) t.needsUpdate = true;
+    };
+    const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
+    Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {});
+    xm.fillStyle = '#8a857c'; xm.fillRect(0, 0, W, H); xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(0, 0, W, H);
+    this.mats.set(key, mat);
+    return mat;
+  }
+  // 색은 직접 주고, 질감(노멀/거칠기)만 사진 텍스처에서 가져옴
+  detail(name, color, opts = {}) { return this.get(name, { ...opts, tint: color, noColor: true }); }
+}

@@ -14,9 +14,15 @@ function spriteTex(kind) {
 }
 
 export class Effects {
-  constructor(scene) {
+  constructor(scene, vfx = null) {
     this.scene = scene;
-    this.tex = { smoke: spriteTex('smoke'), fire: spriteTex('fire'), spark: spriteTex('spark') };
+    // 에셋 키트의 VFX 텍스처 (없으면 기본 원형 그라데이션)
+    const base = { smoke: spriteTex('smoke'), fire: spriteTex('fire'), spark: spriteTex('spark') };
+    this.tex = vfx ? { smoke: vfx.smoke, smokeDark: vfx.smokeDark, dust: vfx.dust, fire: vfx.fire, spark: vfx.glow, streak: vfx.spark, flash: vfx.flash, glow: vfx.glow, ring: vfx.ring }
+      : { ...base, smokeDark: base.smoke, dust: base.smoke, glow: base.spark, streak: base.spark, flash: base.spark, ring: base.smoke };
+    // 바닥 충격파 고리 (폭발)
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex.ring, transparent: true, depthWrite: false, color: 0xc0b090 }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring); this.ringT = 0;
     // 파티클 풀
     this.parts = [];
     for (let i = 0; i < 220; i++) {
@@ -71,7 +77,7 @@ export class Effects {
     // 먼지 + 불꽃
     for (let i = 0; i < 3; i++) {
       const v = n.clone().multiplyScalar(0.8 + Math.random()).add(new THREE.Vector3((Math.random() - .5), Math.random() * 0.5, (Math.random() - .5)).multiplyScalar(0.6));
-      this.emit(p, { vel: v.toArray(), life: 0.7 + Math.random() * 0.5, size: [0.1, 0.55], color: 0xb0a690, opacity: 0.55, drag: 2.5, gravity: -0.3 });
+      this.emit(p, { vel: v.toArray(), life: 0.7 + Math.random() * 0.5, size: [0.12, 0.6], tex: 'dust', color: 0xb9ae96, opacity: 0.6, drag: 2.5, gravity: -0.3 });
     }
     for (let i = 0; i < 4; i++) {
       const v = n.clone().multiplyScalar(2 + Math.random() * 3).add(new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 3, (Math.random() - .5) * 4));
@@ -94,15 +100,17 @@ export class Effects {
     this.boomLight.color.setHex(flash ? 0xeef4ff : 0xff9a40);
     if (flash) {
       for (let i = 0; i < 14; i++) this.emit(p, { vel: [(Math.random() - .5) * 8, Math.random() * 5, (Math.random() - .5) * 8], life: 0.3, size: [0.1, 0.04], tex: 'spark', additive: true, gravity: 6, color: 0xffffff });
-      this.emit(p, { life: 0.25, size: [1.5, 5], tex: 'spark', additive: true, color: 0xffffff });
-      for (let i = 0; i < 5; i++) this.emit(p, { vel: [(Math.random() - .5), 0.6 + Math.random(), (Math.random() - .5)], life: 2.5, size: [0.6, 2.2], color: 0xd8d8d8, opacity: 0.5, drag: 0.6 });
+      this.emit(p, { life: 0.25, size: [1.5, 5], tex: 'flash', additive: true, color: 0xffffff });
+      for (let i = 0; i < 5; i++) this.emit(p, { vel: [(Math.random() - .5), 0.6 + Math.random(), (Math.random() - .5)], life: 2.5, size: [0.6, 2.2], tex: 'smoke', color: 0xd8d8d8, opacity: 0.55, drag: 0.6 });
       return;
     }
     this.emit(p.clone().setY(p.y + 0.5), { life: 0.35, size: [1, 6], tex: 'fire', additive: true });
+    this.emit(p.clone().setY(p.y + 0.6), { life: 0.12, size: [2, 7], tex: 'flash', additive: true });
+    this.ring.position.set(p.x, p.y + 0.05, p.z); this.ring.visible = true; this.ringT = 0;
     for (let i = 0; i < 10; i++) this.emit(p.clone().setY(p.y + 0.4), { vel: [(Math.random() - .5) * 7, 1 + Math.random() * 5, (Math.random() - .5) * 7], life: 0.45 + Math.random() * 0.3, size: [0.8, 2.6], tex: 'fire', additive: true, drag: 4 });
-    for (let i = 0; i < 14; i++) this.emit(p.clone().setY(p.y + 0.5), { vel: [(Math.random() - .5) * 4, 1.5 + Math.random() * 3, (Math.random() - .5) * 4], life: 2.2 + Math.random() * 1.6, size: [1.2, 4.2], color: 0x4a4540, opacity: 0.75, drag: 1.4, gravity: -0.4 });
+    for (let i = 0; i < 14; i++) this.emit(p.clone().setY(p.y + 0.5), { vel: [(Math.random() - .5) * 4, 1.5 + Math.random() * 3, (Math.random() - .5) * 4], life: 2.2 + Math.random() * 1.6, size: [1.2, 4.4], tex: 'smokeDark', color: 0x8a837a, opacity: 0.8, drag: 1.4, gravity: -0.4 });
     for (let i = 0; i < 22; i++) this.emit(p, { vel: [(Math.random() - .5) * 18, Math.random() * 12, (Math.random() - .5) * 18], life: 0.5 + Math.random() * 0.5, size: [0.07, 0.03], tex: 'spark', additive: true, gravity: 12, color: 0xffc060 });
-    for (let i = 0; i < 10; i++) this.emit(p, { vel: [(Math.random() - .5) * 6, Math.random() * 7, (Math.random() - .5) * 6], life: 1.2, size: [0.12, 0.1], color: 0x2b2722, gravity: 12 });
+    for (let i = 0; i < 10; i++) this.emit(p, { vel: [(Math.random() - .5) * 6, Math.random() * 7, (Math.random() - .5) * 6], life: 1.2, size: [0.12, 0.1], tex: 'dust', color: 0x2b2722, gravity: 12 });
   }
   scorch(point, normal) {
     const d = this.scorches[this.si]; this.si = (this.si + 1) % this.scorches.length;
@@ -124,6 +132,10 @@ export class Effects {
       p.s.material.opacity = p.o * (1 - t) * (t < 0.1 ? t * 10 : 1);
     }
     for (const t of this.tracers) { if (!t.m.visible) continue; t.life -= dt; t.m.material.opacity = Math.max(0, t.life / 0.05) * 0.85; if (t.life <= 0) t.m.visible = false; }
+    if (this.ring.visible) {
+      this.ringT += dt; const t = this.ringT / 0.6;
+      if (t >= 1) this.ring.visible = false; else { this.ring.scale.setScalar(0.5 + 6 * Math.sqrt(t)); this.ring.material.opacity = 0.8 * (1 - t); }
+    }
     this.flashLight.intensity *= Math.exp(-40 * dt);
     this.boomLight.intensity *= Math.exp(-7 * dt);
     this.shake *= Math.exp(-5 * dt);

@@ -207,10 +207,46 @@ const P = {
     for (let i = 0; i < n; i += 2) { hgt.fillStyle = i % 4 ? '#8a8a8a' : '#767676'; hgt.fillRect(i, 0, 1, n); }
     tileNoise(c, n, n, 128, 0.3, r);
   },
+  multicam(c, hgt, n, r, pal) { // 멀티캠 계열: 경계가 또렷한 유기적 얼룩 + 립스탑 직조. pal='dark' 면 어두운 계열(플레이어)
+    const P0 = pal === 'dark'
+      ? ['#4a4334', '#5d5641', '#2e3322', '#3e2f22', '#2a2a1f', '#1b1a16', '#6e6550']
+      : ['#9b8a65', '#b3a37b', '#6c6b47', '#7b5d3f', '#5a5a3a', '#46392a', '#d0c29b'];
+    c.fillStyle = P0[0]; c.fillRect(0, 0, n, n);
+    const blob = (col, count, r0, r1, stretch = 1.5) => {
+      c.fillStyle = col;
+      for (let i = 0; i < count; i++) {
+        const cx = r() * n, cy = r() * n, rad = r0 + r() * (r1 - r0), a0 = r() * 6.28, k0 = r() * 6.28, k1 = r() * 6.28, k2 = r() * 6.28;
+        for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+          c.beginPath();
+          for (let j = 0; j <= 28; j++) {
+            const a = j / 28 * 6.28, rr = rad * (1 + 0.32 * Math.sin(a * 2 + k0) + 0.2 * Math.sin(a * 3 + k1) + 0.1 * Math.sin(a * 6 + k2));
+            const x = Math.cos(a) * rr * stretch, y = Math.sin(a) * rr;
+            const px = cx + ox + x * Math.cos(a0) - y * Math.sin(a0), py = cy + oy + x * Math.sin(a0) + y * Math.cos(a0);
+            j ? c.lineTo(px, py) : c.moveTo(px, py);
+          }
+          c.fill();
+        }
+      }
+    };
+    blob(P0[1], 14, n * 0.04, n * 0.09); blob(P0[2], 13, n * 0.045, n * 0.1); blob(P0[3], 14, n * 0.035, n * 0.08);
+    blob(P0[4], 8, n * 0.02, n * 0.05, 2); blob(P0[5], 26, n * 0.01, n * 0.028, 2.6); blob(P0[6], 18, n * 0.007, n * 0.018, 2);
+    for (let i = 0; i < n; i += 2) { hgt.fillStyle = i % 4 ? '#878787' : '#797979'; hgt.fillRect(i, 0, 1, n); }
+    for (let i = 0; i < n; i += n / 48) { hgt.fillStyle = '#6a6a6a'; hgt.fillRect(i, 0, 1.2, n); hgt.fillRect(0, i, n, 1.2); }
+    tileNoise(c, n, n, 64, 0.16, r); tileNoise(c, n, n, 8, 0.12, r);
+  },
+  gloveLeather(c, hgt, n, r) { // 합성 가죽 (손바닥/손가락)
+    c.fillStyle = '#2c2620'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 16, 0.25, r); tileNoise(c, n, n, 128, 0.15, r);
+    blotch(c, n, n, 10, r, 'rgba(95,80,62,.22)', n * 0.05, n * 0.16);
+    tileNoise(hgt, n, n, 256, 0.55, r); speckle(hgt, n, n, n * 3, r, ['rgba(60,60,60,.5)', 'rgba(170,170,170,.4)'], n / 260);
+  },
+  gloveKnit(c, hgt, n, r) { // 손등 신축 원단
+    c.fillStyle = '#2a2722'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 32, 0.2, r);
+    for (let y = 0; y < n; y += 3) for (let x = 0; x < n; x += 3) { hgt.fillStyle = (x / 3 + y / 3) % 2 ? '#9a9a9a' : '#666'; hgt.fillRect(x, y, 2, 2); }
+  },
   glove(c, hgt, n, r) { c.fillStyle = '#2e2d29'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 64, 0.3, r); tileNoise(hgt, n, n, 256, 0.6, r); speckle(c, n, n, n, r, ['rgba(90,85,75,.4)'], n / 150); },
-  gunMetal(c, hgt, n, r) { c.fillStyle = '#3b3e42'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 32, 0.2, r); tileNoise(hgt, n, n, 256, 0.25, r);
+  gunMetal(c, hgt, n, r) { c.fillStyle = '#44474b'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 32, 0.2, r); tileNoise(hgt, n, n, 256, 0.25, r);
     speckle(c, n, n, n / 2, r, ['rgba(140,140,140,.35)'], n / 300); blotch(c, n, n, 6, r, 'rgba(120,120,120,.12)', n * 0.05, n * 0.2); },
-  polymer(c, hgt, n, r) { c.fillStyle = '#3e4043'; c.fillRect(0, 0, n, n); tileNoise(hgt, n, n, 256, 0.8, r); tileNoise(c, n, n, 64, 0.2, r); },
+  polymer(c, hgt, n, r, base = '#3e4043') { c.fillStyle = base; c.fillRect(0, 0, n, n); tileNoise(hgt, n, n, 256, 0.8, r); tileNoise(c, n, n, 64, 0.2, r); },
 };
 
 // 표지판 등 글자/도안 텍스처
@@ -253,7 +289,20 @@ const PARAMS = {
   crackedGlass: { rough: 0.08, metal: 0.4, normal: 1.2 }, chainLink: { rough: 0.45, metal: 0.8, normal: 2, alpha: true },
   hazard: { rough: 0.7, normal: 0.6 }, painted: { rough: 0.6, metal: 0.25, normal: 0.8 }, orangePlastic: { rough: 0.55, normal: 0.5 },
   wood: { rough: 0.85, normal: 2 }, fabric: { rough: 0.95, normal: 2.5 }, camo: { rough: 0.95, normal: 1.5 },
-  glove: { rough: 0.9, normal: 2 }, gunMetal: { rough: 0.38, metal: 0.75, normal: 0.6 }, polymer: { rough: 0.7, metal: 0.05, normal: 1.5 },
+  glove: { rough: 0.9, normal: 2 }, multicam: { rough: 0.95, normal: 1.1 }, gloveLeather: { rough: 0.72, normal: 1.3 }, gloveKnit: { rough: 0.95, normal: 1.6 }, gunMetal: { rough: 0.5, metal: 0.55, normal: 0.6 }, polymer: { rough: 0.7, metal: 0.05, normal: 1.5 },
+};
+
+const PHOTO = {
+  asphalt: ['asphalt_02', 1.35, 0xd8d8d8, 1.2],
+  tiles: ['concrete_pavement', 0.45, 0xe6e2da, 1.2],
+  concrete: ['concrete_wall_008', 1.0, 0xffffff, 1],
+  stainedConcrete: ['grey_plaster_02', 0.9, 0xece8e2, 1.1],
+  brick: ['red_brick_03', 1.1, 0xe2d2c8, 1.3],
+  gravel: ['tarred_gravel', 1.0, 0xffffff, 1],
+  corrugated: ['corrugated_iron_02', 1.6, 0xffffff, 1.4],
+  rustyBlue: ['rusty_metal_02', 1.0, 0x8aa2b6, 1],
+  wood: ['rough_wood', 1.0, 0xd8c8b4, 1.2],
+  gloveLeather: ['brown_leather', 0.5, 0x6e6052, 1.4],
 };
 
 export class MaterialLibrary {
@@ -261,10 +310,17 @@ export class MaterialLibrary {
     this.n = size; this.cache = {};
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
+  // 실사 텍스처로 바꿔 쓸 재질: 화가 이름 → [사진 세트, 반복 배율, 기본 색, 노멀 세기]
+  usePhotos(pbr) { this.pbr = pbr; }
   // name: 화가 이름, opts: { color, repeat:[u,v], tint }
   get(name, opts = {}) {
     const key = name + JSON.stringify(opts);
     if (this.cache[key]) return this.cache[key];
+    const ph = this.pbr && PHOTO[name];
+    if (ph) {
+      const [set, k, tint, normal = 1] = ph, rep = opts.repeat || [1, 1];
+      return (this.cache[key] = this.pbr.get(set, { repeat: [rep[0] * k, rep[1] * k], tint: opts.tint ?? tint, normal }));
+    }
     const base = this.textures(name, opts.base);
     const p = PARAMS[name] || { rough: 0.8, normal: 1 };
     const clone = t => { const c = t.clone(); c.needsUpdate = true; if (opts.repeat) c.repeat.set(...opts.repeat); return c; };

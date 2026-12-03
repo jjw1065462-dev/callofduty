@@ -14,7 +14,7 @@ export function makeBuildingKit(L) {
   const frame = L.flat(0xd9d6cf, 0.55, 0.1), metal = L.flat(0x6d7377, 0.4, 0.8), dark = L.flat(0x2c3033, 0.5, 0.6);
   const { w: W, h: H, t: T } = GRID;
   const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const wall = (holes = [], mat = concrete) => extrude(rect(-W / 2, 0, W / 2, H), T, { bevel: 0.012, holes });
+  const wall = (holes = []) => extrude(rect(-W / 2, 0, W / 2, H), T, { bevel: 0.012, holes });
 
   const sill = (g, x, y, w) => add(g, roundBox(w + 0.2, 0.08, 0.42, 0.015), trim, x, y - 0.04, 0.06);
 
@@ -77,11 +77,11 @@ export function makeBuildingKit(L) {
     return g;
   };
   // 8. 옥상 난간 블록 (파라펫)
-  const parapet = () => {
+  const parapet = ({ roof = true } = {}) => {
     const g = G();
     add(g, roundBox(W, 0.9, T, 0.015), concrete, 0, 0.45, 0);
     add(g, roundBox(W + 0.04, 0.08, T + 0.12, 0.015), trim, 0, 0.94, 0);
-    add(g, roundBox(1.2, 0.5, 1.2, 0.02), plain, 0, 0.25, -0.9); // 옥상 바닥 조각
+    if (roof) add(g, roundBox(1.2, 0.5, 1.2, 0.02), plain, 0, 0.25, -0.9); // 옥상 바닥 조각 (시트용)
     return g;
   };
   // 9. 실외기

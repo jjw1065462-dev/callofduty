@@ -180,3 +180,12 @@ body.touchUI #killfeed { top: calc(130px + var(--sat)); }
 @media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; z-index: 50; } }
 @media (max-width: 640px) { .helpGrid { grid-template-columns: minmax(0, 1fr); } .srow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 @media (max-height: 520px) { .panel { padding: 14px; } .modes { margin-bottom: 8px; } .mode { padding: 8px 12px; } .titlePanel .sub { margin: 4px 0 10px; } }
+
+/* 무기 / 처치 아이콘 */
+.ic { display: inline-block; vertical-align: middle; font-style: normal; }
+.ic svg { display: block; height: 14px; width: auto; fill: currentColor; }
+#slots div .ic { display: block; margin: 2px auto 1px; height: 14px; }
+#slots div .ic svg { margin: 0 auto; height: 14px; max-width: 40px; }
+#killfeed div { display: flex; align-items: center; gap: 6px; }
+#killfeed .ic svg { height: 13px; opacity: .9; }
+#killfeed .ic.sk svg { fill: #e05a4a; }
