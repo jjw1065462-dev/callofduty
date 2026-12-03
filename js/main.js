@@ -35,7 +35,7 @@ async function boot() {
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   let shadowTick = 99;
   renderer.autoClear = false;
   const scene = new THREE.Scene();
@@ -77,16 +77,23 @@ async function boot() {
   // ───── 설정 적용 ─────
   const applySettings = () => {
     const q = settings.quality;
-    const dpr = window.devicePixelRatio || 1;
-    renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
     light.apply(q);
+    dyn.scale = 1;
     const r = document.documentElement.style;
     r.setProperty('--bs', settings.buttonScale); r.setProperty('--bo', settings.buttonOpacity);
     $('joyBase').classList.toggle('floating', settings.joystick === 'floating');
     resize();
   };
+  // 해상도: 품질별 최대치 × 자동 배율(프레임이 떨어지면 낮추고, 여유가 생기면 다시 올림)
+  const dyn = { scale: 1, acc: 0, n: 0, cool: 0 };
+  const basePixelRatio = () => {
+    const q = settings.quality, dpr = window.devicePixelRatio || 1;
+    const cap = q === 'low' ? 1 : q === 'medium' ? (device.isTouch ? 1.25 : 1.5) : 2;
+    return Math.min(dpr, cap);
+  };
   const resize = () => {
     const w = innerWidth, h = innerHeight;
+    renderer.setPixelRatio(Math.max(0.5, basePixelRatio() * dyn.scale));
     renderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     weapons.vmCam.aspect = w / h; weapons.vmCam.updateProjectionMatrix();
@@ -240,6 +247,7 @@ async function boot() {
     if (state !== 'playing') return;
     $('tInteract').hidden = !it;
     const kind = WEAPONS[weapons.current].kind;
+    if (player.sprinting || weapons.switchTo || kind !== 'gun') input.cancelAdsToggle(); // 터치 정조준 유지 해제
     const ads = input.adsHeld();
     const fire = input.fireHeld();
     const move = input.move();
@@ -320,17 +328,30 @@ async function boot() {
       if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3) { player.respawn(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
-    if (++shadowTick >= (settings.quality === 'high' ? 2 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
+    if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
     post.render(state !== 'title');
     input.endFrame();
+    adaptResolution(dt);
+  }
+  // 1초 평균 프레임 시간으로 해상도 배율 조절 (0.6 ~ 1)
+  function adaptResolution(dt) {
+    if (state !== 'playing' && state !== 'title') return;
+    dyn.acc += dt; dyn.n++;
+    if (dyn.acc < 1) return;
+    const ms = dyn.acc / dyn.n * 1000; dyn.acc = 0; dyn.n = 0;
+    if (dyn.cool > 0) { dyn.cool--; return; }
+    let s = dyn.scale;
+    if (ms > 24) s = Math.max(0.6, s - (ms > 34 ? 0.15 : 0.08));
+    else if (ms < 17.5 && s < 1) s = Math.min(1, s + 0.05);
+    if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; resize(); }
   }
 
   await loadStep(1, '완료');
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
-  void eyeTmp; void device;
+  window.__game = { dyn, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  void eyeTmp;
 }
 
 boot().catch(err => {

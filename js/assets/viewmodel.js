@@ -1,6 +1,7 @@
 // A. 1인칭 뷰모델: 장갑 낀 손(손가락 3마디 관절) + 소총 / 권총 / 수류탄 / 섬광탄
 // 좌표: 총구가 -z, 위가 +y. 단위 m.
 import * as THREE from 'three';
+import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox, extrude, lathe, add } from './geo.js';
 import { makeArms, HAND_POSES, lerpPose } from './arms.js';
 
@@ -206,7 +207,29 @@ export function makeViewmodel(L) {
   }
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash') };
+  // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
+  for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   Object.defineProperty(out, 'arms', { value: A }); // 팔 모델 생성기 (열거되지 않음)
   return out;
+}
+
+// 그룹의 '직속' 메시 중 투명하지 않은 것들을 재질별로 하나씩 합침 (하위 그룹·손은 그대로)
+function mergeChildren(group) {
+  const buckets = new Map();
+  for (const o of [...group.children]) {
+    if (!o.isMesh || o.children.length || o.material.transparent || Array.isArray(o.material)) continue;
+    o.updateMatrix();
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.applyMatrix4(o.matrix);
+    if (!buckets.has(o.material)) buckets.set(o.material, []);
+    buckets.get(o.material).push(g);
+    group.remove(o);
+  }
+  for (const [mat, list] of buckets) {
+    const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], mat);
+    m.castShadow = true; m.receiveShadow = true; group.add(m);
+  }
 }

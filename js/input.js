@@ -116,16 +116,18 @@ export class Input {
       btn.addEventListener('pointerdown', e => {
         e.preventDefault();
         btn.setPointerCapture(e.pointerId);
+        if (act === 'ads') { // 탭할 때마다 정조준 켜기/끄기 (손을 떼도 유지)
+          this.touch.ads = !this.touch.ads; btn.classList.toggle('on', this.touch.ads); return;
+        }
         btn.classList.add('on');
         if (act === 'fire') { this.touch.fire = true; look.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
-        else if (act === 'ads') this.touch.ads = true;
         else this.tap.add(act);
       });
       btn.addEventListener('pointermove', e => { if (act === 'fire') lookMove(e); });
       const up = e => {
+        if (act === 'ads') return;
         btn.classList.remove('on');
         if (act === 'fire') { this.touch.fire = false; lookEnd(e); }
-        else if (act === 'ads') this.touch.ads = false;
       };
       btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
     }
@@ -169,6 +171,8 @@ export class Input {
     return t;
   }
   fireHeld() { return this.down('KeyK') || this.mouse.fire || this.touch.fire; }
+  // 정조준 토글 끄기 (달리기 시작, 무기 교체, 일시정지 등)
+  cancelAdsToggle() { if (this.touch.ads) { this.touch.ads = false; document.getElementById('tAds')?.classList.remove('on'); } }
   adsHeld() { return this.down('KeyL') || this.mouse.ads || this.touch.ads; }
   sprintHeld() { return this.down('ShiftLeft') || this.down('ShiftRight') || this.touch.sprint; }
 

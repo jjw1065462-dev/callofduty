@@ -24,7 +24,8 @@ export function mergeByMaterial(root, swap = null) {
 function concat(geos) {
   let n = 0; for (const g of geos) n += g.attributes.position.count;
   const out = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
+    if (name === 'color' && !geos.some(g => g.attributes.color)) continue;
     const arr = new Float32Array(n * size); let off = 0;
     for (const g of geos) {
       const a = g.attributes[name], c = g.attributes.position.count;
@@ -35,6 +36,42 @@ function concat(geos) {
   }
   out.computeBoundingSphere();
   return out;
+}
+
+// 재질의 평균색 (텍스처가 있으면 그 평균을 곱함). 멀리서 보는 물체를 한 재질로 합칠 때 사용
+const avgCache = new WeakMap();
+export function avgColor(m) {
+  if (avgCache.has(m)) return avgCache.get(m);
+  const c = m.color ? m.color.clone() : new THREE.Color(1, 1, 1);
+  const img = m.map && m.map.image;
+  if (img && (img.width || img.naturalWidth)) {
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+      const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, 16, 16);
+      const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4 * 255;
+      c.multiply(new THREE.Color().setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace));
+    } catch (e) { /* 그리기 불가 */ }
+  }
+  avgCache.set(m, c); return c;
+}
+// 그룹 전체를 평균색(정점 색) 메시 하나로: 그리기 호출 1번
+export function flatMerged(root, { rough = 0.55, metal = 0.3 } = {}) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), geos = [];
+  root.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || o.material.transparent) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const c = avgColor(o.material), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
+  });
+  const m = new THREE.Mesh(concat(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal }));
+  m.castShadow = true; m.receiveShadow = true;
+  const g = new THREE.Group(); g.add(m); g.userData = { ...root.userData };
+  return g;
 }
 
 // 움직이는 소품 하나 (물리로 따로 움직여야 해서 인스턴싱 대신 합친 메시)
@@ -56,19 +93,28 @@ export class Instancer {
     return k;
   }
   add(key, make, matrix, opts) { const k = this.template(key, make, opts); k.list.push(matrix); return k.tpl; }
+  // 움직이지 않는 배경이라 재질(+그림자 여부)이 같은 것끼리 위치를 구워서 메시 하나로 합침
+  // → 그리기 호출이 '모델 종류 × 재질'에서 '재질 수'로 줄어듦 (아이패드 성능)
   build() {
+    const groups = new Map();
     for (const k of this.kinds.values()) {
       if (!k.list.length) continue;
       for (const p of mergeByMaterial(k.tpl, k.swap)) {
-        const im = new THREE.InstancedMesh(p.geometry, p.material, k.list.length);
-        k.list.forEach((m, i) => im.setMatrixAt(i, m));
-        im.instanceMatrix.needsUpdate = true;
-        im.castShadow = k.shadow && p.cast && !p.material.transparent; im.receiveShadow = true;
-        im.computeBoundingSphere();
-        im.matrixAutoUpdate = false; im.updateMatrix();
-        this.scene.add(im); this.drawCalls++;
+        p.geometry.computeBoundingSphere();
+        // 아주 작은 소품은 그림자를 생략 (그림자 패스 비용 절약)
+        const cast = k.shadow && p.cast && !p.material.transparent && p.geometry.boundingSphere.radius > 0.5;
+        const key = p.material.uuid + (cast ? ':s' : '');
+        if (!groups.has(key)) groups.set(key, { material: p.material, cast, list: [] });
+        for (const m of k.list) groups.get(key).list.push(p.geometry.clone().applyMatrix4(m));
       }
+    }
+    for (const g of groups.values()) {
+      const mesh = new THREE.Mesh(concat(g.list), g.material);
+      mesh.castShadow = g.cast; mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+      this.scene.add(mesh); this.drawCalls++;
     }
     return this.drawCalls;
   }
+
 }

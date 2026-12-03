@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
-import { mergedObject } from '../world/instancer.js';
+import { flatMerged, avgColor } from '../world/instancer.js';
 
 const URL_GLB = new URL('../../assets/models/soldier.glb', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -14,15 +14,16 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // ───── 스킨 메시 묶음 (재질별로 한 메시) ─────
 class Batch {
-  constructor(mat) { this.mat = mat; this.pos = []; this.nor = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.n = 0; }
-  add(geo, weightFn) {
+  constructor(mat) { this.mat = mat; this.pos = []; this.nor = []; this.uv = []; this.col = []; this.si = []; this.sw = []; this.idx = []; this.n = 0; }
+  add(geo, weightFn, color = null, uvScale = 1) {
     if (!geo.attributes.normal) geo.computeVertexNormals();
     const p = geo.attributes.position, nm = geo.attributes.normal, uv = geo.attributes.uv;
     const v = V();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       this.pos.push(v.x, v.y, v.z); this.nor.push(nm.getX(i), nm.getY(i), nm.getZ(i));
-      this.uv.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+      this.uv.push(uv ? uv.getX(i) * uvScale : 0, uv ? uv.getY(i) * uvScale : 0);
+      if (color) this.col.push(color.r, color.g, color.b); else this.col.push(1, 1, 1);
       const w = weightFn(v).filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
       const s = w.reduce((a, e) => a + e[1], 0) || 1;
       for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] / s : 0); }
@@ -36,6 +37,7 @@ class Batch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setIndex(this.idx);
@@ -130,8 +132,17 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
     olive: PL ? L.flat(0x2e2e2a, 0.6, 0.1) : L.flat(0x55553f, 0.62, 0.1),
     pad: PL ? L.flat(0x1d1d1d, 0.55, 0.05) : L.flat(0x7e6c4f, 0.6, 0.05),
   };
-  const batches = new Map();
-  const add = (m, geo, wf) => { if (!batches.has(m)) batches.set(m, new Batch(m)); batches.get(m).add(geo, wf); };
+  // 그리기 호출을 줄이려고 재질을 둘로 합침 (아이패드 성능):
+  //  위장 무늬 = 같은 위장 텍스처를 쓰는 부위 (반복 크기는 UV로, 색조는 정점 색으로)
+  //  단색 = 나머지 전부 (정점 색 + 공통 천 질감)
+  const camoRep = mat.camo.map.repeat.x, camoImg = mat.camo.map.image;
+  const camoMat = mat.camo.clone(); camoMat.vertexColors = true; camoMat.color.set(0xffffff);
+  const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05, normalMap: mat.nylon.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) });
+  const batches = new Map([['camo', new Batch(camoMat)], ['flat', new Batch(flatMat)]]);
+  const add = (m, geo, wf) => {
+    if (m.map && m.map.image === camoImg) batches.get('camo').add(geo, wf, m.color, m.map.repeat.x / camoRep);
+    else batches.get('flat').add(geo, wf, avgColor(m));
+  };
   const rigid = (name) => () => [[B(name), 1]];
 
   // ───── 몸통 가중치: 높이에 따라 엉덩이~목 뼈 사이 보간, 어깨 끝은 어깨뼈 ─────
@@ -334,6 +345,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
   // ───── 스킨 메시 만들기 ─────
   const body = new THREE.Group(); body.name = 'soldierBody'; root.add(body);
   for (const b of batches.values()) {
+    if (!b.n) continue;
     const m = new THREE.SkinnedMesh(b.build(), b.mat);
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     body.add(m); m.updateMatrixWorld(true); m.bind(skeleton, m.matrixWorld);
@@ -364,8 +376,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
   for (const o of drop) o.parent.remove(o);
-  const rifle = mergedObject(vm.group);
-  rifle.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const rifle = flatMerged(vm.group);
 
   const clips = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
   return { scene: root, clips, rifle, P, materials: mat };
