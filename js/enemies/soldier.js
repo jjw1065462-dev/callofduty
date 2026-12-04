@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
 import { Ragdoll } from './ragdoll.js';
-import { R, RAGDOLL_GROUPS } from '../physics.js';
+import { R, LOOSE_GROUPS } from '../physics.js';
 import { bloodMaterial } from '../fx/effects.js';
 import { Brain } from './ai.js';
 
@@ -194,7 +194,7 @@ export class Soldier {
       .setRotation({ x: r.quaternion.x, y: r.quaternion.y, z: r.quaternion.z, w: r.quaternion.w })
       .setLinvel(dir.x * 1.2, 0.6, dir.z * 1.2).setAngvel({ x: Math.random() * 3 - 1.5, y: Math.random() * 2 - 1, z: Math.random() * 3 - 1.5 }).setAngularDamping(0.8));
     this.physics.world.createCollider(R.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(cen.x, cen.y, cen.z)
-      .setDensity(300).setFriction(0.9).setRestitution(0.1).setCollisionGroups(RAGDOLL_GROUPS), rb);
+      .setDensity(300).setFriction(0.9).setRestitution(0.1).setCollisionGroups(LOOSE_GROUPS), rb);
     this.rifleBody = rb;
   }
 

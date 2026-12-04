@@ -1,5 +1,6 @@
 // 쓰러질 때의 래그돌 (Rapier): 몸통·머리·팔다리 11조각을 관절로 잇고, 죽는 순간의 자세에서 물리에 맡김
 // 무릎·팔꿈치·허리·목·고관절은 한 축으로만 굽고 각도 제한이 있어서 꺾이지 않는 방향으로는 안 꺾임
+// 조각끼리도 부딪혀서(관절로 바로 이어진 쌍만 제외) 팔다리가 몸 속으로 파고들지 않음
 import * as THREE from 'three';
 import { R, RAGDOLL_GROUPS } from '../physics.js';
 
@@ -45,7 +46,7 @@ export class Ragdoll {
       if (S.ext) B.add(B.clone().sub(A).normalize().multiplyScalar(S.ext));
       const c = A.clone().add(B).multiplyScalar(0.5), len = A.distanceTo(B);
       const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z)
-        .setRotation({ x: ref.x, y: ref.y, z: ref.z, w: ref.w }).setLinearDamping(0.25).setAngularDamping(2.2));
+        .setRotation({ x: ref.x, y: ref.y, z: ref.z, w: ref.w }).setLinearDamping(0.2).setAngularDamping(1.4));
       // 충돌체: 조각 방향에 맞춰 회전 (몸 좌표 기준)
       const cq = refInv.clone().multiply(basisQ(B.clone().sub(A), xAxis));
       let desc;
