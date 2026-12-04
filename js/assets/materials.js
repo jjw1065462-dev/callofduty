@@ -243,6 +243,21 @@ const P = {
     c.fillStyle = '#2a2722'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 32, 0.2, r);
     for (let y = 0; y < n; y += 3) for (let x = 0; x < n; x += 3) { hgt.fillStyle = (x / 3 + y / 3) % 2 ? '#9a9a9a' : '#666'; hgt.fillRect(x, y, 2, 2); }
   },
+  skin(c, hgt, n, r) { // 사람 피부: 밝은 바탕(실제 색은 정점 색) + 미세 얼룩·모공·잔주름
+    c.fillStyle = '#f3eee9'; c.fillRect(0, 0, n, n);
+    blotch(c, n, n, 26, r, 'rgba(214,128,112,.10)', n * 0.03, n * 0.12);
+    blotch(c, n, n, 16, r, 'rgba(150,112,88,.08)', n * 0.02, n * 0.08);
+    tileNoise(c, n, n, 64, 0.05, r);
+    speckle(c, n, n, n * 2, r, ['rgba(150,100,85,.16)', 'rgba(195,140,120,.14)'], n / 400);
+    speckle(c, n, n, 30, r, ['rgba(140,92,70,.22)'], n / 140);
+    hgt.lineWidth = 1;
+    for (let i = 0; i < n * 1.4; i++) { // 잔주름: 두 방향으로 엇갈린 짧은 홈
+      const x = r() * n, y = r() * n, a = (r() < 0.5 ? 0.6 : -0.6) + (r() - 0.5) * 0.5, l = n * (0.01 + r() * 0.03);
+      hgt.strokeStyle = 'rgba(70,70,70,.32)'; hgt.beginPath(); hgt.moveTo(x, y); hgt.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); hgt.stroke();
+    }
+    tileNoise(hgt, n, n, 128, 0.22, r);
+    speckle(hgt, n, n, n * 4, r, ['rgba(60,60,60,.55)'], n / 350); // 모공
+  },
   glove(c, hgt, n, r) { c.fillStyle = '#2e2d29'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 64, 0.3, r); tileNoise(hgt, n, n, 256, 0.6, r); speckle(c, n, n, n, r, ['rgba(90,85,75,.4)'], n / 150); },
   gunMetal(c, hgt, n, r) { c.fillStyle = '#44474b'; c.fillRect(0, 0, n, n); tileNoise(c, n, n, 32, 0.2, r); tileNoise(hgt, n, n, 256, 0.25, r);
     speckle(c, n, n, n / 2, r, ['rgba(140,140,140,.35)'], n / 300); blotch(c, n, n, 6, r, 'rgba(120,120,120,.12)', n * 0.05, n * 0.2); },
@@ -289,7 +304,7 @@ const PARAMS = {
   crackedGlass: { rough: 0.08, metal: 0.4, normal: 1.2 }, chainLink: { rough: 0.45, metal: 0.8, normal: 2, alpha: true },
   hazard: { rough: 0.7, normal: 0.6 }, painted: { rough: 0.6, metal: 0.25, normal: 0.8 }, orangePlastic: { rough: 0.55, normal: 0.5 },
   wood: { rough: 0.85, normal: 2 }, fabric: { rough: 0.95, normal: 2.5 }, camo: { rough: 0.95, normal: 1.5 },
-  glove: { rough: 0.9, normal: 2 }, multicam: { rough: 0.95, normal: 1.1 }, gloveLeather: { rough: 0.72, normal: 1.3 }, gloveKnit: { rough: 0.95, normal: 1.6 }, gunMetal: { rough: 0.5, metal: 0.55, normal: 0.6 }, polymer: { rough: 0.7, metal: 0.05, normal: 1.5 },
+  glove: { rough: 0.9, normal: 2 }, multicam: { rough: 0.95, normal: 1.1 }, gloveLeather: { rough: 0.72, normal: 1.3 }, gloveKnit: { rough: 0.95, normal: 1.6 }, skin: { rough: 0.56, normal: 0.9 }, gunMetal: { rough: 0.5, metal: 0.55, normal: 0.6 }, polymer: { rough: 0.7, metal: 0.05, normal: 1.5 },
 };
 
 const PHOTO = {
