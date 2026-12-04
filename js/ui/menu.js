@@ -3,7 +3,7 @@ import { settings, setSetting, resetSettings, onSettings } from '../settings.js'
 
 const SCHEMA = [
   { group: '게임', items: [
-    { k: 'difficulty', label: '적 난이도 (교전)', type: 'select', options: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']],
+    { k: 'difficulty', label: '적 난이도 (교전 · 웨이브)', type: 'select', options: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']],
       note: '적의 명중률, 반응 속도, 사격 빈도, 시야 거리가 달라집니다.' },
   ] },
   { group: '조작', items: [
@@ -37,13 +37,18 @@ const $ = id => document.getElementById(id);
 
 export class Menu {
   constructor(handlers) {
-    this.h = handlers; // { start(mode), resume, quit, fullscreen }
+    this.h = handlers; // { start(mode), resume, retry, quit, fullscreen }
     this.stack = [];
     this.buildSettings();
     document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => this.open(b.dataset.open)));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => this.back()));
     $('btnPlay').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnPlay').addEventListener('click', () => this.h.start('range', this.lastPointer));
+    $('btnWave').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
+    $('btnWave').addEventListener('click', () => this.h.start('wave', this.lastPointer));
+    $('btnRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
+    $('btnRetry').addEventListener('click', () => this.h.retry(this.lastPointer));
+    $('btnDeadQuit').addEventListener('click', () => this.h.quit());
     $('btnCombat').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnCombat').addEventListener('click', () => this.h.start('combat', this.lastPointer));
     $('btnResume').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });

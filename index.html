@@ -54,6 +54,7 @@
   <div id="toast"></div>
   <div id="fps" hidden></div>
   <div id="version"></div>
+  <div id="waveBanner" hidden></div>
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
 </div>
 
@@ -84,7 +85,7 @@
     <div class="modes">
       <button class="mode primary" id="btnCombat"><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
       <button class="mode" id="btnPlay"><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
-      <button class="mode" disabled><b>웨이브 서바이벌</b><span>준비 중</span></button>
+      <button class="mode" id="btnWave"><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
       <button class="mode" disabled><b>봇 팀 데스매치</b><span>준비 중</span></button>
       <button class="mode" disabled><b>캠페인</b><span>준비 중</span></button>
     </div>
@@ -156,7 +157,8 @@
 </div>
 
 <div id="dead" class="screen dim red" hidden>
-  <div class="panel"><h2>사망</h2><p id="deadText">자기 수류탄에 당했습니다.</p><p class="note">잠시 후 다시 시작합니다…</p></div>
+  <div class="panel"><h2 id="deadTitle">사망</h2><p id="deadText">자기 수류탄에 당했습니다.</p><p class="note" id="deadNote">잠시 후 다시 시작합니다…</p>
+    <div class="col gap" id="deadBtns" hidden><button class="btn primary" id="btnRetry">다시 하기</button><button class="btn" id="btnDeadQuit">타이틀로</button></div></div>
 </div>
 
 <div id="rotate" class="screen"><div class="panel"><h2>가로로 돌려주세요</h2><p>이 게임은 가로 화면에서 플레이합니다.</p></div></div>

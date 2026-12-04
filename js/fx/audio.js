@@ -205,6 +205,8 @@ export class Audio {
   }
   bounce() { if (this.ok) this.noiseHit({ f0: 2600, f1: 1200, type: 'bandpass', q: 3, peak: 0.3, dec: 0.06 }); }
   pin() { if (this.ok) { this.click(0, 3800); this.click(0.08, 2600); } }
+  // 웨이브 시작: 낮은 경보음 두 번
+  waveStart() { if (!this.ok) return; for (const d of [0, 0.42]) { this.tone({ f0: 330, f1: 300, dec: 0.32, peak: 0.16, type: 'square', delay: d }); this.tone({ f0: 165, f1: 150, dec: 0.32, peak: 0.2, type: 'sawtooth', delay: d }); } }
   pickup() { if (this.ok) { this.click(0, 1800); this.tone({ f0: 600, f1: 900, dec: 0.15, peak: 0.2, type: 'triangle', delay: 0.05 }); } }
   explosion(dist, flash = false) {
     if (!this.ok) return;

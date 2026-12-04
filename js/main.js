@@ -21,8 +21,9 @@ import { WEAPONS } from './weapons/config.js';
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
+import { Waves } from './modes/waves.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -89,6 +90,8 @@ async function boot() {
     },
   });
   ctx.onShot = (pos) => dummies.noise(pos, hearR());
+  // ───── 웨이브 서바이벌 ─────
+  const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
   $('version').textContent = `v${VERSION} 베타`;
 
   // ───── 설정 적용 ─────
@@ -134,10 +137,16 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타' };
   const start = (mode, pointerType) => {
+    if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
+      player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
+    }
     gameMode = mode;
-    dummies.setAI(mode === 'combat');
+    if (mode === 'wave') waves.start();
+    else { waves.stop(); dummies.setAI(mode === 'combat'); }
+    hud.killLabel = mode === 'range' ? '표적 처치' : '적 처치';
+    hud.scoreFn = mode === 'wave' ? () => `점수 ${waves.score} · 처치 ${stats.kills} · 헤드샷 ${stats.heads}` : null;
     $('modeLabel').textContent = MODE_LABEL[mode];
     play(pointerType);
   };
@@ -154,7 +163,7 @@ async function boot() {
     if (document.pointerLockElement) document.exitPointerLock();
   };
   const quit = () => {
-    saveRecord();
+    saveRecord(); waves.stop();
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true;
     player.respawn(); dummies.setAI(false); weapons.refill();
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
@@ -165,18 +174,31 @@ async function boot() {
     if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
   };
-  const menu = new Menu({ start, resume: play, quit, fullscreen });
+  const menu = new Menu({ start, resume: play, retry: (pt) => start('wave', pt), quit, fullscreen });
   // 터치는 click 이 늦거나 안 오는 경우가 있어 누르는 즉시 일시정지
   $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
   // 무기 칸 탭으로 무기 바꾸기 (아이패드)
   $('slots').addEventListener('pointerdown', e => { const d = e.target.closest('[data-slot]'); if (d && state === 'playing') { e.preventDefault(); weapons.selectSlot(+d.dataset.slot); } });
 
+  const WAVE_KEY = 'cityfront.waveBest';
+  const loadWaveBest = () => { try { return JSON.parse(localStorage.getItem(WAVE_KEY) || 'null'); } catch (e) { return null; } };
   const saveRecord = () => {
+    if (gameMode === 'wave') {
+      if (!waves.wave) return;
+      const w = loadWaveBest() || { wave: 0, score: 0 };
+      if (waves.score > w.score || waves.wave > w.wave) { w.score = Math.max(w.score, waves.score); w.wave = Math.max(w.wave, waves.wave); try { localStorage.setItem(WAVE_KEY, JSON.stringify(w)); } catch (e) {} }
+      return;
+    }
     const b = loadBest() || { kills: 0, acc: 0 };
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     if (stats.kills > b.kills) { b.kills = stats.kills; b.acc = acc; saveBest(b); }
   };
-  const showBest = () => { const b = loadBest(); $('bestLine').textContent = b ? `이 기기 최고 기록: 처치 ${b.kills} · 명중률 ${b.acc}%` : ''; };
+  const showBest = () => {
+    const b = loadBest(), w = loadWaveBest(), parts = [];
+    if (w) parts.push(`웨이브 ${w.wave} · ${w.score}점`);
+    if (b) parts.push(`처치 ${b.kills} · 명중률 ${b.acc}%`);
+    $('bestLine').textContent = parts.length ? `이 기기 최고 기록: ${parts.join(' / ')}` : '';
+  };
   showBest();
 
   // ───── 폭발 처리 ─────
@@ -300,11 +322,20 @@ async function boot() {
     weapons.update(dt, { fire, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire });
     grenades.update(dt, explode);
     dummies.update(dt, player.position());
+    waves.update(dt);
     effects.update(dt);
     weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: it ? '탄약 보급' : null, aim, yaw: player.yaw, dummies, eye: camera.position });
 
-    if (player.dead) { $('deadText').textContent = player.lastCause === 'enemy' ? '적에게 당했습니다.' : '자기 수류탄에 당했습니다.'; state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); }
+    if (player.dead) {
+      const cause = player.lastCause === 'enemy' ? '적에게 당했습니다.' : '자기 수류탄에 당했습니다.';
+      const wave = gameMode === 'wave';
+      $('deadTitle').textContent = wave ? '전사' : '사망';
+      $('deadText').textContent = wave ? `웨이브 ${waves.wave}에서 전사 · 점수 ${waves.score} · 처치 ${stats.kills}` : cause;
+      $('deadNote').hidden = wave; $('deadBtns').hidden = !wave;
+      if (wave) { saveRecord(); waves.stop(); if (document.pointerLockElement) document.exitPointerLock(); }
+      state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview();
+    }
   }
 
   // 발소리: 걸음 흔들림(bob)이 반 바퀴 돌 때마다 한 걸음 (화면이 가장 내려가는 순간)
@@ -366,7 +397,7 @@ async function boot() {
     else {
       input.consumeLook();
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
-      if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3) { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
+      if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3 && gameMode !== 'wave') { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
@@ -391,7 +422,7 @@ async function boot() {
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { start, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  window.__game = { start, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
   void eyeTmp;
 }
 

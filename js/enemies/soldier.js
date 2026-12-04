@@ -289,7 +289,7 @@ export class Soldier {
         if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
         if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
       }
-      if (this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
+      if (!this.manual && this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
       this.root.updateMatrixWorld(true);
       return;
     }
@@ -354,13 +354,34 @@ export class Soldiers {
     this.list = spots.map((s, i) => new Soldier(scene, tpl, s, i, opts));
     this.hitMeshes = this.list.flatMap(d => d.hitMeshes);
     this.ai = false;
+    this.home = this.list.map(d => ({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 }));   // 웨이브 모드가 바꾼 자리 되돌리기용
   }
   // 교전 모드용 AI 준비 (world: ai.js 의 Brain 참고)
   setupAI(world) { world.all = () => this.list; for (const d of this.list) d.brain = new Brain(d, world); }
   // on=true: 교전 모드 (적이 반격), false: 사격장 (가만히 있는 표적)
   setAI(on) {
     this.ai = on;
-    for (const d of this.list) { if (d.brain) d.brain.on = on; d.reset(); d.rise = 1; }
+    this.list.forEach((d, i) => {
+      const h = this.home[i]; d.base.copy(h.base); d.patrol = h.patrol; d.yaw0 = h.yaw0; d.manual = false;
+      if (d.brain) { d.brain.on = on; d.brain.hunt = false; d.brain.boost = 1; }
+      d.reset(); d.rise = 1; d.rifle.visible = true;
+    });
+  }
+  // 웨이브 모드: 모두 숨겨 두고 감독(modes/waves.js)이 spawn() 으로 하나씩 투입. 죽어도 저절로 살아나지 않음
+  setWaves() {
+    this.setAI(true);
+    for (const d of this.list) { d.manual = true; d.brain.hunt = true; this.hide(d); }
+  }
+  hide(d) {
+    d.reset(); d.alive = false; d.deathT = 1e3; d.root.visible = false; d.rifle.visible = false; d.ring.visible = false;
+  }
+  // 투입할 수 있는 병사 (쓰러진 몸이 이미 사라진 병사)
+  free() { return this.list.filter(d => !d.alive && d.deathT > HIDE_T + 0.1); }
+  spawn(d, p, yaw, { hp = HP, boost = 1, eye } = {}) {
+    d.base.copy(p); d.patrol = null; d.yaw0 = yaw;
+    d.reset(); d.rise = 1; d.rifle.visible = true; d.hp = hp;
+    const B = d.brain; B.on = B.hunt = true; B.boost = boost;
+    B.state = 'combat'; B.mode = 'pick'; B.lostT = 3; B.reactT = 0.8; B.lastKnown = eye ? eye.clone() : null;
   }
   // 총소리·폭발: 들리는 거리 안의 적이 경계
   noise(pos, radius) {

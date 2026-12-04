@@ -1,4 +1,5 @@
 // 적 AI ('교전' 모드): 순찰 → 발견(또는 총소리) → 엄폐물 찾아 달려감 → 숨었다가 고개 내밀고 점사 → 놓치면 마지막 위치 수색 → 복귀
+// 사냥(hunt, 웨이브 모드): 플레이어 위치를 계속 알고, 엄폐물을 옮겨 가며 / 안 보이면 막히지 않은 쪽으로 돌아서 다가옴
 // 길찾기 지도는 없고, 주변 지점을 광선으로 검사해서 "직선으로 갈 수 있고, 플레이어 쪽에서 몸이 가려지는 곳"을 고름
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
@@ -38,7 +39,24 @@ export class Brain {
     this.cover = null; this.mode = 'hide'; this.modeT = 0; this.target = null;
     this.reactT = 0; this.burst = 0; this.shotT = 0; this.restT = 0; this.settle = 0;
     this.crouch = 0; this.speed = 0; this.run = false; this.aim = 0;
-    this.home = false; this.searchT = 0;
+    this.home = false; this.searchT = 0; this.target = null;
+  }
+  leash() { return this.hunt ? 1e9 : LEASH; }
+  // 사냥: 플레이어 쪽으로 몇 m 나아갈 지점 (막히면 좌우로 틀어 봄, 마지막으로 틀었던 쪽을 먼저)
+  advancePoint(eye) {
+    const me = this.s.root.position, base = Math.atan2(eye.z - me.z, eye.x - me.x);
+    const sb = this.sideBias || (this.sideBias = Math.random() < 0.5 ? 1 : -1);
+    for (const da of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2]) {
+      const a = base + da * sb, len = 4.5;
+      const x = me.x + Math.cos(a) * len, z = me.z + Math.sin(a) * len;
+      const y = this.floorAt(x, z, me.y);
+      if (y === null || Math.abs(y - me.y) > 0.35) continue;
+      if (this.w.physics.ray(V(me.x, me.y + 0.6, me.z), { x: Math.cos(a), y: 0, z: Math.sin(a) }, len + 0.45, this.w.player.collider, PLAYER_QUERY)) continue;
+      if (Math.abs(da) >= 0.9) this.sideBias = Math.sign(da) * sb;
+      return V(x, y, z);
+    }
+    this.sideBias = -sb;
+    return null;
   }
 
   // 머리 높이에서 플레이어 눈까지 막힘 없는지
@@ -74,7 +92,7 @@ export class Brain {
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2 + r;
         const x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r;
-        if (Math.hypot(x - base.x, z - base.z) > LEASH) continue;
+        if (Math.hypot(x - base.x, z - base.z) > this.leash()) continue;
         const y = this.floorAt(x, z, me.y);
         if (y === null || Math.abs(y - me.y) > 0.35) continue;
         const p = V(x, y, z);
@@ -103,7 +121,7 @@ export class Brain {
           }
         }
         if (!peek) continue;
-        let score = -r * 0.45 - Math.abs(dist - 16) * 0.12 + (peek.crouch > 0.3 ? 1.5 : 0);
+        let score = -r * 0.45 - Math.abs(dist - (this.hunt ? 11 : 16)) * (this.hunt ? 0.3 : 0.12) + (peek.crouch > 0.3 ? 1.5 : 0);   // 사냥: 더 가까운 엄폐물로
         for (const o of others) if (o.distanceTo(p) < 2) score -= 8;
         if (score > bestScore) { bestScore = score; best = { p, peek, dist }; }
       }
@@ -145,6 +163,7 @@ export class Brain {
       if (see && !this.seen) this.settle = 0;
       this.seen = see;
       if (see) { this.lastKnown = eye.clone(); this.lostT = 0; }
+      else if (this.hunt && !w.player.dead) this.lastKnown = eye.clone();   // 사냥: 위치는 계속 앎 (발소리·무전)
     }
     if (!this.seen) this.lostT += dt;
     this.settle = Math.min(1, this.settle + dt / 1.5);
@@ -175,13 +194,15 @@ export class Brain {
       case 'combat': {
         if (this.reactT > 0) this.reactT -= dt;
         // 오래 못 보면 수색
-        if (this.lostT > 7 && this.lastKnown) { this.state = 'search'; this.searchT = 0; this.cover = null; break; }
+        if (this.lostT > 7 && this.lastKnown && !this.hunt) { this.state = 'search'; this.searchT = 0; this.cover = null; break; }
+        if (this.hunt && this.lostT > 5 && (this.mode === 'hide' || this.mode === 'open')) { this.mode = 'advance'; this.target = null; }
         // 너무 가까우면 엄폐 없이 그 자리에서 싸움
         if (dist < 5) this.mode = 'close';
         else if (this.mode === 'close') this.mode = 'pick';
         if (this.mode === 'pick') {
-          this.cover = this.findCover(this.lastKnown || eye);
-          this.mode = this.cover ? 'run' : 'open'; this.modeT = rand(3, 5);
+          // 사냥 중 안 보이면 엄폐물 대신 바로 다가감
+          this.cover = this.hunt && this.lostT > 2 ? null : this.findCover(this.lastKnown || eye);
+          this.mode = this.cover ? 'run' : this.hunt && !this.seen ? 'advance' : 'open'; this.modeT = rand(3, 5); this.target = null;
         }
         if (this.mode === 'run') {
           wantAim = 0.3;
@@ -208,6 +229,13 @@ export class Brain {
             this.mode = this.peekMiss > 1.4 && this.lostT > 3 ? 'pick' : 'hide';
             this.modeT = rand(...D.hide); this.burst = 0;
           }
+        } else if (this.mode === 'advance') {
+          // 사냥: 막히지 않은 쪽으로 몇 m씩 다가감. 보이면 엄폐물을 다시 찾음
+          wantAim = 0.5; this.run = dist > 14;
+          if (!this.target) this.target = this.advancePoint(eye);
+          if (!this.target) { this.mode = 'open'; this.modeT = rand(1.5, 3); }
+          else if (this.moveTo(this.target, this.run ? SPEED.run : SPEED.walk * 1.4, dt)) { this.target = null; if (this.seen) this.mode = 'pick'; }
+          if (this.seen && this.reactT <= 0 && Math.random() < dt * 0.7) { this.target = null; this.mode = 'pick'; }
         } else {
           // 엄폐물 없음/근접: 그 자리에서 (가끔 옆걸음)
           this.faceYaw = yawToP; wantAim = 1; wantCrouch = this.mode === 'open' ? 0.5 : 0;
@@ -222,7 +250,7 @@ export class Brain {
         this.searchT += dt; wantAim = 0.7;
         if (this.seen) { this.alert(eye, false); this.reactT = D.react * 0.5; break; }
         const t = this.lastKnown.clone(), b = s.base;
-        const off = V(t.x - b.x, 0, t.z - b.z); if (off.length() > LEASH) { off.setLength(LEASH); t.set(b.x + off.x, me.y, b.z + off.z); }
+        const off = V(t.x - b.x, 0, t.z - b.z); if (off.length() > this.leash()) { off.setLength(this.leash()); t.set(b.x + off.x, me.y, b.z + off.z); }
         t.y = me.y;
         const blocked = this.searchT < 0.05 && !this.clearTo(V(me.x, me.y + 0.6, me.z), V(t.x, t.y + 0.6, t.z), 0);
         if (blocked || this.searchT > 9) { this.state = 'return'; break; }
@@ -263,6 +291,7 @@ export class Brain {
     if (p.sprinting) acc *= 0.55; else if (p.moving > 1) acc *= 0.8;
     if (p.crouched) acc *= 0.8;
     acc *= 0.45 + 0.55 * this.settle;
+    acc *= this.boost || 1;   // 웨이브가 오를수록 정확해짐
     if (this.s.flinch > 0.2) acc *= 0.4;
     const eye = w.camera.position;
     const hit = Math.random() < acc;
