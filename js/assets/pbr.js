@@ -44,9 +44,10 @@ export class PBRLibrary {
     if (this.mats.has(key)) return this.mats.get(key);
     const W = 1024, H = 546, px = W / 12;
     const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
-    const [cm, xm] = mk(), [cn, xn] = mk(), [cr, xr] = mk();
+    const [cm, xm] = mk(), [cn, xn] = mk(), [cr, xr] = mk(), [ce, xe] = mk();
     const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const mat = new THREE.MeshStandardMaterial({ map: T(cm, true), normalMap: T(cn), roughnessMap: T(cr), roughness: 1, metalness: 0, color: tint });
+    // 밤: 불 켜진 창문은 스스로 빛남 (emissiveMap)
+    const mat = new THREE.MeshStandardMaterial({ map: T(cm, true), normalMap: T(cn), roughnessMap: T(cr), roughness: 1, metalness: 0, color: tint, emissive: 0xffffff, emissiveMap: T(ce, true), emissiveIntensity: 1.3 });
     let r = seed * 9301 + 49297; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
     const win = [];
     for (let fy = 0; fy < 2; fy++) for (let fx = 0; fx < 4; fx++) win.push({ x: (fx * 3 + 0.8) * px, y: (fy * 3.2 + 0.75) * px, w: 1.4 * px, h: 1.65 * px, k: rnd() });
@@ -62,7 +63,7 @@ export class PBRLibrary {
       for (const w of win) {
         const { x, y, w: ww, h } = w;
         xm.fillStyle = 'rgba(0,0,0,.35)'; xm.fillRect(x - 5, y - 4, ww + 10, h + 9);
-        const lit = w.k < 0.1, curtain = w.k > 0.75, broken = w.k > 0.66 && w.k <= 0.75;
+        const lit = w.k < 0.34, curtain = w.k > 0.75, broken = w.k > 0.66 && w.k <= 0.75;
         const g = xm.createLinearGradient(x, y, x, y + h);
         if (lit) { g.addColorStop(0, '#a88a58'); g.addColorStop(1, '#6a5232'); }
         else { g.addColorStop(0, '#7d8e9c'); g.addColorStop(0.45, '#33404b'); g.addColorStop(1, '#1b2228'); }
@@ -73,13 +74,21 @@ export class PBRLibrary {
         xm.fillStyle = '#cfcac0'; xm.fillRect(x + ww / 2 - 2, y, 4, h); xm.fillRect(x, y + h * 0.36, ww, 4);
         xm.fillStyle = '#b9b3a8'; xm.fillRect(x - 8, y + h + 3, ww + 16, 0.1 * px);   // 창턱
         xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(x, y, ww, h);
+        if (lit) {
+          const ge = xe.createLinearGradient(x, y, x, y + h); const cool = w.k < 0.08;
+          ge.addColorStop(0, cool ? '#cfe0f0' : '#ffd49a'); ge.addColorStop(1, cool ? '#5a6a80' : '#8a5a2a');
+          xe.fillStyle = ge; xe.fillRect(x, y, ww, h);
+          if (curtain || w.k > 0.2) { xe.fillStyle = 'rgba(0,0,0,.6)'; xe.fillRect(x, y, ww * 0.3, h); }
+          xe.fillStyle = '#000'; xe.fillRect(x + ww / 2 - 2, y, 4, h); xe.fillRect(x, y + h * 0.36, ww, 4);
+        }
         xr.fillStyle = broken || curtain ? '#9a9a9a' : '#1c1c1c'; xr.fillRect(x, y, ww, h);
         xr.fillStyle = '#8a8a8a'; xr.fillRect(x + ww / 2 - 2, y, 4, h);
       }
-      for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) t.needsUpdate = true;
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) t.needsUpdate = true;
     };
     const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
     Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {});
+    xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
     xm.fillStyle = '#8a857c'; xm.fillRect(0, 0, W, H); xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(0, 0, W, H);
     this.mats.set(key, mat);
     return mat;

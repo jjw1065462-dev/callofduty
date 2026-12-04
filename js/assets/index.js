@@ -2,6 +2,7 @@
 //   const kit = createAssetKit(renderer);  kit.props.cone() → THREE.Group
 import { MaterialLibrary, ATLAS, signTexture } from './materials.js';
 import { makeProps } from './props.js';
+import { makePortProps } from './portProps.js';
 import { makeBuildingKit, GRID } from './buildingKit.js';
 import { makeViewmodel } from './viewmodel.js';
 import { makeVehicles } from './vehicle.js';
@@ -13,6 +14,7 @@ export function createAssetKit(renderer, { textureSize = 512, pbr = null } = {})
   return {
     lib,
     props: makeProps(lib),
+    port: makePortProps(lib),
     building: makeBuildingKit(lib),
     vehicles: makeVehicles(lib),
     viewmodel: () => makeViewmodel(lib),

@@ -7,6 +7,8 @@ import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
 import { buildLevel } from './world/level.js';
 import { setupLighting } from './world/lighting.js';
+import { Night } from './world/night.js';
+import { buildHarbor } from './world/harbor.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
 import { Soldiers, Soldier } from './enemies/soldier.js';
@@ -23,7 +25,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -36,7 +38,7 @@ async function boot() {
 
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   let shadowTick = 99;
   renderer.autoClear = false;
@@ -52,6 +54,8 @@ async function boot() {
   await loadStep(0.7, '도시 짓는 중…');
   const level = buildLevel(scene, physics, M, kit);
   const light = await setupLighting(scene, settings.quality, renderer);
+  const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground });
+  const harbor = buildHarbor(scene, kit.lib, night, { cranes: [-10, 26], physics, bound: level.bound });
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
@@ -118,6 +122,7 @@ async function boot() {
     camera.aspect = w / h; camera.updateProjectionMatrix();
     weapons.vmCam.aspect = w / h; weapons.vmCam.updateProjectionMatrix();
     post.setQuality(settings.quality, w, h);
+    night.setPixelScale(h * renderer.getPixelRatio());
   };
   addEventListener('resize', resize);
   onSettings(applySettings);
@@ -401,6 +406,7 @@ async function boot() {
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
+    night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     post.render(state !== 'title');
     input.endFrame();
     adaptResolution(dt);
@@ -422,7 +428,7 @@ async function boot() {
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { start, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  window.__game = { night, light, start, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
   void eyeTmp;
 }
 

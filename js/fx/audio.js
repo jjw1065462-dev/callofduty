@@ -57,6 +57,7 @@ export class Audio {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       onSettings((k) => { if ((k === 'volume' || k === '*') && this.master) this.master.gain.value = settings.volume; });
       this.decodeAll();
+      this.rainLoop();
     } catch (e) { this.ctx = null; }
   }
   get ok() { return this.ctx && this.ctx.state === 'running'; }
@@ -219,6 +220,51 @@ export class Audio {
     this.noiseHit({ f0: 2200, f1: 60, peak: 1, dec: 1.4, vol: v, q: 0.3 });
     this.noiseHit({ f0: 6000, f1: 800, peak: 0.7, dec: 0.25, vol: v });
     this.tone({ f0: 80, f1: 25, dec: 0.9, peak: 1, vol: v });
+  }
+  // 빗소리: 갈색 잡음(쏴아) + 고음 잡음(빗방울 튀는 소리), 4초 반복이라 이음새가 안 들리게 길게
+  rainLoop() {
+    const c = this.ctx, sr = c.sampleRate, len = sr * 4;
+    const b = c.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let last = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2 + w * 0.12 + (Math.random() < 0.0009 ? (Math.random() - 0.5) * 0.9 : 0); }
+      for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] = d[i] * k + d[len - 2000 + i] * (1 - k); } // 이음새 부드럽게
+    }
+    const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = 4 - 2000 / sr;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+    const g = c.createGain(); g.gain.value = 0.16;
+    s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.master); s.start();
+    this.rainGain = g;
+  }
+  // 천둥: 처음엔 갈라지는 소리(멀면 약함), 이어서 낮게 우르르 굴러가는 소리
+  thunder(delay = 1, far = 0.5) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime + delay, dur = 4 + far * 2.5;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(1800 * (1 - far * 0.7), t); f.frequency.exponentialRampToValueAtTime(120, t + 1.2); f.frequency.exponentialRampToValueAtTime(70, t + dur);
+    const g = c.createGain(), pk = 1.1 - far * 0.5;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.06 + far * 0.3);
+    let tt = t + 0.4 + far * 0.3;
+    for (let i = 0; i < 5; i++) { g.gain.exponentialRampToValueAtTime(pk * (0.25 + Math.random() * 0.4), tt); tt += 0.25 + Math.random() * 0.5; g.gain.exponentialRampToValueAtTime(pk * (0.45 + Math.random() * 0.4) * (1 - i / 6), tt); tt += 0.2 + Math.random() * 0.4; }
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.1);
+  }
+  // 멀리서 울리는 뱃고동 (낮은 두 음, 길게)
+  foghorn() {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime, dur = 3.2;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.5);
+    g.gain.setValueAtTime(0.22, t + dur - 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [fq, type] of [[98, 'sawtooth'], [146.8, 'sawtooth'], [49, 'sine']]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = fq; o.detune.value = (Math.random() - 0.5) * 8;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+    }
+    // 메아리 (부두 건물에 반사)
+    const dl = c.createDelay(1.5); dl.delayTime.value = 0.9; const fb = c.createGain(); fb.gain.value = 0.35;
+    lp.connect(g); g.connect(this.master); g.connect(dl); dl.connect(fb); fb.connect(this.master);
   }
   swap() { if (this.ok) this.click(0, 1400); }
 }

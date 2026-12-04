@@ -11,7 +11,7 @@ import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
 class GradeOutputPass extends OutputPass {
   constructor() {
     super();
-    Object.assign(this.uniforms, { contrast: { value: 1.08 }, saturation: { value: 0.92 }, vignette: { value: 0.28 }, tint: { value: new THREE.Vector3(1.0, 0.99, 0.965) } });
+    Object.assign(this.uniforms, { contrast: { value: 1.06 }, saturation: { value: 1.0 }, vignette: { value: 0.36 }, tint: { value: new THREE.Vector3(0.97, 0.99, 1.04) } });
     this.material.fragmentShader = this.material.fragmentShader
       .replace('varying vec2 vUv;', 'varying vec2 vUv;\nuniform float contrast, saturation, vignette; uniform vec3 tint;')
       .replace(/}\s*$/, `
@@ -57,7 +57,7 @@ export class Post {
     }
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
     // 빛 번짐은 '높음'에서만 (여러 단계 흐림이라 모바일에서 무거움)
-    if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.5, 0.92));
+    if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.5, 0.55, 0.8));
     c.addPass(new GradeOutputPass());
     this.composer = c;
     this.setSize(w, h);

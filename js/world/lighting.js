@@ -1,32 +1,55 @@
-// 하늘, 안개, 태양광과 그림자
+// 밤 + 비: 구름 낀 하늘(도시 불빛이 비친 낮은 구름), 짙은 안개, 약한 달빛 그림자, 번개
+// 반사/주변광은 실사 야경 HDRI(Poly Haven CC0)를 아주 어둡게 줄여서 씀 → 젖은 바닥·유리·총에 도시 불빛이 은은히 비침
 import * as THREE from 'three';
 import { RGBELoader } from '../../lib/jsm/loaders/RGBELoader.js';
+import { U, NOISE_GLSL } from './night.js';
 
-const HDR = new URL('../../assets/hdri/sky_1k.hdr', import.meta.url).href;
-const SKY_JPG = (q) => new URL(`../../assets/hdri/sky_${q === 'high' ? '4k' : '2k'}.jpg`, import.meta.url).href;
+const HDR = new URL('../../assets/hdri/night_1k.hdr', import.meta.url).href;
+const ENV_K = 0.11;          // 야경 HDRI 밝기 배율
+const MOON = 0.38, HEMI = 0.42;
 
-// 실사 HDRI(도시 공터, Poly Haven CC0): 배경 하늘 + 반사/주변광. 태양 방향은 HDRI의 해 위치에 맞춤
 export async function setupLighting(scene, quality, renderer) {
-  const horizon = new THREE.Color(0xa9b0b4);
-  scene.fog = new THREE.Fog(horizon, 70, 260);
-  const sunDir = new THREE.Vector3(0.673, 0.556, 0.489).normalize();
+  const hor = new THREE.Color(0x141920), glow = new THREE.Color(0x1d160f);
+  const fogCol = hor.clone().add(glow);
+  scene.fog = new THREE.FogExp2(fogCol, 0.017);
+  scene.background = fogCol;
+  const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
 
-  const [hdr, bg] = await Promise.all([
-    new RGBELoader().loadAsync(HDR),
-    new THREE.TextureLoader().loadAsync(SKY_JPG(quality)).catch(() => null),
-  ]);
+  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(HDR);
+  const d = hdr.image.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] *= ENV_K; d[i + 1] *= ENV_K; d[i + 2] *= ENV_K; }
+  hdr.needsUpdate = true;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(hdr).texture;
   pmrem.dispose(); hdr.dispose();
   scene.environment = env;
-  if (bg) { bg.mapping = THREE.EquirectangularReflectionMapping; bg.colorSpace = THREE.SRGBColorSpace; scene.background = bg; scene.backgroundIntensity = 0.92; }
-  else scene.background = horizon;
-  const sky = new THREE.Object3D();
 
-  const hemi = new THREE.HemisphereLight(0xcfd8e0, 0x4d4a44, 0.25);
+  // 하늘 돔 (카메라를 따라다님, 항상 가장 먼 곳에 그려짐)
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(0x030407) }, uGlow: { value: glow } },
+    vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `uniform float uTime, uFlash; uniform vec3 uHor, uZen, uGlow; varying vec3 vDir;
+      ${NOISE_GLSL}
+      void main() {
+        vec3 d = normalize(vDir); float h = max(d.y, 0.0);
+        vec3 col = mix(uHor, uZen, smoothstep(0.0, 0.5, h)) + uGlow * exp(-h * 6.0);
+        vec2 uv = d.xz / (h + 0.15) * 1.3 + vec2(uTime * 0.012, uTime * 0.005);
+        float cl = vnoise(uv) * 0.55 + vnoise(uv * 2.3 + 1.7) * 0.3 + vnoise(uv * 5.1 + 4.2) * 0.15;
+        col *= mix(1.0, 0.6 + cl * 0.8, smoothstep(0.0, 0.12, h));
+        col += vec3(0.5, 0.56, 0.72) * uFlash * (0.25 + cl * cl * 1.6) * smoothstep(0.0, 0.25, h);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  }));
+  sky.renderOrder = -10; sky.frustumCulled = false;
+  scene.add(sky);
+
+  const hemi = new THREE.HemisphereLight(0x3a4a5e, 0x15130f, HEMI);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
+  const sun = new THREE.DirectionalLight(0x9db6dc, MOON); // 달빛 (번개 칠 때 번쩍)
   sun.position.copy(sunDir).multiplyScalar(80);
   scene.add(sun); scene.add(sun.target);
   const sc = sun.shadow.camera;
@@ -42,5 +65,6 @@ export async function setupLighting(scene, quality, renderer) {
     }
   };
   apply(quality);
-  return { sun, hemi, sky, apply, sunDir, env };
+  const flash = (f) => { sun.intensity = MOON + f * 7; hemi.intensity = HEMI + f * 2.2; };
+  return { sun, hemi, sky, apply, sunDir, env, flash };
 }

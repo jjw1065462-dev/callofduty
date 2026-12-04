@@ -71,7 +71,7 @@ export function makeProps(L) {
     add(g, new THREE.CylinderGeometry(0.07, 0.11, 7, 16), pole, 0, 3.95, 0);
     add(g, tube([[0, 7.3, 0], [0, 7.75, 0.15], [0.3, 7.95, 0], [1.4, 7.9, 0]], 0.045, 24, 10), pole);
     add(g, roundBox(0.62, 0.13, 0.28, 0.04), pole, 1.65, 7.85, 0);
-    add(g, roundBox(0.5, 0.02, 0.2, 0.008), L.flat(0xfff2d0, 0.3, 0, { emissive: 0xffe6b0, emissiveIntensity: 0.8 }), 1.65, 7.775, 0);
+    add(g, roundBox(0.5, 0.02, 0.2, 0.008), L.flat(0xfff2d0, 0.3, 0, { emissive: 0xffc488, emissiveIntensity: 9 }), 1.65, 7.775, 0);
     return col(g, 0.12, 3.6, 0.12);
   };
 
