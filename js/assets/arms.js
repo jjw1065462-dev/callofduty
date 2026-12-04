@@ -9,12 +9,17 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // [3마디 길이], 반지름, 뿌리 z 보정
 export const FINGERS = [
-  { lens: [0.044, 0.027, 0.021], r: 0.0096, dz: 0.002 },   // 검지
-  { lens: [0.048, 0.03, 0.022], r: 0.0101, dz: 0 },        // 중지
-  { lens: [0.045, 0.028, 0.021], r: 0.0097, dz: 0.003 },   // 약지
-  { lens: [0.035, 0.022, 0.019], r: 0.0087, dz: 0.009 },   // 새끼
+// 길이: 중지 > 약지 > 검지 > 새끼 (엄지는 따로)
+  { lens: [0.0375, 0.0228, 0.0182], r: 0.0091, dz: 0.002 },   // 검지
+  { lens: [0.041, 0.0255, 0.019], r: 0.0096, dz: 0 },         // 중지
+  { lens: [0.039, 0.0242, 0.0185], r: 0.0092, dz: 0.003 },    // 약지
+  { lens: [0.0305, 0.0192, 0.0162], r: 0.0083, dz: 0.008 },   // 새끼
 ];
-export const FBASE = 0.047, FAXIS_Y = -0.003;
+// 손바닥 길이 배율: 손목(z=0.05)을 기준으로 손바닥을 줄임. 설계값(FBASE0 등)은 원래 크기 기준
+export const PALM_K = 0.9;
+const ZJ0 = 0.05, pk = (z) => ZJ0 + (z - ZJ0) * PALM_K;
+const FBASE0 = 0.047;
+export const FBASE = -pk(-FBASE0), FAXIS_Y = -0.003;
 const THUMB = [[0.026, 0.0138], [0.024, 0.0127], [0.02, 0.0117]];   // 짧고 굵은 엄지
 
 // 포즈: curl[손가락][마디] (도), spread (손가락 사이 벌림, 도), thumb [벌림, 굽힘(손바닥 쪽), 마디 굽힘]
@@ -226,7 +231,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
       }
       // 손바닥 굴곡: 가로로 오목하게(가장자리가 손바닥 쪽으로 휨) + 너클 쪽이 살짝 아래로 굽음
       const cup = 4.2 * x * x + 1.6 * Math.max(0, -z - 0.008) ** 2;
-      pts.push(new THREE.Vector3(x, -0.0015 + yk * t * endK - cup, z));
+      pts.push(new THREE.Vector3(x, -0.0015 + yk * t * endK - cup, pk(z)));
       cols.push(col);
     }
     return { pts, cols };
@@ -340,20 +345,20 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     const bone = (parent, x = 0, y = 0, z = 0) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
     const palm = bone(root);
     // 손바닥 새끼 쪽 절반(약지·새끼 손허리뼈): 쥘 때 손바닥 쪽으로 오므라들고 너클 줄이 휨 → 손바닥이 통짜가 아니라 유연하게 접힘
-    const CUP = [-ts * 0.004, 0, 0.034];
+    const CUP = [-ts * 0.004, 0, pk(0.034)];
     const cup = bone(palm, ...CUP);
     // 손가락 뼈: base(벌림) → 마디 3개(굽힘)
     const fingers = [];
     FINGERS.forEach((f, i) => {
       const bx = ts * (0.03 - i * 0.02);
       const par = i >= 2 ? cup : palm, o = i >= 2 ? CUP : [0, 0, 0];
-      const base = bone(par, bx - o[0], FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i] - o[1], -FBASE + f.dz - o[2]);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
+      const base = bone(par, bx - o[0], FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i] - o[1], -FBASE + f.dz * PALM_K - o[2]);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
       let parent = base; const joints = [];
       f.lens.forEach((len) => { const j = bone(parent); joints.push(j); parent = bone(j, 0, 0, -len); });
       fingers.push({ base, joints });
     });
     // 엄지 뼈: 손바닥 안쪽에서 시작, 손바닥 쪽 대각선으로 굽음
-    const tBase = bone(palm, ts * 0.03, -0.014, 0.022);
+    const tBase = bone(palm, ts * 0.03, -0.014, pk(0.022));
     const tRoll = bone(tBase); tRoll.rotation.z = -ts * 45 * DEG;
     let tp = tRoll; const tj = [];
     THUMB.forEach(([len]) => { const j = bone(tp); tj.push(j); tp = bone(j, 0, 0, -len); });
