@@ -54,68 +54,181 @@ export function makeArms(L) {
     sleeve: L.get('multicam', { repeat: [2.6, 2.6], base: 'dark' }),
     hem: L.get('multicam', { repeat: [3.4, 3.4], base: 'dark' }),
   };
+  M.armorPad = M.armor.clone(); M.armorPad.side = THREE.DoubleSide;
 
-  // 손바닥 윤곽 (위에서 본 모양: 손목 쪽이 좁고 손가락 쪽이 넓음) → 두께 방향으로 돌출
-  const palmGeo = (() => {
-    const pts = [[-0.028, -0.042], [0.028, -0.042], [0.034, -0.005], [0.035, 0.03], [0.031, 0.04], [-0.031, 0.04], [-0.036, 0.03], [-0.037, -0.005]];
-    const g = extrude(pts, 0.03, { bevel: 0.0095, uv: 0.06 }); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.003); return g;
-  })();
-  const backGeo = (() => {
-    const pts = [[-0.024, -0.034], [0.024, -0.034], [0.03, 0.0], [0.03, 0.022], [-0.031, 0.022], [-0.032, 0.0]];
-    const g = extrude(pts, 0.004, { bevel: 0.002, uv: 0.06 }); g.rotateX(-Math.PI / 2); return g;
-  })();
   const seg = (len, r) => { const g = new THREE.CapsuleGeometry(r, len, 4, 12); g.rotateX(Math.PI / 2); g.translate(0, 0, -len / 2); return g; };
+  void seg;
+  const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+  const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+  // ── 매끄러운 손 표면 (스킨 메시) ──
+  // 손바닥은 둥근 상자 단면을 손목→너클로 이어 붙이고, 손가락·엄지는 관절 뼈를 따라 굵기가 변하는 관으로 만듦.
+  // 모든 정점이 뼈에 가중치로 묶여 있어서 관절을 굽히면 표면이 끊기지 않고 같이 휨.
+  class SkinBuilder {
+    constructor() { this.pos = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; }
+    vert(p, u, v, w) { // w: [[뼈번호, 가중치], ...] 최대 4개
+      this.pos.push(p.x, p.y, p.z); this.uv.push(u, v);
+      for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] : 0); }
+      return this.pos.length / 3 - 1;
+    }
+    // rings: [{ pts:[Vector3...], uvV, w(정점번호) }], 각 링의 점 개수 같음. 양 끝은 한 점으로 닫음
+    grid(rings, closeStart, closeEnd) {
+      const n = rings[0].pts.length, base = this.pos.length / 3;
+      rings.forEach((r, i) => r.pts.forEach((p, j) => this.vert(p, j / n * r.circ, r.v, r.w(j, p))));
+      for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) {
+        const a = base + i * n + j, b = base + i * n + (j + 1) % n, c = a + n, d = b + n;
+        this.idx.push(a, c, b, b, c, d);
+      }
+      const cap = (ring, ri, flip) => {
+        const c = new THREE.Vector3(); ring.pts.forEach(p => c.add(p)); c.divideScalar(n);
+        const ci = this.vert(c, 0.5, ring.v, ring.w(0, c));
+        for (let j = 0; j < n; j++) { const a = base + ri * n + j, b = base + ri * n + (j + 1) % n; flip ? this.idx.push(ci, a, b) : this.idx.push(ci, b, a); }
+      };
+      if (closeStart) cap(rings[0], 0, false);
+      if (closeEnd) cap(rings[rings.length - 1], rings.length - 1, true);
+    }
+    geometry() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
+      g.setIndex(this.idx); g.computeVertexNormals();
+      return g;
+    }
+  }
+
+  // 손가락 모양의 관: chain = 관절 뼈 3개(쉬는 자세), lens, 굵기 함수 r(s), 뼈 번호(palm, j0, j1, j2)
+  function fingerTube(B, chain, lens, rAt, ids, { s0 = -0.022, rootBlend = 0.008, radial = 24, pads = [0.16, 0.13, 0.22], wide = 1.05 } = {}) {
+    const S = [0, lens[0], lens[0] + lens[1]], L = S[2] + lens[2];
+    const seg = (s) => (s < S[1] ? 0 : s < S[2] ? 1 : 2);
+    const rTip = rAt(L);
+    const capLen = rTip * 1.1;
+    const samples = [];
+    for (let s = s0; s < L - capLen; s += 0.0022) samples.push(s);
+    for (let k = 0; k <= 8; k++) samples.push(L - capLen + capLen * Math.sin(k / 8 * Math.PI / 2));
+    const rings = samples.map((s) => {
+      const k = seg(Math.max(0, s)), m = chain[k].matrixWorld, sl = s - S[k];
+      const ct = s > L - capLen ? (s - (L - capLen)) / capLen : 0;
+      const cap = Math.sqrt(Math.max(0, 1 - ct * ct));
+      const r = rAt(s) * (0.35 + 0.65 * smooth((s - s0) / 0.012));   // 시작 부분은 가늘게 → 손바닥 안에 묻힘
+      const u = Math.min(1, Math.max(0, (s - S[k]) / lens[k]));
+      // 바닥 쪽: 마디마다 볼록한 살, 손끝은 둥근 패드
+      const pad = s < 0 ? 0 : pads[k] * G(u - (k === 2 ? 0.58 : 0.5), k === 2 ? 0.26 : 0.3);
+      // 바닥 쪽 관절 주름 (오목)
+      const crease = 0.12 * G(s - S[1], r * 0.3) + 0.1 * G(s - S[2], r * 0.28) + 0.06 * G(s - 0.003, r * 0.35);
+      // 등 쪽: 관절 뼈마디가 볼록 (마디 바로 뒤), 마디 사이는 살짝 가늘어짐
+      const knob = 0.05 * G(s + r * 0.1, r * 0.6) + 0.1 * G(s - S[1] + r * 0.15, r * 0.5) + 0.08 * G(s - S[2] + r * 0.15, r * 0.45);
+      // 손톱 자리: 손끝 등쪽이 평평
+      const nail = k === 2 ? 0.17 * smooth((u - 0.2) / 0.35) : 0;
+      // 옆면: 관절에서 조금 넓고 마디 가운데는 조금 좁음
+      const side = 0.05 * (G(s - S[1], r * 0.5) + G(s - S[2], r * 0.45)) - 0.03 * (s > 0 ? Math.sin(Math.PI * u) : 0);
+      const pts = [];
+      for (let j = 0; j < radial; j++) {
+        const a = j / radial * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        const pal = Math.max(0, -sn), dor = Math.max(0, sn);
+        const rad = r * cap * (0.92 + (pad - crease) * pal ** 1.4 + (knob - nail * dor) * dor ** 1.4 + side * Math.abs(c) ** 2);
+        const yk = ct > 0 ? 1 - 0.12 * ct : 1;   // 손끝은 위아래로 조금 납작
+        pts.push(new THREE.Vector3(c * rad * wide, sn * rad * yk, -sl).applyMatrix4(m));
+      }
+      // 가중치: 손바닥 → j0 → j1 → j2 (관절마다 부드럽게 넘어감)
+      const t0 = smooth((s + rootBlend) / (rootBlend * 1.6)), t1 = smooth((s - S[1] + r * 0.55) / (r * 1.1)), t2 = smooth((s - S[2] + r * 0.5) / r);
+      const w = [[ids[0], 1 - t0], [ids[1], t0 * (1 - t1)], [ids[2], t1 * (1 - t2)], [ids[3], t2]];
+      return { pts, v: s, circ: 2 * Math.PI * r, w: () => w };
+    });
+    B.grid(rings, true, true);
+  }
+
+  // 손바닥: 손목(z+)에서 너클(z-)까지 둥근 상자 단면. 엄지 두덩·새끼 두덩, 가운데 오목, 손등 너클 볼록
+  function palmSurface(B, ts, palmId) {
+    const n = 2.15, radial = 40;
+    const W = [[0.056, 0.027], [0.03, 0.033], [0.0, 0.038], [-0.03, 0.0405], [-0.044, 0.04]];
+    const halfW = (z) => { for (let i = 0; i < W.length - 1; i++) if (z <= W[i][0] && z >= W[i + 1][0]) { const t = (W[i][0] - z) / (W[i][0] - W[i + 1][0]); return W[i][1] + (W[i + 1][1] - W[i][1]) * t; } return W[W.length - 1][1]; };
+    const fx = [0.03, 0.01, -0.01, -0.03].map(x => ts * x);
+    const rings = [];
+    const z0 = 0.056, z1 = -0.05, endR = 0.014;
+    for (let i = 0; i <= 34; i++) {
+      const z = z0 + (z1 - z0) * i / 34;
+      const endK = z < z1 + endR ? Math.sqrt(Math.max(0.02, 1 - ((z1 + endR - z) / endR) ** 2)) : z > z0 - 0.006 ? Math.sqrt(Math.max(0.05, 1 - ((z - (z0 - 0.006)) / 0.006) ** 2)) : 1;
+      const w = halfW(z) * endK;
+      const pts = [];
+      for (let j = 0; j < radial; j++) {
+        const a = j / radial * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        const x = w * Math.sign(c) * Math.abs(c) ** (2 / n);
+        const yk = Math.sign(sn) * Math.abs(sn) ** (2 / n);
+        let t;
+        if (sn > 0) { // 손등: 가운데가 살짝 높고 너클이 볼록
+          t = 0.0118 + 0.0016 * G(x, 0.02) + 0.0007 * smooth((z + 0.036) / 0.01) * (1 - smooth((z - 0.03) / 0.02)) * fx.reduce((acc, X) => acc + G(x - X * (0.85 - z * 4), 0.0028), 0) + 0.0022 * G(z + 0.039, 0.006) * fx.reduce((acc, X) => acc + G(x - X, 0.0065), 0) - 0.003 * G(z - 0.05, 0.01)
+            - 0.0038 * smooth((-0.03 - z) / 0.016);   // 너클 쪽 끝은 손가락 높이로 낮아짐
+        } else { // 손바닥 쪽
+          t = 0.0128 + 0.0115 * G(x - ts * 0.024, 0.012) * G(z - 0.022, 0.019)   // 엄지 두덩 (가장 두툼)
+            + 0.0072 * G(x + ts * 0.028, 0.0085) * G(z - 0.016, 0.026)            // 새끼 두덩 (새끼 쪽 가장자리)
+            + 0.0042 * G(z + 0.034, 0.0065) * fx.reduce((acc, X) => acc + G(x - X, 0.0075), 0)  // 손가락 뿌리 아래 살
+            - 0.0045 * G(x - ts * 0.002, 0.011) * G(z - 0.004, 0.014)            // 손바닥 가운데 오목
+            + 0.0015 * G(z - 0.045, 0.008)                                       // 손목 쪽 손바닥 아래
+            - 0.003 * G(z - 0.052, 0.01)
+            - 0.0025 * smooth((-0.036 - z) / 0.012);
+        }
+        // 손바닥 굴곡: 가로로 오목하게(가장자리가 손바닥 쪽으로 휨) + 너클 쪽이 살짝 아래로 굽음
+        const cup = 4.2 * x * x + 1.6 * Math.max(0, -z - 0.008) ** 2;
+        pts.push(new THREE.Vector3(x, -0.0015 + yk * t * endK - cup, z));
+      }
+      rings.push({ pts, v: z, circ: 0.2, w: () => [[palmId, 1]] });
+    }
+    B.grid(rings, true, true);
+  }
 
   function buildHand(side) {
     const root = new THREE.Group(); root.name = side > 0 ? 'handR' : 'handL';
     const ts = -side; // 엄지 쪽 x 부호
-    const mirror = (pts) => pts; void mirror;
-    // 손바닥 + 두덩 (엄지 쪽 / 새끼 쪽)
-    add(root, palmGeo, M.leatherBox);
-    const thenar = add(root, new THREE.SphereGeometry(1, 16, 12), M.leather, ts * 0.024, -0.009, 0.014); thenar.scale.set(0.019, 0.0095, 0.028);
-    const hypo = add(root, new THREE.SphereGeometry(1, 14, 10), M.leather, -ts * 0.027, -0.009, 0.022); hypo.scale.set(0.012, 0.0075, 0.022);
-    // 손바닥 보강 패치
-    const patch = add(root, roundBox(0.05, 0.004, 0.05, 0.002), M.armorEdge, ts * 0.004, -0.0175, 0.006); patch.rotation.y = ts * 0.15;
-    // 손등: 니트 원단 + 성형 보호판 + 너클 가드
-    add(root, backGeo, M.knit, 0, 0.0155, 0.004);
-    const plate = add(root, new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.armor, 0, 0.014, 0.004); plate.scale.set(0.027, 0.0065, 0.024); // 손등 보호판
-    add(root, roundBox(0.082, 0.008, 0.022, 0.004), M.armorEdge, 0, 0.0155, -0.036, -0.12, 0, 0);   // 너클 띠
-    FINGERS.forEach((f, i) => {
-      const d = add(root, new THREE.SphereGeometry(1, 14, 10), M.armor, ts * (0.03 - i * 0.02), 0.0185, -0.038 + f.dz * 0.5);
-      d.scale.set(0.0094, 0.0036, 0.0098);
-    });
-    // 손가락
+    const bones = [];
+    const bone = (parent, x = 0, y = 0, z = 0) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
+    const palm = bone(root);
+    // 손가락 뼈: base(벌림) → 마디 3개(굽힘)
     const fingers = [];
     FINGERS.forEach((f, i) => {
-      const base = new THREE.Group(); base.position.set(ts * (0.03 - i * 0.02), FAXIS_Y + [0, 0.001, 0, -0.002][i], -FBASE + f.dz); root.add(base);
+      const bx = ts * (0.03 - i * 0.02);
+      const base = bone(palm, bx, FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i], -FBASE + f.dz);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
       let parent = base; const joints = [];
-      f.lens.forEach((len, k) => {
-        const j = new THREE.Group(); parent.add(j); joints.push(j);
-        const rr = f.r * (1 - k * 0.075);
-        add(j, seg(len, rr), M.leather);
-        if (k < 2) add(j, roundBox(rr * 1.7, 0.0032, len * 0.56, 0.0015), M.armor, 0, rr * 0.9, -len * 0.52);   // 손가락 등 패드
-        else add(j, new THREE.SphereGeometry(rr * 0.98, 10, 8), M.armorEdge, 0, -rr * 0.12, -len - rr * 0.1).scale.set(1, 0.92, 0.6); // 손끝 보강
-        const nx = new THREE.Group(); nx.position.z = -len; j.add(nx); parent = nx;
-      });
+      f.lens.forEach((len) => { const j = bone(parent); joints.push(j); parent = bone(j, 0, 0, -len); });
       fingers.push({ base, joints });
     });
-    // 엄지: 손바닥 안쪽에서 시작, 손바닥 쪽 대각선으로 굽음
-    const tBase = new THREE.Group(); tBase.position.set(ts * 0.033, -0.011, 0.02); root.add(tBase);
-    const tRoll = new THREE.Group(); tRoll.rotation.z = -ts * 45 * DEG; tBase.add(tRoll);
+    // 엄지 뼈: 손바닥 안쪽에서 시작, 손바닥 쪽 대각선으로 굽음
+    const tBase = bone(palm, ts * 0.033, -0.014, 0.02);
+    const tRoll = bone(tBase); tRoll.rotation.z = -ts * 45 * DEG;
     let tp = tRoll; const tj = [];
-    THUMB.forEach(([len, r], k) => {
-      const j = new THREE.Group(); tp.add(j); tj.push(j);
-      add(j, seg(len, r), M.leather);
-      if (k === 1) add(j, roundBox(r * 1.5, 0.0045, len * 0.55, 0.002), M.armor, 0, r * 0.93, -len * 0.5);
-      const nx = new THREE.Group(); nx.position.z = -len; j.add(nx); tp = nx;
+    THUMB.forEach(([len]) => { const j = bone(tp); tj.push(j); tp = bone(j, 0, 0, -len); });
+    root.updateMatrixWorld(true);
+
+    // 표면 만들기 (쉬는 자세 기준)
+    const B = new SkinBuilder(), id = (b) => bones.indexOf(b);
+    palmSurface(B, ts, id(palm));
+    FINGERS.forEach((f, i) => {
+      const r0 = f.r;
+      fingerTube(B, fingers[i].joints, f.lens, (s) => {
+        const L = f.lens[0] + f.lens[1] + f.lens[2];
+        return r0 * (1.04 - 0.2 * Math.max(0, Math.min(1, s / L))) * (s < 0 ? 1 + 0.1 * Math.min(1, -s / 0.012) : 1 + 0.04 * G(s, 0.006));
+      }, [id(palm), ...fingers[i].joints.map(id)]);
     });
+    fingerTube(B, tj, THUMB.map(t => t[0]), (s) => {
+      if (s < 0.022) return 0.0128 + 0.0042 * smooth((0.022 - s) / 0.03);   // 엄지 뿌리는 두툼 (엄지 두덩)
+      return s < 0.03 ? 0.0128 : s < 0.058 ? 0.0118 : 0.0106 - 0.0008 * (s - 0.058) / 0.023;
+    }, [id(palm), ...tj.map(id)], { s0: -0.016, rootBlend: 0.014, pads: [0.2, 0.15, 0.26], wide: 1.12 });
+    const skin = new THREE.SkinnedMesh(B.geometry(), M.leatherBox);
+    skin.frustumCulled = false; skin.castShadow = skin.receiveShadow = true;
+    root.add(skin); skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+
+    // 장갑 손등의 얇은 성형 너클 보호대 (손등 곡면을 따라 휜 판)
+    const kg = new THREE.CylinderGeometry(0.06, 0.06, 0.016, 32, 1, true, Math.PI - 0.72, 1.44);
+    kg.rotateZ(Math.PI / 2); kg.rotateY(Math.PI / 2); kg.rotateX(Math.PI / 2);
+    void kg;
     // 손목 커프 + 벨크로 띠 + 당김 탭
     const cuff = add(root, new THREE.CylinderGeometry(0.038, 0.042, 0.075, 24, 1, true), M.leather, 0, 0.0, 0.07, Math.PI / 2); cuff.scale.set(1, 1, 0.66);
     cuff.material = M.leather; cuff.geometry.translate(0, 0, 0);
     const band = add(root, new THREE.CylinderGeometry(0.0445, 0.0445, 0.03, 28), M.strap, 0, 0.0, 0.072, Math.PI / 2); band.scale.set(1, 1, 0.68);
     add(root, roundBox(0.026, 0.006, 0.034, 0.0025), M.tab, -ts * 0.016, 0.03, 0.072, 0, 0, -ts * 0.3);
     const wrist = new THREE.Object3D(); wrist.position.set(0, 0.0, 0.088); root.add(wrist);
-    root.userData = { side, fingers, thumb: { base: tBase, joints: tj }, wrist, R: null };
+    root.userData = { side, fingers, thumb: { base: tBase, joints: tj }, wrist, R: null, skin };
     return root;
   }
 

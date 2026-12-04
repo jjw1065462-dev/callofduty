@@ -126,7 +126,7 @@ export function makeViewmodel(L) {
     rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);   // 팔꿈치: 손목이 이쪽을 향하도록 쥐는 각도를 자동 계산
     rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [18, 48, 22] });
     // 왼손: 총열덮개를 아래-오른쪽에서 받치고, 엄지는 왼쪽 면을 따라 앞-위로 뻗음
-    lh.grasp(V(0, 0.04, -0.37), V(0, 0, -1), V(0.6, -1, 0), 0.034, { thumb: [46, 50, 22], spread: 3 }, { roll: 8, twist: 30 });
+    lh.grasp(V(0, 0.04, -0.37), V(0, 0, -1), V(1, -1, 0), 0.034, { thumb: [64, 40, 16], spread: 2 }, { roll: 6, twist: 12 });
     // 재장전용 왼손 자세: 탄창 옆면을 감싸 쥠
     const lhRest = lh.snap();
     lh.grasp(V(0, -0.17, -0.06), V(0, 0.985, -0.17), V(-1, 0, 0), 0.03, { thumb: [20, 30, 20], spread: 1 });
@@ -219,7 +219,7 @@ export function makeViewmodel(L) {
 function mergeChildren(group) {
   const buckets = new Map();
   for (const o of [...group.children]) {
-    if (!o.isMesh || o.children.length || o.material.transparent || Array.isArray(o.material)) continue;
+    if (!o.isMesh || o.isSkinnedMesh || o.children.length || o.material.transparent || Array.isArray(o.material)) continue;
     o.updateMatrix();
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
