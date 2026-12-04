@@ -268,7 +268,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   }
 
   // 팔 뼈: b0 손목(손과 한 몸), b1 손목 관절 너머 팔뚝(팔꿈치 쪽으로 꺾임), b2 소매 윗부분(팔꿈치까지 늘어남)
-  const JOINT = 0.022, FORE_LEN = 0.278, SLEEVE_TOP = 0.33, MAXW = 38 * DEG; // MAXW: 손목이 꺾일 수 있는 최대 각도
+  const JOINT = 0.008, FORE_LEN = 0.292, SLEEVE_TOP = 0.33, MAXW = 38 * DEG; // MAXW: 손목이 꺾일 수 있는 최대 각도
   const D_MAX = 0.3, ROLL0 = 0.105, SLEEVE_END = 0.63;   // 소매는 팔뚝 중간까지 걷음
 
   // 팔뚝 → 손목 → 손바닥을 한 관으로
@@ -281,7 +281,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   function skinForearm(B, ts, ids) {
     const [b0, b1] = ids, rings = [], join = palmRing(ZJ, ts);
     for (let d = D_MAX; d > CUFF - 0.012; d -= d > 0.07 ? 0.008 : 0.004) {
-      const r = foreBlend(d, ts, join), t1 = smooth((d - 0.004) / 0.045), w = [[b1, t1], [b0, 1 - t1]];
+      const r = foreBlend(d, ts, join), t1 = smooth(d / 0.026), w = [[b1, t1], [b0, 1 - t1]];
       rings.push({ ...r, v: ZJ + d, circ: 0.26, w: () => w });
     }
     B.grid(rings, true, true);
@@ -300,7 +300,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
       const off = d > CUFF ? -0.0015 : 0.0012 + 0.0024 * strap + 0.0014 * G(d - CUFF + 0.002, 0.0018);
       const pts = r.pts.map((p) => { const q = p.clone().sub(center); q.z = 0; const l = q.length(); return p.clone().addScaledVector(q, off / l); });
       const cols = r.pts.map((p, j) => { const sn = Math.sin(j / RADIAL * TAU); return mixC(gloveCol(sn), GLOVE.strap, strap * 0.85); });
-      const t1 = smooth((d - 0.004) / 0.045), w = [[b1, t1], [b0, 1 - t1]];
+      const t1 = smooth(d / 0.026), w = [[b1, t1], [b0, 1 - t1]];   // 손목은 손바닥 바로 뒤에서 꺾임
       rings.push({ pts, cols, v: ZJ + d, circ: 0.2, w: () => w });
     }
     const z1 = -0.05, endR = 0.014, NZ = 54;
