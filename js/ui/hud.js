@@ -31,7 +31,10 @@ export class Hud {
   hitmarker(kill, head) {
     const h = this.el.hitmarker;
     h.className = kill ? 'kill' : head ? 'head' : '';
-    h.style.opacity = 1; this.hitT = kill ? 0.35 : 0.18;
+    h.style.opacity = 1; this.hitT = kill ? 0.4 : head ? 0.25 : 0.18;
+    // 크게 나타났다가 줄어듦 (처치·헤드샷은 더 크게)
+    const s0 = kill ? 1.9 : head ? 1.6 : 1.35;
+    h.animate?.([{ transform: `scale(${s0})` }, { transform: 'scale(1)' }], { duration: kill ? 160 : 110, easing: 'ease-out' });
   }
   kill(head, weapon = 'rifle') {
     const d = document.createElement('div');

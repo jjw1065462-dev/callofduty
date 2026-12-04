@@ -45,6 +45,14 @@ export class Post {
       ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       ao.blendIntensity = 0.85;
+      // 접촉 그림자 계산용 깊이/법선 그림에서 연기·불꽃·자국 같은 반투명 효과는 뺌 (안 빼면 연기가 어두운 네모로 보임)
+      ao.overrideVisibility = function () {
+        const cache = this._visibilityCache;
+        this.scene.traverse((o) => {
+          cache.set(o, o.visible);
+          if (o.isPoints || o.isLine || o.isSprite || (o.material && o.material.depthWrite === false)) o.visible = false;
+        });
+      };
       c.addPass(ao); this.ao = ao;
     }
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;

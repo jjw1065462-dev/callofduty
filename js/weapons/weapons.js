@@ -5,6 +5,7 @@ import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { settings } from '../settings.js';
+import { Shells } from './shells.js';
 
 const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -37,6 +38,9 @@ export class Weapons {
     this.cookT = -1; this.throwAnim = 0;
     this.sway = new THREE.Vector2(); this.lastYaw = 0; this.lastPitch = 0;
     this.muzzleT = 0;
+    // 탄피 (바닥 탄피는 월드 장면에)
+    this.shells = new Shells(this.vmScene, ctx.scene, ctx.physics);
+    this.shells.onBounce = (k, kind) => ctx.audio.casing?.(k, kind);
   }
 
   get def() { return WEAPONS[this.current]; }
@@ -127,7 +131,7 @@ export class Weapons {
     this.bloom = Math.max(0, this.bloom - dt * 3.5);
     this.kick *= Math.exp(-18 * dt);
     this.throwAnim = Math.max(0, this.throwAnim - dt * 2.5);
-    if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0) { const m = this.models[this.current]; if (m.flash) m.flash.visible = false; } }
+    if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0) { const m = this.models[this.current]; if (m.flash) m.flash.visible = false; if (m.flame) m.flame.visible = false; } }
 
     this.pose(dt, sprinting);
   }
@@ -157,7 +161,7 @@ export class Weapons {
       const force = (this.current === 'rifle' ? 2.2 : 1.6) * (zone === 'head' ? 0.8 : 1);
       const killed = d.hit(w.damage * mul, { point: dHit.point, dir, proxy: dHit.object, force });
       stats.hits++;
-      if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(); hud.kill(zone === 'head', this.current); }
+      if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
       else audio.hit(zone === 'head');
       hud.hitmarker(killed, zone === 'head');
       const n = dir.clone().negate();
@@ -175,9 +179,15 @@ export class Weapons {
     if (Math.random() < 0.45) effects.tracer(muzzleWorld, end);
     effects.muzzleLight(muzzleWorld);
     const m = this.models[this.current];
+    const rifle = this.current === 'rifle';
     m.flash.visible = true; m.flash.material.rotation = Math.random() * 6.28;
-    m.flash.scale.setScalar((this.current === 'rifle' ? 0.16 : 0.11) * (0.8 + Math.random() * 0.4));
+    m.flash.scale.setScalar((rifle ? 0.16 : 0.11) * (0.8 + Math.random() * 0.4));
+    // 앞으로 뻗는 불꽃: 길이와 굵기를 매번 다르게
+    if (m.flame) { m.flame.visible = true; m.flame.rotation.z = Math.random() * 6.28; const L = (rifle ? 0.2 : 0.11) * (0.7 + Math.random() * 0.6); const W = L * (0.3 + Math.random() * 0.15); m.flame.scale.set(W, W, L); }
     this.muzzleT = 0.045;
+    // 총구 연기 (연사하면 쌓임)
+    effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, rifle ? 0.38 : 0.26], opacity: rifle ? 0.13 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
+    this.shells.eject(m, rifle ? 'rifle' : 'pistol', this.ctx.camera);
     audio.shot(w.sound);
 
     // 반동

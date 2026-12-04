@@ -1,5 +1,6 @@
 // 1인칭 손 + 무기 모델: 에셋 키트(assets/viewmodel.js)를 게임용으로 연결
 import * as THREE from 'three';
+import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 
 export function buildViewmodels(kit) {
   const vm = kit.viewmodel();
@@ -9,10 +10,22 @@ export function buildViewmodels(kit) {
     s.position.copy(muzzle.position); s.position.z -= 0.03; s.visible = false; s.renderOrder = 5;
     muzzle.parent.add(s); return s;
   };
+  // 앞으로 뻗는 불꽃: 불꽃 그림 2장을 십자로 겹침 (총열 방향 -z)
+  const flameTex = kit.vfx.textures.flame;
+  const flameMat = new THREE.MeshBasicMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
+  // 판 2장: 밑동이 원점, 길이는 -z 방향 → scale (폭, 폭, 길이)
+  const pa = new THREE.PlaneGeometry(1, 1); pa.translate(0, 0.5, 0); pa.rotateX(-Math.PI / 2);
+  const pb = pa.clone(); pb.rotateZ(Math.PI / 2);
+  const flameGeo = mergeGeometries([pa, pb]);
+  const flameMesh = (muzzle) => {
+    const f = new THREE.Mesh(flameGeo, flameMat);
+    f.position.copy(muzzle.position); f.visible = false; f.renderOrder = 5; f.frustumCulled = false;
+    muzzle.parent.add(f); return f;
+  };
   const out = {};
   for (const [k, v] of Object.entries(vm)) {
     const m = { group: v.group, hip: v.hip, ads: v.ads, hipRot: v.hipRot || [0, 0.03, 0], mag: v.mag || null, slide: v.slide || null, muzzle: v.muzzle || null, anim: v.anim || null };
-    if (v.muzzle) m.flash = flashSprite(v.muzzle);
+    if (v.muzzle) { m.flash = flashSprite(v.muzzle); if (flameTex) m.flame = flameMesh(v.muzzle); }
     for (const part of [m.mag, m.slide]) if (part) part.userData.base = part.position.clone();
     v.group.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     m.root = new THREE.Group(); m.root.add(v.group); m.root.visible = false;

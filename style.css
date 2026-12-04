@@ -53,7 +53,8 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 #hitmarker i:nth-child(3) { transform: rotate(225deg) translateY(-11px); }
 #hitmarker i:nth-child(4) { transform: rotate(315deg) translateY(-11px); }
 #hitmarker.kill i { background: var(--danger); height: 12px; }
-#hitmarker.head i { background: var(--accent); }
+#hitmarker.head i { background: var(--accent); height: 11px; width: 2.5px; }
+#hitmarker.kill i, #hitmarker.head i { box-shadow: 0 0 3px #000, 0 0 1px #000; }
 
 #topLeft { position: absolute; left: calc(16px + var(--sal)); top: calc(12px + var(--sat)); }
 #modeLabel { font-weight: 700; letter-spacing: .02em; font-size: 15px; }

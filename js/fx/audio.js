@@ -114,8 +114,53 @@ export class Audio {
     for (const v of this.reloadVoices) if (v) { try { v.g.gain.cancelScheduledValues(now); v.g.gain.setValueAtTime(0.0001, now + 0.02); v.s.stop(now + 0.03); } catch (e) {} }
     this.reloadVoices = null;
   }
-  hit(head) { if (this.ok) this.tone({ f0: head ? 2400 : 1700, f1: head ? 2200 : 1500, dec: 0.05, peak: 0.25, type: 'square', vol: 0.5 }); }
-  kill() { if (this.ok) { this.tone({ f0: 900, f1: 880, dec: 0.08, peak: 0.25, type: 'triangle' }); this.tone({ f0: 1350, f1: 1300, dec: 0.12, peak: 0.25, type: 'triangle', delay: 0.07 }); } }
+  // 금속 울림: 배음이 정수배가 아닌 사인파 몇 개 (탄피, 헬멧)
+  ping(f, { dec = 0.2, peak = 0.2, delay = 0, partials = [1, 2.76, 5.4, 8.9] } = {}) {
+    const c = this.ctx, t = c.currentTime + delay;
+    const g = c.createGain(); this.env(g, t, 0.001, peak, dec); g.connect(this.master);
+    partials.forEach((k, i) => {
+      const o = c.createOscillator(); o.frequency.value = f * k * (0.99 + Math.random() * 0.02);
+      const pg = c.createGain(); pg.gain.value = 1 / (1 + i * 1.6);
+      o.connect(pg); pg.connect(g); o.start(t); o.stop(t + dec + 0.05);
+    });
+  }
+  // 명중: 짧고 둔탁한 타격음 + 딸깍. 머리는 헬멧 맞는 금속음
+  hit(head) {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 1800, f1: 220, peak: 0.55, dec: 0.07, q: 0.8 });
+    this.tone({ f0: 170, f1: 60, dec: 0.06, peak: 0.35 });
+    this.noiseHit({ f0: 3200, f1: 3000, type: 'bandpass', q: 6, peak: 0.35, dec: 0.025 });
+    if (head) this.ping(1650 + Math.random() * 200, { dec: 0.32, peak: 0.22 });
+  }
+  kill(head = false) {
+    if (!this.ok) return;
+    this.hit(head);
+    this.tone({ f0: 95, f1: 38, dec: 0.22, peak: 0.55, delay: 0.01 });
+    this.tone({ f0: 1100, f1: 1080, dec: 0.1, peak: 0.12, type: 'triangle', delay: 0.06 });
+    this.tone({ f0: 1650, f1: 1620, dec: 0.16, peak: 0.12, type: 'triangle', delay: 0.12 });
+  }
+  // 발소리: 뒤꿈치 쿵 + 바닥 긁힘 (+ 달리면 장비 덜컥)
+  step({ sprint = false, crouch = false } = {}) {
+    if (!this.ok) return;
+    const v = crouch ? 0.35 : sprint ? 1 : 0.7;
+    this.noiseHit({ f0: 700 + Math.random() * 300, f1: 140, peak: 0.42 * v, dec: 0.08, q: 0.6 });
+    this.tone({ f0: 85, f1: 45, dec: 0.06, peak: 0.25 * v });
+    this.noiseHit({ f0: 2300 + Math.random() * 800, f1: 1500, type: 'bandpass', q: 1.2, peak: 0.12 * v, dec: 0.06, delay: 0.025 });
+    if (sprint && Math.random() < 0.7) this.noiseHit({ f0: 4800, f1: 3800, type: 'bandpass', q: 3, peak: 0.07, dec: 0.05, delay: 0.04 });
+  }
+  land(k = 1) {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 900, f1: 100, peak: 0.6 * k, dec: 0.14, q: 0.5 });
+    this.tone({ f0: 70, f1: 32, dec: 0.12, peak: 0.5 * k });
+    this.noiseHit({ f0: 4200, f1: 3000, type: 'bandpass', q: 2.5, peak: 0.12 * k, dec: 0.08, delay: 0.03 });
+  }
+  // 탄피가 바닥에 튐 (권총 탄피가 더 높은 소리)
+  casing(k, kind) {
+    if (!this.ok) return;
+    const f = (kind === 'pistol' ? 3900 : 3000) * (0.93 + Math.random() * 0.14);
+    this.ping(f, { dec: 0.08 + 0.12 * k, peak: 0.05 + 0.09 * k, partials: [1, 2.32, 4.25] });
+    this.noiseHit({ f0: 6000, f1: 5000, type: 'bandpass', q: 3, peak: 0.05 * k, dec: 0.015 });
+  }
   bounce() { if (this.ok) this.noiseHit({ f0: 2600, f1: 1200, type: 'bandpass', q: 3, peak: 0.3, dec: 0.06 }); }
   pin() { if (this.ok) { this.click(0, 3800); this.click(0.08, 2600); } }
   pickup() { if (this.ok) { this.click(0, 1800); this.tone({ f0: 600, f1: 900, dec: 0.15, peak: 0.2, type: 'triangle', delay: 0.05 }); } }

@@ -102,7 +102,7 @@ export class Player {
     this.grounded = this.ctrl.computedGrounded();
     if (desired.y > 0 && mv.y < desired.y * 0.5) this.vel.y = 0;           // 천장에 머리 부딪힘
     if (this.grounded && this.vel.y < 0) this.vel.y = -0.5;
-    if (!wasGrounded && this.grounded && this.airTime > 0.25) this.landDip = Math.min(0.12, this.airTime * 0.12);
+    if (!wasGrounded && this.grounded && this.airTime > 0.25) { this.landDip = Math.min(0.12, this.airTime * 0.12); this.landed = this.airTime; }
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     // 벽에 막히면 속도도 줄임
     if (dt > 0) { this.vel.x = mv.x / dt * 0.25 + this.vel.x * 0.75; this.vel.z = mv.z / dt * 0.25 + this.vel.z * 0.75; }

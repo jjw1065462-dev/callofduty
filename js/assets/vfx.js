@@ -45,6 +45,22 @@ function starFlash(n) {
   x.fillStyle = g; x.fillRect(-n / 2, -n / 2, n, n);
   return tex(c);
 }
+// 앞으로 뻗는 총구 불꽃 (아래쪽이 밑동, 위로 갈수록 가늘고 흐려짐)
+function flame(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const r = rng(77);
+  x.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) {
+    const t = r(), cy = h * (1 - t * 0.85), rad = w * (0.5 - t * 0.38) * (0.6 + r() * 0.4), cx = w / 2 + (r() - 0.5) * w * 0.15 * t;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    const a = 0.5 * (1 - t * 0.7);
+    g.addColorStop(0, `rgba(255,240,190,${a})`); g.addColorStop(0.45, `rgba(255,165,55,${a * 0.7})`); g.addColorStop(1, 'rgba(255,90,10,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }
+  x.globalCompositeOperation = 'destination-in';
+  const f = x.createLinearGradient(0, 0, 0, h); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.5, 'rgba(0,0,0,.8)'); f.addColorStop(1, '#000');
+  x.fillStyle = f; x.fillRect(0, 0, w, h);
+  return tex(c);
+}
 function spark(n) { // 가늘고 긴 불똥
   const [c, x] = cv(n);
   const g = x.createLinearGradient(0, 0, n, 0); g.addColorStop(0, 'rgba(255,140,30,0)'); g.addColorStop(0.7, 'rgba(255,200,110,.9)'); g.addColorStop(1, 'rgba(255,255,230,1)');
@@ -72,7 +88,7 @@ function ring(n) {
 export function makeVfxTextures() {
   return {
     dust: puff(128, 11), smoke: puff(128, 23), smokeDark: puff(128, 37, true), fire: fireball(128, 41),
-    flash: starFlash(128), spark: spark(64), glow: glow(64), ring: ring(128),
+    flash: starFlash(128), flame: flame(64, 128), spark: spark(64), glow: glow(64), ring: ring(128),
   };
 }
 

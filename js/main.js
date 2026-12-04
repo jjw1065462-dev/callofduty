@@ -69,7 +69,7 @@ async function boot() {
   const input = new Input(canvas);
   const hud = new Hud(level);
   const stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
-  const ctx = { physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
+  const ctx = { scene, physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
   const weapons = new Weapons(kit, ctx);
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
@@ -268,15 +268,25 @@ async function boot() {
     if (n === 5) acc = 0;
     physics.sync();
     player.update(dt, now);
+    footsteps();
 
     placeCamera(acc / STEP, dt);
     weapons.update(dt, { fire, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire });
     grenades.update(dt, explode);
     dummies.update(dt, player.position());
     effects.update(dt);
+    weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: it ? '탄약 보급' : null, aim, yaw: player.yaw, dummies, eye: camera.position });
 
     if (player.dead) { state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); }
+  }
+
+  // 발소리: 걸음 흔들림(bob)이 반 바퀴 돌 때마다 한 걸음 (화면이 가장 내려가는 순간)
+  let stepIdx = 0;
+  function footsteps() {
+    if (player.landed) { audio.land(Math.min(1, 0.5 + player.landed)); player.landed = 0; stepIdx = Math.floor(player.bob / Math.PI + 0.25); return; }
+    const i = Math.floor(player.bob / Math.PI + 0.25);
+    if (i !== stepIdx) { stepIdx = i; if (player.grounded && player.moving > 0.8) audio.step({ sprint: player.sprinting, crouch: player.crouched || weapons.adsAmount() > 0.5 }); }
   }
 
   function placeCamera(alpha, dt) {
