@@ -68,7 +68,8 @@ assets/tex/          사진 텍스처 (Poly Haven, CC0)
 assets/hdri/         하늘 HDRI (Poly Haven, CC0)
 assets/models/       병사 뼈대·애니메이션 (three.js 예제 Soldier.glb)
 js/world/            텍스처, 맵, 조명
-js/fx/               이펙트, 효과음 (모두 코드로 생성)
+js/fx/               이펙트, 효과음 (총소리·재장전은 녹음 파일, 나머지는 코드로 생성)
+assets/sfx/          총소리, 소총·권총 재장전 소리 (사용자 제공)
 js/ui/               HUD, 메뉴
 ```
 
@@ -82,4 +83,5 @@ js/ui/               HUD, 메뉴
 ## 사용한 외부 자료
 
 - 텍스처와 HDRI: [Poly Haven](https://polyhaven.com), CC0. 출처 표시 의무는 없음
+- 효과음: 총소리(dragon-studio, gunshot-504030), 소총·권총 재장전 소리는 사용자가 제공한 파일. 크기와 음량만 맞춤
 - 병사 뼈대·애니메이션: three.js 예제의 `Soldier.glb` (Mixamo 리그). 겉모습(장비, 위장복)은 이 프로젝트 코드로 새로 만듦

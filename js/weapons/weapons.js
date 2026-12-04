@@ -49,6 +49,7 @@ export class Weapons {
     const w = WEAPONS[key];
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
     if (this.cookT >= 0) return; // 쿠킹 중에는 교체 불가
+    if (this.reloadT > 0) this.ctx.audio.stopReload?.();
     this.switchTo = key; this.switchT = 0; this.reloadT = 0;
     this.ctx.audio.swap();
   }
@@ -63,7 +64,7 @@ export class Weapons {
     const w = this.def, s = this.cur;
     if (w.kind !== 'gun' || this.reloadT > 0 || this.switchTo || s.mag >= w.mag || s.reserve <= 0) return;
     this.reloadDur = s.mag === 0 ? w.reloadEmpty : w.reload; this.reloadT = this.reloadDur;
-    this.ctx.audio.reload(this.reloadDur);
+    this.ctx.audio.reload(this.reloadDur, this.current === 'pistol' ? 'pistol' : 'rifle');
   }
 
   refill() {

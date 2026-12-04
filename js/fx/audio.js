@@ -1,8 +1,41 @@
-// 효과음 합성 (WebAudio, 외부 파일 없음). 첫 터치/클릭 이후에만 재생 가능
+// 효과음 (WebAudio). 총소리·재장전은 녹음 파일(assets/sfx), 나머지는 코드로 합성. 첫 터치/클릭 이후에만 재생 가능
 import { settings, onSettings } from '../settings.js';
 
+const SFX = new URL('../../assets/sfx/', import.meta.url).href;
+const FILES = { gunshot: 'gunshot.mp3', rifleReload: 'rifle_reload.mp3', pistolReload: 'pistol_reload.mp3' };
+
+// 재장전 소리 구간: 파일의 [시작, 길이]를 재장전 진행도 at(0~1)에 맞춰 재생
+// 애니메이션: 탄창이 빠지는 때 ≈ 20%, 끼워지는 때 ≈ 69%, 끝 = 장전 손잡이/슬라이드
+const RELOAD = {
+  rifle: { buf: 'rifleReload', parts: [{ off: 0.45, len: 0.6, at: 0.2, ev: 0.59 }, { off: 1.3, len: 0.82, at: 0.69, ev: 1.38 }], vol: 0.75 },
+  pistol: { buf: 'pistolReload', parts: [{ off: 0.65, len: 0.42, at: 0.2, ev: 0.73 }, { off: 2.05, len: 0.6, at: 0.69, ev: 2.14 }], vol: 0.85 },
+};
+
 export class Audio {
-  constructor() { this.ctx = null; }
+  constructor() {
+    this.ctx = null; this.buf = {}; this.voices = [];
+    // 파일은 미리 받아 둠 (해독은 소리 장치가 생긴 뒤)
+    this.raw = Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, fetch(SFX + f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
+  }
+  decodeAll() {
+    for (const [k, p] of Object.entries(this.raw)) {
+      p.then(ab => ab && new Promise((res, rej) => this.ctx.decodeAudioData(ab.slice(0), res, rej))).then(b => { if (b) this.buf[k] = b; }).catch(() => {});
+    }
+  }
+  // 녹음 파일 재생. 끝에 짧게 줄여서 뚝 끊기는 소리 방지
+  play(name, { vol = 1, rate = 1, delay = 0, off = 0, len = null, hp = 0 } = {}) {
+    const b = this.buf[name]; if (!b || !this.ok) return null;
+    const c = this.ctx, t = c.currentTime + Math.max(0, delay);
+    const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const g = c.createGain(); const dur = (len ?? (b.duration - off)) / rate;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.setValueAtTime(vol, t + Math.max(0.005, dur - 0.03)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    let out = g;
+    if (hp) { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; g.connect(f); out = f; }
+    s.connect(g); out.connect(this.master);
+    s.start(t, off, len ?? undefined);
+    return { s, g, t };
+  }
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -16,6 +49,7 @@ export class Audio {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       onSettings((k) => { if ((k === 'volume' || k === '*') && this.master) this.master.gain.value = settings.volume; });
+      this.decodeAll();
     } catch (e) { this.ctx = null; }
   }
   get ok() { return this.ctx && this.ctx.state === 'running'; }
@@ -40,6 +74,17 @@ export class Audio {
 
   shot(kind) {
     if (!this.ok) return;
+    if (this.buf.gunshot) {
+      // 녹음된 총소리: 권총은 조금 높고 가볍게. 매번 음높이를 살짝 바꿔 기계적으로 안 들리게
+      const rifle = kind === 'rifle';
+      const v = this.play('gunshot', { off: 0.03, vol: rifle ? 0.9 : 0.75, rate: (rifle ? 1 : 1.16) * (0.97 + Math.random() * 0.06), hp: rifle ? 0 : 160 });
+      // 연사할 때 앞 발의 긴 울림은 빨리 줄임 (소리가 뭉개지지 않게)
+      const now = this.ctx.currentTime;
+      for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.12); try { o.s.stop(now + 0.13); } catch (e) {} }
+      this.voices = v ? [v] : [];
+      if (rifle) this.tone({ f0: 120, f1: 45, dec: 0.1, peak: 0.35 }); // 저음 보강
+      return;
+    }
     if (kind === 'rifle') {
       this.noiseHit({ f0: 5200, f1: 500, peak: 0.9, dec: 0.16 });
       this.noiseHit({ f0: 900, f1: 120, peak: 0.6, dec: 0.38, q: 0.5 });
@@ -52,7 +97,23 @@ export class Audio {
   }
   empty() { if (this.ok) this.noiseHit({ f0: 3500, f1: 2500, type: 'bandpass', q: 4, peak: 0.5, dec: 0.04 }); }
   click(delay = 0, hi = 2400) { if (this.ok) this.noiseHit({ f0: hi, f1: hi * 0.7, type: 'bandpass', q: 5, peak: 0.6, dec: 0.05, delay }); }
-  reload(dur) { if (!this.ok) return; this.click(0.15, 1600); this.click(dur * 0.45, 2000); this.click(dur * 0.8, 2800); this.click(dur * 0.88, 3300); }
+  reload(dur, kind = 'rifle') {
+    if (!this.ok) return;
+    const R = RELOAD[kind];
+    if (R && this.buf[R.buf]) {
+      // 구간마다 핵심 소리(ev)가 애니메이션 시점(at × 재장전 시간)에 오도록 맞춤
+      this.reloadVoices = R.parts.map(p => this.play(R.buf, { off: p.off, len: p.len, vol: R.vol, delay: p.at * dur - (p.ev - p.off) }));
+      return;
+    }
+    this.click(0.15, 1600); this.click(dur * 0.45, 2000); this.click(dur * 0.8, 2800); this.click(dur * 0.88, 3300);
+  }
+  // 재장전 도중 무기를 바꾸면 소리도 멈춤
+  stopReload() {
+    if (!this.reloadVoices || !this.ok) return;
+    const now = this.ctx.currentTime;
+    for (const v of this.reloadVoices) if (v) { try { v.g.gain.cancelScheduledValues(now); v.g.gain.setValueAtTime(0.0001, now + 0.02); v.s.stop(now + 0.03); } catch (e) {} }
+    this.reloadVoices = null;
+  }
   hit(head) { if (this.ok) this.tone({ f0: head ? 2400 : 1700, f1: head ? 2200 : 1500, dec: 0.05, peak: 0.25, type: 'square', vol: 0.5 }); }
   kill() { if (this.ok) { this.tone({ f0: 900, f1: 880, dec: 0.08, peak: 0.25, type: 'triangle' }); this.tone({ f0: 1350, f1: 1300, dec: 0.12, peak: 0.25, type: 'triangle', delay: 0.07 }); } }
   bounce() { if (this.ok) this.noiseHit({ f0: 2600, f1: 1200, type: 'bandpass', q: 3, peak: 0.3, dec: 0.06 }); }
