@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모델 개선 시트</title>
+<style>
+  :root { --bg: #15181b; --ink: #e9e6de; --sub: #9aa3aa; --line: #2c3237; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+  #wrap { position: relative; width: 100%; overflow: hidden; }
+  #sheet { position: absolute; left: 0; top: 0; width: 1600px; height: 1040px; transform-origin: 0 0; }
+  #gl { position: absolute; left: 0; top: 40px; width: 1600px; height: 1000px; }
+  header { position: absolute; left: 0; top: 0; width: 1600px; height: 40px; display: flex; align-items: center; gap: 16px; padding: 0 16px; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+  header b { font-size: 18px; letter-spacing: .02em; } header span { color: var(--sub); font-size: 13px; }
+  .cell { position: absolute; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; pointer-events: none; }
+  .cell .t { position: absolute; left: 10px; top: 8px; font-size: 14px; font-weight: 700; text-shadow: 0 1px 3px #000; }
+  .cell .s { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: #cfd5da; text-shadow: 0 1px 3px #000; max-width: 370px; line-height: 1.35; }
+  #status { color: #f0b429; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="wrap"><div id="sheet">
+  <header><b>CITY FRONT · 모델 개선 시트</b><span>왼쪽: 현재 게임 모델 · 가운데: 개선안(낮 조명) · 오른쪽: 개선안을 게임과 같은 밤 조명에서</span><span id="status">불러오는 중…</span></header>
+  <canvas id="gl"></canvas>
+  <div id="cells"></div>
+</div></div>
+<script type="module" src="./js/model-sheet.js"></script>
+</body>
+</html>

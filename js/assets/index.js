@@ -17,7 +17,7 @@ export function createAssetKit(renderer, { textureSize = 512, pbr = null } = {})
     port: makePortProps(lib),
     building: makeBuildingKit(lib),
     vehicles: makeVehicles(lib),
-    viewmodel: () => makeViewmodel(lib),
+    viewmodel: (o) => makeViewmodel(lib, o),
     vfx: { textures: makeVfxTextures(), presets: VFX_PRESETS, snapshot },
   };
 }

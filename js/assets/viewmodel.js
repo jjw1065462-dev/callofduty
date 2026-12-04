@@ -34,7 +34,42 @@ const side = (g, pts, width, mat, { bevel = 0.003, x = 0 } = {}) => add(g, extru
 const prism = (g, pts, z0, z1, mat, bevel = 0.003) => { const m = add(g, extrude(pts, Math.abs(z1 - z0), { bevel, uv: 0.05 }), mat); m.position.z = (z0 + z1) / 2; return m; };
 const octagon = (w, h, c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -h / 2 + c], [w / 2, h / 2 - c], [w / 2 - c, h / 2], [-w / 2 + c, h / 2], [-w / 2, h / 2 - c], [-w / 2, -h / 2 + c]];
 
-export function makeViewmodel(L) {
+// 총기 마모 셰이더: 모서리(면 방향이 축에서 벗어난 깎인 면)는 도장이 벗겨져 알루미늄이 드러나고,
+// 가는 긁힘 자국, 손때(거칠기 얼룩). 법선·위치는 총 좌표(부품을 합친 뒤에도 그대로)
+export function gunWear(mat, { amount = 1, bare = 0x9a9b98, key = '' } = {}) {
+  const m = mat.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBare = { value: new THREE.Color(bare) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGN = normal; vGP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vGN; varying vec3 vGP; uniform vec3 uBare; float gW = 0.0;
+      float gh(vec2 p) { p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
+      vec2 gUV() { vec3 a = abs(vGN); return a.x > a.y && a.x > a.z ? vGP.zy : (a.y > a.z ? vGP.xz : vGP.xy); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 u = gUV();
+          vec3 a = abs(normalize(vGN)); float e = 1.0 - max(max(a.x, a.y), a.z);
+          float edge = smoothstep(0.03, 0.07, e) * smoothstep(0.2, 0.12, e); // 좁은 모서리 깎임면만 (넓은 45° 면 제외)
+          float n = gn(u * 160.0) * 0.55 + gn(u * 420.0) * 0.3 + gn(u * 40.0) * 0.15;
+          gW = edge * smoothstep(0.5, 0.72, n) * ${amount.toFixed(2)};
+          // 가는 긁힘: 비스듬한 선 몇 갈래가 군데군데
+          float sc = smoothstep(0.985, 1.0, sin(dot(u, vec2(0.8, 0.6)) * 700.0 + gn(u * 30.0) * 12.0)) * smoothstep(0.78, 0.9, gn(u * 14.0 + 7.0));
+          gW = max(gW, sc * 0.45 * ${amount.toFixed(2)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, uBare, gW);
+          diffuseColor.rgb *= 0.92 + 0.16 * gn(u * 55.0 + 3.0);
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor * (0.8 + 0.4 * gn(gUV() * 35.0 + 11.0)), 0.32, gW);`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.9, gW);');
+  };
+  m.customProgramCacheKey = () => 'gunWear' + amount + bare + key;
+  return m;
+}
+
+export function makeViewmodel(L, { hd = false } = {}) {
   const M = {
     anod: L.get('gunMetal', { repeat: [6, 6] }),                 // 아노다이징 알루미늄
     poly: L.get('polymer', { repeat: [6, 6] }),
@@ -44,6 +79,13 @@ export function makeViewmodel(L) {
     black: L.flat(0x18191b, 0.42, 0.6), steel: L.flat(0x4c5054, 0.28, 0.9), port: L.flat(0x070708, 0.9),
     brass: L.flat(0xb88a3e, 0.3, 0.9),
   };
+  const tube = hd ? M.nitride : M.black; // 버퍼튜브처럼 둥근 부품은 마모 셰이더 제외 (둥근 면이 전부 모서리로 잡힘)
+  if (hd) {
+    M.anod = gunWear(M.anod, { amount: 0.9, bare: 0xa3a4a2, key: 'a' });
+    M.fde = gunWear(M.fde, { amount: 0.85, bare: 0x85837c, key: 'f' });
+    M.tan = gunWear(M.tan, { amount: 0.6, bare: 0x6a5b4c, key: 't' });
+    M.black = gunWear(M.black, { amount: 0.8, bare: 0x8c8d8c, key: 'b' });
+  }
 
   const A = makeArms(L);
 
@@ -100,7 +142,7 @@ export function makeViewmodel(L) {
     for (let i = 0; i < 5; i++) { const t = 0.25 + i * 0.13; add(mag, roundBox(0.032, 0.004, 0.07, 0.0015), tan, 0, -0.06 - t * 0.185, -0.08 + t * 0.045, -0.2 * t); }
     add(mag, roundBox(0.036, 0.012, 0.078, 0.005), M.poly, 0, -0.247, -0.035, -0.18);       // 바닥판
     // 개머리판 + 버퍼튜브
-    add(g, new THREE.CylinderGeometry(0.0155, 0.0155, 0.17, 18), black, 0, 0.034, 0.21, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.0155, 0.0155, 0.17, 18), tube, 0, 0.034, 0.21, Math.PI / 2);
     add(g, new THREE.CylinderGeometry(0.019, 0.019, 0.01, 8), black, 0, 0.034, 0.135, Math.PI / 2);
     side(g, [[0.2, 0.058], [0.36, 0.066], [0.368, -0.088], [0.352, -0.094], [0.315, -0.03], [0.26, -0.012], [0.22, -0.006], [0.2, 0.004]], 0.044, fde, { bevel: 0.008 });
     add(g, roundBox(0.048, 0.16, 0.022, 0.008), L.flat(0x111111, 0.95), 0, -0.012, 0.372, -0.04);
@@ -120,6 +162,7 @@ export function makeViewmodel(L) {
     const ret = add(sight, new THREE.PlaneGeometry(0.016, 0.016), new THREE.MeshBasicMaterial({ map: reticleTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 0.033, -0.025, 0, 0, 0, false);
     ret.renderOrder = 3;
     add(g, roundBox(0.02, 0.022, 0.024, 0.003), black, 0, 0.102, -0.49);                     // 접이식 가늠쇠
+    if (hd) rifleDetail(g, M, L);
 
     // 손: 오른손은 손잡이, 왼손은 총열덮개 아래
     const rh = A.arm(1), lh = A.arm(-1);
@@ -214,6 +257,45 @@ export function makeViewmodel(L) {
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   Object.defineProperty(out, 'arms', { value: A }); // 팔 모델 생성기 (열거되지 않음)
   return out;
+}
+
+// 개선판 소총 부품 (보이는 쪽 = 왼쪽 -x): 전술 라이트(11시) + 압력 스위치·케이블, 핸드스톱, QD 슬링 소켓,
+// 핸드가드 고정 나사, 왼쪽 조정간, 장전손잡이 걸쇠, 접힌 예비 가늠자, 총열 단차·가스블록, 탄창 바닥 미끄럼 홈
+function rifleDetail(g, M, L) {
+  const { black, steel, port, nitride } = M;
+  const rubber = L.flat(0x121212, 0.9, 0);
+  const lensM = L.flat(0xdfe8ea, 0.05, 0.3, { emissive: 0x2a2c26 });
+  const cyl = (r, len, mat, x, y, z, rx = Math.PI / 2, rz = 0, seg = 16) => add(g, new THREE.CylinderGeometry(r, r, len, seg), mat, x, y, z, rx, 0, rz);
+  // 전술 라이트: 마운트 + 몸통 + 헤드(베젤·렌즈) + 꼬리캡(고무 홈)
+  add(g, roundBox(0.012, 0.014, 0.03, 0.003), black, -0.03, 0.078, -0.455);
+  cyl(0.0125, 0.085, black, -0.042, 0.088, -0.455);
+  cyl(0.0155, 0.026, black, -0.042, 0.088, -0.509);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(g, roundBox(0.003, 0.004, 0.02, 0.001), port, -0.042 + Math.cos(a) * 0.0156, 0.088 + Math.sin(a) * 0.0156, -0.508, 0, 0, a); }
+  add(g, new THREE.CircleGeometry(0.0125, 20), lensM, -0.042, 0.088, -0.5225, Math.PI, 0, 0, false);
+  cyl(0.0128, 0.016, rubber, -0.042, 0.088, -0.405);
+  for (let i = 0; i < 4; i++) cyl(0.0131, 0.0018, port, -0.042, 0.088, -0.41 + i * 0.004, Math.PI / 2, 0, 16);
+  // 압력 스위치 케이블 → 핸드가드 왼쪽 패드
+  const cable = new THREE.CatmullRomCurve3([[-0.042, 0.088, -0.397], [-0.045, 0.08, -0.385], [-0.04, 0.064, -0.36], [-0.036, 0.06, -0.3], [-0.0345, 0.062, -0.27]].map(p => new THREE.Vector3(...p)));
+  add(g, new THREE.TubeGeometry(cable, 20, 0.0022, 6, false), rubber, 0, 0, 0, 0, 0, 0, false);
+  add(g, roundBox(0.006, 0.016, 0.05, 0.003), rubber, -0.0345, 0.062, -0.245);
+  // 핸드스톱 (앞 아래)
+  side(g, [[-0.5, 0.0], [-0.47, 0.0], [-0.475, -0.014], [-0.49, -0.02], [-0.5, -0.016]], 0.026, black, { bevel: 0.002 });
+  // QD 슬링 소켓 (핸드가드 왼쪽, 개머리판 왼쪽)
+  for (const [y, z] of [[0.04, -0.175], [0.02, 0.3]]) { cyl(0.009, 0.006, black, z > 0 ? -0.0235 : -0.034, y, z, 0, Math.PI / 2, 18); cyl(0.0045, 0.0062, port, z > 0 ? -0.024 : -0.0345, y, z, 0, Math.PI / 2, 12); }
+  // 핸드가드 나사 (왼쪽 4개)
+  for (const z of [-0.158, -0.172]) for (const y of [0.025, 0.055]) cyl(0.0032, 0.003, steel, -0.0325, y, z, 0, Math.PI / 2, 8);
+  // 왼쪽 조정간 레버, 장전손잡이 걸쇠
+  cyl(0.0075, 0.004, black, -0.0305, -0.012, 0.03, 0, Math.PI / 2, 14);
+  add(g, roundBox(0.004, 0.006, 0.026, 0.002), black, -0.033, -0.012, 0.022, -0.5);
+  add(g, roundBox(0.012, 0.008, 0.02, 0.003), black, -0.036, 0.074, 0.15);
+  // 접힌 예비 가늠자 (뒤 레일 끝)
+  add(g, roundBox(0.03, 0.012, 0.032, 0.003), black, 0, 0.1, 0.12);
+  add(g, roundBox(0.024, 0.006, 0.026, 0.002), black, 0, 0.108, 0.118, 0.12);
+  // 총열 단차, 가스블록(핸드가드 안쪽 끝), 소염기 와셔
+  cyl(0.0125, 0.02, nitride, 0, 0.04, -0.53);
+  cyl(0.0118, 0.004, steel, 0, 0.04, -0.657, Math.PI / 2, 0, 12);
+  // 핸드가드 끝 테두리 (자른 면 모서리)
+  add(g, roundBox(0.066, 0.07, 0.006, 0.003), black, 0, 0.04, -0.521);
 }
 
 // 그룹의 '직속' 메시 중 투명하지 않은 것들을 재질별로 하나씩 합침 (하위 그룹·손은 그대로)
