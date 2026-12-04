@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { U, NOISE_GLSL, glowTexture } from './night.js';
 import { uvBox } from '../assets/geo.js';
+import { makePortMaterials } from '../assets/portMaterials.js';
 
 export const QUAY_Z = -36, WATER_Y = -1.6;
 export const RAIL = [-22, QUAY_Z + 1.5];       // 크레인 레일 (육지 쪽, 바다 쪽)
@@ -48,7 +49,8 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
     m.position.set(x, y, z); m.scale.setScalar(s); scene.add(m); return m;
   };
   const src = (x, y, z, col, k, w, water = false) => lights.push({ p: new THREE.Vector3(x, y, z), col, k, w, water });
-  const metal = (c, r = 0.55) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.5 });
+  const PM = L.pbr ? makePortMaterials(L.pbr) : null;
+  const metal = (c, r = 0.55) => PM ? PM.paintedSteel(c, 0.4, 0.5) : new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.5 });
   let s = 99; const r = () => ((s = s * 16807 % 2147483647) / 2147483647);
 
   // ───── 바다 + 안벽 ─────
@@ -56,7 +58,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   water.rotation.x = -Math.PI / 2; water.position.set(0, WATER_Y, QUAY_Z - 350); water.receiveShadow = true;
   scene.add(water);
   const concrete = L.get('concrete', { repeat: [0.5, 0.5] });
-  scene.add(new THREE.Mesh(uvBox(box(300, 3.4, 1.2, 0, -1.7, QUAY_Z - 0.6)), concrete));
+  scene.add(new THREE.Mesh(uvBox(box(300, 3.4, 1.2, 0, -1.7, QUAY_Z - 0.6)), PM ? PM.quay() : concrete));
   scene.add(new THREE.Mesh(box(300, 0.2, 0.45, 0, 0.1, QUAY_Z + 0.22), new THREE.MeshStandardMaterial({ color: 0xb59a3a, roughness: 0.45 })));
   const fenders = [], rails = [];
   for (let x = -145; x <= 145; x += 8) fenders.push(box(1.3, 1.9, 0.55, x, -0.95, QUAY_Z - 1.45));
@@ -66,7 +68,8 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   if (physics) physics.addStaticBox(0, 2, QUAY_Z - 0.3, 60, 2.5, 0.3); // 바다로 못 떨어지게
 
   // ───── 컨테이너 (배 위 + 맵 밖 양옆 야적장): 하나의 InstancedMesh ─────
-  const cMat = L.get('corrugated', { tint: 0xffffff, repeat: [0.45, 0.45] }).clone(); cMat.metalness = 0.2; cMat.roughness = 0.75;
+  let cMat = PM ? PM.containerWhite() : null;
+  if (!cMat) { cMat = L.get('corrugated', { tint: 0xffffff, repeat: [0.45, 0.45] }).clone(); cMat.metalness = 0.2; cMat.roughness = 0.75; }
   const cGeo = uvBox(new THREE.BoxGeometry(6.06, 2.6, 2.44)); cGeo.translate(0, 1.3, 0);
   const COLS = [0xb5574a, 0x5a7fae, 0x6b8f6c, 0xc9964a, 0x8a8f94, 0xd8d4cc, 0x7a3d32, 0x2f5f8a, 0x9a3c58, 0x47607a];
   const list = [];
@@ -118,7 +121,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
     if (inside) { sprite(X, 9, RZ0 + 0.8, 0xffd8a8, 1.6); sprite(X, 9, RZ1 - 0.8, 0xffd8a8, 1.6); }
     blink.push(sprite(X, APX[1] + 0.6, APX[0], 0xff2a1a, 2.4), sprite(X - 3.2, BOOM + 1.6, QUAY_Z - 48, 0xff2a1a, 2), sprite(X + 3.2, BOOM + 1.6, QUAY_Z - 48, 0xff2a1a, 2));
   }
-  const crane = new THREE.Mesh(mergeGeometries(parts), metal(0x5d7f96, 0.6));
+  const crane = new THREE.Mesh(mergeGeometries(parts), PM ? PM.crane(0x6f93ad) : metal(0x5d7f96, 0.6));
   crane.castShadow = true; crane.receiveShadow = true; scene.add(crane);
 
   // ───── 화물선 ─────
@@ -126,7 +129,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   const hull = (y0, y1, color) => {
     const g = new THREE.ExtrudeGeometry(hullShape, { depth: y1 - y0, bevelEnabled: false });
     g.rotateX(-Math.PI / 2); g.translate(-4, y0, SHIP_Z);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.3 })); scene.add(m); return m;
+    const m = new THREE.Mesh(g, PM ? (color === 0x5a1d16 ? PM.hull(0xd0a8a0) : PM.paintedSteel(color, 0.14, 0.15)) : new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.3 })); scene.add(m); return m;
   };
   hull(-6, 0.6, 0x5a1d16); hull(0.6, DECK, 0x15191c);
   // 뱃전 난간

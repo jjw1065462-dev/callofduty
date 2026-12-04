@@ -5,6 +5,7 @@ import { Kit } from './kit.js';
 import { R } from '../physics.js';
 import { Instancer, mat4, mergedObject } from './instancer.js';
 import { add } from '../assets/geo.js';
+import { makePortMaterials } from '../assets/portMaterials.js';
 import { makeWet, litWindowMats, shopGlassMat } from './night.js';
 import { QUAY_Z } from './harbor.js';
 
@@ -16,6 +17,7 @@ const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 export function buildLevel(scene, physics, M, kit) {
   const k = new Kit(scene, physics, M);
   const L = kit.lib, P = kit.props, BK = kit.building, Port = kit.port;
+  const PM = L.pbr ? makePortMaterials(L.pbr) : null;
   const inst = new Instancer(scene);
   const roadFoot = [];
   const interactables = [];
@@ -44,6 +46,13 @@ export function buildLevel(scene, physics, M, kit) {
   // ───── 바닥: 부두 전체가 아스팔트(비에 젖음). 남쪽 끝은 안벽 → 바다. 사무동 앞만 보도 ─────
   k.box(0, -0.4, (120 + QUAY_Z) / 2, 240, 0.4, 120 - QUAY_Z, WM.asphalt, { shadow: false });
   k.box(-35.5, 0, 36, 23, CURB, 22, WM.tiles, { shadow: false, map: '#4a4f55' });
+  // 안벽 작업장 바닥: 콘크리트 포장 (아스팔트 위에 얇게)
+  if (PM) {
+    const ap = new THREE.Mesh(new THREE.PlaneGeometry(240, 21.5), makeWet(PM.apron(), { puddles: 0.9, dark: 0.6, rough: 0.5 }));
+    ap.material.polygonOffset = true; ap.material.polygonOffsetFactor = -1; ap.material.polygonOffsetUnits = -1;
+    ap.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v * 21.5 : v * 240; });
+    ap.rotation.x = -Math.PI / 2; ap.position.set(0, 0.003, QUAY_Z + 10.75); ap.receiveShadow = true; scene.add(ap);
+  }
   k.box(-24.15, 0, 36, 0.3, CURB + 0.01, 22, WM.curb, { shadow: false, collide: false });
   k.box(-35.5, 0, 25.15, 23, CURB + 0.01, 0.3, WM.curb, { shadow: false, collide: false });
   roadFoot.push({ x: 0, z: 16, w: 10, d: 62 }, { x: 0, z: 3.6, w: 94, d: 6 }, { x: 0, z: -25, w: 94, d: 22 });
@@ -194,11 +203,11 @@ export function buildLevel(scene, physics, M, kit) {
   // 물류 창고 (북동, 골함석 벽 · 셔터 · 높은 띠창)
   {
     const x0 = 18, x1 = 45, z0 = 26, z1 = 46, H = 9, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const wall = W('corrugated', 0.45, { tint: 0x7d8b94 }), roofM = W('corrugated', 0.45, { tint: 0x5b6266 }); paint(wall.mat); paint(roofM.mat);
+    const wall = PM ? { mat: PM.sheetWall(0xaab4ba), u: 1, v: 1 } : W('corrugated', 0.45, { tint: 0x7d8b94 }), roofM = PM ? { mat: PM.sheetWall(0x6e767a), u: 1, v: 1 } : W('corrugated', 0.45, { tint: 0x5b6266 });
     k.box(cx, 0, cz, x1 - x0, 0.7, z1 - z0, WM.concrete, { collide: false });
     k.box(cx, 0.7, cz, x1 - x0, H - 0.7, z1 - z0, [wall, wall, roofM, roofM, wall, wall], { map: '#6f7a82' });
     k.box(cx, H, cz, x1 - x0 + 0.6, 0.35, z1 - z0 + 0.6, roofM, { collide: false });
-    const g = new THREE.Group(), shutter = paint(L.get('corrugated', { tint: 0x4a5256, repeat: [1.5, 1.5] })), post = flat(0xd8a51e, 0.55);
+    const g = new THREE.Group(), shutter = PM ? PM.shutter(0x8c979c) : paint(L.get('corrugated', { tint: 0x4a5256, repeat: [1.5, 1.5] })), post = flat(0xd8a51e, 0.55);
     const lit = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe0b0, emissiveIntensity: 1.4 });
     for (const x of [24, 33]) {   // 남쪽 셔터 2개
       add(g, new THREE.BoxGeometry(5.2, 5.6, 0.12), shutter, x, 2.8, z0 - 0.06);
@@ -270,9 +279,11 @@ export function buildLevel(scene, physics, M, kit) {
   const CN = Object.keys(CT);
   const containerT = (tint) => () => {
     const g = new THREE.Group();
-    k.part(g, 0, 1.3, 0, 6.06, 2.6, 2.44, { mat: paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
-    k.part(g, 3.04, 1.3, 0, 0.04, 2.5, 2.3, { mat: flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
-    for (const z of [-0.55, 0.55]) k.part(g, 3.07, 1.3, z, 0.04, 2.4, 0.04, { mat: flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 }); // 잠금봉
+    k.part(g, 0, 1.3, 0, 6.06, 2.6, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
+    k.part(g, 3.04, 1.3, 0, 0.04, 2.5, 2.3, { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
+    for (const z of [-0.55, 0.55]) k.part(g, 3.07, 1.3, z, 0.04, 2.4, 0.04, { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 }); // 잠금봉
+    const post = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.7).getHex(), 0.5, 1.2) : flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
+    for (const x of [-2.97, 2.97]) for (const z of [-1.16, 1.16]) k.part(g, x, 1.3, z, 0.16, 2.6, 0.16, post); // 모서리 기둥
     for (const y of [0.05, 2.55]) k.part(g, 0, y, 0, 6.1, 0.1, 2.48, { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 });
     g.userData.collider = [3.03, 1.3, 1.22]; return g;
   };

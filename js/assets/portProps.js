@@ -2,15 +2,20 @@
 // 컨테이너 사무실, 구명환 거치대, 드럼통 팔레트. 각 함수는 바닥 중앙이 원점인 Group (userData.collider = 반크기)
 import * as THREE from 'three';
 import { roundBox, extrude, lathe, tube, rod, add } from './geo.js';
+import { makePortMaterials } from './portMaterials.js';
 
 const G = () => new THREE.Group();
 const col = (g, hx, hy, hz) => { g.userData.collider = [hx, hy, hz]; return g; };
 
 export function makePortProps(L) {
-  const wood = L.get('wood', { repeat: [0.8, 0.8] });
-  const rust = L.get('rustyBlue', { repeat: [0.6, 0.6] });
-  const yellowPaint = L.flat(0xd9a521, 0.55, 0.2), black = L.flat(0x161616, 0.9), steel = L.flat(0x6f767b, 0.45, 0.8);
-  const dark = L.flat(0x2a2e31, 0.6, 0.5), orange = L.flat(0xe0571c, 0.55), white = L.flat(0xe3e1da, 0.5);
+  // 사진 텍스처가 있으면 항구 재질(녹·때), 없으면 단색
+  const PM = L.pbr ? makePortMaterials(L.pbr) : null;
+  const wood = PM ? PM.planks() : L.get('wood', { repeat: [0.8, 0.8] });
+  const rust = PM ? PM.rustySteel(0x9a7a62, 0.85) : L.get('rustyBlue', { repeat: [0.6, 0.6] });
+  const yellowPaint = PM ? PM.paintedSteel(0xffc22a, 0.25, 1.6) : L.flat(0xd9a521, 0.55, 0.2), black = L.flat(0x161616, 0.9);
+  const steel = PM ? PM.rustySteel(0x9aa0a4, 0.35) : L.flat(0x6f767b, 0.45, 0.8);
+  const bollardMat = PM ? PM.paintedSteel(0x2b2d2e, 0.55, 2) : black;
+  const dark = PM ? PM.paintedSteel(0x34383b, 0.25, 1.6) : L.flat(0x2a2e31, 0.6, 0.5), orange = L.flat(0xe0571c, 0.55), white = L.flat(0xe3e1da, 0.5);
   const rope = L.flat(0x8f7a52, 0.95), ropeBlue = L.flat(0x2d4f7a, 0.9);
   const glass = L.flat(0x10161a, 0.1, 0.6);
   let s = 31; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -34,7 +39,7 @@ export function makePortProps(L) {
   // 드럼통 4개 팔레트
   const drumPallet = (kind = 'blue') => {
     const g = G(); palletParts(g);
-    const m = kind === 'blue' ? L.flat(0x2a5ea8, 0.45, 0.3) : kind === 'black' ? L.flat(0x1d1f21, 0.5, 0.4) : rust;
+    const m = kind === 'blue' ? (PM ? PM.paintedSteel(0x2a5ea8, 0.35, 2.5) : L.flat(0x2a5ea8, 0.45, 0.3)) : kind === 'black' ? (PM ? PM.paintedSteel(0x1d1f21, 0.3, 2.5) : L.flat(0x1d1f21, 0.5, 0.4)) : rust;
     const drum = lathe([[0, 0], [0.28, 0], [0.29, 0.02], [0.29, 0.29], [0.3, 0.3], [0.29, 0.31], [0.29, 0.56], [0.3, 0.57], [0.29, 0.58], [0.29, 0.86], [0.27, 0.88], [0, 0.88]], 18);
     for (const [x, z] of [[-0.3, -0.25], [0.3, -0.25], [-0.3, 0.25], [0.3, 0.25]]) add(g, drum, m, x, 0.145, z, 0, r() * 3);
     return col(g, 0.6, 0.52, 0.55);
@@ -42,8 +47,8 @@ export function makePortProps(L) {
   // 계선주 (배 밧줄 묶는 쇠기둥) + 감긴 밧줄
   const bollard = (withRope = true) => {
     const g = G();
-    add(g, lathe([[0, 0], [0.3, 0], [0.3, 0.06], [0.2, 0.1], [0.17, 0.42], [0.26, 0.5], [0.27, 0.56], [0, 0.58]], 20), black, 0, 0, 0);
-    add(g, roundBox(0.8, 0.06, 0.8, 0.02), black, 0, 0.03, 0);
+    add(g, lathe([[0, 0], [0.3, 0], [0.3, 0.06], [0.2, 0.1], [0.17, 0.42], [0.26, 0.5], [0.27, 0.56], [0, 0.58]], 20), bollardMat, 0, 0, 0);
+    add(g, roundBox(0.8, 0.06, 0.8, 0.02), bollardMat, 0, 0.03, 0);
     if (withRope) add(g, new THREE.TorusGeometry(0.21, 0.035, 8, 20), rope, 0, 0.32, 0, Math.PI / 2);
     return col(g, 0.3, 0.3, 0.3);
   };
@@ -81,15 +86,30 @@ export function makePortProps(L) {
   };
   // 그물 더미 (초록 그물 + 부표 몇 개)
   const netPile = () => {
-    const g = G(), net = L.flat(0x2e5a3c, 0.95);
+    const g = G(), net = netMat();
     const geo = new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.85 + 0.25 * Math.sin(x * 7 + z * 5) * Math.cos(z * 6 - x * 3); p.setXYZ(i, x * 1.3 * n, y * 0.55 * n, z * 0.9 * n); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 0.82 + 0.18 * Math.sin(x * 7 + z * 5) * Math.cos(z * 6 - x * 3) + 0.08 * Math.sin(x * 23 + z * 19) + 0.06 * Math.sin(y * 17 + x * 11); p.setXYZ(i, x * 1.3 * n, y * 0.6 * n, z * 0.9 * n); }
     geo.computeVertexNormals();
     add(g, geo, net, 0, 0, 0);
     for (let i = 0; i < 4; i++) { const a = r() * 6; add(g, new THREE.SphereGeometry(0.12, 10, 8), i % 2 ? orange : white, Math.cos(a) * 0.9, 0.25 + r() * 0.15, Math.sin(a) * 0.55); }
     return col(g, 1.2, 0.32, 0.8);
   };
+  // 그물 재질: 짙은 녹색 그물코 + 엉킨 밧줄 (캔버스)
+  let netM = null;
+  function netMat() {
+    if (netM) return netM;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#0d1a12'; x.fillRect(0, 0, 256, 256);
+    for (let k = 0; k < 2; k++) for (let i = -8; i < 24; i++) {
+      x.strokeStyle = k ? '#2f6a45' : '#1f4a30'; x.lineWidth = k ? 2 : 4;
+      x.beginPath(); x.moveTo(i * 16, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(i * 16 + y + Math.sin(y * 0.3 + i) * 3, y); x.stroke();
+      x.beginPath(); x.moveTo(i * 16, 0); for (let y = 0; y <= 256; y += 16) x.lineTo(i * 16 - y + Math.cos(y * 0.25 + i) * 3, y); x.stroke();
+    }
+    for (let i = 0; i < 14; i++) { x.strokeStyle = i % 3 ? '#a08a5a' : '#c9b27a'; x.lineWidth = 3; x.beginPath(); const y0 = r() * 256; x.moveTo(0, y0); x.bezierCurveTo(80, y0 + (r() - 0.5) * 120, 170, y0 + (r() - 0.5) * 120, 256, y0 + (r() - 0.5) * 60); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); t.colorSpace = THREE.SRGBColorSpace;
+    return (netM = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, bumpMap: t, bumpScale: 0.02 }));
+  }
   // 구명환 거치대
   const lifebuoy = () => {
     const g = G();
@@ -123,7 +143,7 @@ export function makePortProps(L) {
   };
   // 컨테이너 사무실 (창문·문 달린 6m 컨테이너)
   const portacabin = () => {
-    const g = G(), wall = L.get('corrugated', { tint: 0xd8d4c8, repeat: [0.45, 0.45] });
+    const g = G(), wall = PM ? PM.sheetWall(0xe0ddd4) : L.get('corrugated', { tint: 0xd8d4c8, repeat: [0.45, 0.45] });
     add(g, roundBox(6.0, 2.6, 2.4, 0.03), wall, 0, 1.4, 0);
     for (const x of [-1.8, 1.2]) { add(g, roundBox(1.1, 0.9, 0.04, 0.01), L.flat(0x1f1c16, 0.2, 0, { emissive: 0xffcf8a, emissiveIntensity: 1.6 }), x, 1.75, 1.21); add(g, roundBox(1.2, 0.06, 0.1, 0.01), white, x, 1.28, 1.24); }
     add(g, roundBox(0.95, 2.1, 0.05, 0.01), L.flat(0x5c6a73, 0.5, 0.4), -0.25, 1.15, 1.21);
@@ -134,7 +154,7 @@ export function makePortProps(L) {
   };
   // 조명탑 (높이 18m, 투광등 4개)
   const lightMast = () => {
-    const g = G(), pole = L.flat(0x7a8084, 0.5, 0.7);
+    const g = G(), pole = PM ? PM.paintedSteel(0x8a9094, 0.3, 1.5) : L.flat(0x7a8084, 0.5, 0.7);
     add(g, roundBox(0.7, 0.4, 0.7, 0.03), L.get('concrete', { repeat: [0.7, 0.7] }), 0, 0.2, 0);
     add(g, new THREE.CylinderGeometry(0.16, 0.28, 18, 14), pole, 0, 9.2, 0);
     add(g, roundBox(2.6, 0.12, 0.9, 0.02), pole, 0, 18.3, 0);
