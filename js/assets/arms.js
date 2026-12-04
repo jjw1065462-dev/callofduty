@@ -55,7 +55,7 @@ export function makeArms(L) {
   const gloveMat = new THREE.MeshStandardMaterial({
     map: rep(gt.map, 34), normalMap: rep(gt.normal, 34), roughnessMap: rep(gt.rough, 34), roughness: 1, vertexColors: true,
   });
-  const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5], base: 'dark' }) };
+  const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5] }) };
 
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
   const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -70,7 +70,7 @@ export function makeArms(L) {
     nail: C('#e0b6a6'), nailTip: C('#eee0d4'), lunula: C('#ead0c4'), foreOut: C('#ae7557'), foreIn: C('#c9937a'), vein: C('#8b7380'),
   };
   // 전술 장갑: 손바닥·손끝은 코요테 합성 가죽, 손등은 레인저 그린 신축 원단, 너클·손가락 마디는 검은 보호 패드
-  const GLOVE = { back: C('#4b4d3f'), palm: C('#7a6a55'), pad: C('#262624'), seam: C('#2e2c27'), strap: C('#34352d'), tip: C('#6e604d') };
+  const GLOVE = { back: C('#4b4d3f'), palm: C('#7a6a55'), pad: C('#4a4840'), seam: C('#2e2c27'), strap: C('#34352d'), tip: C('#6e604d') };
   const mixC = (a, b, t) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
   // 장갑 색: sn(+손등/-손바닥) 경계에 박음질 선
   const gloveCol = (sn, armor = 0) => {
@@ -165,7 +165,7 @@ export function makeArms(L) {
         const yk = ct > 0 ? 1 - 0.12 * ct : 1;   // 손끝은 위아래로 조금 납작
         pts.push(new THREE.Vector3(c * rad * wide, sn * rad * yk, -sl).applyMatrix4(m));
         // 손끝은 손바닥 가죽이 손톱 쪽까지 감싸 올라옴
-        let col = k === 2 && u > 0.45 ? mixC(gloveCol(sn), GLOVE.tip, smooth((u - 0.45) / 0.1) * smooth((0.85 - sn) / 0.3)) : gloveCol(sn, 0.9 * armor);
+        let col = k === 2 && u > 0.45 ? mixC(gloveCol(sn), GLOVE.tip, smooth((u - 0.45) / 0.1) * smooth((0.85 - sn) / 0.3)) : gloveCol(sn, 0.45 * armor);
         col = mixC(col, GLOVE.seam, crease * pal * 2.5);
         cols.push(col);
       }
@@ -263,7 +263,7 @@ export function makeArms(L) {
 
   // 팔 뼈: b0 손목(손과 한 몸), b1 손목 관절 너머 팔뚝(팔꿈치 쪽으로 꺾임), b2 소매 윗부분(팔꿈치까지 늘어남)
   const JOINT = 0.022, FORE_LEN = 0.278, SLEEVE_TOP = 0.33, MAXW = 38 * DEG; // MAXW: 손목이 꺾일 수 있는 최대 각도
-  const D_MAX = 0.3, ROLL0 = 0.165, SLEEVE_END = 0.63;
+  const D_MAX = 0.3, ROLL0 = 0.105, SLEEVE_END = 0.63;   // 소매는 팔뚝 중간까지 걷음
 
   // 팔뚝 → 손목 → 손바닥을 한 관으로
   // 장갑은 손목에서 CUFF 까지 덮고(벨크로 띠 + 끝단), 그 위로는 맨 팔뚝. 두 관이 끝단 아래에서 겹침
@@ -311,23 +311,23 @@ export function makeArms(L) {
   function sleeveSurface(B, ts, ids) {
     const [b1, b2] = ids, radial = 48, rings = [];
     const tB2 = JOINT + FORE_LEN;
-    for (let d = ROLL0; d <= SLEEVE_END + 1e-6; d += d < 0.24 ? 0.0025 : 0.008) {
+    for (let d = ROLL0; d <= SLEEVE_END + 1e-6; d += d < 0.18 ? 0.0025 : 0.008) {
       const f = foreRing(Math.min(d, D_MAX), ts, radial);
       const center = new THREE.Vector3(0, YC, ZJ + d);
       const pts = f.pts.map((p, j) => {
         const a = j / radial * TAU;
-        const roll = (0.0105 * G(d - 0.18, 0.0072) + 0.0098 * G(d - 0.2, 0.0072)) * (1 + 0.22 * Math.sin(a * 3 + d * 40) + 0.1 * Math.sin(a * 7));
+        const roll = (0.0105 * G(d - 0.12, 0.0072) + 0.0098 * G(d - 0.14, 0.0072)) * (1 + 0.22 * Math.sin(a * 3 + d * 40) + 0.1 * Math.sin(a * 7));
         const rolled = 0.0012 + smooth((d - ROLL0) / 0.006) * (0.0055 + roll);
-        const body = 0.0095 + 0.005 * smooth((d - 0.23) / 0.12)
-          + smooth((d - 0.224) / 0.02) * (0.0026 * Math.sin(d * 95 + 1.4 * Math.sin(a * 2 + d * 8)) + 0.0018 * Math.sin(a * 5 - d * 24));
-        const off = rolled + (body - rolled) * smooth((d - 0.212) / 0.02);
+        const body = 0.0095 + 0.005 * smooth((d - 0.17) / 0.12)
+          + smooth((d - 0.164) / 0.02) * (0.0026 * Math.sin(d * 95 + 1.4 * Math.sin(a * 2 + d * 8)) + 0.0018 * Math.sin(a * 5 - d * 24));
+        const off = rolled + (body - rolled) * smooth((d - 0.152) / 0.02);
         const q = new THREE.Vector3(p.x, p.y, 0).sub(new THREE.Vector3(0, YC, 0)), l = q.length();
         return center.clone().addScaledVector(q, (l + off) / l);
       });
       const t = smooth((d - (tB2 - 0.01)) / 0.05), w = [[b1, 1 - t], [b2, t]];
       rings.push({ pts, v: d, circ: 0.26, w: () => w });
     }
-    B.grid(rings, true, true);
+    B.grid(rings.reverse(), true, true);   // 팔꿈치 → 손목 순서여야 면이 바깥을 향함
   }
 
   function buildHand(side) {

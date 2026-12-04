@@ -1,8 +1,13 @@
-// 효과음 (WebAudio). 총소리·재장전은 녹음 파일(assets/sfx), 나머지는 코드로 합성. 첫 터치/클릭 이후에만 재생 가능
+// 효과음 (WebAudio). 총소리·재장전·발소리는 녹음 파일(assets/sfx), 나머지는 코드로 합성. 첫 터치/클릭 이후에만 재생 가능
 import { settings, onSettings } from '../settings.js';
 
 const SFX = new URL('../../assets/sfx/', import.meta.url).href;
-const FILES = { gunshot: 'gunshot.mp3', rifleReload: 'rifle_reload.mp3', pistolReload: 'pistol_reload.mp3' };
+const FILES = { gunshot: 'gunshot.mp3', rifleReload: 'rifle_reload.mp3', pistolReload: 'pistol_reload.mp3', stepWalk: 'step_walk.mp3', stepRun: 'step_run.mp3' };
+// 발소리 녹음에서 걸음 하나씩 잘라 쓸 시작 시각(초) — 매 걸음 무작위로 골라 반복감이 없게
+const STEPS = {
+  walk: { buf: 'stepWalk', len: 0.42, vol: 3.2, at: [0.37, 1.08, 1.78, 2.45, 3.13, 3.78, 4.48, 5.13, 5.83, 6.51] },
+  run: { buf: 'stepRun', len: 0.26, vol: 0.55, at: [0.1, 0.4, 0.66, 0.95, 1.2, 1.51, 1.81, 2.1, 2.41, 2.73, 3.04, 3.36, 3.68, 3.99, 4.28, 4.57] },
+};
 
 // 재장전 소리 구간: 파일의 [시작, 길이]를 재장전 진행도 at(0~1)에 맞춰 재생
 // 애니메이션: 탄창이 빠지는 때 ≈ 20%, 끼워지는 때 ≈ 69%, 끝 = 장전 손잡이/슬라이드
@@ -171,6 +176,13 @@ export class Audio {
   // 발소리: 뒤꿈치 쿵 + 바닥 긁힘 (+ 달리면 장비 덜컥)
   step({ sprint = false, crouch = false } = {}) {
     if (!this.ok) return;
+    const S = STEPS[sprint ? 'run' : 'walk'];
+    if (this.buf[S.buf]) { // 녹음 발소리 (숙이면 작고 먹먹하게)
+      let i; do { i = (Math.random() * S.at.length) | 0; } while (i === this.lastStep && S.at.length > 1);
+      this.lastStep = i;
+      this.play(S.buf, { off: S.at[i], len: S.len, vol: S.vol * (crouch ? 0.45 : 1) * (0.85 + Math.random() * 0.3), rate: 0.95 + Math.random() * 0.1, lp: crouch ? 1600 : 0 });
+      return;
+    }
     const v = crouch ? 0.35 : sprint ? 1 : 0.7;
     this.noiseHit({ f0: 700 + Math.random() * 300, f1: 140, peak: 0.42 * v, dec: 0.08, q: 0.6 });
     this.tone({ f0: 85, f1: 45, dec: 0.06, peak: 0.25 * v });
@@ -187,8 +199,9 @@ export class Audio {
   casing(k, kind) {
     if (!this.ok) return;
     const f = (kind === 'pistol' ? 3900 : 3000) * (0.93 + Math.random() * 0.14);
-    this.ping(f, { dec: 0.08 + 0.12 * k, peak: 0.05 + 0.09 * k, partials: [1, 2.32, 4.25] });
-    this.noiseHit({ f0: 6000, f1: 5000, type: 'bandpass', q: 3, peak: 0.05 * k, dec: 0.015 });
+    // 아주 작게 (총소리에 묻혀 살짝 들리는 정도)
+    this.ping(f, { dec: 0.06 + 0.08 * k, peak: 0.008 + 0.014 * k, partials: [1, 2.32, 4.25] });
+    this.noiseHit({ f0: 6000, f1: 5000, type: 'bandpass', q: 3, peak: 0.008 * k, dec: 0.012 });
   }
   bounce() { if (this.ok) this.noiseHit({ f0: 2600, f1: 1200, type: 'bandpass', q: 3, peak: 0.3, dec: 0.06 }); }
   pin() { if (this.ok) { this.click(0, 3800); this.click(0.08, 2600); } }

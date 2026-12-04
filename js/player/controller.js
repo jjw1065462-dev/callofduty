@@ -4,7 +4,7 @@ import { R, PLAYER_GROUPS, PLAYER_QUERY } from '../physics.js';
 
 const RADIUS = 0.35;
 const HH_STAND = 0.55, HH_CROUCH = 0.22;      // 캡슐 반높이 (전체 키 1.8m / 1.14m)
-const EYE_STAND = 1.64, EYE_CROUCH = 1.02;
+const EYE_STAND = 1.57, EYE_CROUCH = 0.98;   // 적 병사 눈높이(≈1.56m)와 맞춤
 const GRAVITY = 20, JUMP_V = 6.4;
 const SPEED = { walk: 4.3, sprint: 6.8, crouch: 2.2, ads: 2.7 };
 
