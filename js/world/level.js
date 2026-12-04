@@ -326,7 +326,7 @@ export function buildLevel(scene, physics, M, kit) {
   jersey(-3, 22, 0); jersey(-1, 22, 0); jersey(-5.2, 21.6, 0.35, true);
   prop('water', P.waterBarrier, 3.4, 0, 30.5, 0.1, { map: '#d9541f' });
   prop('speed', P.speedSign, -5.8, 0, 44, 0);
-  car(-15, 0, 31, Math.PI / 2 + 0.08, 'carWhite'); car(-19.5, 0, 31.2, Math.PI / 2 - 0.05, 'carRed');
+  car(-15, 0, 31, Math.PI / 2 + 0.08, 'carWhite'); car(-20.4, 0, 31.3, Math.PI / 2 - 0.05, 'carRed');
   prop('dumpster', P.dumpster, -22, 0, 27, 0, { map: '#3d5e3a' });
   prop('bench', P.bench, -25.5, CURB, 39, -Math.PI / 2);
   for (const [x, z] of [[-25.6, 31], [-25.6, 43.5]]) prop('trash', P.trashCan, x, CURB, z, rand() * 6, { map: '#2a4f86' });

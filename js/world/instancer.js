@@ -15,11 +15,21 @@ export function mergeByMaterial(root, swap = null) {
     if (!o.isMesh || Array.isArray(o.material)) return;
     const mat = (swap && swap.get(o.material)) || o.material;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const mw = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    g.applyMatrix4(mw);
+    if (mw.determinant() < 0) flipWinding(g); // 거울(음수 크기) 부품은 삼각형 방향이 뒤집혀 안 보이므로 되돌림
     if (!buckets.has(mat)) buckets.set(mat, { list: [], cast: false });
     const b = buckets.get(mat); b.list.push(g); b.cast ||= o.castShadow;
   });
   return [...buckets].map(([material, b]) => ({ material, geometry: concat(b.list), cast: b.cast }));
+}
+function flipWinding(g) {
+  for (const a of Object.values(g.attributes)) {
+    const n = a.itemSize, arr = a.array;
+    for (let t = 0; t + 2 < a.count; t += 3) for (let k = 0; k < n; k++) {
+      const i1 = (t + 1) * n + k, i2 = (t + 2) * n + k, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v;
+    }
+  }
 }
 function concat(geos) {
   let n = 0; for (const g of geos) n += g.attributes.position.count;
