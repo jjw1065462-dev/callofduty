@@ -25,7 +25,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -167,8 +167,14 @@ async function boot() {
     menu.show('pause');
     if (document.pointerLockElement) document.exitPointerLock();
   };
+  // 야간 투시경 (V / 터치 버튼)
+  let nvOn = false;
+  const setNV = (on, sound = true) => {
+    nvOn = on; post.setNV(on); if (sound) audio.nv(on);
+    $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
+  };
   const quit = () => {
-    saveRecord(); waves.stop();
+    saveRecord(); waves.stop(); if (nvOn) setNV(false, false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true;
     player.respawn(); dummies.setAI(false); weapons.refill();
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
@@ -274,6 +280,7 @@ async function boot() {
     if (input.hit('Digit4')) weapons.selectSlot(4);
     if (input.hit('KeyQ')) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
+    if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
     if (input.tap.has('weapon')) weapons.next();
     if (input.hit('Space') || input.tap.has('jump')) player.jumpQueued = true;
     if (input.hit('KeyC') || input.tap.has('crouch')) player.crouchQueued = true;
@@ -407,6 +414,7 @@ async function boot() {
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
+    post.update(dt);
     post.render(state !== 'title');
     input.endFrame();
     adaptResolution(dt);
@@ -428,7 +436,7 @@ async function boot() {
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { night, light, start, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  window.__game = { night, light, start, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

@@ -2,7 +2,7 @@
 // 키는 글자가 아니라 물리적인 위치(e.code)로 받으므로 한글 입력 상태에서도 동작합니다.
 import { settings } from './settings.js';
 
-const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE',
+const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE', 'KeyV',
   'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab']);
 
 export class Input {
@@ -18,7 +18,7 @@ export class Input {
     this.locked = false;
     this.active = false;           // 게임 플레이 중일 때만 입력 처리
     this.touch = { mx: 0, my: 0, fire: false, ads: false, sprint: false };
-    this.tap = new Set();          // 터치 버튼 탭: jump, crouch, reload, weapon, interact
+    this.tap = new Set();          // 터치 버튼 탭: jump, crouch, reload, weapon, interact, nv
     this.grenadeDrag = 0;          // 수류탄 거리 수동 조절 누적값
 
     // iPad 사파리는 Esc 를 code 없이 key='UIKeyInputEscape' 로 보내는 경우가 있어 맞춰 줌

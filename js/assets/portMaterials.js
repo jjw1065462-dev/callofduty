@@ -88,6 +88,6 @@ export function makePortMaterials(pbr) {
     shutter: (color = 0xffffff) => once('sh:' + color, () => weather(base('painted_metal_shutter', { repeat: 0.35, color, metal: 0.3 }), rustTex, { rust: 0.3, top: 5.6, dirt: 0.25 })),
     planks: (color = 0xffffff) => once('pl:' + color, () => base('weathered_planks', { repeat: 0.9, color })),
     quay: () => once('quay', () => base('concrete_floor_worn_001', { repeat: 0.3, color: 0xc8c4bc })),
-    apron: () => once('apron', () => base('hangar_concrete_floor', { repeat: 0.18, color: 0xd0ccc4 })),
+    apron: () => once('apron', () => base('hangar_concrete_floor', { repeat: 0.18, color: 0xd0ccc4, normal: 0.35 })),
   };
 }

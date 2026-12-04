@@ -11,7 +11,7 @@ float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   return mix(mix(nh(i), nh(i + vec2(1.0, 0.0)), f.x), mix(nh(i + vec2(0.0, 1.0)), nh(i + vec2(1.0, 1.0)), f.x), f.y); }
 float puddleMask(vec2 xz) {
   float n = vnoise(xz * 0.12) * 0.58 + vnoise(xz * 0.41 + 7.3) * 0.3 + vnoise(xz * 1.7 + 3.1) * 0.12;
-  return smoothstep(0.5, 0.58, n);
+  return smoothstep(0.54, 0.66, n);
 }`;
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -51,21 +51,22 @@ export function makeWet(mat, { puddles = 1, dark = 0.6, rough = 0.5 } = {}) {
         float wetP = puddleMask(vWetPos.xz) * step(0.7, vWetUp) * ${P};
         diffuseColor.rgb *= mix(${D}, ${D} * 0.55, wetP);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor * ${R}, 0.1, wetP);`)
+        roughnessFactor = mix(max(roughnessFactor * ${R}, 0.42), 0.2, wetP);`)
       .replace('#include <normal_fragment_maps>', `vec3 wetGeoN = normal;
         #include <normal_fragment_maps>
         normal = normalize(mix(normal, wetGeoN, wetP * 0.93));
         if (wetP > 0.01) {
           vec2 rip = vec2(0.0);
           for (int k = 0; k < 2; k++) {
-            vec2 rp = vWetPos.xz * 2.3 + float(k) * 0.5;
+            vec2 rp = vWetPos.xz * 3.1 + float(k) * 0.5;
             vec2 cc = floor(rp) + float(k) * 17.0; vec2 fr = fract(rp) - 0.5;
-            float t = fract(uTime * 0.85 + nh(cc));
+            float t = fract(uTime * 0.9 + nh(cc));
             vec2 dv = fr - (vec2(nh(cc + 3.1), nh(cc + 7.7)) - 0.5) * 0.45;
-            float d = length(dv) + 1e-4, e = d - t * 0.45;
-            rip += dv / d * sin(e * 75.0) * exp(-e * e * 220.0) * (1.0 - t);
+            float d = length(dv) + 1e-4, e = d - t * 0.32;
+            float on = step(0.45, nh(cc + floor(uTime * 0.9 + nh(cc)) * 1.37));
+            rip += dv / d * sin(e * 90.0) * exp(-e * e * 900.0) * (1.0 - t) * (1.0 - t) * on;
           }
-          normal = normalize(normal + (viewMatrix * vec4(rip.x, 0.0, rip.y, 0.0)).xyz * 0.4 * wetP);
+          normal = normalize(normal + (viewMatrix * vec4(rip.x, 0.0, rip.y, 0.0)).xyz * 0.12 * wetP);
         }`);
   };
   mat.customProgramCacheKey = () => `wet:${P}:${D}:${R}`;
@@ -148,7 +149,7 @@ function signTexture(text, color) {
 // ───── 밤 연출 전체 ─────
 export class Night {
   // lamps: [{head:Vector3, shadow}], signs: [{x,y,z,ry,n:[nx,nz]}], extraLights(번쩍이는 경고등 등)
-  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -78, waterY = -1.6 }) {
+  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6 }) {
     this.quayZ = quayZ; this.waterY = waterY;
     this.scene = scene; this.light = light; this.quality = quality; this.ground = ground;
     this.lamps = lamps; this.sources = [];
@@ -239,6 +240,7 @@ export class Night {
           float a = exp(-x * x * 5.0) * pow(sin(3.14159 * y), 1.4);
           float wet = vWP.y < -1.0 ? 1.0 : puddleMask(vWP.xz);
           a *= 0.25 + 0.75 * wet;
+          a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));
           a *= 0.55 + 0.45 * vnoise(vec2(vWP.x * 4.0 + vWP.z * 1.3, vWP.z * 0.7 - uTime * 3.0));
           gl_FragColor = vec4(vCol, a);
         }`,
@@ -313,17 +315,17 @@ export class Night {
           vec2 r = vec2(nh(aSeed.xy * 97.0 + n), nh(aSeed.yx * 61.0 + n * 1.7)) - 0.5;
           vec3 p = vec3(cameraPosition.x + r.x * 22.0, 0.0, cameraPosition.z + r.y * 22.0);
           p.y = p.z < -36.0 ? -1.58 : 0.02;
-          vec3 lit = vec3(0.12, 0.13, 0.15);
-          for (int i = 0; i < 16; i++) { vec3 d = uLamps[i] - p; lit += vec3(1.0, 0.72, 0.42) * 3.0 / (1.0 + dot(d, d) * 0.1); }
+          vec3 lit = vec3(0.08, 0.09, 0.1);
+          for (int i = 0; i < 16; i++) { vec3 d = uLamps[i] - p; lit += vec3(1.0, 0.72, 0.42) * 1.5 / (1.0 + dot(d, d) * 0.1); }
           vC = lit;
           vec4 mv = viewMatrix * vec4(p, 1.0);
-          gl_PointSize = uScale * (0.035 + vT * 0.05) / -mv.z;
+          gl_PointSize = uScale * (0.012 + vT * 0.018) / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `varying float vT; varying vec3 vC;
         void main() { vec2 d = gl_PointCoord - 0.5; d.y *= 2.2; float r = length(d) * 2.0;
-          float a = smoothstep(1.0, 0.7, r) * smoothstep(0.2, 0.6, r) * (1.0 - vT);
-          gl_FragColor = vec4(vC, a * 0.6); }`,
+          float a = smoothstep(1.0, 0.2, r) * (1.0 - vT) * (1.0 - vT);
+          gl_FragColor = vec4(vC, a * 0.22); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.splash = new THREE.Points(sg, smat); this.splash.frustumCulled = false;

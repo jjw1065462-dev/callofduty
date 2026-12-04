@@ -1,5 +1,6 @@
 // 후처리: 월드 → (높음: GTAO 접촉 그림자) → 1인칭 손/총 → (높음: 빛 번짐) → 톤매핑+색보정 한 번에
-// 낮음: 후처리 없이 바로 그림
+// 낮음: 후처리 없이 바로 그림 (야간 투시경을 켜면 가벼운 후처리 하나만 씀)
+// 야간 투시경: 톤매핑 전에 밝기를 증폭 → 흑백 → 초록 형광 화면 + 입자 노이즈 + 주사선 + 둥근 렌즈 테두리
 import * as THREE from 'three';
 import { EffectComposer } from '../../lib/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../../lib/jsm/postprocessing/RenderPass.js';
@@ -11,16 +12,37 @@ import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
 class GradeOutputPass extends OutputPass {
   constructor() {
     super();
-    Object.assign(this.uniforms, { contrast: { value: 1.06 }, saturation: { value: 1.0 }, vignette: { value: 0.36 }, tint: { value: new THREE.Vector3(0.97, 0.99, 1.04) } });
+    Object.assign(this.uniforms, { contrast: { value: 1.06 }, saturation: { value: 1.0 }, vignette: { value: 0.36 }, tint: { value: new THREE.Vector3(0.97, 0.99, 1.04) },
+      nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 } });
     this.material.fragmentShader = this.material.fragmentShader
-      .replace('varying vec2 vUv;', 'varying vec2 vUv;\nuniform float contrast, saturation, vignette; uniform vec3 tint;')
+      .replace('varying vec2 vUv;', `varying vec2 vUv;
+        uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect; uniform vec3 tint;
+        float nvh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
+      .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+        if (nv > 0.0) { // 빛 증폭 (밝은 불빛은 하얗게 번짐)
+          float L = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * nvGain + 0.004;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(L), nv);
+        }`)
       .replace(/}\s*$/, `
         vec3 col = gl_FragColor.rgb * tint;
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(l), col, saturation);
         col = (col - 0.5) * contrast + 0.5;
         vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * vignette * 2.2;
-        gl_FragColor = vec4(clamp(col * v, 0.0, 1.0), 1.0);
+        col *= v;
+        if (nv > 0.0) {
+          float y = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          vec2 px = floor(gl_FragCoord.xy * 0.75);
+          float g = nvh(px + floor(nvTime * 30.0) * vec2(37.0, 91.0)) - 0.5;
+          y = clamp(y + g * (0.06 + 0.12 * (1.0 - y)), 0.0, 1.0);
+          y *= 0.95 + 0.05 * sin(gl_FragCoord.y * 1.6);
+          y *= 0.97 + 0.03 * sin(nvTime * 50.0); // 미세한 깜빡임
+          vec3 ph = vec3(0.28, 1.0, 0.4) * y + vec3(0.03, 0.08, 0.04) * (1.0 - y);
+          vec2 q = (vUv - 0.5) * vec2(aspect * 0.72, 1.0);
+          float tube = smoothstep(0.8, 0.52, length(q));
+          col = mix(col, ph * tube, nv);
+        }
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }`);
   }
 }
@@ -28,16 +50,32 @@ class GradeOutputPass extends OutputPass {
 export class Post {
   constructor(renderer, scene, camera, vmScene, vmCam) {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.vmScene = vmScene; this.vmCam = vmCam;
-    this.mode = 'off';
+    this.mode = 'off'; this.nvOn = false; this.nv = 0; this.nvT = 0;
+  }
+  // 야간 투시경 켜기/끄기 (낮음 화질에서는 가벼운 후처리를 이때만 만듦)
+  setNV(on) {
+    this.nvOn = on; if (on) this.nvT = 0;
+    if (this.q === 'low' && this.size) this.setQuality(this.q, ...this.size);
+  }
+  update(dt) {
+    this.nvT += dt;
+    this.nv = THREE.MathUtils.clamp(this.nv + (this.nvOn ? dt / 0.25 : -dt / 0.15), 0, 1);
+    if (this.grade) {
+      const u = this.grade.uniforms;
+      u.nv.value = this.nv; u.nvTime.value = this.nvT;
+      u.nvGain.value = 7 * (1 + 2.5 * Math.exp(-this.nvT * 6)); // 켤 때 잠깐 확 밝았다가 자리 잡음
+    }
+    if (!this.nvOn && this.nv === 0 && this.mode === 'lite') this.setQuality(this.q, ...this.size);
   }
   setQuality(q, w, h) {
-    const mode = q === 'low' ? 'off' : q;
+    this.q = q; this.size = [w, h];
+    const mode = q === 'low' ? (this.nvOn ? 'lite' : 'off') : q;
     if (mode === this.mode && this.composer) { this.setSize(w, h); return; }
     this.dispose();
     this.mode = mode;
     if (mode === 'off') return;
     const r = this.renderer;
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: mode === 'high' ? 4 : 2 });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: mode === 'high' ? 4 : mode === 'medium' ? 2 : 0 });
     const c = new EffectComposer(r, rt);
     const world = new RenderPass(this.scene, this.camera); c.addPass(world);
     if (mode === 'high') {
@@ -58,11 +96,14 @@ export class Post {
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
     // 빛 번짐은 '높음'에서만 (여러 단계 흐림이라 모바일에서 무거움)
     if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.5, 0.55, 0.8));
-    c.addPass(new GradeOutputPass());
+    this.grade = new GradeOutputPass(); c.addPass(this.grade);
     this.composer = c;
     this.setSize(w, h);
   }
-  setSize(w, h) { if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); } }
+  setSize(w, h) {
+    this.size = [w, h];
+    if (this.grade) this.grade.uniforms.aspect.value = w / h;
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); } }
   // showVm: 1인칭 모델을 그릴지
   render(showVm) {
     if (!this.composer) {
@@ -74,5 +115,5 @@ export class Post {
     this.vmPass.enabled = showVm;
     this.composer.render();
   }
-  dispose() { if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer = null; this.ao = null; } }
+  dispose() { if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer = null; this.ao = null; this.grade = null; } }
 }

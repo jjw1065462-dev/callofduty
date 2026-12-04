@@ -12,9 +12,29 @@ const STEPS = {
 // 재장전 소리 구간: 파일의 [시작, 길이]를 재장전 진행도 at(0~1)에 맞춰 재생
 // 애니메이션: 탄창이 빠지는 때 ≈ 20%, 끼워지는 때 ≈ 69%, 끝 = 장전 손잡이/슬라이드
 const RELOAD = {
-  rifle: { buf: 'rifleReload', parts: [{ off: 0.45, len: 0.6, at: 0.2, ev: 0.59 }, { off: 1.3, len: 0.82, at: 0.69, ev: 1.38 }], vol: 0.75 },
-  pistol: { buf: 'pistolReload', parts: [{ off: 0.65, len: 0.42, at: 0.2, ev: 0.73 }, { off: 2.05, len: 0.6, at: 0.69, ev: 2.14 }], vol: 0.85 },
+  rifle: { buf: 'rifleReload', parts: [{ off: 0.45, len: 0.6, at: 0.2, ev: 0.59 }, { off: 1.3, len: 0.82, at: 0.69, ev: 1.38 }], vol: 0.95 },
+  pistol: { buf: 'pistolReload', parts: [{ off: 0.65, len: 0.42, at: 0.2, ev: 0.73 }, { off: 2.05, len: 0.6, at: 0.69, ev: 2.14 }], vol: 1.1 },
 };
+
+// 재장전 녹음 정리: 원본이 최대 음량에 닿아 찌그러져 있고 철컥마다 방 울림(에코) 꼬리가 남음
+//  → 음량을 낮추고, 최근 최고치보다 한참 작은 꼬리 부분은 빠르게 줄임(다운워드 익스팬더)
+function tame(b, { gate = 0.16, refT = 0.35, peak = 0.6 } = {}) {
+  const sr = b.sampleRate, ex = (t) => Math.exp(-1 / (t * sr));
+  const aA = ex(0.0005), aR = ex(0.01), aRef = ex(refT), gA = ex(0.002), gR = ex(0.025);
+  for (let c = 0; c < b.numberOfChannels; c++) {
+    const d = b.getChannelData(c); let m = 1e-6;
+    for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i]));
+    const k = peak / m; let env = 0, ref = 0, g = 1;
+    for (let i = 0; i < d.length; i++) {
+      const v = d[i] * k, a = Math.abs(v);
+      env = a + (env - a) * (a > env ? aA : aR); ref = Math.max(env, ref * aRef);
+      const r = env / (ref * gate + 1e-9), t = r >= 1 ? 1 : Math.max(0.03, r * r);
+      g = t + (g - t) * (t > g ? gA : gR);
+      d[i] = v * g;
+    }
+  }
+  return b;
+}
 
 export class Audio {
   constructor() {
@@ -24,7 +44,8 @@ export class Audio {
   }
   decodeAll() {
     for (const [k, p] of Object.entries(this.raw)) {
-      p.then(ab => ab && new Promise((res, rej) => this.ctx.decodeAudioData(ab.slice(0), res, rej))).then(b => { if (b) this.buf[k] = b; }).catch(() => {});
+      p.then(ab => ab && new Promise((res, rej) => this.ctx.decodeAudioData(ab.slice(0), res, rej)))
+        .then(b => { if (b) this.buf[k] = /Reload$/.test(k) ? tame(b) : b; }).catch(() => {});
     }
   }
   // 녹음 파일 재생. 끝에 짧게 줄여서 뚝 끊기는 소리 방지
@@ -107,13 +128,21 @@ export class Audio {
   click(delay = 0, hi = 2400) { if (this.ok) this.noiseHit({ f0: hi, f1: hi * 0.7, type: 'bandpass', q: 5, peak: 0.6, dec: 0.05, delay }); }
   reload(dur, kind = 'rifle') {
     if (!this.ok) return;
+    this.stopReload();
     const R = RELOAD[kind];
     if (R && this.buf[R.buf]) {
       // 구간마다 핵심 소리(ev)가 애니메이션 시점(at × 재장전 시간)에 오도록 맞춤
-      this.reloadVoices = R.parts.map(p => this.play(R.buf, { off: p.off, len: p.len, vol: R.vol, delay: p.at * dur - (p.ev - p.off) }));
+      this.reloadVoices = R.parts.map(p => this.play(R.buf, { off: p.off, len: p.len, vol: R.vol, lp: 7500, delay: p.at * dur - (p.ev - p.off) }));
       return;
     }
     this.click(0.15, 1600); this.click(dur * 0.45, 2000); this.click(dur * 0.8, 2800); this.click(dur * 0.88, 3300);
+  }
+  // 야간 투시경: 켤 때 딸깍 + 고음 충전음(위잉), 끌 때 딸깍 + 내려가는 소리
+  nv(on) {
+    if (!this.ok) return;
+    this.click(0, on ? 2600 : 2000);
+    if (on) { this.tone({ f0: 2200, f1: 7800, dec: 0.55, peak: 0.035, delay: 0.03 }); this.tone({ f0: 1100, f1: 3900, dec: 0.5, peak: 0.02, type: 'triangle', delay: 0.03 }); }
+    else this.tone({ f0: 5200, f1: 900, dec: 0.25, peak: 0.025, delay: 0.02 });
   }
   // 재장전 도중 무기를 바꾸면 소리도 멈춤
   stopReload() {

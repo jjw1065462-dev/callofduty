@@ -132,6 +132,9 @@ body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tRe
 #tCrouch { right: calc(118px * var(--bs) + 34px + var(--sar)); bottom: calc(24px * var(--bs) + var(--sab)); }
 #tReload { right: calc(186px * var(--bs) + 34px + var(--sar)); bottom: calc(40px * var(--bs) + var(--sab)); }
 #tWeapon { right: calc(4px * var(--bs) + 34px + var(--sar)); bottom: calc(6px + var(--sab)); }
+#tNV { right: calc(16px + var(--sar)); top: calc(172px + var(--sat)); width: calc(48px * var(--bs)); height: calc(48px * var(--bs)); }
+#tNV.lit { background: rgba(70,220,110,.45); border-color: #6dff9a; opacity: 1; }
+#nvTag { position: absolute; left: calc(50% - 64px); top: calc(14px + var(--sat)); transform: translateX(-100%); font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #8dffaa; padding: 3px 8px; border: 1px solid rgba(141,255,170,.5); border-radius: 3px; background: rgba(0,0,0,.3); }
 #tInteract { right: calc(230px * var(--bs) + 34px + var(--sar)); bottom: calc(124px * var(--bs) + var(--sab)); border-color: var(--accent); color: var(--accent); }
 body.touchUI #weaponBox { bottom: auto; top: calc(170px + var(--sat)); }
 body.touchUI #slots { bottom: auto; top: calc(262px + var(--sat)); }
