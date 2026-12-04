@@ -166,7 +166,10 @@ async function boot() {
     else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
   };
   const menu = new Menu({ start, resume: play, quit, fullscreen });
-  $('pauseBtn').addEventListener('click', pause);
+  // 터치는 click 이 늦거나 안 오는 경우가 있어 누르는 즉시 일시정지
+  $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
+  // 무기 칸 탭으로 무기 바꾸기 (아이패드)
+  $('slots').addEventListener('pointerdown', e => { const d = e.target.closest('[data-slot]'); if (d && state === 'playing') { e.preventDefault(); weapons.selectSlot(+d.dataset.slot); } });
 
   const saveRecord = () => {
     const b = loadBest() || { kills: 0, acc: 0 };

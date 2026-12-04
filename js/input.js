@@ -21,13 +21,16 @@ export class Input {
     this.tap = new Set();          // 터치 버튼 탭: jump, crouch, reload, weapon, interact
     this.grenadeDrag = 0;          // 수류탄 거리 수동 조절 누적값
 
+    // iPad 사파리는 Esc 를 code 없이 key='UIKeyInputEscape' 로 보내는 경우가 있어 맞춰 줌
+    const codeOf = e => (e.key === 'Escape' || e.key === 'Esc' || e.key === 'UIKeyInputEscape') ? 'Escape' : e.code;
     addEventListener('keydown', e => {
-      if (GAME_CODES.has(e.code) && this.active) e.preventDefault();
+      const code = codeOf(e);
+      if (GAME_CODES.has(code) && this.active) e.preventDefault();
       this.usedKeyboard = true;
-      if (!e.repeat) this.pressed.add(e.code);
-      this.keys.add(e.code);
+      if (!e.repeat) this.pressed.add(code);
+      this.keys.add(code);
     });
-    addEventListener('keyup', e => { this.keys.delete(e.code); });
+    addEventListener('keyup', e => { this.keys.delete(codeOf(e)); });
     addEventListener('blur', () => { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); });
 
     // 마우스 (포인터 락 상태에서만 시점)

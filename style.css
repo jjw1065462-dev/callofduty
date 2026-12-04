@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; border: 1px solid rgba(255,255,255,.35); border-bottom-width: 2px; border-radius: 5px; font: 600 13px/1.4 ui-monospace, Menlo, monospace; text-align: center; background: rgba(255,255,255,.06); }
 
 /* ───────── HUD ───────── */
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+#hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.7); }   /* 터치 조작 영역(#touch) 위: 일시정지 버튼만 터치 받음 */
 #hurtFlash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,.08) 30%, rgba(170,0,0,.55) 100%); pointer-events: none; }
 #dmgDir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
 #dmgDir i { position: absolute; left: -120px; top: -120px; width: 240px; height: 240px; border-radius: 50%; border-top: 7px solid rgba(225,40,30,.9); opacity: 0;
@@ -106,13 +106,13 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 #toast.on { opacity: 1; }
 #fps { position: absolute; left: 50%; top: calc(6px + var(--sat)); transform: translateX(-50%); font: 12px ui-monospace, Menlo, monospace; color: var(--hud-dim); }
 #version { position: absolute; right: calc(16px + var(--sar)); top: calc(168px + var(--sat)); font-size: 11px; color: rgba(255,255,255,.45); }
-#pauseBtn { position: absolute; left: 50%; top: calc(8px + var(--sat)); transform: translateX(-50%); width: 42px; height: 34px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); pointer-events: auto; display: none; }
+#pauseBtn { position: absolute; left: 50%; top: calc(8px + var(--sat)); transform: translateX(-50%); width: 48px; height: 40px; border-radius: 6px; touch-action: none; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); pointer-events: auto; display: none; }
 #pauseBtn svg { width: 18px; height: 18px; fill: #fff; }
 body.touchUI #pauseBtn { display: block; }
 body.touchUI #fps { top: calc(46px + var(--sat)); }
 
 /* ───────── 터치 ───────── */
-#touch { position: fixed; inset: 0; touch-action: none; }
+#touch { position: fixed; inset: 0; z-index: 1; touch-action: none; }
 #lookZone { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 #joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 62%; }
 body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tReload, body.hybrid #tWeapon { display: none; }
