@@ -132,8 +132,8 @@ export function makeVehiclesHD(L) {
         add(g, roundBox(0.48, 0.62, 0.14, 0.06), M.seat, sx * 0.38, 0.88, -0.22, -0.18);
         add(g, roundBox(0.24, 0.17, 0.1, 0.04), M.seat, sx * 0.38, 1.27, -0.3, -0.12);
       }
-      add(g, roundBox(1.4, 0.12, 0.5, 0.05), M.seat, 0, 0.55, -0.85);
-      add(g, roundBox(1.4, 0.56, 0.14, 0.06), M.seat, 0, 0.86, -1.12, -0.22);
+      add(g, roundBox(1.38, 0.12, 0.5, 0.05), M.seat, 0, 0.55, -0.85); // 휠하우스 안쪽 판(폭 1.4)과 옆면이 겹치지 않게
+      add(g, roundBox(1.38, 0.56, 0.14, 0.06), M.seat, 0, 0.86, -1.12, -0.22);
       add(g, roundBox(1.5, 0.22, 0.42, 0.06), M.dash, 0, 0.92, 0.88, 0.1);
       add(g, new THREE.TorusGeometry(0.17, 0.018, 8, 24), M.dash, 0.38, 1.03, 0.62, -1.0);
       add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), M.dash, 0.38, 0.98, 0.74, 1.0 - Math.PI / 2);
@@ -210,7 +210,7 @@ export function makeVehiclesHD(L) {
       add(w, new THREE.CylinderGeometry(0.045, 0.05, 0.03, 16).rotateZ(Math.PI / 2), burnt ? paint : M.alloy, sx * 0.08, 0, 0);
       for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.6; add(w, nutG, M.chrome, sx * 0.09, Math.sin(a) * 0.06, Math.cos(a) * 0.06, 0, 0, 0, false); }
       add(w, discG, M.disc, -sx * 0.0, 0, 0);
-      add(w, roundBox(0.06, 0.1, 0.09, 0.02), M.caliper, sx * 0.02, 0.1, z > 0 ? -0.06 : 0.06);
+      add(w, roundBox(0.07, 0.1, 0.09, 0.02), M.caliper, sx * 0.02, 0.1, z > 0 ? -0.06 : 0.06);
     }
     if (burnt) g.rotation.z = 0.025;
     g.traverse(o => { if (o.isMesh && o.material === M.glass) o.renderOrder = 2; });

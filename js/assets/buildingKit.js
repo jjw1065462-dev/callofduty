@@ -16,7 +16,7 @@ export function makeBuildingKit(L) {
   const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const wall = (holes = []) => extrude(rect(-W / 2, 0, W / 2, H), T, { bevel: 0.012, holes });
 
-  const sill = (g, x, y, w) => add(g, roundBox(w + 0.2, 0.08, 0.42, 0.015), trim, x, y - 0.04, 0.06);
+  const sill = (g, x, y, w) => add(g, roundBox(w + 0.2, 0.08, 0.4, 0.015), trim, x, y - 0.04, 0.07);
 
   // 1. 창문 구멍 벽
   const wallOpening = () => {
@@ -88,7 +88,7 @@ export function makeBuildingKit(L) {
   const acUnit = () => {
     const g = G(), body = L.flat(0xc9c6bd, 0.6, 0.2);
     add(g, roundBox(0.9, 0.7, 0.4, 0.025), body, 0, 0.4, 0);
-    add(g, new THREE.CircleGeometry(0.25, 32), dark, -0.12, 0.4, 0.201, 0, 0, 0, false);
+    add(g, new THREE.CircleGeometry(0.25, 32), dark, -0.12, 0.4, 0.203, 0, 0, 0, false);
     const grille = new THREE.TorusGeometry(0.2, 0.006, 4, 32);
     for (const r of [0.08, 0.14, 0.2, 0.25]) { const m = add(g, grille, metal, -0.12, 0.4, 0.205); m.scale.setScalar(r / 0.2); }
     for (let i = 0; i < 4; i++) add(g, roundBox(0.02, 0.4, 0.01, 0.003), metal, -0.12, 0.4, 0.204, 0, 0, i * Math.PI / 4);

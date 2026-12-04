@@ -49,12 +49,12 @@ export function buildLevel(scene, physics, M, kit) {
   // 안벽 작업장 바닥: 콘크리트 포장 (아스팔트 위에 얇게)
   if (PM) {
     const ap = new THREE.Mesh(new THREE.PlaneGeometry(240, 21.5), makeWet(PM.apron(), { puddles: 0.9, dark: 0.6, rough: 0.5 }));
-    ap.material.polygonOffset = true; ap.material.polygonOffsetFactor = -1; ap.material.polygonOffsetUnits = -1;
+    ap.material.polygonOffset = true; ap.material.polygonOffsetFactor = -2; ap.material.polygonOffsetUnits = -2;
     ap.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v * 21.5 : v * 240; });
-    ap.rotation.x = -Math.PI / 2; ap.position.set(0, 0.003, QUAY_Z + 10.75); ap.receiveShadow = true; scene.add(ap);
+    ap.rotation.x = -Math.PI / 2; ap.position.set(0, 0.006, QUAY_Z + 10.75); ap.receiveShadow = true; scene.add(ap);
   }
-  k.box(-24.15, 0, 36, 0.3, CURB + 0.01, 22, WM.curb, { shadow: false, collide: false });
-  k.box(-35.5, 0, 25.15, 23, CURB + 0.01, 0.3, WM.curb, { shadow: false, collide: false });
+  k.box(-24.14, 0, 36.15, 0.3, CURB + 0.01, 21.72, WM.curb, { shadow: false, collide: false });
+  k.box(-35.5, 0, 25.14, 23.02, CURB + 0.01, 0.3, WM.curb, { shadow: false, collide: false });
   roadFoot.push({ x: 0, z: 16, w: 10, d: 62 }, { x: 0, z: 3.6, w: 94, d: 6 }, { x: 0, z: -25, w: 94, d: 22 });
 
   // 노면 표시 (인스턴싱): 진입로 양쪽 흰 선, 가운데 노란 점선, 야적장 통로 점선, 안벽 작업구역 노란 선
@@ -166,7 +166,7 @@ export function buildLevel(scene, physics, M, kit) {
     // 모서리 기둥 (모듈 이음새 가림)
     for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
       const ix = px === x0 ? 0.17 : -0.17, iz = pz === z0 ? 0.17 : -0.17;
-      inst.add('corner', boxT(cornerMat), mat4(px + ix, (H + 0.98) / 2, pz + iz, 0, 0.42, H + 0.98, 0.42));
+      inst.add('corner', boxT(cornerMat), mat4(px + ix, (H + 1.0) / 2, pz + iz, 0, 0.42, H + 1.0, 0.42)); // 파라펫 덮개(H+0.98)보다 2cm 위
     }
     // 옥상 실외기 / 굴뚝
     if (roofProps) {
@@ -212,7 +212,7 @@ export function buildLevel(scene, physics, M, kit) {
     for (const x of [24, 33]) {   // 남쪽 셔터 2개
       add(g, new THREE.BoxGeometry(5.2, 5.6, 0.12), shutter, x, 2.8, z0 - 0.06);
       for (const dx of [-2.75, 2.75]) add(g, new THREE.BoxGeometry(0.3, 5.9, 0.3), post, x + dx, 2.95, z0 - 0.15);
-      add(g, new THREE.BoxGeometry(5.8, 0.5, 0.45), flat(0x3a3f43, 0.5, 0.5), x, 5.85, z0 - 0.2);
+      add(g, new THREE.BoxGeometry(5.84, 0.5, 0.45), flat(0x3a3f43, 0.5, 0.5), x, 5.85, z0 - 0.2); // 기둥 옆면보다 2cm 넓게
       add(g, new THREE.BoxGeometry(0.4, 0.25, 0.3), lit, x, 6.4, z0 - 0.3);
     }
     add(g, new THREE.BoxGeometry(0.12, 5.6, 5.2), shutter, x0 - 0.06, 2.8, 37);
@@ -279,12 +279,17 @@ export function buildLevel(scene, physics, M, kit) {
   const CN = Object.keys(CT);
   const containerT = (tint) => () => {
     const g = new THREE.Group();
-    k.part(g, 0, 1.3, 0, 6.06, 2.6, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
-    k.part(g, 3.04, 1.3, 0, 0.04, 2.5, 2.3, { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
+    k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
+    k.part(g, 3.035, 1.3, 0, 0.04, 2.5, 2.3, { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
     for (const z of [-0.55, 0.55]) k.part(g, 3.07, 1.3, z, 0.04, 2.4, 0.04, { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 }); // 잠금봉
     const post = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.7).getHex(), 0.5, 1.2) : flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
-    for (const x of [-2.97, 2.97]) for (const z of [-1.16, 1.16]) k.part(g, x, 1.3, z, 0.16, 2.6, 0.16, post); // 모서리 기둥
-    for (const y of [0.05, 2.55]) k.part(g, 0, y, 0, 6.1, 0.1, 2.48, { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 });
+    // 모서리 기둥: 틀(레일)보다 1cm 바깥·2cm 위로 → 면이 겹치지 않음 (지붕 깜빡임 방지)
+    for (const x of [-2.975, 2.975]) for (const z of [-1.165, 1.165]) k.part(g, x, 1.3125, z, 0.17, 2.615, 0.17, post);
+    const rail = { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
+    k.part(g, 0, 0.05, 0, 6.1, 0.1, 2.48, rail);                                   // 바닥 틀
+    // 지붕 틀: 테두리 레일만 (가운데는 몸체의 골판 지붕이 2cm 아래에 보임)
+    for (const z of [-1.18, 1.18]) k.part(g, 0, 2.545, z, 6.1, 0.11, 0.12, rail);
+    for (const x of [-2.99, 2.99]) k.part(g, x, 2.545, 0, 0.12, 0.11, 2.24, rail);
     g.userData.collider = [3.03, 1.3, 1.22]; return g;
   };
   const container = (x, y, z, rot, color) => prop('container:' + color, containerT(CT[color]), x, y, z, rot, { map: y > 0 ? null : '#' + new THREE.Color(CT[color]).multiplyScalar(0.7).getHexString() });

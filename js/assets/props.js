@@ -205,7 +205,7 @@ export function makeProps(L) {
     const g = G();
     const tiles = L.get('tiles', { repeat: [0.5, 0.5] }), asph = L.get('asphalt', { repeat: [0.5, 0.5] });
     add(g, new THREE.BoxGeometry(3.2, 0.06, 2), asph, 0, 0.03, 0);
-    add(g, new THREE.CircleGeometry(0.4, 32), new THREE.MeshStandardMaterial({ map: signTexture('manhole'), roughness: 0.5, metalness: 0.6 }), -0.7, 0.062, 0.1, -Math.PI / 2, 0, 0, false);
+    add(g, new THREE.CircleGeometry(0.4, 32), new THREE.MeshStandardMaterial({ map: signTexture('manhole'), roughness: 0.5, metalness: 0.6 }), -0.7, 0.066, 0.1, -Math.PI / 2, 0, 0, false);
     let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
       if (i === 0 && j === 0) continue;

@@ -61,7 +61,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   scene.add(new THREE.Mesh(uvBox(box(300, 3.4, 1.2, 0, -1.7, QUAY_Z - 0.6)), PM ? PM.quay() : concrete));
   scene.add(new THREE.Mesh(box(300, 0.2, 0.45, 0, 0.1, QUAY_Z + 0.22), new THREE.MeshStandardMaterial({ color: 0xb59a3a, roughness: 0.45 })));
   const fenders = [], rails = [];
-  for (let x = -145; x <= 145; x += 8) fenders.push(box(1.3, 1.9, 0.55, x, -0.95, QUAY_Z - 1.45));
+  for (let x = -145; x <= 145; x += 8) fenders.push(box(1.3, 1.9, 0.55, x, -0.96, QUAY_Z - 1.45)); // 윗면을 안벽 윗면(0)보다 1cm 아래로
   for (const z of RAIL) rails.push(box(300, 0.05, 0.16, 0, 0.025, z), box(300, 0.01, 0.9, 0, 0.005, z));
   scene.add(new THREE.Mesh(mergeGeometries(fenders), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.8 })));
   scene.add(new THREE.Mesh(mergeGeometries(rails), metal(0x3a3d40, 0.35)));

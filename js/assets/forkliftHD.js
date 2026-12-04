@@ -145,7 +145,7 @@ export function makeForkliftHD(L) {
     for (const x of [-0.2, 0.2]) add(g, new THREE.TorusGeometry(0.163, 0.012, 6, 24).rotateY(Math.PI / 2), rubber, x, 1.43, -1.05);
     add(g, cyl([0.43, 1.43, -1.05], [0.48, 1.43, -1.05], 0.03, 10), L.flat(0xb08a3a, 0.35, 0.9));
     add(g, new THREE.TorusGeometry(0.03, 0.007, 6, 14), L.flat(0xb08a3a, 0.35, 0.9), 0.49, 1.47, -1.05, 0, Math.PI / 2, 0);
-    for (const x of [-0.3, 0.3]) add(g, roundBox(0.05, 0.2, 0.2, 0.01), rubber, x, 1.3, -1.05);
+    for (const x of [-0.3, 0.3]) add(g, roundBox(0.056, 0.2, 0.2, 0.01), rubber, x, 1.3, -1.05);
     // 배기관 (오른쪽 뒤 기둥 따라 위로)
     add(g, cyl([-0.47, 0.6, -0.95], [-0.47, 1.7, -0.95], 0.025, 10), L.flat(0x2a2522, 0.6, 0.7));
 
@@ -175,7 +175,7 @@ export function makeForkliftHD(L) {
     // 포크 (L자, 끝이 얇아짐)
     for (const x of [-0.28, 0.28]) {
       add(g, sideExt([[1.06, 0.03], [2.24, 0.03], [2.26, 0.045], [1.5, 0.085], [1.15, 0.09], [1.15, 0.7], [1.06, 0.7]], 0.11, { bevel: 0.006 }), forkM, x, 0, 0);
-      add(g, roundBox(0.13, 0.06, 0.04, 0.008), forkM, x, 0.62, 1.12);
+      add(g, roundBox(0.13, 0.06, 0.04, 0.008), forkM, x, 0.615, 1.12);
     }
     if (loaded) {
       const p = new THREE.Group(); p.position.set(0, 0.1, 1.7); p.rotation.y = Math.PI / 2; g.add(p);
