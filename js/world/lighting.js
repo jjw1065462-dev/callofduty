@@ -5,11 +5,11 @@ import { RGBELoader } from '../../lib/jsm/loaders/RGBELoader.js';
 import { U, NOISE_GLSL } from './night.js';
 
 const HDR = new URL('../../assets/hdri/night_1k.hdr', import.meta.url).href;
-const ENV_K = 0.11;          // 야경 HDRI 밝기 배율
-const MOON = 0.38, HEMI = 0.42;
+const ENV_K = 0.065;          // 야경 HDRI 밝기 배율
+const MOON = 0.2, HEMI = 0.22;
 
 export async function setupLighting(scene, quality, renderer) {
-  const hor = new THREE.Color(0x141920), glow = new THREE.Color(0x1d160f);
+  const hor = new THREE.Color(0x0b0e13), glow = new THREE.Color(0x120d09);
   const fogCol = hor.clone().add(glow);
   scene.fog = new THREE.FogExp2(fogCol, 0.017);
   scene.background = fogCol;

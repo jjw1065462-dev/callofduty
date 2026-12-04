@@ -168,10 +168,10 @@ export function makeViewmodel(L, { hd = false } = {}) {
     // 손: 오른손은 손잡이, 왼손은 총열덮개 아래
     const rh = A.arm(1), lh = A.arm(-1);
     rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);   // 팔꿈치: 손목이 이쪽을 향하도록 쥐는 각도를 자동 계산
-    rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [18, 48, 22] });
+    rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [5, -5, 25] });
     // 왼손: 총열덮개를 아래-오른쪽에서 받치고, 엄지는 왼쪽 면을 따라 앞-위로 뻗음
     // 받침 파지: 손을 덮개에 30° 비스듬히 감아 손바닥이 플레이어 쪽을 보게 + 손바닥을 젖혀 열고, 엄지는 덮개 왼쪽 면을 따라 앞으로
-    lh.grasp(V(0, 0.04, -0.37), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.034, { thumb: [80, 30, 35], spread: 2 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.grasp(V(0, 0.04, -0.37), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.034, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
     // 재장전용 왼손 자세: 탄창 옆면을 감싸 쥠
     const lhRest = lh.snap();
     lh.grasp(V(0, -0.17, -0.06), V(0, 0.985, -0.17), V(-1, 0, 0), 0.03, { thumb: [20, 30, 20], spread: 1 });
@@ -293,8 +293,8 @@ export function makeViewmodel(L, { hd = false } = {}) {
     add(mag, new THREE.SphereGeometry(0.0045, 10, 8), L.flat(0xa87a46, 0.35, 0.9), 0, -0.008, 0.034);
     const rh = A.arm(1), lh = A.arm(-1);
     rh.elbow.set(0.14, -0.3, 0.38); lh.elbow.set(-0.16, -0.32, 0.36);
-    rh.grasp(V(0, -0.072, 0.058), V(0, -0.96, 0.27), V(1, 0, 0.1), 0.019, { curl: [[20, 30, 12]], thumb: [22, 40, 16] });
-    lh.grasp(V(0, -0.082, 0.056), V(0, 0.96, -0.27), V(-1, 0, 0.25), 0.039, { thumb: [30, 20, 10] });
+    rh.grasp(V(0, -0.072, 0.058), V(0, -0.96, 0.27), V(1, 0, 0.1), 0.019, { curl: [[20, 30, 12]], thumb: [12, 0, 25] });
+    lh.grasp(V(0, -0.082, 0.056), V(0, 0.96, -0.27), V(-1, 0, 0.25), 0.039, { thumb: [20, 0, 15] });
     const lhRest = lh.snap();
     // 새 탄창을 쥔 왼손 (탄창이 0.07 빠진 상태 기준)
     const AXd = [0, -Math.cos(MA), -Math.sin(MA)], OUT = 0.07;
@@ -425,7 +425,7 @@ export function makeViewmodel(L, { hd = false } = {}) {
     const RING = V(-0.026, top + 0.008, 0.008);
 
     const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.3);
-    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), kind === 'grenade' ? 0.03 : 0.022, { thumb: [26, 36, 24] });
+    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), kind === 'grenade' ? 0.03 : 0.022, { thumb: [10, 0, 30] });
     rh.update(); rig.add(rh.group);
     const grip = rh.pose;
     // 왼손: 화면 밖 / 고리에 검지 걸기 / 앞으로 뻗어 겨눔

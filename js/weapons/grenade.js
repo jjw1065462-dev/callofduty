@@ -114,8 +114,8 @@ export class Grenades {
       .setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: 6, y: 2, z: 3 }).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(2.4));
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
-    this.physics.world.createCollider(desc.setDensity(3).setRestitution(0.22).setFriction(1.1).setCollisionGroups(PROJECTILE_GROUPS), body);
-    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), bounceCd: 0 });
+    this.physics.world.createCollider(desc.setDensity(3).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
+    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), bounceCd: 0, landed: false });
   }
 
   update(dt, onExplode) {
@@ -125,7 +125,10 @@ export class Grenades {
       g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(r.x, r.y, r.z, r.w);
       const nv = new THREE.Vector3(v.x, v.y, v.z);
       g.bounceCd -= dt;
-      if (nv.distanceTo(g.lastV) > 2.5 && g.bounceCd <= 0) { this.audio.bounce(); g.bounceCd = 0.12; }
+      const hit = nv.distanceTo(g.lastV) > 2.5;
+      if (hit && g.bounceCd <= 0) { this.audio.bounce(); g.bounceCd = 0.12; }
+      // 처음 땅·벽에 닿으면 크게 감속 → 착탄 지점에서 한두 번 튀고 금방 멈춤 (멀리 굴러가지 않음)
+      if (hit && !g.landed) { g.landed = true; g.body.setLinearDamping(4.5); g.body.setAngularDamping(10); g.body.setLinvel({ x: v.x * 0.3, y: v.y, z: v.z * 0.3 }, true); }
       g.lastV.copy(nv);
       g.fuse -= dt;
       if (g.fuse <= 0 || t.y < -20) {

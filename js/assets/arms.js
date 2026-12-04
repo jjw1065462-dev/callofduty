@@ -35,7 +35,7 @@ export const wrapCurl = (lens, rho) => {
 // 원통(반지름 R)을 쥔 포즈. over: 덮어쓸 값 { curl:[손가락별 or null], thumb, spread }
 export function gripPose(R, over = {}) {
   const curl = FINGERS.map((f, i) => (over.curl && over.curl[i]) || wrapCurl(f.lens, R + f.r * 1.1 + 0.0015));
-  return { curl, spread: over.spread ?? 1, thumb: over.thumb || [20, 40, 20] };
+  return { curl, spread: (over.spread ?? 1) + 1.5, thumb: over.thumb || [20, 40, 20] };   // +1.5°: 손가락 사이가 아주 살짝 떨어지게
 }
 export function lerpPose(a, b, t) {
   const l = (x, y) => x + (y - x) * t;
@@ -130,7 +130,7 @@ export function makeArms(L) {
   }
 
   // 손가락 모양의 관: chain = 관절 뼈 3개(쉬는 자세), lens, 굵기 함수 r(s), 뼈 번호(palm, j0, j1, j2)
-  function fingerTube(B, chain, lens, rAt, ids, { s0 = -0.022, rootBlend = 0.008, radial = 24, pads = [0.16, 0.13, 0.22], wide = 1.05 } = {}) {
+  function fingerTube(B, chain, lens, rAt, ids, { s0 = -0.022, rootBlend = 0.008, radial = 24, pads = [0.16, 0.13, 0.22], wide = 1.05, knobK = 1, armorSeg = [0, 1] } = {}) {
     const S = [0, lens[0], lens[0] + lens[1]], L = S[2] + lens[2];
     const seg = (s) => (s < S[1] ? 0 : s < S[2] ? 1 : 2);
     const rTip = rAt(L);
@@ -149,7 +149,7 @@ export function makeArms(L) {
       // 바닥 쪽 관절 주름 (오목)
       const crease = 0.12 * G(s - S[1], r * 0.3) + 0.1 * G(s - S[2], r * 0.28) + 0.06 * G(s - 0.003, r * 0.35);
       // 등 쪽: 관절 뼈마디가 볼록 (마디 바로 뒤), 마디 사이는 살짝 가늘어짐
-      const knob = 0.05 * G(s + r * 0.1, r * 0.6) + 0.1 * G(s - S[1] + r * 0.15, r * 0.5) + 0.08 * G(s - S[2] + r * 0.15, r * 0.45);
+      const knob = knobK * (0.05 * G(s + r * 0.1, r * 0.6) + 0.1 * G(s - S[1] + r * 0.15, r * 0.5) + 0.08 * G(s - S[2] + r * 0.15, r * 0.45));
       // 손톱 자리: 손끝 등쪽이 평평
       const nail = k === 2 ? 0.17 * smooth((u - 0.2) / 0.35) : 0;
       const nailU = k === 2 ? smooth((u - 0.34) / 0.06) : 0;
@@ -160,7 +160,7 @@ export function makeArms(L) {
         const a = j / radial * TAU, c = Math.cos(a), sn = Math.sin(a);
         const pal = Math.max(0, -sn), dor = Math.max(0, sn);
         // 장갑 손가락 마디 보호 패드 (첫째·둘째 마디 손등 쪽, 살짝 도드라짐)
-        const armor = s < 0 || k === 2 ? 0 : smooth((dor - 0.45) / 0.15) * smooth((u - 0.12) / 0.08) * (1 - smooth((u - 0.82) / 0.08));
+        const armor = s < 0 || !armorSeg.includes(k) ? 0 : smooth((dor - 0.45) / 0.15) * smooth((u - 0.12) / 0.08) * (1 - smooth((u - 0.82) / 0.08));
         const rad = r * cap * (0.95 + (pad - crease) * pal ** 1.4 + (knob - nail * 0.5 * dor) * dor ** 1.4 + side * Math.abs(c) ** 2 + 0.07 * armor);
         const yk = ct > 0 ? 1 - 0.12 * ct : 1;   // 손끝은 위아래로 조금 납작
         pts.push(new THREE.Vector3(c * rad * wide, sn * rad * yk, -sl).applyMatrix4(m));
@@ -179,7 +179,8 @@ export function makeArms(L) {
 
   // ── 손바닥 단면 (손목 z=ZJ → 너클 z-) ──
   // 둥근 상자 단면. 엄지 두덩·새끼 두덩, 가운데 오목, 손금 3줄, 손등 너클·힘줄 볼록
-  const PALM_W = [[0.056, 0.029], [0.03, 0.0345], [0.0, 0.0392], [-0.03, 0.0415], [-0.044, 0.041]];
+  // 손바닥은 정면에서 보면 거의 직사각형: 손목 바로 위(손바닥 뿌리)부터 너클까지 너비가 비슷함. 손목에서만 좁아짐
+const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [0.0, 0.0408], [-0.03, 0.0415], [-0.044, 0.0412]];
   const lerpT = (T, z, k, desc) => {
     for (let i = 0; i < T.length - 1; i++) {
       const a = T[i][0], b = T[i + 1][0];
@@ -281,7 +282,7 @@ export function makeArms(L) {
     B.grid(rings, true, true);
   }
   function armSurface(B, ts, ids) {
-    const [palmId, b0, b1] = ids;
+    const [palmId, b0, b1, cupId] = ids;
     const rings = [];
     const join = palmRing(ZJ, ts);
     const ds = [CUFF + 0.0015];
@@ -302,7 +303,9 @@ export function makeArms(L) {
       const z = ZJ + (z1 - ZJ) * i / NZ;
       const endK = z < z1 + endR ? Math.sqrt(Math.max(0.02, 1 - ((z1 + endR - z) / endR) ** 2)) : 1;
       const r = palmRing(z, ts, endK);
-      rings.push({ ...r, v: z, circ: 0.2, w: () => [[palmId, 1]] });
+      // 새끼 쪽 절반은 cup 뼈로 점점 넘어감 (가운데에서 부드럽게, 손목 쪽은 고정)
+      const ts_ = ts;
+      rings.push({ ...r, v: z, circ: 0.2, w: (j, p) => { const u = smooth((-ts_ * p.x + 0.004) / 0.03) * smooth((0.042 - p.z) / 0.03); return [[palmId, 1 - u], [cupId, u]]; } });
     }
     B.grid(rings, true, true);
   }
@@ -336,17 +339,21 @@ export function makeArms(L) {
     const bones = [];
     const bone = (parent, x = 0, y = 0, z = 0) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
     const palm = bone(root);
+    // 손바닥 새끼 쪽 절반(약지·새끼 손허리뼈): 쥘 때 손바닥 쪽으로 오므라들고 너클 줄이 휨 → 손바닥이 통짜가 아니라 유연하게 접힘
+    const CUP = [-ts * 0.004, 0, 0.034];
+    const cup = bone(palm, ...CUP);
     // 손가락 뼈: base(벌림) → 마디 3개(굽힘)
     const fingers = [];
     FINGERS.forEach((f, i) => {
       const bx = ts * (0.03 - i * 0.02);
-      const base = bone(palm, bx, FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i], -FBASE + f.dz);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
+      const par = i >= 2 ? cup : palm, o = i >= 2 ? CUP : [0, 0, 0];
+      const base = bone(par, bx - o[0], FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i] - o[1], -FBASE + f.dz - o[2]);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
       let parent = base; const joints = [];
       f.lens.forEach((len) => { const j = bone(parent); joints.push(j); parent = bone(j, 0, 0, -len); });
       fingers.push({ base, joints });
     });
     // 엄지 뼈: 손바닥 안쪽에서 시작, 손바닥 쪽 대각선으로 굽음
-    const tBase = bone(palm, ts * 0.033, -0.014, 0.02);
+    const tBase = bone(palm, ts * 0.03, -0.014, 0.022);
     const tRoll = bone(tBase); tRoll.rotation.z = -ts * 45 * DEG;
     let tp = tRoll; const tj = [];
     THUMB.forEach(([len]) => { const j = bone(tp); tj.push(j); tp = bone(j, 0, 0, -len); });
@@ -358,18 +365,19 @@ export function makeArms(L) {
     // 표면 만들기 (쉬는 자세 기준)
     const B = new SkinBuilder(), id = (b) => bones.indexOf(b);
     B.material(0);
-    armSurface(B, ts, [id(palm), id(b0), id(b1)]);
+    armSurface(B, ts, [id(palm), id(b0), id(b1), id(cup)]);
     FINGERS.forEach((f, i) => {
       const r0 = f.r * 1.1;   // 굵은 손가락
       fingerTube(B, fingers[i].joints, f.lens, (s) => {
         const L = f.lens[0] + f.lens[1] + f.lens[2];
         return r0 * (1.04 - 0.2 * Math.max(0, Math.min(1, s / L))) * (s < 0 ? 1 + 0.1 * Math.min(1, -s / 0.012) : 1 + 0.04 * G(s, 0.006));
-      }, [id(palm), ...fingers[i].joints.map(id)]);
+      }, [id(i >= 2 ? cup : palm), ...fingers[i].joints.map(id)]);
     });
     fingerTube(B, tj, THUMB.map(t => t[0]), (s) => {
-      if (s < 0.02) return 0.0142 + 0.0048 * smooth((0.02 - s) / 0.03);   // 엄지 뿌리는 두툼 (엄지 두덩)
-      return s < 0.026 ? 0.0142 : s < 0.05 ? 0.0132 : 0.0122 - 0.0009 * (s - 0.05) / 0.02;
-    }, [id(palm), ...tj.map(id)], { s0: -0.016, rootBlend: 0.014, pads: [0.2, 0.15, 0.26], wide: 1.12 });
+      // 엄지 뿌리(손바닥에 붙은 부분)는 두툼하게 손바닥으로 이어지고, 마디는 매끈하게 가늘어짐 (소시지처럼 마디마다 불룩하지 않게)
+      if (s < 0.022) return 0.0127 + 0.0045 * smooth((0.022 - s) / 0.03);
+      return s < 0.05 ? 0.0127 - 0.0007 * (s - 0.022) / 0.028 : 0.012 - 0.0011 * Math.min(1, (s - 0.05) / 0.022);
+    }, [id(palm), ...tj.map(id)], { s0: -0.021, rootBlend: 0.018, pads: [0.05, 0.09, 0.17], wide: 1.06, knobK: 0.45, armorSeg: [1] });
     B.material(1);
     skinForearm(B, ts, [id(b0), id(b1)]);
     B.material(2);
@@ -379,7 +387,7 @@ export function makeArms(L) {
     root.add(skin); skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
 
     const wrist = new THREE.Object3D(); wrist.position.set(0, 0, ZJ); root.add(wrist);
-    root.userData = { side, fingers, thumb: { base: tBase, joints: tj }, wrist, R: null, skin, armBones: [b0, b1, b2] };
+    root.userData = { side, fingers, cup, thumb: { base: tBase, joints: tj }, wrist, R: null, skin, armBones: [b0, b1, b2] };
     return root;
   }
 
@@ -389,6 +397,10 @@ export function makeArms(L) {
       f.base.rotation.y = -ts * (p.spread || 0) * (1.5 - i) * DEG;
       f.joints.forEach((j, k) => { j.rotation.x = -p.curl[i][k] * DEG; });
     });
+    // 손바닥 오므림: 약지·새끼를 많이 굽힐수록 새끼 쪽 손바닥이 접히고 너클 줄이 휨
+    const curlRP = (p.curl[2][0] + p.curl[3][0] + 0.5 * (p.curl[2][1] + p.curl[3][1])) / 3;
+    const cupA = Math.max(0, Math.min(1, curlRP / 80)) * 13 * DEG;
+    hand.userData.cup.rotation.set(-cupA * 0.45, 0, ts * cupA);
     const [ab, fl, bend] = p.thumb, t = hand.userData.thumb;
     t.base.rotation.set(-fl * DEG, -ts * ab * DEG, 0, 'YXZ');
     t.joints[0].rotation.x = -bend * 0.35 * DEG; t.joints[1].rotation.x = -bend * DEG; t.joints[2].rotation.x = -bend * 1.1 * DEG;
