@@ -1,4 +1,4 @@
-// 모델 개선 시트: 소총 · 세단 · 지게차를 "현재 게임 모델 / 개선안(낮) / 개선안(게임 밤 조명)"으로 나란히
+// 모델 개선 시트: 쓰레기 수거함 · 모래주머니 · 현장 사무실을 "현재 게임 모델 / 개선안(낮) / 개선안(게임 밤 조명)"으로 나란히
 import * as THREE from 'three';
 import { createAssetKit } from './assets/index.js';
 import { PBRLibrary } from './assets/pbr.js';
@@ -75,35 +75,30 @@ async function build() {
   const HDV = kit.vehicles, forkHD = kit.port.forklift;
   const put = (scene, o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(shadowAll(o)); return o; };
 
-  // ── 1줄: 소총 (게임에서 보이는 왼쪽 면) ──
-  const gun = (hd, arms = false) => { const v = kit.viewmodel({ hd }).rifle; if (!arms) for (const a of Object.values(v.arms)) a.group.visible = false; return v; };
-  { const s = studio(1, [-2, 4, 2]); put(s, gun(false).group, 0, 0.32, 0, 0);
-    cell(0, '소총 · 이전', '반듯한 상자 부품, 마모 없는 균일한 도장', s, [-0.95, 0.42, -0.12], [0, 0.31, -0.14], 40); }
-  { const s = studio(1, [-2, 4, 2]); put(s, gun(true).group, 0, 0.32, 0, 0);
-    cell(1, '소총 · 개선 (게임 적용)', '모서리 도장 벗겨짐(알루미늄 노출)·가는 긁힘·손때 · 전술 라이트+압력 스위치 케이블, 핸드스톱, QD 슬링 소켓, 나사, 왼쪽 조정간, 예비 가늠자', s, [-0.95, 0.42, -0.12], [0, 0.31, -0.14], 40); }
-  { // 1인칭 구도 + 게임 밤 조명(팔 조명과 같은 값)
-    const s = new THREE.Scene(); s.environment = envNight; s.background = new THREE.Color(0x0d1015);
-    s.add(new THREE.HemisphereLight(0x3a4a5e, 0x15130f, 0.6));
-    const key = new THREE.DirectionalLight(0xffd2a0, 2.0); key.position.set(-0.6, 0.9, 0.2); s.add(key);
-    const rim = new THREE.DirectionalLight(0x8fb0ff, 0.5); rim.position.set(0.6, 0.3, -1); s.add(rim);
-    const v = gun(true, true); v.group.position.set(...v.hip); v.group.rotation.set(...v.hipRot); s.add(v.group);
-    cell(2, '소총 · 개선 (1인칭 · 밤)', '게임 화면과 같은 위치·화각, 가로등 아래 조명', s, [0, 0, 0], [0, -0.02, -1], 55); }
+  const HD = kit.propsHD, P = kit.propsOld, Port = { portacabin: kit.port.portacabinOld };
+  // ── 1줄: 쓰레기 수거함 ──
+  { const s = studio(3); put(s, P.dumpster(), 0, 0, 0, 0.6);
+    cell(0, '쓰레기 수거함 · 이전', '초록 상자 하나, 얼룩 텍스처, 뚜껑·바퀴가 거의 안 보임', s, [3.2, 1.9, 2.4], [0, 0.6, 0], 34); }
+  { const s = studio(3); put(s, HD.dumpster(), 0, 0, 0, 0.6);
+    cell(1, '쓰레기 수거함 · 개선', '앞 경사면 철제 통, 접힌 테두리·보강대·포크 포켓, 플라스틱 뚜껑 2장(하나는 들림)·경첩, 회전 바퀴 4개, 스티커, 안에 쓰레기 봉투', s, [3.2, 1.9, 2.4], [0, 0.6, 0], 34); }
+  { const s = nightSet([-2, 5, 2.5], [0, 0.5, 0]); put(s, HD.dumpster(), 0, 0, 0, 0.35);
+    cell(2, '쓰레기 수거함 · 개선 (밤)', '가로등 아래 젖은 바닥', s, [-1.6, 1.5, 3.6], [0, 0.65, 0], 38); }
 
-  // ── 2줄: 세단 ──
-  { const s = studio(5); put(s, kit.vehiclesOld.sedan(0xd6d4ce), 0, 0, 0, 0.2);
-    cell(3, '세단 · 이전', '평평한 판을 이은 차체, 검은 유리, 원통 바퀴', s, [5.8, 1.7, 2.6], [0, 0.65, 0.1], 36); }
-  { const s = studio(5); put(s, HDV.sedan(0xd6d4ce), 0, 0, 0, 0.2);
-    cell(4, '세단 · 개선 (게임 적용)', '둥근 모서리·불룩한 옆면·텀블홈, 클리어코트 도장+아래 흙때, 비치는 유리와 실내, 5스포크 휠·브레이크, 전조등·그릴·번호판·문 틈', s, [5.8, 1.7, 2.6], [0, 0.65, 0.1], 36); }
-  { const s = nightSet([-2.5, 6, 2], [0, 0, 0]); put(s, HDV.sedan(0x8c1d1a), 0, 0, 0, 2.4); put(s, HDV.sedan(0x4a5560, { plateText: '58나 2041' }), 2.6, 0, -2.4, -0.4);
-    cell(5, '세단 · 개선 (밤, 뒤쪽)', '가로등 아래 젖은 바닥 · 후미등·머플러·번호판, 도장 반사와 유리 너머 시트 실루엣', s, [-3.6, 1.6, 5.4], [0.6, 0.7, -0.4], 38); }
+  // ── 2줄: 모래주머니 ──
+  { const s = studio(3); put(s, P.sandbags(3.2, 7), 0, 0, 0, 0);
+    cell(3, '모래주머니 · 이전', '일자 벽, 매끈하고 번들거리는 똑같은 캡슐 (빵·소시지처럼 보임)', s, [2.8, 2.6, -3.6], [0, 0.4, 0], 40); }
+  { const s = studio(3); put(s, HD.sandbags(3.2, 7), 0, 0, 0, 0);
+    cell(4, '모래주머니 · 개선', '반원으로 두르고 끝으로 갈수록 단이 낮아짐, 아래 3단은 두 겹 · PP 마대 짜임, 바닥은 눌려 평평·위는 불룩, 묶은 쪽 주름+매듭', s, [2.8, 2.6, -3.6], [0, 0.4, 0], 40); }
+  { const s = nightSet([-2.5, 5, 3], [0, 0.4, 0]); put(s, HD.sandbags(4, 7), 0, 0, 0, 0);
+    cell(5, '모래주머니 · 개선 (밤, 안쪽)', '진지 안에서 엄폐할 때 보이는 모습 (게임 배치 크기 4m)', s, [0.5, 1.6, 1.6], [-0.3, 0.45, -1.1], 62); }
 
-  // ── 3줄: 지게차 ──
-  { const s = studio(4); put(s, kit.port.forkliftOld(true), 0, 0, 0, 0.7);
-    cell(6, '지게차 · 이전', '노란 상자 차체, 판자 기둥, 원통 바퀴', s, [5.4, 2.4, 1.4], [0, 1.0, 0.2], 36); }
-  { const s = studio(4); put(s, forkHD(true), 0, 0, 0, 0.7);
-    cell(7, '지게차 · 개선 (게임 적용)', '둥근 평형추·후미등·경고 줄무늬, 시트·핸들·레버, 각관 헤드가드, ㄷ자 2단 마스트·실린더·체인, 짐받이 격자, LPG 통, 트레드 타이어', s, [5.4, 2.4, 1.4], [0, 1.0, 0.2], 36); }
-  { const s = nightSet([2, 6.5, 2], [0, 0.5, 0]); put(s, forkHD(false), 0, 0, 0, 2.6);
-    cell(8, '지게차 · 개선 (밤, 뒤쪽)', '평형추 경고 줄무늬·후미등·LPG 통 · 경광등', s, [-3.4, 2.2, -3.6], [0, 1.0, 0], 40); }
+  // ── 3줄: 현장 사무실 ──
+  { const s = studio(6); put(s, Port.portacabin(), 0, 0, 0, -0.45);
+    cell(6, '현장 사무실 · 이전', '하얀 평면 창, 상자 실외기·계단, 평평한 문', s, [5.4, 2.6, 6.6], [0, 1.3, 0], 38); }
+  { const s = studio(6); put(s, HD.portacabin(), 0, 0, 0, -0.45);
+    cell(7, '현장 사무실 · 개선', '강철 틀+골판 벽, 알루미늄 창틀·방범 창살·블라인드 너머 실내, 철문(작은 창·레버·경첩), 줄무늬 철판 계단+난간, 벽걸이 실외기·배관, 홈통, 차양·등, 소화기, 간판', s, [5.4, 2.6, 6.6], [0, 1.3, 0], 38); }
+  { const s = nightSet([1.5, 6, 5], [0, 1, 1]); put(s, HD.portacabin(), 0, 0, 0, 0.25);
+    cell(8, '현장 사무실 · 개선 (밤)', '불 켜진 창과 문 위 등', s, [-2.6, 1.7, 6.2], [0.2, 1.3, 0.5], 44); }
 
   await new Promise((res) => { const m = THREE.DefaultLoadingManager; let done = false; m.onLoad = () => { if (!done) { done = true; res(); } }; setTimeout(() => { if (!done) { done = true; res(); } }, 15000); });
   await new Promise(r => setTimeout(r, 300));

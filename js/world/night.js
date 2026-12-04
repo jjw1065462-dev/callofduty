@@ -220,7 +220,7 @@ export class Night {
       pools.setMatrixAt(i * 2, m4); pools.setColorAt(i * 2, col.clone().multiplyScalar(0.22));
       m4.compose(new THREE.Vector3(s.x + s.n[0] * 1.6 - Math.cos(s.ry) * 0.8, gy + 0.002, s.z + s.n[1] * 1.6 + Math.sin(s.ry) * 0.8), q, new THREE.Vector3(5, 1, 3.4));
       pools.setMatrixAt(i * 2 + 1, m4); pools.setColorAt(i * 2 + 1, new THREE.Color(0.16, 0.18, 0.2));
-      this.sources.push({ p: new THREE.Vector3(s.x, s.y, s.z), col, k: 0.55, w: 2.6 });
+      this.sources.push({ p: new THREE.Vector3(s.x, s.y, s.z), col, k: 0.3, w: 1.2 }); // 네온 반사 띠: 좁고 은은하게 (물체 밑까지 번지지 않게)
     });
     if (signs.length) this.scene.add(pools);
   }

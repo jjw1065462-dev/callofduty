@@ -37,7 +37,16 @@ export function buildLevel(scene, physics, M, kit) {
   // 정적 소품 배치: 템플릿의 userData.collider 로 충돌 상자도 같이
   const prop = (key, make, x, y, z, rot = 0, { collide = true, map = null } = {}) => {
     const tpl = inst.add(key, make, mat4(x, y, z, rot));
-    const c = tpl.userData.collider;
+    const c = tpl.userData.collider, list = tpl.userData.colliders;
+    if (list) {   // 여러 조각 (반원 모래주머니 등): [x, 반높이, z, 반폭, 반높이, 반깊이, 회전] — 소품 기준 좌표
+      const cs = Math.cos(rot), sn = Math.sin(rot);
+      for (const [cx, cy, cz, hx, hy, hz, r] of list) {
+        const wx = x + cx * cs + cz * sn, wz = z - cx * sn + cz * cs;
+        if (collide) physics.addStaticBox(wx, y + cy, wz, hx, hy, hz, rot + r);
+        if (map) k.footprints.push({ x: wx, z: wz, w: hx * 2, d: hz * 2, rot: rot + r, c: map });
+      }
+      return tpl;
+    }
     if (collide && c) physics.addStaticBox(x, y + c[1], z, c[0], c[1], c[2], rot);
     if (map && c) k.footprints.push({ x, z, w: c[0] * 2, d: c[2] * 2, rot, c: map });
     return tpl;

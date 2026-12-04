@@ -8,6 +8,7 @@ import { makeViewmodel } from './viewmodel.js';
 import { makeVehicles } from './vehicle.js';
 import { makeVehiclesHD } from './vehicleHD.js';
 import { makeForkliftHD } from './forkliftHD.js';
+import { makePropsHD } from './propsHD.js';
 import { makeVfxTextures, VFX_PRESETS, snapshot } from './vfx.js';
 
 export function createAssetKit(renderer, { textureSize = 512, pbr = null } = {}) {
@@ -16,9 +17,13 @@ export function createAssetKit(renderer, { textureSize = 512, pbr = null } = {})
   // 세단·지게차는 개선 모델(HD)을 씀. 이전 모델은 비교 시트용으로 남겨 둠
   const port = makePortProps(lib);
   port.forkliftOld = port.forklift; port.forklift = makeForkliftHD(lib);
+  // 쓰레기 수거함·모래주머니·현장 사무실도 개선 모델로 (이전 것은 propsOld / port.portacabinOld)
+  const props = makeProps(lib), hd = makePropsHD(lib), propsOld = { ...props };
+  props.dumpster = hd.dumpster; props.sandbags = hd.sandbags;
+  port.portacabinOld = port.portacabin; port.portacabin = hd.portacabin;
   return {
     lib,
-    props: makeProps(lib),
+    props, propsOld, propsHD: hd,
     port,
     building: makeBuildingKit(lib),
     vehicles: makeVehiclesHD(lib),
