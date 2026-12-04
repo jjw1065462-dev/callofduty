@@ -10,6 +10,7 @@ import { setupLighting } from './world/lighting.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
 import { Soldiers, Soldier } from './enemies/soldier.js';
+import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
 import { Effects } from './fx/effects.js';
@@ -21,7 +22,7 @@ import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -74,6 +75,20 @@ async function boot() {
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
+  // ───── 교전 모드: 적 AI ─────
+  let gameMode = 'range';
+  const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
+  dummies.setupAI({
+    physics, player, camera, effects, audio, hud, flashTex: kit.vfx.textures.flash,
+    onPlayerHit(dmg, from) {
+      if (player.dead || state !== 'playing') return;
+      player.damage(dmg, performance.now()); player.lastCause = 'enemy';
+      const e = camera.position;
+      hud.damage(Math.atan2(-(from.x - e.x), -(from.z - e.z)), dmg);
+      audio.hurt(); effects.shake = Math.max(effects.shake, 0.25);
+    },
+  });
+  ctx.onShot = (pos) => dummies.noise(pos, hearR());
   $('version').textContent = `v${VERSION} 베타`;
 
   // ───── 설정 적용 ─────
@@ -119,6 +134,13 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타' };
+  const start = (mode, pointerType) => {
+    gameMode = mode;
+    dummies.setAI(mode === 'combat');
+    $('modeLabel').textContent = MODE_LABEL[mode];
+    play(pointerType);
+  };
   const play = (pointerType) => {
     audio.init();
     menu.hideAll(); $('hud').hidden = false;
@@ -134,7 +156,7 @@ async function boot() {
   const quit = () => {
     saveRecord();
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true;
-    player.respawn(); for (const d of dummies.list) d.reset(); weapons.refill();
+    player.respawn(); dummies.setAI(false); weapons.refill();
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest();
   };
@@ -143,7 +165,7 @@ async function boot() {
     if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
   };
-  const menu = new Menu({ play, resume: play, quit, fullscreen });
+  const menu = new Menu({ start, resume: play, quit, fullscreen });
   $('pauseBtn').addEventListener('click', pause);
 
   const saveRecord = () => {
@@ -179,7 +201,8 @@ async function boot() {
         }
       }
       for (const d of dummies.list) if (!d.alive) d.blast(pos, 5);   // 이미 쓰러진 시체도 날아감
-      if (dist < W.radius && los(src, eye)) player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now());
+      if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now()); player.lastCause = 'grenade'; }
+      dummies.noise(pos, hearR() * 1.3);
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
         const d = v.length(); if (d > W.radius * 1.3) continue;
@@ -278,7 +301,7 @@ async function boot() {
     weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: it ? '탄약 보급' : null, aim, yaw: player.yaw, dummies, eye: camera.position });
 
-    if (player.dead) { state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); }
+    if (player.dead) { $('deadText').textContent = player.lastCause === 'enemy' ? '적에게 당했습니다.' : '자기 수류탄에 당했습니다.'; state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); }
   }
 
   // 발소리: 걸음 흔들림(bob)이 반 바퀴 돌 때마다 한 걸음 (화면이 가장 내려가는 순간)
@@ -340,7 +363,7 @@ async function boot() {
     else {
       input.consumeLook();
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
-      if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3) { player.respawn(); menu.hideAll(); state = 'playing'; input.active = true; } }
+      if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3) { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
@@ -365,7 +388,7 @@ async function boot() {
   $('loading').hidden = true;
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
+  window.__game = { start, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer };
   void eyeTmp;
 }
 

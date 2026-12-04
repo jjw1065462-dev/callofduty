@@ -147,6 +147,7 @@ export class Weapons {
     dir.set(Math.cos(a) * Math.tan(r), Math.sin(a) * Math.tan(r), -1).normalize().applyQuaternion(camera.quaternion);
     const origin = camera.position.clone();
     stats.shots++;
+    this.ctx.onShot?.(origin);
 
     // 표적 판정 (Three 레이캐스트) vs 지형 (Rapier)
     const rc = new THREE.Raycaster(origin, dir, 0, w.range);

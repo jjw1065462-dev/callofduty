@@ -19,13 +19,15 @@
 <!-- ───────── HUD ───────── -->
 <div id="hud" hidden>
   <div id="vignette"></div>
+  <div id="hurtFlash"></div>
+  <div id="dmgDir"><i></i><i></i><i></i><i></i></div>
   <div id="flashOverlay"></div>
 
   <div id="crosshair" class="ch0"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b><s></s></div>
   <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
 
   <div id="topLeft">
-    <div id="modeLabel">사격장 · 베타 1단계</div>
+    <div id="modeLabel">사격장 · 베타</div>
     <div id="score">처치 0 · 헤드샷 0 · 명중률 0%</div>
   </div>
   <div id="killfeed"></div>
@@ -80,7 +82,8 @@
     <div class="logo">CITY FRONT</div>
     <div class="sub">시가전 FPS · 베타</div>
     <div class="modes">
-      <button class="mode primary" id="btnPlay"><b>사격장</b><span>1단계 테스트 · 이동, 사격, 조작 확인</span></button>
+      <button class="mode primary" id="btnCombat"><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
+      <button class="mode" id="btnPlay"><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
       <button class="mode" disabled><b>웨이브 서바이벌</b><span>준비 중</span></button>
       <button class="mode" disabled><b>봇 팀 데스매치</b><span>준비 중</span></button>
       <button class="mode" disabled><b>캠페인</b><span>준비 중</span></button>

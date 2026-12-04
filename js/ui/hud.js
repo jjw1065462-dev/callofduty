@@ -16,11 +16,12 @@ const $ = id => document.getElementById(id);
 export class Hud {
   constructor(level) {
     this.el = {};
-    for (const id of ['hud', 'crosshair', 'hitmarker', 'vignette', 'flashOverlay', 'score', 'killfeed', 'minimap', 'hpNum', 'hpBar', 'arNum', 'arBar',
+    for (const id of ['hud', 'crosshair', 'hitmarker', 'vignette', 'hurtFlash', 'dmgDir', 'flashOverlay', 'score', 'killfeed', 'minimap', 'hpNum', 'hpBar', 'arNum', 'arBar',
       'weaponName', 'mag', 'reserve', 'gCount', 'fCount', 'twG', 'twF', 'slots', 'reloadHint', 'prompt', 'toast', 'fps', 'version']) this.el[id] = $(id);
     this.cache = {};
     this.level = level;
     this.mm = this.el.minimap.getContext('2d');
+    this.dmg = [...this.el.dmgDir.children].map(el => ({ el, t: 0, ang: 0 })); this.di = 0; this.hurtT = 0;
     this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k]}</i>${WEAPONS[k].short}</div>`).join('');
     this.slotEls = [...this.el.slots.children];
     this.hitT = 0; this.toastT = 0; this.flash = 0; this.flashDur = 1;
@@ -42,6 +43,12 @@ export class Hud {
     this.el.killfeed.prepend(d);
     setTimeout(() => d.remove(), 3000);
     while (this.el.killfeed.children.length > 5) this.el.killfeed.lastChild.remove();
+  }
+  // 맞은 방향 표시: angle = 플레이어 기준 공격자 방향(월드 yaw), 화면 가장자리 붉은 호
+  damage(worldAngle, amount) {
+    const d = this.dmg.find(x => x.t > 0 && Math.abs(Math.atan2(Math.sin(x.ang - worldAngle), Math.cos(x.ang - worldAngle))) < 0.35) || this.dmg[this.di = (this.di + 1) % this.dmg.length];
+    d.ang = worldAngle; d.t = 1.4;
+    this.hurtT = Math.min(1, Math.max(this.hurtT, 0.35 + amount / 30));
   }
   toast(text, sec = 1.4) { this.el.toast.textContent = text; this.el.toast.classList.add('on'); this.toastT = sec; }
   flashbang(intensity) { this.flash = Math.max(this.flash, intensity); this.flashDur = 1 + 2.5 * intensity; }
@@ -90,6 +97,14 @@ export class Hud {
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     this.set('score', `${stats.kills}|${stats.heads}|${acc}`, () => { e.score.textContent = `처치 ${stats.kills} · 헤드샷 ${stats.heads} · 명중률 ${acc}%`; });
 
+    // 맞은 방향 (시점이 돌면 따라 돎)
+    for (const d of this.dmg) {
+      if (d.t <= 0) continue;
+      d.t -= dt;
+      d.el.style.opacity = d.t <= 0 ? 0 : Math.min(1, d.t / 0.6);
+      d.el.style.transform = `rotate(${-(d.ang - yaw)}rad)`;
+    }
+    if (this.hurtT > 0) { this.hurtT = Math.max(0, this.hurtT - dt * 2.2); e.hurtFlash.style.opacity = this.hurtT; }
     // 타이머들
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) e.hitmarker.style.opacity = 0; }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) e.toast.classList.remove('on'); }

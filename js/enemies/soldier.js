@@ -5,6 +5,7 @@ import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
 import { Ragdoll } from './ragdoll.js';
 import { R, RAGDOLL_GROUPS } from '../physics.js';
 import { bloodMaterial } from '../fx/effects.js';
+import { Brain } from './ai.js';
 
 const HP = 100;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -85,8 +86,10 @@ export class Soldier {
     this.act = {
       idle: this.mixer.clipAction(tpl.clips.Idle),
       walk: this.mixer.clipAction(tpl.clips.Walk),
+      run: this.mixer.clipAction(tpl.clips.Run),
     };
-    this.act.idle.play(); this.act.walk.play(); this.act.walk.setEffectiveWeight(0);
+    for (const a of Object.values(this.act)) a.play();
+    this.act.walk.setEffectiveWeight(0); this.act.run.setEffectiveWeight(0);
     this.mixer.update(idx * 0.37);
 
     this.rifle = tpl.rifle.clone(); this.body.add(this.rifle);
@@ -117,7 +120,8 @@ export class Soldier {
     this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
-    this.root.visible = true; this.ring.visible = true;
+    this.root.visible = true; this.ring.visible = !this.brain?.on;
+    this.brain?.reset();
   }
 
   chest(out) { return this.b.Spine2.getWorldPosition(out); }
@@ -127,6 +131,7 @@ export class Soldier {
   hit(dmg, info = {}) {
     if (!this.alive) return false;
     this.hp -= dmg; this.flinch = 1;
+    if (this.brain?.on) this.brain.shotBy(this.brain.w.camera.position);
     if (info.point && info.proxy) this.wound(info.point, info.dir, info.proxy);
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false;
@@ -247,6 +252,21 @@ export class Soldier {
     }
   }
 
+  // 앉기: 몸을 내리고 다리는 원래 발 위치로 IK (무릎이 앞으로 굽음)
+  crouchPose(c) {
+    const n = this.nodes;
+    this.root.updateMatrixWorld(true);
+    const feet = ['Left', 'Right'].map(sd => ({ sd, p: n[sd + 'Foot'].getWorldPosition(V()), q: n[sd + 'Foot'].getWorldQuaternion(new THREE.Quaternion()) }));
+    this.body.position.y = -0.42 * c;
+    this.body.updateMatrixWorld(true);
+    this.b.Spine.rotateX(0.18 * c);
+    this.b.Spine.updateMatrixWorld(true);
+    for (const f of feet) {
+      twoBoneIK(n[f.sd + 'UpLeg'], n[f.sd + 'Leg'], n[f.sd + 'Foot'], f.p, this.body.localToWorld(V(f.sd === 'Left' ? 0.15 : -0.15, 0.6, -1.2)));
+      setWorldQuat(n[f.sd + 'Foot'], f.q);
+    }
+  }
+
   update(dt, playerPos) {
     if (!this.alive) {
       this.deathT += dt;
@@ -269,17 +289,29 @@ export class Soldier {
         if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
         if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
       }
-      if (this.deathT > RESPAWN_T) { this.reset(); this.rise = 0; this.rifle.visible = true; }
+      if (this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
       this.root.updateMatrixWorld(true);
       return;
     }
     if (this.rise < 1) { this.rise = Math.min(1, this.rise + dt * 2.5); this.body.rotation.x = (1 - this.rise) * (Math.PI / 2); }
-    let speed = 0;
-    if (this.stun > 0) {
-      this.stun -= dt;
-      this.body.rotation.z = Math.sin(this.stun * 9) * 0.06;
-    } else {
-      this.body.rotation.z = 0;
+    let speed = 0, run = false, crouch = 0;
+    if (this.stun > 0) { this.stun -= dt; this.body.rotation.z = Math.sin(this.stun * 9) * 0.06; }
+    else this.body.rotation.z = 0;
+    if (this.brain?.on) {
+      // 교전 모드: AI가 위치·방향·자세를 정함
+      const B = this.brain;
+      B.update(dt);
+      speed = B.speed; run = B.run; crouch = B.crouch;
+      if (B.faceYaw != null) {
+        let d = B.faceYaw - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.root.rotation.y += d * Math.min(1, dt * (run ? 9 : 6));
+      }
+      this.aimT = B.aim;
+      const dx = playerPos.x - this.root.position.x, dz = playerPos.z - this.root.position.z;
+      const dy = (playerPos.y + 0.45) - (this.root.position.y + 1.45 - 0.42 * crouch);   // playerPos = 플레이어 몸 중심 → 가슴 높이를 겨눔
+      const wantP = B.aim > 0.5 ? clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.5) : 0;
+      this.pitch += (wantP - this.pitch) * Math.min(1, dt * 4);
+    } else if (this.stun <= 0) {
       if (this.patrol) {
         this.phase += dt;
         const [ax, az, range] = this.patrol;
@@ -293,16 +325,18 @@ export class Soldier {
       this.root.rotation.y += d * Math.min(1, dt * 2);
       // 가까우면 거총, 멀면 경계 자세
       const dist = Math.hypot(dx, dz);
-      const wantAim = this.stun > 0 ? 0 : dist < 32 ? 1 : 0;
+      const wantAim = dist < 32 ? 1 : 0;
       this.aimT += (wantAim - this.aimT) * Math.min(1, dt * 3);
-      const dy = (playerPos.y + 1.5) - (this.root.position.y + 1.45);
+      const dy = (playerPos.y + 0.45) - (this.root.position.y + 1.45);
       this.pitch += (clamp(Math.atan2(dy, dist), -0.5, 0.5) - this.pitch) * Math.min(1, dt * 4);
-    }
-    // 애니메이션: 걷기/대기 섞기
-    const wk = clamp(speed / 1.2, 0, 1);
-    this.act.walk.setEffectiveWeight(wk); this.act.idle.setEffectiveWeight(1 - wk);
+    } else this.aimT += (0 - this.aimT) * Math.min(1, dt * 3);
+    // 애니메이션: 대기/걷기/달리기 섞기
+    const rk = run ? clamp(speed / 3, 0, 1) : 0, wk = run ? 0 : clamp(speed / 1.2, 0, 1);
+    this.act.run.setEffectiveWeight(rk); this.act.walk.setEffectiveWeight(wk); this.act.idle.setEffectiveWeight(Math.max(0, 1 - wk - rk));
     this.act.walk.timeScale = 0.8 + wk * 0.4;
     this.mixer.update(dt);
+    this.body.position.y = 0;
+    if (crouch > 0.02) this.crouchPose(crouch);
     // 맞았을 때 움찔
     if (this.flinch > 0) {
       this.flinch = Math.max(0, this.flinch - dt * 5);
@@ -319,7 +353,37 @@ export class Soldiers {
   constructor(scene, tpl, spots, opts = {}) {
     this.list = spots.map((s, i) => new Soldier(scene, tpl, s, i, opts));
     this.hitMeshes = this.list.flatMap(d => d.hitMeshes);
+    this.ai = false;
   }
+  // 교전 모드용 AI 준비 (world: ai.js 의 Brain 참고)
+  setupAI(world) { world.all = () => this.list; for (const d of this.list) d.brain = new Brain(d, world); }
+  // on=true: 교전 모드 (적이 반격), false: 사격장 (가만히 있는 표적)
+  setAI(on) {
+    this.ai = on;
+    for (const d of this.list) { if (d.brain) d.brain.on = on; d.reset(); d.rise = 1; }
+  }
+  // 총소리·폭발: 들리는 거리 안의 적이 경계
+  noise(pos, radius) {
+    if (!this.ai) return;
+    for (const d of this.list) if (d.alive && d.brain && d.root.position.distanceTo(pos) < radius) d.brain.alert(pos);
+  }
+  // 플레이어가 죽었다 살아나면 적은 다시 순찰
+  calm() { for (const d of this.list) if (d.brain) { const a = d.alive; d.brain.reset(); if (!a) d.brain.state = 'patrol'; } }
+  // 앉기: 몸을 내리고 다리는 원래 발 위치로 IK (무릎이 앞으로 굽음)
+  crouchPose(c) {
+    const n = this.nodes;
+    this.root.updateMatrixWorld(true);
+    const feet = ['Left', 'Right'].map(sd => ({ sd, p: n[sd + 'Foot'].getWorldPosition(V()), q: n[sd + 'Foot'].getWorldQuaternion(new THREE.Quaternion()) }));
+    this.body.position.y = -0.42 * c;
+    this.body.updateMatrixWorld(true);
+    this.b.Spine.rotateX(0.18 * c);
+    this.b.Spine.updateMatrixWorld(true);
+    for (const f of feet) {
+      twoBoneIK(n[f.sd + 'UpLeg'], n[f.sd + 'Leg'], n[f.sd + 'Foot'], f.p, this.body.localToWorld(V(f.sd === 'Left' ? 0.15 : -0.15, 0.6, -1.2)));
+      setWorldQuat(n[f.sd + 'Foot'], f.q);
+    }
+  }
+
   update(dt, playerPos) { for (const d of this.list) d.update(dt, playerPos); }
   alive() { return this.list.filter(d => d.alive); }
 }

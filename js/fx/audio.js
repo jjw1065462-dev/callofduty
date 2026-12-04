@@ -23,7 +23,7 @@ export class Audio {
     }
   }
   // 녹음 파일 재생. 끝에 짧게 줄여서 뚝 끊기는 소리 방지
-  play(name, { vol = 1, rate = 1, delay = 0, off = 0, len = null, hp = 0 } = {}) {
+  play(name, { vol = 1, rate = 1, delay = 0, off = 0, len = null, hp = 0, lp = 0, pan = 0 } = {}) {
     const b = this.buf[name]; if (!b || !this.ok) return null;
     const c = this.ctx, t = c.currentTime + Math.max(0, delay);
     const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
@@ -31,7 +31,9 @@ export class Audio {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);
     g.gain.setValueAtTime(vol, t + Math.max(0.005, dur - 0.03)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
     let out = g;
-    if (hp) { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; g.connect(f); out = f; }
+    if (hp) { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; out.connect(f); out = f; }
+    if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; out.connect(f); out = f; }
+    if (pan && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = pan; out.connect(pn); out = pn; }
     s.connect(g); out.connect(this.master);
     s.start(t, off, len ?? undefined);
     return { s, g, t };
@@ -138,6 +140,33 @@ export class Audio {
     this.tone({ f0: 95, f1: 38, dec: 0.22, peak: 0.55, delay: 0.01 });
     this.tone({ f0: 1100, f1: 1080, dec: 0.1, peak: 0.12, type: 'triangle', delay: 0.06 });
     this.tone({ f0: 1650, f1: 1620, dec: 0.16, peak: 0.12, type: 'triangle', delay: 0.12 });
+  }
+  // 적 총소리: 멀수록 작고 둔하게, 좌우 위치
+  enemyShot(dist, pan = 0) {
+    if (!this.ok) return;
+    const vol = Math.min(0.75, 0.75 * 9 / (9 + dist)), lp = dist < 12 ? 0 : Math.max(1600, 9000 - dist * 120);
+    if (this.buf.gunshot) { this.play('gunshot', { off: 0.03, vol, rate: 0.94 + Math.random() * 0.06, lp, pan }); return; }
+    this.noiseHit({ f0: 4000, f1: 400, peak: 0.8, dec: 0.2, vol });
+  }
+  // 총알이 귀 옆을 스쳐 지나가는 소리 (딱 + 쉭)
+  whiz(pan = 0) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noise;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.12);
+    const g = c.createGain(); this.env(g, t, 0.005, 0.35, 0.12);
+    let out = g;
+    if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = pan; g.connect(pn); out = pn; }
+    s.connect(f); f.connect(g); out.connect(this.master);
+    s.start(t, Math.random(), 0.2);
+    this.noiseHit({ f0: 7000, f1: 5000, type: 'bandpass', q: 2, peak: 0.25, dec: 0.02 });
+  }
+  // 플레이어가 맞음: 묵직한 타격 + 숨
+  hurt() {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 900, f1: 120, peak: 0.7, dec: 0.12, q: 0.6 });
+    this.tone({ f0: 110, f1: 40, dec: 0.15, peak: 0.6 });
+    this.noiseHit({ f0: 1400, f1: 700, type: 'bandpass', q: 1, peak: 0.12, dec: 0.25, delay: 0.06 });
   }
   // 발소리: 뒤꿈치 쿵 + 바닥 긁힘 (+ 달리면 장비 덜컥)
   step({ sprint = false, crouch = false } = {}) {
