@@ -8,6 +8,7 @@ import { settings } from '../settings.js';
 import { Shells } from './shells.js';
 
 const DEG = Math.PI / 180;
+const THROW_T = 0.7; // 던진 뒤 다음 수류탄을 다시 쥘 때까지(초)
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Weapons {
@@ -36,7 +37,7 @@ export class Weapons {
     this.cooldown = 0; this.prevFire = false;
     this.adsT = 0; this.bloom = 0;
     this.recoil = 0; this.recoilYaw = 0; this.kick = 0;
-    this.cookT = -1; this.throwAnim = 0;
+    this.cookT = -1; this.throwAnim = 0; this.throwSince = -1;
     this.sway = new THREE.Vector2(); this.lastYaw = 0; this.lastPitch = 0;
     this.muzzleT = 0;
     // 탄피 (바닥 탄피는 월드 장면에)
@@ -55,7 +56,7 @@ export class Weapons {
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
     if (this.cookT >= 0) return; // 쿠킹 중에는 교체 불가
     if (this.reloadT > 0) this.ctx.audio.stopReload?.();
-    this.switchTo = key; this.switchT = 0; this.reloadT = 0;
+    this.switchTo = key; this.switchT = 0; this.reloadT = 0; this.throwSince = -1;
     this.ctx.audio.swap();
   }
   selectSlot(n) { this.select(SLOT_ORDER[n - 1]); }
@@ -131,7 +132,8 @@ export class Weapons {
     this.recoil *= Math.exp(-6 * dt); this.recoilYaw *= Math.exp(-6 * dt);
     this.bloom = Math.max(0, this.bloom - dt * 3.5);
     this.kick *= Math.exp(-18 * dt);
-    this.throwAnim = Math.max(0, this.throwAnim - dt * 2.5);
+    if (this.throwSince >= 0) { this.throwSince += dt; if (this.throwSince > THROW_T) this.throwSince = -1; }
+    this.throwAnim = this.throwSince >= 0 ? 1 - this.throwSince / THROW_T : 0;
     if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0) { const m = this.models[this.current]; if (m.flash) m.flash.visible = false; if (m.flame) m.flame.visible = false; } }
 
     this.pose(dt, sprinting);
@@ -242,7 +244,7 @@ export class Weapons {
       grenades.showPreview(origin, vel, player.collider, this.current === 'flash' ? 0x9fd0ff : this.cookT >= 0 ? 0xffb020 : 0xffffff);
     } else grenades.hidePreview();
 
-    if (fire && this.cookT < 0 && ready && s.count > 0 && this.throwAnim <= 0) { this.cookT = 0; audio.pin(); }
+    if (fire && this.cookT < 0 && ready && s.count > 0 && this.throwAnim <= 0) { this.cookT = 0; audio.pin(0.13); } // 왼손이 고리를 당기는 순간
     if (this.cookT >= 0) {
       this.cookT += dt;
       const left = w.fuse - this.cookT;
@@ -256,7 +258,8 @@ export class Weapons {
       if (!fire) {
         const { origin, vel } = this.throwVelocity();
         grenades.throw(this.current, origin, vel, left);
-        s.count--; this.cookT = -1; this.throwAnim = 1;
+        s.count--; this.cookT = -1; this.throwSince = 0; this.throwAnim = 1;
+        audio.throwWhoosh?.();
         grenades.hidePreview();
         this.afterThrow();
       }
@@ -290,21 +293,21 @@ export class Weapons {
     p.x -= 0.05 * this.sprintT; p.y -= 0.04 * this.sprintT; rot.y += 0.55 * this.sprintT; rot.x -= 0.25 * this.sprintT;
     // 반동
     p.z += this.kick * lerp(0.035, 0.02, t); rot.x += this.kick * lerp(0.06, 0.015, t);
-    // 재장전
-    if (this.reloadT > 0) {
-      const k = Math.sin(Math.PI * (1 - this.reloadT / this.reloadDur));
-      p.y -= 0.06 * k; rot.z += 0.55 * k; rot.x += 0.2 * k;
-      if (m.mag) m.mag.position.y = m.mag.userData.base.y - 0.25 * Math.max(0, Math.min(1, (k - 0.6) * 4));
-    } else if (m.mag) m.mag.position.y = m.mag.userData.base.y;
-    if (m.anim?.reload) m.anim.reload(this.reloadT > 0 ? 1 - this.reloadT / this.reloadDur : 0, m.mag ? m.mag.position.y - m.mag.userData.base.y : 0);
-    if (m.anim?.throw) m.anim.throw(this.throwAnim);
-    if (m.slide) m.slide.position.z = m.slide.userData.base.z + (this.cur.mag === 0 ? 0.03 : this.kick * 0.03);
+    // 재장전 (키프레임: 효과음 시각에 맞춘 손·탄창·총 움직임)
+    let slideZ = null;
+    if (m.anim?.reload) {
+      const o = m.anim.reload(this.reloadT > 0 ? this.reloadDur - this.reloadT : -1, this.reloadDur, this.cur.mag === 0);
+      if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; if (o.slide != null) slideZ = o.slide; }
+    }
+    // 투척: 핀 뽑기 → 뒤로 젖힘 → 던짐 → 다음 것 꺼냄
+    if (m.anim?.throw) {
+      const o = m.anim.throw(this.cookT, this.throwSince, this.cur.count > 0);
+      if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
+    }
+    if (m.slide) m.slide.position.z = m.slide.userData.base.z + (slideZ ?? (this.cur.mag === 0 ? 0.03 : this.kick * 0.03));
     // 교체
     const down = 1 - this.raise;
     p.y -= down * 0.3; rot.x -= down * 0.7;
-    // 투척 / 쿠킹
-    if (this.cookT >= 0) { p.z += 0.06; p.y += 0.04; rot.x -= 0.3; }
-    if (this.throwAnim > 0) { const k = Math.sin(this.throwAnim * Math.PI); p.z -= 0.15 * k; p.y += 0.08 * k; rot.x += 0.6 * k; }
     m.root.position.copy(p); m.root.rotation.copy(rot);
     // 정조준 시 손 모델 시야각도 좁힘
     this.vmCam.fov = lerp(this.vmFov ?? 46, this.vmFovAds ?? 38, t);

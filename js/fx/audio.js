@@ -234,7 +234,13 @@ export class Audio {
     this.noiseHit({ f0: 6000, f1: 5000, type: 'bandpass', q: 3, peak: 0.008 * k, dec: 0.012 });
   }
   bounce() { if (this.ok) this.noiseHit({ f0: 2600, f1: 1200, type: 'bandpass', q: 3, peak: 0.3, dec: 0.06 }); }
-  pin() { if (this.ok) { this.click(0, 3800); this.click(0.08, 2600); } }
+  pin(d = 0) { if (this.ok) { this.click(d, 3800); this.click(d + 0.08, 2600); this.ping(5200, { dec: 0.12, peak: 0.04, delay: d + 0.09, partials: [1, 2.3] }); } }
+  // 던질 때 팔 휘두르는 바람 소리 + 안전손잡이 튕겨 나가는 금속음
+  throwWhoosh() {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 900, f1: 2600, type: 'bandpass', q: 0.9, peak: 0.16, dec: 0.2 });
+    this.ping(2900, { dec: 0.18, peak: 0.05, delay: 0.05, partials: [1, 2.76, 5.4] });
+  }
   // 웨이브 시작: 낮은 경보음 두 번
   waveStart() { if (!this.ok) return; for (const d of [0, 0.42]) { this.tone({ f0: 330, f1: 300, dec: 0.32, peak: 0.16, type: 'square', delay: d }); this.tone({ f0: 165, f1: 150, dec: 0.32, peak: 0.2, type: 'sawtooth', delay: d }); } }
   pickup() { if (this.ok) { this.click(0, 1800); this.tone({ f0: 600, f1: 900, dec: 0.15, peak: 0.2, type: 'triangle', delay: 0.05 }); } }
