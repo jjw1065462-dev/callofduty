@@ -106,8 +106,19 @@ export function buildLevel(scene, physics, M, kit) {
   const signs = [];
   const parapetNoRoof = () => BK.parapet({ roof: false });
   const shopNoUpper = () => P.shopfront({ upper: false });
+  const rand2 = (() => { let s = 9191; return () => (s = s * 16807 % 2147483647) / 2147483647; })(); // 장식 전용 (기존 배치 난수열 유지)
+  // 선홈통: (x,z) = 관 중심, ry = 벽 바깥쪽을 향함. yTop 깔때기 ~ 바닥
+  const drainpipe = (x, z, ry, yTop) => {
+    const y0 = 0.14, y1 = yTop - 0.02;
+    inst.add('drainPipe', BK.drainPipe, mat4(x, (y0 + y1) / 2, z, ry, 1, y1 - y0, 1), { shadow: true });
+    inst.add('drainHead', BK.drainHead, mat4(x, yTop, z, ry));
+    inst.add('drainShoe', BK.drainShoe, mat4(x, y0, z, ry));
+    for (let y = 1.2; y < yTop - 0.6; y += 2.4) inst.add('drainClip', BK.drainClip, mat4(x, y, z, ry));
+  };
+  const railH = (h) => ['roofRail:' + h, BK.roofRail(h)];
+  const wainscotMat = flat(0x5d6a62, 0.8, 0.1);
   // shops: [[면, 칸]] (상점은 칸 2개 차지), doors: [[면, 칸]], gaps: 파라펫 빈 칸 [[면, 칸]]
-  function building(x0, x1, z0, z1, floors, style, { shops = [], doors = [], gaps = [], ground = true, roofProps = true } = {}) {
+  function building(x0, x1, z0, z1, floors, style, { shops = [], doors = [], gaps = [], ground = true, roofProps = true, plainSides = [] } = {}) {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const g0 = ground ? GROUND : FH, H = g0 + (floors - 1) * FH;
     physics.addStaticBox(cx, H / 2, cz, w / 2, H / 2, d / 2);
@@ -152,18 +163,39 @@ export function buildLevel(scene, physics, M, kit) {
           else name = r < 0.18 ? 'wallOpening' : r < 0.28 ? 'wallPlain' : 'wallWindow';
           const [key, make, o] = modLit(name, style, BK[name]);
           inst.add(key, make, mat4(x, y, z, sd.ry), o);
+          let balc = false;
           if (ground && f < floors - 1 && name !== 'wallPlain' && rand() < 0.16) {
-            const [bx, bz] = at((i + 0.5) * 3, -0.6); inst.add('balcony', BK.balcony, mat4(bx, y, bz, sd.ry));
+            const [bx, bz] = at((i + 0.5) * 3, -0.6); inst.add('balcony', BK.balcony, mat4(bx, y, bz, sd.ry)); balc = true;
+          }
+          // 창 아래 벽걸이 실외기
+          if (ground && !balc && name === 'wallWindow' && rand2() < 0.3) {
+            const [ax, az] = at((i + 0.5) * 3 + (rand2() < 0.5 ? -0.55 : 0.55), -0.24);
+            inst.add('acWall', BK.acWall, mat4(ax, y + 0.12, az, sd.ry));
           }
         }
-        // 파라펫
-        if (!has(gaps, sn, i)) inst.add('parapet', parapetNoRoof, mat4(x, H, z, sd.ry));
+        // 출입문 차양 + 등
+        if (has(doors, sn, i)) { const [cx2, cz2] = at((i + 0.5) * 3, 0); inst.add('canopy', BK.canopy, mat4(cx2, 0, cz2, sd.ry)); }
+        // 패널 벽: 아래쪽 도장 띠 + 환기 루버/배전함
+        if (style === 'panel' && !ground && !has(doors, sn, i)) {
+          const [wx, wz] = at((i + 0.5) * 3, -0.016);
+          inst.add('wainscot', boxT(wainscotMat), mat4(wx, 0.425, wz, sd.ry, 3.0, 0.85, 0.03));
+          if (i % 3 === 0 && i > 0 && !plainSides.includes(sn)) { const [lx, lz] = at((i + 0.5) * 3, 0); inst.add('louver', BK.louver, mat4(lx, 0, lz, sd.ry)); }
+        }
+        // 파라펫 (+ 옥상 안전 난간)
+        if (!has(gaps, sn, i)) {
+          inst.add('parapet', parapetNoRoof, mat4(x, H, z, sd.ry));
+          if (roofProps) { const [rx, rz] = at((i + 0.5) * 3, 0.15); inst.add(...railH(0.55), mat4(rx, H + 0.98, rz, sd.ry)); }
+        }
       }
       // 층 경계 띠
       const [mx, mz] = at(sd.len / 2, -0.02);
       for (let f = 1; f < floors; f++) {
         const y = ground ? GROUND + (f - 1) * FH : f * FH;
         inst.add('trim', boxT(trimMat), mat4(mx, y, mz, sd.ry, sd.len + 0.1, 0.16, 0.14));
+      }
+      // 선홈통 (남/북 면 양 끝)
+      if (sn === 'N' || sn === 'S') for (const t of [0.62, sd.len - 0.62]) {
+        const [px, pz] = at(t, -0.16); drainpipe(px, pz, sd.ry, H + 0.42);
       }
       // 파라펫 충돌 (빈 칸 제외)
       let run = null;
@@ -179,9 +211,13 @@ export function buildLevel(scene, physics, M, kit) {
     }
     // 옥상 실외기 / 굴뚝
     if (roofProps) {
+      const tx = x0 + w * 0.3, tz = z0 + d * 0.68;
+      inst.add('waterTank', BK.waterTank, mat4(tx, H, tz, Math.PI / 2));
+      physics.addStaticBox(tx, H + 1.3, tz, 0.9, 1.3, 0.9);
       const n = Math.max(1, Math.floor(w * d / 70));
       for (let i = 0; i < n; i++) {
         const ax = x0 + 2 + rand() * (w - 4), az = z0 + 2 + rand() * (d - 4), vent = rand() < 0.35;
+        if (Math.hypot(ax - tx, az - tz) < 2.0) continue;
         inst.add(vent ? 'vent' : 'ac', vent ? BK.vent : BK.acUnit, mat4(ax, H, az, Math.floor(rand() * 4) * Math.PI / 2));
         physics.addStaticBox(ax, H + 0.5, az, vent ? 0.35 : 0.5, 0.5, vent ? 0.35 : 0.3);
       }
@@ -194,16 +230,27 @@ export function buildLevel(scene, physics, M, kit) {
   building(-45, -27, 28, 46, 4, 'brick', { shops: [['E', 1], ['S', 2]], doors: [['E', 4], ['N', 2]] });
   // 하역 창고 (서쪽, 옥상 올라갈 수 있음) — 한 층(3.2m), 동쪽 벽에 계단
   const cTop = FH, CX = -14, CZ = 15;
-  building(-30 + CX, -15 + CX, -27 + CZ, -15 + CZ, 1, 'panel', { ground: false, doors: [['N', 2], ['S', 1]], gaps: [['E', 2]], roofProps: false });
+  building(-30 + CX, -15 + CX, -27 + CZ, -15 + CZ, 1, 'panel', { ground: false, doors: [['N', 2], ['S', 1]], gaps: [['E', 2]], roofProps: false, plainSides: ['E'] });
   {
     const steps = 16, run = 0.28, sx = -14.25 + CX, zTop = -18 + CZ, zBot = zTop + steps * run;
     inst.add('stairs', BK.stairs, mat4(sx, 0, (zTop + zBot) / 2, Math.PI / 2));
     for (let i = 0; i < steps; i++) { const h = (i + 1) * 0.2; physics.addStaticBox(sx, h / 2, zBot - (i + 0.5) * run, 0.7, h / 2, run / 2); }
-    k.box(sx, 0, -19.5 + CZ, 1.4, cTop, 3, WM.concrete, { map: '#666' });
+    // 층참: 통짜 콘크리트 덩어리 대신 슬래브 + 기둥 2개 + 보 (아래는 빈 공간)
+    k.box(sx, cTop - 0.22, -19.5 + CZ, 1.4, 0.22, 3, WM.concrete, { map: '#666' });
+    const rail = { mat: flat(0x6d7377, 0.4, 0.8), u: 1, v: 1 }, steel = { mat: flat(0x4b5256, 0.55, 0.5), u: 1, v: 1 };
+    for (const z of [-18.25, -20.75]) k.box(sx + 0.48, 0, z + CZ, 0.26, cTop - 0.22, 0.26, WM.concrete);
     const g = k.group(-13.6 + CX, 0, 0);
-    for (const z of [-18.05, -19.5, -20.95]) k.cyl(g, 0, cTop + 0.47, z + CZ, 0.02, 0.02, 0.95, { mat: flat(0x6d7377, 0.4, 0.8), u: 1, v: 1 }, 8);
-    k.rod(g, [0, cTop + 0.95, -18 + CZ], [0, cTop + 0.95, -21 + CZ], 0.026, { mat: flat(0x6d7377, 0.4, 0.8), u: 1, v: 1 });
+    k.part(g, -0.12, cTop - 0.34, -19.5 + CZ, 0.16, 0.24, 2.6, steel);                         // 보
+    k.part(g, -0.65, cTop - 0.11, -21.02 + CZ, 1.42, 0.24, 0.03, steel);                       // 슬래브 옆 테 (남)
+    k.part(g, 0.066, cTop - 0.11, -19.5 + CZ, 0.03, 0.24, 3.07, steel);                        // 슬래브 옆 테 (동)
+    for (const z of [-18.05, -19.5, -20.95]) k.cyl(g, 0, cTop + 0.47, z + CZ, 0.02, 0.02, 0.95, rail, 8);
+    k.rod(g, [0, cTop + 0.95, -18 + CZ], [0, cTop + 0.95, -21 + CZ], 0.026, rail);
+    k.rod(g, [0, cTop + 0.5, -18 + CZ], [0, cTop + 0.5, -21 + CZ], 0.014, rail);
+    for (const x of [-0.65, -1.3]) k.cyl(g, x, cTop + 0.47, -20.95 + CZ, 0.02, 0.02, 0.95, rail, 8);   // 남쪽 끝 난간
+    k.rod(g, [0, cTop + 0.95, -20.95 + CZ], [-1.32, cTop + 0.95, -20.95 + CZ], 0.026, rail);
+    k.rod(g, [0, cTop + 0.5, -20.95 + CZ], [-1.32, cTop + 0.5, -20.95 + CZ], 0.014, rail);
     k.freeze(g);
+    physics.addStaticBox(sx, cTop + 0.5, -21 + CZ, 0.7, 0.5, 0.05);
     physics.addStaticBox(-13.5 + CX, 2.2, -17.25 + CZ, 0.05, 2.2, 3.9);
     k.footprints.push({ x: sx, z: (zBot + zTop) / 2 - 1, w: 1.4, d: 7, rot: 0, c: '#666' });
   }
@@ -259,15 +306,70 @@ export function buildLevel(scene, physics, M, kit) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.09, 0.09), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
     arm.position.set(-2.94, 2.39, 45.2); arm.rotation.z = 0.5; arm.castShadow = true; g.add(arm); // 열린 차단기
     const pb = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.05, 0.35), flat(0xd6b12a, 0.6)); pb.position.set(-5.4, 0.52, 45.2); g.add(pb);
-    // 경비 초소
+    // 경비 초소 — 기단 · 알루미늄 새시 창 · 철문 · 처마 슬래브 · 홈통 · 간판 · CCTV
     const booth = L.get('concrete', { tint: 0xd8d2c4, repeat: [0.6, 0.6] });
-    add(g, new THREE.BoxGeometry(2.6, 2.7, 2.6), booth, 8.3, 1.35, 42.5);
-    add(g, new THREE.BoxGeometry(3.0, 0.2, 3.0), flat(0x3a3f43, 0.6, 0.4), 8.3, 2.8, 42.5);
+    const BX = 8.3, BZ = 42.5, HB = 1.3;
+    add(g, new THREE.BoxGeometry(2.84, 0.24, 2.84), flat(0x8d8a84, 0.92), BX, 0.12, BZ);
+    add(g, new THREE.BoxGeometry(2.6, 2.46, 2.6), booth, BX, 1.47, BZ);
+    add(g, new THREE.BoxGeometry(3.5, 0.22, 3.5), flat(0x4a4f52, 0.7, 0.2), BX, 2.81, BZ);           // 처마 슬래브
+    add(g, new THREE.BoxGeometry(3.46, 0.02, 3.46), flat(0xcfcac0, 0.9), BX, 2.69, BZ);             // 처마 밑면
+    add(g, new THREE.BoxGeometry(3.54, 0.05, 3.54), flat(0x6b7175, 0.45, 0.6), BX, 2.93, BZ);        // 물끊기 캡
     const win = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe3b0, emissiveIntensity: 1.6 });
-    add(g, new THREE.BoxGeometry(0.04, 1.0, 1.8), win, 6.98, 1.7, 42.5); add(g, new THREE.BoxGeometry(1.8, 1.0, 0.04), win, 8.3, 1.7, 41.18);
+    const alu = flat(0xc4c6c4, 0.4, 0.5), sillM = flat(0xb8b2a6, 0.85), doorM = flat(0x5f717a, 0.5, 0.4);
+    const face = (ry, x, z) => { const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = ry; g.add(f); return f; };
+    const window_ = (f, xc, w, y0, y1, shelf = false) => {
+      const h = y1 - y0, yc = (y0 + y1) / 2;
+      add(f, new THREE.BoxGeometry(w, h, 0.02), win, xc, yc, 0.01);
+      for (const y of [y0 - 0.03, y1 + 0.03]) add(f, new THREE.BoxGeometry(w + 0.12, 0.06, 0.07), alu, xc, y, 0.025);
+      for (const x of [xc - w / 2 - 0.03, xc + w / 2 + 0.03]) add(f, new THREE.BoxGeometry(0.06, h, 0.07), alu, x, yc, 0.025);
+      add(f, new THREE.BoxGeometry(0.05, h, 0.06), alu, xc, yc, 0.04);                     // 미서기 창 겹침 문틀
+      add(f, new THREE.BoxGeometry(w + 0.22, 0.05, 0.16), sillM, xc, y0 - 0.085, 0.07);
+      if (shelf) {
+        add(f, new THREE.BoxGeometry(w * 0.6, 0.04, 0.32), alu, xc, y0 - 0.14, 0.16);
+        for (const x of [xc - w * 0.25, xc + w * 0.25]) add(f, new THREE.BoxGeometry(0.03, 0.18, 0.03), alu, x, y0 - 0.25, 0.2, 0.7, 0, 0);
+      }
+    };
+    const fW = face(-Math.PI / 2, BX - HB, BZ), fS = face(Math.PI, BX, BZ - HB), fN = face(0, BX, BZ + HB), fE = face(Math.PI / 2, BX + HB, BZ);
+    window_(fW, 0, 1.9, 1.0, 2.1, true); window_(fS, 0, 1.7, 1.0, 2.1); window_(fN, 0.35, 0.9, 1.2, 2.1);
+    // 철문 (동쪽): 문틀 · 문짝 · 손잡이 · 작은 창 · 발판 · 출입등
+    add(fE, new THREE.BoxGeometry(0.86, 2.06, 0.04), doorM, 0.2, 1.29, 0.02);
+    for (const x of [0.2 - 0.46, 0.2 + 0.46]) add(fE, new THREE.BoxGeometry(0.06, 2.12, 0.07), alu, x, 1.3, 0.035);
+    add(fE, new THREE.BoxGeometry(0.98, 0.06, 0.07), alu, 0.2, 2.35, 0.035);
+    add(fE, new THREE.BoxGeometry(0.3, 0.45, 0.012), win, 0.2, 1.75, 0.045);
+    add(fE, new THREE.BoxGeometry(0.8, 0.22, 0.012), flat(0x9aa0a2, 0.35, 0.8), 0.2, 0.4, 0.045);
+    add(fE, new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12), alu, 0.53, 1.05, 0.05, Math.PI / 2, 0, 0);
+    add(fE, new THREE.BoxGeometry(0.14, 0.025, 0.025), alu, 0.47, 1.05, 0.075);
+    add(fE, new THREE.BoxGeometry(1.2, 0.2, 0.46), flat(0x8d8a84, 0.92), 0.2, 0.1, 0.35);
+    add(fE, new THREE.BoxGeometry(0.26, 0.08, 0.14), flat(0x2c3033, 0.5, 0.6), 0.2, 2.62, 0.25);
+    add(fE, new THREE.BoxGeometry(0.22, 0.012, 0.1), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xffe2b5, emissiveIntensity: 2.2 }), 0.2, 2.574, 0.25);
+    // 간판 "경비실"
+    {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 84; const c2 = cv.getContext('2d');
+      c2.fillStyle = '#f1efe9'; c2.fillRect(0, 0, 256, 84); c2.strokeStyle = '#1d3f6e'; c2.lineWidth = 6; c2.strokeRect(3, 3, 250, 78);
+      c2.font = 'bold 52px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; c2.textAlign = 'center'; c2.fillStyle = '#1d3f6e'; c2.fillText('경비실', 128, 61);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      add(fW, new THREE.BoxGeometry(0.92, 0.32, 0.03), alu, 0, 2.38, 0.015);
+      add(fW, new THREE.PlaneGeometry(0.88, 0.29), new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }), 0, 2.38, 0.032);
+    }
+    // 처마 홈통 + 선홈통 (남동 모서리)
+    const gut = { mat: flat(0x8c9192, 0.5, 0.35), u: 1, v: 1 };
+    k.rod(g, [BX - 1.75, 2.74, BZ - 1.8], [BX + 1.75, 2.74, BZ - 1.8], 0.055, gut);
+    k.rod(g, [BX + 1.7, 2.74, BZ - 1.8], [BX + 1.7, 2.45, BZ - 1.45], 0.04, gut);
+    k.rod(g, [BX + 1.7, 2.45, BZ - 1.45], [BX + 1.42, 2.3, BZ - 1.42], 0.04, gut);
+    k.rod(g, [BX + 1.42, 2.3, BZ - 1.42], [BX + 1.42, 0.12, BZ - 1.42], 0.04, gut);
+    // CCTV (북서 모서리, 정문 쪽을 봄)
+    k.rod(g, [BX - 1.5, 2.95, BZ + 1.5], [BX - 1.5, 3.35, BZ + 1.5], 0.03, { mat: alu, u: 1, v: 1 });
+    {
+      const cam = new THREE.Group(); cam.position.set(BX - 1.5, 3.36, BZ + 1.5); cam.rotation.order = 'YXZ'; cam.rotation.set(0.3, -0.9, 0); g.add(cam);
+      add(cam, new THREE.BoxGeometry(0.14, 0.13, 0.32), flat(0xe6e4de, 0.4, 0.1), 0, 0.02, 0.12);
+      add(cam, new THREE.BoxGeometry(0.18, 0.02, 0.36), flat(0xe6e4de, 0.4, 0.1), 0, 0.095, 0.14);
+      add(cam, new THREE.CylinderGeometry(0.045, 0.045, 0.02, 12), flat(0x111214, 0.2, 0.4), 0, 0.02, 0.285, Math.PI / 2, 0, 0, false);
+    }
+    inst.add('ac', BK.acUnit, mat4(BX + 0.6, 0, BZ + HB + 0.36, 0));
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(g); k.freeze(g);
     physics.addStaticBox(8.3, 1.4, 42.5, 1.3, 1.4, 1.3);
+    physics.addStaticBox(8.3, 2.82, 42.5, 1.75, 0.13, 1.75);
     k.footprints.push({ x: 8.3, z: 42.5, w: 2.6, d: 2.6, rot: 0, c: '#9a958a' });
   }
   // 바깥 배경 건물 (북쪽 시가지만. 동서 바깥은 harbor.js 의 컨테이너 야적장)
@@ -278,6 +380,14 @@ export function buildLevel(scene, physics, M, kit) {
     const opts = facadeSets[kind], [set, tileM, tint] = opts[fi % opts.length];
     const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: ++fi }), u: 12, v: 6.4 } : kind;
     k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false });
+    const h = f * 3.2;
+    // 옥상 난간 · 물탱크, 남쪽 면 선홈통 (밋밋한 상자 실루엣 깨기)
+    for (const [ox, oz, dx, dz, ry, len] of [[x0, z0 + 0.25, 1, 0, Math.PI, x1 - x0], [x0, z1 - 0.25, 1, 0, 0, x1 - x0], [x0 + 0.25, z0, 0, 1, -Math.PI / 2, z1 - z0], [x1 - 0.25, z0, 0, 1, Math.PI / 2, z1 - z0]]) {
+      const cells = Math.max(1, Math.round(len / 3)), cl = len / cells;
+      for (let i = 0; i < cells; i++) inst.add(...railH(1.1), mat4(ox + dx * (i + 0.5) * cl, h, oz + dz * (i + 0.5) * cl, ry, cl / 3, 1, 1));
+    }
+    inst.add('waterTank', BK.waterTank, mat4(x0 + (x1 - x0) * 0.72, h, z0 + Math.min(6, (z1 - z0) * 0.4), fi * 1.3));
+    for (const x of [x0 + 0.8, x1 - 0.8]) drainpipe(x, z0 - 0.16, Math.PI, h - 0.5);
   }
 
   // ───── 경계 (보이지 않는 벽) ─────
@@ -289,11 +399,38 @@ export function buildLevel(scene, physics, M, kit) {
   const containerT = (tint) => () => {
     const g = new THREE.Group();
     k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
-    k.part(g, 3.035, 1.3, 0, 0.04, 2.5, 2.3, { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 });
-    for (const z of [-0.55, 0.55]) k.part(g, 3.07, 1.3, z, 0.04, 2.4, 0.04, { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 }); // 잠금봉
+    const door = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 };
+    const hw = { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 };
+    const dk = { mat: flat(0x141516, 0.85, 0.2), u: 1, v: 1 };
+    k.part(g, 3.035, 1.3, 0, 0.04, 2.5, 2.3, door);
+    // 문 (면 x = 3.055): 두 짝, 가운데 고무 패킹, 짝마다 가로 골 5줄
+    k.part(g, 3.059, 1.3, 0, 0.012, 2.46, 0.03, dk);
+    for (const sz of [-1, 1]) for (let i = 0; i < 5; i++) k.part(g, 3.062, 0.36 + i * 0.47, sz * 0.58, 0.016, 0.09, 1.04, door);
+    // 잠금봉 4개: 봉 + 위·아래 캠 걸쇠 + 중간 가이드 2개 + 손잡이(짝 가운데를 향해 눕힘) + 손잡이 고정쇠
+    for (const zr of [-0.84, -0.36, 0.36, 0.84]) {
+      k.cyl(g, 3.1, 1.31, zr, 0.021, 0.021, 2.36, hw, 8);
+      for (const y of [0.14, 2.48]) k.part(g, 3.09, y, zr, 0.07, 0.075, 0.095, hw);
+      for (const y of [0.62, 1.95]) k.part(g, 3.085, y, zr, 0.06, 0.045, 0.075, hw);
+      const toC = Math.sign(zr) * 0.58 - zr, hy = Math.abs(zr) > 0.5 ? 1.0 : 1.12, L = 0.22;
+      k.part(g, 3.145, hy, zr + Math.sign(toC) * L / 2, 0.03, 0.035, L, hw);
+      k.part(g, 3.08, hy, zr + Math.sign(toC) * (L - 0.015), 0.05, 0.07, 0.04, hw);
+    }
+    // 경첩: 짝마다 바깥 가장자리에 4개 (몸통 판 + 세로 핀)
+    for (const sz of [-1, 1]) for (const y of [0.38, 0.98, 1.62, 2.22]) {
+      k.part(g, 3.078, y, sz * 1.1, 0.045, 0.1, 0.09, hw);
+      k.cyl(g, 3.1, y, sz * 1.15, 0.016, 0.016, 0.13, hw, 6);
+    }
     const post = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.7).getHex(), 0.5, 1.2) : flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
     // 모서리 기둥: 틀(레일)보다 1cm 바깥·2cm 위로 → 면이 겹치지 않음 (지붕 깜빡임 방지)
-    for (const x of [-2.975, 2.975]) for (const z of [-1.165, 1.165]) k.part(g, x, 1.3125, z, 0.17, 2.615, 0.17, post);
+    for (const x of [-2.975, 2.975]) for (const z of [-1.165, 1.165]) {
+      k.part(g, x, 1.3125, z, 0.17, 2.615, 0.17, post);
+      // 모서리 주물 (위·아래): 기둥보다 1.25cm씩 크고, 위 주물은 기둥보다 1cm 높음 → 면이 겹치지 않음. 바깥 두 면에 긴 구멍
+      for (const [y, hh] of [[0.064, 0.118], [2.571, 0.118]]) {
+        k.part(g, x, y, z, 0.195, hh, 0.195, post);
+        k.part(g, x + Math.sign(x) * 0.1, y, z, 0.006, 0.05, 0.1, dk);
+        k.part(g, x, y, z + Math.sign(z) * 0.1, 0.1, 0.05, 0.006, dk);
+      }
+    }
     const rail = { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
     k.part(g, 0, 0.05, 0, 6.1, 0.1, 2.48, rail);                                   // 바닥 틀
     // 지붕 틀: 테두리 레일만 (가운데는 몸체의 골판 지붕이 2cm 아래에 보임)
@@ -380,18 +517,20 @@ export function buildLevel(scene, physics, M, kit) {
   // ───── 움직이는 소품 (총알, 수류탄에 반응) ─────
   const dyn = [];
   const dynTpl = {};
-  const dynamic = (key, make, x, y, z, hy, colDesc, density, ry = 0) => {
+  // 실제 무게(kg): 고깔 3.5 (받침이 무거워 잘 안 넘어짐), 빈 드럼통 20, 내용물 찬 드럼통 120, 작은 나무 상자 12
+  const dynamic = (key, make, x, y, z, hy, colDesc, phys, ry = 0) => {
     const tpl = dynTpl[key] ??= mergedObject(make());
     const outer = new THREE.Group(); const body = tpl.clone(); body.position.y = -hy; outer.add(body);
     outer.position.set(x, y + hy, z); outer.rotation.y = ry; scene.add(outer);
-    dyn.push(physics.addDynamic(outer, colDesc, { density }));
+    dyn.push(physics.addDynamic(outer, colDesc, phys));
   };
+  const cylI = (m, r, h) => ({ x: m * (3 * r * r + h * h) / 12, y: m * r * r / 2, z: m * (3 * r * r + h * h) / 12 });
   for (const [x, z] of [[-1.5, 31], [0, 31.3], [1.5, 31], [6, -12], [6, -13.5], [-6, 11.5], [-20, 4], [-14, 4.3]])
-    dynamic('cone', P.cone, x, 0, z, 0.355, R.ColliderDesc.cylinder(0.355, 0.16), 0.6, rand() * 6);
+    dynamic('cone', P.cone, x, 0, z, 0.355, R.ColliderDesc.cylinder(0.355, 0.16), { mass: 3.5, com: { x: 0, y: -0.24, z: 0 }, inertia: cylI(3.5, 0.2, 0.4), friction: 0.8 }, rand() * 6);
   for (const [x, z, kind] of [[-3.8, 26.5, 'blue'], [-3.2, 27.2, 'rust'], [12.5, -14, 'rust'], [-13, 2, 'blue'], [-13.6, 3.3, 'rust'], [6.5, -29, 'rust'], [25, 16, 'blue'], [-26, -22, 'rust'], [33, -18, 'blue']])
-    dynamic('barrel:' + kind, kind === 'blue' ? P.barrelBlue : P.barrelRust, x, 0, z, 0.443, R.ColliderDesc.cylinder(0.443, 0.3), 0.8, rand() * 6);
+    dynamic('barrel:' + kind, kind === 'blue' ? P.barrelBlue : P.barrelRust, x, 0, z, 0.443, R.ColliderDesc.cylinder(0.443, 0.3), kind === 'blue' ? { mass: 120, com: { x: 0, y: -0.12, z: 0 }, inertia: cylI(120, 0.3, 0.6), friction: 0.6, linDamp: 0.3, angDamp: 0.6 } : { mass: 20, friction: 0.6 }, rand() * 6);
   for (const [x, y, z] of [[-27.6, 2.0, -13.4], [14, 1.25, -18], [1.5, 0, 20.5], [-2.2, 0, 13]])
-    dynamic('smallCrate', () => P.crate(0.55), x, y, z, 0.275, R.ColliderDesc.cuboid(0.275, 0.275, 0.275), 0.5, rand() * 6);
+    dynamic('smallCrate', () => P.crate(0.55), x, y, z, 0.275, R.ColliderDesc.cuboid(0.275, 0.275, 0.275), { mass: 12, friction: 0.75 }, rand() * 6);
 
   // ───── 탄약 보급 상자 ─────
   for (const [x, y, z, rot] of [[-3.5, 0, 38.5, 0.2], [9.5, 0, 0.5, -Math.PI / 4], [-34, cTop, -10.5, 0]]) {

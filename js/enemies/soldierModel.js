@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
-import { flatMerged, avgColor } from '../world/instancer.js';
+import { flatMerged, avgColor, mergeByMaterial } from '../world/instancer.js';
+import { makeArms } from '../assets/arms.js';
 
 const URL_GLB = new URL('../../assets/models/soldier.glb', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
+const _white = new THREE.Color(1, 1, 1);
 
 // ───── 스킨 메시 묶음 (재질별로 한 메시) ─────
 class Batch {
@@ -23,8 +25,9 @@ class Batch {
       v.fromBufferAttribute(p, i);
       this.pos.push(v.x, v.y, v.z); this.nor.push(nm.getX(i), nm.getY(i), nm.getZ(i));
       this.uv.push(uv ? uv.getX(i) * uvScale : 0, uv ? uv.getY(i) * uvScale : 0);
-      if (color) this.col.push(color.r, color.g, color.b); else this.col.push(1, 1, 1);
-      const w = weightFn(v).filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const vc = geo.attributes.color, k0 = color || _white;
+      if (vc) this.col.push(vc.getX(i) * k0.r, vc.getY(i) * k0.g, vc.getZ(i) * k0.b); else this.col.push(k0.r, k0.g, k0.b);
+      const w = weightFn(v, i).filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
       const s = w.reduce((a, e) => a + e[1], 0) || 1;
       for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] / s : 0); }
     }
@@ -99,6 +102,71 @@ function capsule(A, B, r) {
 }
 
 // variant: 'enemy'(밝은 멀티캠, 코요테 장비) | 'player'(어두운 멀티캠, 검은 장비, 넥 게이터, 빨간 어깨 패치)
+// 1인칭 팔 모델(arms.js)의 장갑 손을 병사 뼈대에 옮겨 붙임.
+//  - 병사 손가락 뼈(Mixamo)의 관절 위치를 1인칭 손의 관절 위치로 옮김 → 쥘 때 같은 자리에서 굽음
+//  - 장갑 표면(손바닥·손가락·손목 띠)의 정점을 손 크기에 맞춰 옮기고, 뼈 가중치를 Mixamo 뼈 이름으로 바꿈
+// 반환: { Left|Right: { geo, w: [[[뼈이름, 가중치]...] 정점별] } } — 뼈 위치는 여기서 바뀜 (스켈레톤 만들기 전에 호출)
+function fitHands(root, L) {
+  const A = makeArms(L), nodes = {};
+  root.traverse(o => { if (o.name.startsWith('mixamorig')) nodes[o.name.replace('mixamorig', '')] = o; });
+  const FN = ['Index', 'Middle', 'Ring', 'Pinky'], out = {};
+  for (const s of ['Left', 'Right']) {
+    const wp = (n) => nodes[s + n].getWorldPosition(V());
+    const h = wp('Hand'), F = wp('HandMiddle1').sub(h).normalize(), across = wp('HandIndex1').sub(wp('HandPinky1')).normalize();
+    const Y = V(0, 1, 0).addScaledVector(F, -F.y).normalize(), Z = F.clone().negate(), X = V().crossVectors(Y, Z);
+    const ts = Math.sign(X.dot(across)) || 1;              // 1인칭 손에서 엄지 쪽 x 부호
+    const arm = A.arm(-ts);
+    arm.setPose({ curl: [[5, 6, 3], [4, 5, 3], [5, 6, 3], [7, 7, 4]], spread: 3, thumb: [36, 8, 8] });
+    arm.group.updateMatrixWorld(true);
+    const ud = arm.hand.userData, tip = (j) => j.children.find(c => c.isBone);
+    const wrist = V(0, 0, 0.05), midTip = tip(ud.fingers[1].joints[2]).getWorldPosition(V());
+    const k = Math.min(1.04, Math.max(0.92, h.distanceTo(wp('HandMiddle4')) / wrist.distanceTo(midTip)));   // 실제 손 크기 근처로 제한
+    const R = new THREE.Matrix4().makeBasis(X, Y, Z);
+    const T = (v) => v.clone().sub(wrist).multiplyScalar(k).applyMatrix4(R).add(h);
+    const setW = (b, p) => { b.parent.updateMatrixWorld(true); b.position.copy(b.parent.worldToLocal(p.clone())); b.updateMatrixWorld(true); };
+    const map = new Map();
+    for (const b of [ud.cup, ...ud.fingers.map(f => f.base), ud.thumb.base, ...ud.thumb.base.children.filter(c => c.isBone)]) map.set(b, s + 'Hand');
+    ud.fingers.forEach((f, i) => {
+      const chain = [...f.joints, tip(f.joints[2])];
+      chain.forEach((pj, n) => { const b = nodes[s + 'Hand' + FN[i] + (n + 1)]; if (b) setW(b, T(pj.getWorldPosition(V()))); map.set(pj, s + 'Hand' + FN[i] + Math.min(3, n + 1)); });
+    });
+    const tc = [...ud.thumb.joints, tip(ud.thumb.joints[2])];
+    tc.forEach((pj, n) => { const b = nodes[s + 'HandThumb' + (n + 1)]; if (b) setW(b, T(pj.getWorldPosition(V()))); map.set(pj, s + 'HandThumb' + Math.min(3, n + 1)); });
+    const [b0, b1, b2] = ud.armBones; map.set(b0, s + 'Hand'); map.set(b1, s + 'ForeArm'); map.set(b2, s + 'ForeArm');
+    // 장갑 면(재질 0번 묶음)만 떼어 옮김
+    const skin = ud.skin, g = skin.geometry, idx = g.index.array;
+    const bones = skin.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, uv = g.attributes.uv, col = g.attributes.color, gp = g.attributes.position;
+    const part = (mi, maxD = Infinity) => {
+    const gr = g.groups.find(x => x.materialIndex === mi);
+    const remap = new Map(), pos = [], uvs = [], cols = [], ws = [], tri = [];
+    for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+      if (maxD < Infinity && Math.max(gp.getZ(idx[t]), gp.getZ(idx[t + 1]), gp.getZ(idx[t + 2])) - 0.05 > maxD) continue;   // 팔뚝 피부는 손목에서 maxD 까지만
+      for (let c3 = 0; c3 < 3; c3++) {
+      const vi = idx[t + c3];
+      if (!remap.has(vi)) {
+        remap.set(vi, pos.length / 3);
+        const p = T(skin.getVertexPosition(vi, V()));
+        pos.push(p.x, p.y, p.z); uvs.push(uv.getX(vi), uv.getY(vi)); cols.push(col.getX(vi), col.getY(vi), col.getZ(vi));
+        const w = [];
+        for (let c = 0; c < 4; c++) { const ww = sw.getComponent(vi, c); if (ww > 1e-4) w.push([map.get(bones[si.getComponent(vi, c)]) || s + 'Hand', ww]); }
+        ws.push(w);
+      }
+      tri.push(remap.get(vi));
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.setIndex(tri); geo.computeVertexNormals();
+    return { geo, w: ws };
+    };
+    out[s] = { glove: part(0) };
+  }
+  root.updateMatrixWorld(true);
+  return out;
+}
+
 // legacy: 비교 시트용 이전 모양 (헬멧·이어컵·부츠·위장 무늬 크기)
 export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy = false } = {}) {
   const PL = variant === 'player', HD = !legacy, CR = HD ? 4.4 : 3.2;
@@ -108,6 +176,9 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   root.traverse(o => { if (o.isSkinnedMesh) { old.push(o); skel ??= o.skeleton; } });
   for (const o of old) o.parent.remove(o);
   skel.pose(); root.updateMatrixWorld(true);
+  // 새 손: 손가락 관절 위치를 옮기므로 애니메이션의 손가락 위치 트랙은 버림 (회전만 씀)
+  const hands = HD ? fitHands(root, kit.lib) : null;
+  if (HD) for (const a of gltf.animations) a.tracks = a.tracks.filter(t => !/Hand(Index|Middle|Ring|Pinky|Thumb)\d\.position$/.test(t.name));
   const skeleton = new THREE.Skeleton(skel.bones); // 지금(T포즈) 기준으로 역행렬 계산
   const bi = {}, P = {};
   skeleton.bones.forEach((b, i) => { bi[b.name.replace('mixamorig', '')] = i; });
@@ -124,7 +195,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     nylon: pbr.detail('denim_fabric', PL ? 0x171717 : 0x5d4e37, { repeat: [7, 7], normal: 1.2, rough: 1 }),
     red: L.flat(0x8a1c18, 0.8, 0),
     mask: pbr.detail('denim_fabric', HD && !PL ? 0x3a3931 : 0x2a2b2c, { repeat: [9, 9], normal: 0.8, rough: 1 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0x9a6e52, roughness: 0.6 }),
+    skin: new THREE.MeshStandardMaterial({ color: HD ? 0x85604a : 0x9a6e52, roughness: 0.6 }),
     leather: pbr.detail('brown_leather', PL ? 0x1c1b1a : 0x3a2e22, { repeat: [5, 5], normal: 1.4 }),
     boot: pbr.detail('brown_leather', PL ? 0x23211f : 0x4a3a2a, { repeat: [4, 4], normal: 1.8 }),
     sole: L.flat(0x2b2724, 0.92, 0),
@@ -190,8 +261,17 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     // 위팔 + 어깨(삼각근): 관절 위 둥근 덩어리를 어깨뼈/위팔뼈 반반으로 묶음
     add(mat.camo, limb(a, f, [[0, 0.062, 0.064], [0.2, 0.064, 0.062], [0.55, 0.056, 0.054], [0.85, 0.05, 0.048], [1.02, 0.047, 0.046]], V(0, 0, -1), 18),
       limbW(a, f, s + 'Shoulder', s + 'Arm', s + 'ForeArm', 0.03, 0.035));
+    if (HD) { // 어깨: 몸통 안쪽(가슴·등 근육)에서 위팔까지 한 관으로 이어서, 팔을 들어도 몸과 떨어지지 않게 (가중치: 가슴 → 어깨 → 위팔)
+      const sx = Math.sign(a.x), I = V(a.x - sx * 0.1, a.y - 0.005, a.z), E = a.clone().addScaledVector(dirA, 0.11);
+      const yoke = limb(I, E, [[0, 0.08, 0.098, 0.09], [0.3, 0.075, 0.09, 0.085], [0.5, 0.068, 0.072, 0.07], [0.72, 0.064, 0.064], [1, 0.061, 0.063]], V(0, 0, -1), 20);
+      add(mat.camo, yoke, (p) => {
+        const u = p.clone().sub(a).dot(dirA), ws = 1 - smooth(-0.075, -0.02, u), wa = smooth(-0.015, 0.07, u);
+        return [[B('Spine2'), ws], [B(s + 'Shoulder'), Math.max(0, 1 - ws - wa)], [B(s + 'Arm'), wa]];
+      });
+    } else {
     const delt = new THREE.SphereGeometry(1, 18, 12); delt.scale(0.063, 0.062, 0.066); delt.translate(a.x - Math.sign(a.x) * 0.012, a.y + 0.004, a.z);
     add(mat.camo, delt, (p) => { const t = smooth(-0.05, 0.05, (p.x - a.x) * Math.sign(a.x)); return [[B(s + 'Shoulder'), 0.5 * (1 - t)], [B(s + 'Arm'), 0.5 + 0.5 * t]]; });
+    }
     if (PL) { // 어깨 패치: 검은 바탕 + 빨간 사선
       const pc = a.clone().addScaledVector(dirA, 0.07).add(V(0, 0.066, 0));
       add(mat.nylon, place(roundBox(0.075, 0.006, 0.065, 0.002), pc.x, pc.y, pc.z), rigid(s + 'Arm'));
@@ -203,7 +283,12 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     cuff.translate(...f.clone().lerp(h, 0.44).toArray());
     add(mat.camo, cuff, rigid(s + 'ForeArm'));
     add(mat.skin, limb(f, h, [[0.4, 0.04, 0.037], [0.7, 0.036, 0.031], [0.95, 0.031, 0.025]], V(0, 0, -1), 14), limbW(f, h, null, s + 'ForeArm', s + 'Hand', 0, 0.03));
-    // 장갑: 손목 커프 + 손바닥 + 손가락 + 너클 보호대
+    // 장갑: 1인칭 손 모델과 같은 장갑 (HD) / 이전: 손목 커프 + 손바닥 + 손가락 + 너클 보호대
+    if (HD) {
+      const H = hands[s], put = (P_, c) => batches.get('flat').add(P_.geo, (p, i) => P_.w[i].map(([n, w]) => [B(n), w]), c);
+      put(H.glove, new THREE.Color(0.78, 0.78, 0.74));
+      continue;
+    }
     add(mat.leather, limb(h, h.clone().addScaledVector(dirA, 0.05), [[-0.25, 0.035, 0.03], [1, 0.036, 0.024]], V(0, 0, -1), 14, { capStart: true }), rigid(s + 'Hand'));
     const mid = P[s + 'HandMiddle1'], palmLen = mid.distanceTo(h);
     const palm = roundBox(palmLen * 0.95, 0.032, 0.088, 0.012);
@@ -421,7 +506,17 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
   for (const o of drop) o.parent.remove(o);
-  const rifle = flatMerged(vm.group);
+  // HD: 1인칭 총과 같은 재질(아노다이즈 금속·폴리머·모서리 마모 텍스처)을 유지하고 재질별로만 합침
+  let rifle;
+  if (HD) { // 재질 수를 3개로 줄임 (병사 10명 × 재질 수 = 그리기 호출): 가장 많이 쓰인 3개만 남기고 나머지는 색이 가장 비슷한 것으로
+    const use = new Map(); vm.group.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) use.set(o.material, (use.get(o.material) || 0) + o.geometry.attributes.position.count); });
+    const top = [...use].sort((x, y) => y[1] - x[1]).slice(0, 3).map(e => e[0]), swap = new Map();
+    const dc = (m1, m2) => { const c1 = avgColor(m1), c2 = avgColor(m2); return (c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2 + 0.3 * ((m1.metalness || 0) - (m2.metalness || 0)) ** 2; };
+    for (const m of use.keys()) if (!top.includes(m)) swap.set(m, top.reduce((bm, t) => dc(m, t) < dc(m, bm) ? t : bm, top[0]));
+    rifle = new THREE.Group();
+    for (const part of mergeByMaterial(vm.group, swap)) rifle.add(new THREE.Mesh(part.geometry, part.material));
+  } else rifle = flatMerged(vm.group);
+  rifle.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
   const clips = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
   return { scene: root, clips, rifle, P, materials: mat };

@@ -5,6 +5,7 @@ import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
 import { Ragdoll } from './ragdoll.js';
 import { R, LOOSE_GROUPS } from '../physics.js';
 import { bloodMaterial } from '../fx/effects.js';
+import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
 
 const HP = 100;
@@ -106,6 +107,12 @@ export class Soldier {
     this.model.traverse(o => { if (o.name.startsWith('mixamorig')) this.nodes[o.name.replace('mixamorig', '')] = o; });
     this.ragdoll = null; this.rifleBody = null;
     this.wounds = []; this.wi = 0;
+    this.skins = []; this.model.traverse(o => { if (o.isSkinnedMesh) this.skins.push(o); });
+    tpl.triIdx ??= buildTriIndex(this.skins);
+    const bones = this.skins[0].skeleton.bones;
+    this.boneIdx = new Map(bones.map((b, i) => [b, i]));
+    this.bodySet = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
+      .map(n => this.boneIdx.get(bone(n))).filter(i => i !== undefined);
 
     this.aimT = 0; this.pitch = 0; this.flinch = 0;
     this.reset();
@@ -132,7 +139,7 @@ export class Soldier {
     if (!this.alive) return false;
     this.hp -= dmg; this.flinch = 1;
     if (this.brain?.on) this.brain.shotBy(this.brain.w.camera.position);
-    if (info.point && info.proxy) this.wound(info.point, info.dir, info.proxy);
+    if (info.point && info.proxy && info.dir) { const w = this.wound(info); if (w) { info.surf = w.entry; info.exit = w.exit; } }
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false;
       this.fallDir = Math.random() < 0.5 ? -1 : 1;
@@ -142,24 +149,50 @@ export class Soldier {
     return false;
   }
 
-  // 총상 자국: 맞은 뼈에 붙여서 몸과 같이 움직임
-  wound(point, dir, proxy) {
-    const bone = proxy.parent;
+  // 총상: 실제 몸 표면에서 들어간 곳/나간 곳을 찾아 표면을 감싸는 자국을 맞은 뼈에 붙임
+  wound(info) {
+    const proxy = info.proxy, bone = proxy.parent, zone = proxy.userData.zone;
+    const dir = V(info.dir.x, info.dir.y, info.dir.z).normalize();
+    let set;
+    if (zone === 'body') set = this.bodySet;
+    else {
+      set = [bone];
+      if (bone.parent?.isBone) set.push(bone.parent);
+      for (const c of bone.children) if (c.isBone) set.push(c);
+      set = set.map(b => this.boneIdx.get(b)).filter(i => i !== undefined);
+    }
+    this.model.updateMatrixWorld(true);
+    const tris = gatherSurface(this.skins, this.tpl.triIdx, set);
+    const ent = raySurface(tris, V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -0.3), dir, 1.1);
+    if (!ent) return null;
+    const head = zone === 'head', limb = zone === 'limb';
+    this.placeWound(tris, ent, bone, false, head ? 0.075 : limb ? 0.085 : 0.11);
+    // 관통: 같은 부위 반대편 표면 (몸통은 배낭·장비에 막힐 수 있음)
+    const out = raySurface(tris, ent.point.clone().addScaledVector(dir, 0.02), dir, head ? 0.3 : limb ? 0.2 : 0.45, true);
+    let exit = null;
+    if (out && out.point.distanceTo(ent.point) > 0.05) { exit = out.point; this.placeWound(tris, out, bone, true, head ? 0.12 : limb ? 0.12 : 0.16); }
+    return { entry: ent.point, exit };
+  }
+  placeWound(tris, hit, bone, exit, size) {
+    const geo = projectDecal(tris, hit.point, hit.normal, size * (0.85 + Math.random() * 0.3), (Math.random() - 0.5) * 0.5);
+    if (!geo) return;
     let m = this.wounds[this.wi];
-    if (!m) { m = new THREE.Mesh(Soldier.woundGeo ??= new THREE.PlaneGeometry(1, 1), bloodMaterial('wound')); m.renderOrder = 1; this.wounds[this.wi] = m; }
+    if (!m) { m = new THREE.Mesh(geo, growMaterial(bloodMaterial('entry0'))); m.renderOrder = 2; m.receiveShadow = true; this.wounds[this.wi] = m; }
+    else { m.geometry.dispose(); m.geometry = geo; }
     this.wi = (this.wi + 1) % WOUNDS;
-    const c = proxy.getWorldPosition(V()), p = V(point.x, point.y, point.z);
-    const rad = p.clone().sub(c);
-    if (proxy.geometry.type === 'CylinderGeometry') { const ax = V(0, 1, 0).applyQuaternion(proxy.getWorldQuaternion(_q)); rad.addScaledVector(ax, -rad.dot(ax)); }
-    const n = rad.normalize().multiplyScalar(0.65).addScaledVector(dir || V(0, 0, 1), dir ? -0.35 : 0).normalize();
-    // 판정 상자가 실제 몸보다 조금 크므로 안쪽으로 당김
-    const inset = proxy.userData.zone === 'limb' ? 0.008 : proxy.userData.zone === 'head' ? 0.004 : -0.006;
-    p.addScaledVector(n, -inset);
+    m.material.map = bloodMaterial((exit ? 'exit' : 'entry') + ((Math.random() * 3) | 0)).map;
+    m.userData.t = 0; m.userData.exit = exit; m.material.userData.grow.value = exit ? 0.6 : 0.4;
     if (m.parent) m.parent.remove(m);
-    m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(Math.random() * 6.28);
-    m.scale.setScalar(0.12 + Math.random() * 0.06);
-    m.updateMatrix(); m.updateMatrixWorld(true);
+    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.updateMatrix(); m.updateMatrixWorld(true);
     bone.attach(m); m.visible = true;
+  }
+  growWounds(dt) {
+    for (const m of this.wounds) {
+      if (!m.visible || m.userData.t >= 1) continue;
+      m.userData.t = Math.min(1, m.userData.t + dt / (m.userData.exit ? 2 : 3));
+      const e = 1 - (1 - m.userData.t) ** 2, g0 = m.userData.exit ? 0.6 : 0.4;
+      m.material.userData.grow.value = g0 + (1 - g0) * e;
+    }
   }
 
   // 쓰러짐: 래그돌로 전환 + 소총을 떨어뜨림
@@ -268,6 +301,7 @@ export class Soldier {
   }
 
   update(dt, playerPos) {
+    this.growWounds(dt);
     if (!this.alive) {
       this.deathT += dt;
       if (this.ragdoll) {

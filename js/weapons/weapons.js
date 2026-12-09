@@ -163,14 +163,15 @@ export class Weapons {
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
       // 충격: 소총이 권총보다 세고, 머리는 조금 약하게 (몸 전체가 아니라 머리만 튀므로)
       const force = (this.current === 'rifle' ? 2.2 : 1.6) * (zone === 'head' ? 0.8 : 1);
-      const killed = d.hit(w.damage * mul, { point: dHit.point, dir, proxy: dHit.object, force });
+      const info = { point: dHit.point, dir, proxy: dHit.object, force };
+      const killed = d.hit(w.damage * mul, info);
       stats.hits++;
       if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
       else audio.hit(zone === 'head');
       hud.hitmarker(killed, zone === 'head');
       const n = dir.clone().negate();
-      effects.impact(dHit.point, n, 'flesh');
-      end = dHit.point;
+      if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(dHit.point, n, 'flesh');
+      end = info.surf || dHit.point;
     } else if (wh) {
       effects.impact(wh.point, wh.normal);
       end = new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);

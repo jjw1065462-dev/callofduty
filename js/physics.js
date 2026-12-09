@@ -33,12 +33,16 @@ export class Physics {
     return this.world.createCollider(d);
   }
 
-  addDynamic(mesh, colliderDesc, { density = 1, friction = 0.7, restitution = 0.1, linDamp = 0.1, angDamp = 0.3 } = {}) {
+  // mass(kg)를 주면 부피와 상관없이 실제 무게로. com: 무게 중심(콜라이더 기준, 예: 고깔은 아래쪽 받침이 무거움), inertia: 주 관성
+  addDynamic(mesh, colliderDesc, { density = 1, mass = 0, com = null, inertia = null, friction = 0.7, restitution = 0.1, linDamp = 0.1, angDamp = 0.3 } = {}) {
     const p = mesh.position, q = mesh.quaternion;
     const body = this.world.createRigidBody(R.RigidBodyDesc.dynamic()
       .setTranslation(p.x, p.y, p.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
       .setLinearDamping(linDamp).setAngularDamping(angDamp));
-    colliderDesc.setDensity(density).setFriction(friction).setRestitution(restitution);
+    if (mass && com && inertia) colliderDesc.setMassProperties(mass, com, inertia, { x: 0, y: 0, z: 0, w: 1 });
+    else if (mass) colliderDesc.setMass(mass);
+    else colliderDesc.setDensity(density);
+    colliderDesc.setFriction(friction).setRestitution(restitution);
     const collider = this.world.createCollider(colliderDesc, body);
     const rec = { mesh, body, collider, home: { p: p.clone(), q: q.clone() } };
     this.dynamic.push(rec);

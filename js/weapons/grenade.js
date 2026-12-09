@@ -114,7 +114,7 @@ export class Grenades {
       .setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: 6, y: 2, z: 3 }).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(2.4));
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
-    this.physics.world.createCollider(desc.setDensity(3).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
+    this.physics.world.createCollider(desc.setMass(0.4).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
     this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), bounceCd: 0, landed: false });
   }
 

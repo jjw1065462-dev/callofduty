@@ -25,7 +25,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -242,7 +242,8 @@ async function boot() {
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
         const d = v.length(); if (d > W.radius * 1.3) continue;
-        const k = (1 - d / (W.radius * 1.3)) * 9 * r.body.mass();
+        // 폭발이 주는 속도: 가벼울수록 빠름 (고깔 ≈ 9.6 m/s, 빈 드럼통 ≈ 4, 찬 드럼통 ≈ 1.6 — 가까울 때)
+        const m = r.body.mass(), k = (1 - d / (W.radius * 1.3)) * Math.min(14, 9 * Math.sqrt(4 / Math.max(0.5, m))) * m;
         v.normalize().multiplyScalar(k); v.y += k * 0.5;
         r.body.applyImpulse(v, true);
         r.body.applyTorqueImpulse({ x: (Math.random() - .5) * k * 0.1, y: (Math.random() - .5) * k * 0.1, z: (Math.random() - .5) * k * 0.1 }, true);
