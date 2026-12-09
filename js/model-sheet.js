@@ -1,7 +1,8 @@
-// 모델 개선 시트: 쓰레기 수거함 · 모래주머니 · 현장 사무실을 "현재 게임 모델 / 개선안(낮) / 개선안(게임 밤 조명)"으로 나란히
+// 모델 개선 시트: 탄약 상자 · 물통 바리케이드 · 적군 병사를 "현재 게임 모델 / 개선안(낮) / 개선안(게임 밤 조명)"으로 나란히
 import * as THREE from 'three';
 import { createAssetKit } from './assets/index.js';
 import { PBRLibrary } from './assets/pbr.js';
+import { loadSoldierTemplate } from './enemies/soldierModel.js';
 
 const $ = (s) => document.querySelector(s);
 const W = 1600, H = 1000, COLS = 3, ROWS = 3, CW = Math.floor(W / COLS), CH = Math.floor(H / ROWS);
@@ -75,30 +76,36 @@ async function build() {
   const HDV = kit.vehicles, forkHD = kit.port.forklift;
   const put = (scene, o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(shadowAll(o)); return o; };
 
-  const HD = kit.propsHD, P = kit.propsOld, Port = { portacabin: kit.port.portacabinOld };
-  // ── 1줄: 쓰레기 수거함 ──
-  { const s = studio(3); put(s, P.dumpster(), 0, 0, 0, 0.6);
-    cell(0, '쓰레기 수거함 · 이전', '초록 상자 하나, 얼룩 텍스처, 뚜껑·바퀴가 거의 안 보임', s, [3.2, 1.9, 2.4], [0, 0.6, 0], 34); }
-  { const s = studio(3); put(s, HD.dumpster(), 0, 0, 0, 0.6);
-    cell(1, '쓰레기 수거함 · 개선', '앞 경사면 철제 통, 접힌 테두리·보강대·포크 포켓, 플라스틱 뚜껑 2장(하나는 들림)·경첩, 회전 바퀴 4개, 스티커, 안에 쓰레기 봉투', s, [3.2, 1.9, 2.4], [0, 0.6, 0], 34); }
-  { const s = nightSet([-2, 5, 2.5], [0, 0.5, 0]); put(s, HD.dumpster(), 0, 0, 0, 0.35);
-    cell(2, '쓰레기 수거함 · 개선 (밤)', '가로등 아래 젖은 바닥', s, [-1.6, 1.5, 3.6], [0, 0.65, 0], 38); }
+  const HD = kit.propsHD, P = kit.propsOld;
+  // ── 1줄: 탄약 상자 ──
+  { const s = studio(2); put(s, P.ammoCrate(), 0, 0, 0, 0.5);
+    cell(0, '탄약 상자 · 이전', '매끈한 초록 상자, 글자·손잡이 없음', s, [1.75, 1.25, 1.65], [0, 0.32, 0], 34); }
+  { const s = studio(2); put(s, HD.ammoCrate(), 0, 0, 0, 0.5);
+    cell(1, '탄약 상자 · 개선', '낡은 올리브 나무 판재, 보강 각목·밧줄 손잡이·걸쇠, 스텐실 글자, 뒤 경첩으로 열린 뚜껑, 안에 탄약 캔 4개 + 탄창', s, [1.75, 1.25, 1.65], [0, 0.32, 0], 34); }
+  { const s = nightSet([-1.2, 3.5, 1.5], [0, 0.2, 0]); put(s, HD.ammoCrate(), 0, 0, 0, -0.3);
+    cell(2, '탄약 상자 · 개선 (밤)', '가로등 아래, 위에서 내려다본 안쪽', s, [0.3, 1.5, 1.2], [0, 0.2, 0], 40); }
 
-  // ── 2줄: 모래주머니 ──
-  { const s = studio(3); put(s, P.sandbags(3.2, 7), 0, 0, 0, 0);
-    cell(3, '모래주머니 · 이전', '일자 벽, 매끈하고 번들거리는 똑같은 캡슐 (빵·소시지처럼 보임)', s, [2.8, 2.6, -3.6], [0, 0.4, 0], 40); }
-  { const s = studio(3); put(s, HD.sandbags(3.2, 7), 0, 0, 0, 0);
-    cell(4, '모래주머니 · 개선', '반원으로 두르고 끝으로 갈수록 단이 낮아짐, 아래 3단은 두 겹 · PP 마대 짜임, 바닥은 눌려 평평·위는 불룩, 묶은 쪽 주름+매듭', s, [2.8, 2.6, -3.6], [0, 0.4, 0], 40); }
-  { const s = nightSet([-2.5, 5, 3], [0, 0.4, 0]); put(s, HD.sandbags(4, 7), 0, 0, 0, 0);
-    cell(5, '모래주머니 · 개선 (밤, 안쪽)', '진지 안에서 엄폐할 때 보이는 모습 (게임 배치 크기 4m)', s, [0.5, 1.6, 1.6], [-0.3, 0.45, -1.1], 62); }
+  // ── 2줄: 주황 물통 바리케이드 ──
+  { const s = studio(2.5); put(s, P.waterBarrier(), 0, 0, 0, 0.45);
+    cell(3, '물통 바리케이드 · 이전', '주황 상자 하나', s, [2.1, 1.3, 2.0], [0, 0.45, 0], 34); }
+  { const s = studio(2.5); put(s, HD.waterBarrier(), 0, 0, 0, 0.45);
+    cell(4, '물통 바리케이드 · 개선', '블로우 성형 플라스틱 몸통, 지게차 홈 다리, 볼록 패널·반사 테이프·손잡이 구멍, 연결 고리+핀, 물 주입구·배수 마개, 바닥 쪽 흙때', s, [2.1, 1.3, 2.0], [0, 0.45, 0], 34); }
+  { const s = nightSet([-1.5, 4, 2], [0, 0.4, 0]);
+    for (let k = 0; k < 3; k++) put(s, HD.waterBarrier(), -1.25 + k * 1.25, 0, 0, 0);
+    cell(5, '물통 바리케이드 · 개선 (밤)', '세 개를 이어서 세운 모습', s, [1.6, 1.3, 3.2], [0, 0.4, 0], 42); }
 
-  // ── 3줄: 현장 사무실 ──
-  { const s = studio(6); put(s, Port.portacabin(), 0, 0, 0, -0.45);
-    cell(6, '현장 사무실 · 이전', '하얀 평면 창, 상자 실외기·계단, 평평한 문', s, [5.4, 2.6, 6.6], [0, 1.3, 0], 38); }
-  { const s = studio(6); put(s, HD.portacabin(), 0, 0, 0, -0.45);
-    cell(7, '현장 사무실 · 개선', '강철 틀+골판 벽, 알루미늄 창틀·방범 창살·블라인드 너머 실내, 철문(작은 창·레버·경첩), 줄무늬 철판 계단+난간, 벽걸이 실외기·배관, 홈통, 차양·등, 소화기, 간판', s, [5.4, 2.6, 6.6], [0, 1.3, 0], 38); }
-  { const s = nightSet([1.5, 6, 5], [0, 1, 1]); put(s, HD.portacabin(), 0, 0, 0, 0.25);
-    cell(8, '현장 사무실 · 개선 (밤)', '불 켜진 창과 문 위 등', s, [-2.6, 1.7, 6.2], [0.2, 1.3, 0.5], 44); }
+  // ── 3줄: 적군 병사 ──
+  const soldier = async (legacy) => {
+    const t = await loadSoldierTemplate(kit, pbr, { legacy });
+    const mx = new THREE.AnimationMixer(t.scene); mx.clipAction(t.clips.Idle).play(); mx.update(0.6);
+    return shadowAll(t.scene);
+  };
+  { const s = studio(3); const o = await soldier(true); o.rotation.y = Math.PI + 0.5; s.add(o);
+    cell(6, '적군 병사 · 이전', '헬멧이 정수리만 덮어 뒤통수가 까만 공, 큰 원통 이어컵, 각진 부츠, 큰 위장 무늬', s, [0.75, 1.72, 1.45], [0, 1.38, 0], 34); }
+  { const s = studio(3); const o = await soldier(false); o.rotation.y = Math.PI + 0.5; s.add(o);
+    cell(7, '적군 병사 · 개선', '하이컷 헬멧(뒤통수까지 덮음, 고무 테두리)·Y자 턱끈, 납작한 타원 이어컵+레일 고정 팔, 둥근 부츠(앞코 좁음, 끈 고리, 뒤꿈치), 촘촘한 위장 무늬, 올리브 회색 복면', s, [0.75, 1.72, 1.45], [0, 1.38, 0], 34); }
+  { const s = nightSet([1.5, 4, 2], [0, 1.4, 0]); const o = await soldier(false); o.rotation.y = 0.9; s.add(o);
+    cell(8, '적군 병사 · 개선 (밤, 머리 뒤쪽)', '플레이어가 뒤로 돌아 접근할 때 보이는 모습', s, [-0.15, 1.95, 1.0], [0, 1.55, 0], 34); }
 
   await new Promise((res) => { const m = THREE.DefaultLoadingManager; let done = false; m.onLoad = () => { if (!done) { done = true; res(); } }; setTimeout(() => { if (!done) { done = true; res(); } }, 15000); });
   await new Promise(r => setTimeout(r, 300));

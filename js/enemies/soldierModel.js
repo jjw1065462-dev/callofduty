@@ -99,8 +99,9 @@ function capsule(A, B, r) {
 }
 
 // variant: 'enemy'(밝은 멀티캠, 코요테 장비) | 'player'(어두운 멀티캠, 검은 장비, 넥 게이터, 빨간 어깨 패치)
-export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) {
-  const PL = variant === 'player';
+// legacy: 비교 시트용 이전 모양 (헬멧·이어컵·부츠·위장 무늬 크기)
+export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy = false } = {}) {
+  const PL = variant === 'player', HD = !legacy, CR = HD ? 4.4 : 3.2;
   const gltf = await new GLTFLoader().loadAsync(URL_GLB);
   const root = gltf.scene;
   let skel = null; const old = [];
@@ -117,12 +118,12 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
   // ───── 재질 ─────
   const L = kit.lib;
   const mat = {
-    camo: PL ? L.get('multicam', { repeat: [3.2, 3.2], base: 'dark' }) : L.get('multicam', { repeat: [3.2, 3.2], tint: 0xc2b69e }),
-    gear: PL ? pbr.detail('denim_fabric', 0x1f1f1e, { repeat: [7, 7], normal: 1.3, rough: 1 }) : L.get('multicam', { repeat: [4, 4], tint: 0xc0b49a }),
-    helmet: PL ? L.get('multicam', { repeat: [2.2, 2.2], base: 'dark', tint: 0x8a8a8a }) : L.get('multicam', { repeat: [2.2, 2.2], tint: 0xb0a68e }),
+    camo: PL ? L.get('multicam', { repeat: [CR, CR], base: 'dark' }) : L.get('multicam', { repeat: [CR, CR], tint: 0xc2b69e }),
+    gear: PL ? pbr.detail('denim_fabric', 0x1f1f1e, { repeat: [7, 7], normal: 1.3, rough: 1 }) : L.get('multicam', { repeat: [CR * 1.25, CR * 1.25], tint: 0xc0b49a }),
+    helmet: PL ? L.get('multicam', { repeat: [CR * 0.7, CR * 0.7], base: 'dark', tint: 0x8a8a8a }) : L.get('multicam', { repeat: [CR * 0.7, CR * 0.7], tint: 0xb0a68e }),
     nylon: pbr.detail('denim_fabric', PL ? 0x171717 : 0x5d4e37, { repeat: [7, 7], normal: 1.2, rough: 1 }),
     red: L.flat(0x8a1c18, 0.8, 0),
-    mask: pbr.detail('denim_fabric', 0x2a2b2c, { repeat: [9, 9], normal: 0.8, rough: 1 }),
+    mask: pbr.detail('denim_fabric', HD && !PL ? 0x3a3931 : 0x2a2b2c, { repeat: [9, 9], normal: 0.8, rough: 1 }),
     skin: new THREE.MeshStandardMaterial({ color: 0x9a6e52, roughness: 0.6 }),
     leather: pbr.detail('brown_leather', PL ? 0x1c1b1a : 0x3a2e22, { repeat: [5, 5], normal: 1.4 }),
     boot: pbr.detail('brown_leather', PL ? 0x23211f : 0x4a3a2a, { repeat: [4, 4], normal: 1.8 }),
@@ -243,7 +244,18 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
       (p) => { const w = smooth(f.y + 0.06, f.y + 0.15, p.y); return [[B(s + 'Leg'), w], [B(s + 'Foot'), 1 - w]]; });
     // 부츠 발 (옆모습 돌출) + 밑창
     const prof = [[0.1, 0.02], [0.108, 0.07], [0.09, 0.15], [0.02, 0.16], [-0.05, 0.11], [-0.13, 0.08], [-0.19, 0.06], [-0.212, 0.035], [-0.2, 0.02]].map(([z, y]) => [-z, y]);
-    const foot = extrude(prof.map(([z, y]) => [z * 0.93, y * 0.92]), 0.1, { bevel: 0.024 }); foot.rotateY(Math.PI / 2); foot.translate(f.x, 0, f.z);
+    let foot;
+    if (HD) { // 둥근 옆모습(모서리 깎기) + 굵은 모서리 + 앞코는 좁고 뒤꿈치는 둥글게
+      let pts = prof.map(([z, y]) => [z * 0.93, y * 0.92]);
+      for (let it = 0; it < 2; it++) pts = pts.flatMap(([x0, y0], i) => { const [x1, y1] = pts[(i + 1) % pts.length]; return [[0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1], [0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1]]; });
+      pts = pts.map(([x, y]) => [x, Math.max(0.012, y)]);
+      foot = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.1 - 0.06, bevelEnabled: true, bevelSize: 0.026, bevelThickness: 0.03, bevelSegments: 4, curveSegments: 4 });
+      foot.translate(0, 0, -0.02);
+      const fp = foot.attributes.position;
+      for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), w = 1 - 0.24 * smooth(0.08, 0.2, x) - 0.1 * smooth(-0.04, -0.1, x); fp.setZ(i, fp.getZ(i) * w); }
+      foot.computeVertexNormals();
+    } else foot = extrude(prof.map(([z, y]) => [z * 0.93, y * 0.92]), 0.1, { bevel: 0.024 });
+    foot.rotateY(Math.PI / 2); foot.translate(f.x, 0, f.z);
     const toeW = (p) => { const w = smooth(t.z + 0.05, t.z - 0.01, p.z); return [[B(s + 'Foot'), 1 - w], [B(s + 'ToeBase'), w]]; };
     add(mat.boot, foot, toeW);
     const sp = [[0.11, 0], [0.11, 0.03], [-0.215, 0.03], [-0.222, 0.012], [-0.2, 0]].map(([z, y]) => [-z, y]);
@@ -251,6 +263,13 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
     add(mat.sole, sole, toeW);
     const lace = roundBox(0.05, 0.012, 0.1, 0.005); lace.rotateX(-0.45); lace.translate(f.x, 0.125, f.z - 0.06);
     add(mat.black, lace, rigid(s + 'Foot'));
+    if (HD) { // 부츠 목 끈 고리 + 위쪽 패드 테두리 + 뒤꿈치 보강
+      for (let i = 0; i < 4; i++) { const e = roundBox(0.044, 0.007, 0.01, 0.003); e.translate(f.x, f.y + 0.03 + i * 0.034, f.z - 0.058); add(mat.black, e, (p) => { const w = smooth(f.y + 0.06, f.y + 0.15, p.y); return [[B(s + 'Leg'), w], [B(s + 'Foot'), 1 - w]]; }); }
+      const col = new THREE.TorusGeometry(0.058, 0.009, 6, 20); col.rotateX(Math.PI / 2); col.scale(1, 1, 1.06); col.translate(bt.x, bt.y - 0.005, bt.z);
+      add(mat.boot, col, rigid(s + 'Leg'));
+      const heel = new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); heel.rotateX(-Math.PI / 2); heel.scale(0.85, 0.7, 0.5); heel.translate(f.x, 0.05, f.z + 0.085);
+      add(mat.sole, heel, rigid(s + 'Foot'));
+    }
   }
 
   // ───── 머리: 마스크, 눈가 피부, 선글라스, 헤드셋, 헬멧 ─────
@@ -277,25 +296,51 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy' } = {}) 
   add(mat.lens, glasses, headW);
   const gbar = new THREE.CylinderGeometry(1, 1, 0.008, 22, 1, true, Math.PI - 0.95, 1.9); gbar.scale(0.09, 1, 0.106); gbar.translate(hc.x, hc.y + 0.03, hc.z - 0.001);
   add(mat.black, gbar, headW);
-  for (const sx of [-1, 1]) { // 헤드셋 이어컵
+  if (!HD) for (const sx of [-1, 1]) { // 헤드셋 이어컵
     const cup = new THREE.CylinderGeometry(0.044, 0.046, 0.042, 18); cup.rotateZ(Math.PI / 2); cup.translate(hc.x + sx * 0.097, hc.y - 0.012, hc.z + 0.008);
     add(mat.olive, cup, headW);
     const ring = new THREE.TorusGeometry(0.04, 0.008, 6, 18); ring.rotateY(Math.PI / 2); ring.translate(hc.x + sx * 0.119, hc.y - 0.012, hc.z + 0.008);
     add(mat.black, ring, headW);
+  } else for (const sx of [-1, 1]) { // 헤드셋: 납작한 타원 이어컵 + 귀 쿠션 + 헬멧 레일에 거는 팔
+    const cx = hc.x + sx * 0.098, cy = hc.y - 0.014, cz = hc.z + 0.006;
+    const cup = new THREE.CylinderGeometry(0.033, 0.036, 0.03, 20); cup.rotateZ(Math.PI / 2); cup.scale(1, 1.18, 1); cup.translate(cx + sx * 0.006, cy, cz);
+    add(mat.olive, cup, headW);
+    const cap = new THREE.SphereGeometry(0.033, 16, 8, 0, Math.PI * 2, 0, 0.9); cap.rotateZ(-sx * Math.PI / 2); cap.scale(0.5, 1.18, 1); cap.translate(cx + sx * 0.019, cy, cz);
+    add(mat.olive, cap, headW);
+    const cush = new THREE.TorusGeometry(0.031, 0.009, 6, 20); cush.rotateY(Math.PI / 2); cush.scale(1, 1.18, 1); cush.translate(cx - sx * 0.012, cy, cz);
+    add(mat.black, cush, headW);
+    const knob = new THREE.CylinderGeometry(0.006, 0.006, 0.012, 8); knob.translate(cx + sx * 0.008, cy + 0.04, cz - 0.012); add(mat.black, knob, headW);
+    add(mat.black, rod([cx + sx * 0.012, cy + 0.03, cz + 0.004], [hc.x + sx * 0.13, hc.y + 0.05, hc.z + 0.016], 0.005, 6), headW);
+    // 턱끈 (Y자): 헬멧 테두리 → 턱 아래
+    add(mat.nylon, rod([hc.x + sx * 0.08, hc.y + 0.035, hc.z - 0.05], [hc.x + sx * 0.062, hc.y - 0.078, hc.z - 0.05], 0.0045, 5), headW);
+    add(mat.nylon, rod([hc.x + sx * 0.084, hc.y + 0.04, hc.z + 0.04], [hc.x + sx * 0.062, hc.y - 0.078, hc.z - 0.05], 0.0045, 5), headW);
   }
+  if (HD) add(mat.nylon, rod([hc.x - 0.062, hc.y - 0.08, hc.z - 0.05], [hc.x + 0.062, hc.y - 0.08, hc.z - 0.05], 0.0045, 5), headW);
   add(mat.black, rod([hc.x - 0.1, hc.y - 0.03, hc.z - 0.02], [hc.x - 0.035, hc.y - 0.06, hc.z - 0.1], 0.004, 6), headW);   // 마이크
   const mic = new THREE.SphereGeometry(0.011, 8, 6); mic.scale(1.4, 1, 1); mic.translate(hc.x - 0.03, hc.y - 0.062, hc.z - 0.104); add(mat.black, mic, headW);
   // FAST 헬멧 (하이컷) + 커버 + 레일 + NVG 마운트 + 벨크로
   const hcH = hc.clone().add(V(0, 0.032, 0.01));
-  const shell = new THREE.SphereGeometry(0.128, 26, 14, 0, Math.PI * 2, 0, 1.36); shell.scale(0.98, 0.9, 1.08); shell.translate(hcH.x, hcH.y, hcH.z);
+  // 하이컷: 옆(귀 위)은 높게 깎이고 뒤통수는 아래까지 덮음, 이마 쪽은 살짝 올라감
+  const tMax = (dx, dz) => HD ? 1.36 + 0.78 * Math.pow(Math.max(0, dz), 1.3) - 0.05 * Math.max(0, -dz) : 1.36;
+  const shell = new THREE.SphereGeometry(1, 30, 16, 0, Math.PI * 2, 0, 1);
+  { const sp = shell.attributes.position, v = V();
+    for (let i = 0; i < sp.count; i++) { v.fromBufferAttribute(sp, i); const t = Math.acos(Math.min(1, Math.max(-1, v.y))), hl = Math.hypot(v.x, v.z);
+      const dx = hl > 1e-6 ? v.x / hl : 0, dz = hl > 1e-6 ? v.z / hl : 1, th = t * tMax(dx, dz);
+      sp.setXYZ(i, Math.sin(th) * dx, Math.cos(th), Math.sin(th) * dz); }
+    shell.computeVertexNormals(); }
+  shell.scale(0.128 * 0.98, 0.128 * 0.9, 0.128 * 1.08); shell.translate(hcH.x, hcH.y, hcH.z);
   add(mat.helmet, shell, headW);
-  const rim = new THREE.TorusGeometry(0.1235, 0.006, 6, 28); rim.rotateX(Math.PI / 2); rim.scale(0.98, 1, 1.08); rim.translate(hcH.x, hcH.y + 0.0245, hcH.z);
-  add(mat.helmet, rim, headW);
+  let rim;
+  if (HD) { const pts = []; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), th = tMax(dx, dz), r = 0.1295;
+      pts.push(V(hcH.x + Math.sin(th) * dx * r * 0.98, hcH.y + Math.cos(th) * r * 0.9, hcH.z + Math.sin(th) * dz * r * 1.08)); }
+    rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 0.0065, 6, true);
+  } else { rim = new THREE.TorusGeometry(0.1235, 0.006, 6, 28); rim.rotateX(Math.PI / 2); rim.scale(0.98, 1, 1.08); rim.translate(hcH.x, hcH.y + 0.0245, hcH.z); }
+  add(HD ? mat.black : mat.helmet, rim, headW);
   for (const sx of [-1, 1]) { const rl = roundBox(0.014, 0.026, 0.13, 0.004); rl.rotateX(0.12); rl.translate(hcH.x + sx * 0.126, hcH.y + 0.018, hcH.z + 0.01); add(mat.black, rl, headW); }
   const nvg = roundBox(0.055, 0.04, 0.022, 0.006); nvg.rotateX(-0.35); nvg.translate(hcH.x, hcH.y + 0.052, hcH.z - 0.132); add(mat.black, nvg, headW);
   const nvg2 = roundBox(0.03, 0.018, 0.02, 0.004); nvg2.translate(hcH.x, hcH.y + 0.03, hcH.z - 0.148); add(mat.black, nvg2, headW);
   const vel = roundBox(0.085, 0.01, 0.07, 0.004); vel.rotateX(-0.15); vel.translate(hcH.x, hcH.y + 0.113, hcH.z - 0.01); add(mat.nylon, vel, headW);
-  const cw = roundBox(0.07, 0.05, 0.03, 0.01); cw.rotateX(0.5); cw.translate(hcH.x, hcH.y + 0.03, hcH.z + 0.13); add(mat.gear, cw, headW);
+  const cw = roundBox(0.07, 0.05, 0.03, 0.01); if (HD) { cw.rotateX(-0.12); cw.translate(hcH.x, hcH.y + 0.012, hcH.z + 0.146); } else { cw.rotateX(0.5); cw.translate(hcH.x, hcH.y + 0.03, hcH.z + 0.13); } add(mat.gear, cw, headW);
 
   // ───── 플레이트 캐리어 ─────
   const gearW = torsoW;

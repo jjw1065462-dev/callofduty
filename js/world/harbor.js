@@ -92,15 +92,50 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   scene.add(cont);
 
   // ───── 갠트리 크레인 ─────
+  // 플레이 구역 안 크레인 다리: 보강 링, 무릎 가새, 아래 경고 줄무늬, 바퀴틀(평형 보 + 옆판 사이 바퀴 4개 + 끝 고무 범퍼),
+  // 보호망 달린 사다리(바깥쪽 다리), 전기함
+  const hazParts = [], darkParts = [], galvParts = [], steelParts = [];
+  const hc = document.createElement('canvas'); hc.width = hc.height = 128; const hx = hc.getContext('2d');
+  hx.fillStyle = '#e8b417'; hx.fillRect(0, 0, 128, 128); hx.fillStyle = '#151515';
+  for (let i = -2; i < 4; i++) { hx.beginPath(); hx.moveTo(i * 64, 128); hx.lineTo(i * 64 + 32, 128); hx.lineTo(i * 64 + 160, 0); hx.lineTo(i * 64 + 128, 0); hx.fill(); }
+  const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; ht.wrapS = ht.wrapT = THREE.RepeatWrapping; ht.repeat.set(2, 2);
+  const hazMat = new THREE.MeshStandardMaterial({ map: ht, roughness: 0.6, metalness: 0.25 });
+  const cylX = (r, len, x, y, z) => { const g = new THREE.CylinderGeometry(r, r, len, 16); g.rotateZ(Math.PI / 2); g.translate(x, y, z); return g; };
+  const cylZ = (r, len, x, y, z) => { const g = new THREE.CylinderGeometry(r, r, len, 18); g.rotateX(Math.PI / 2); g.translate(x, y, z); return g; };
+  function craneLeg(parts, x, z, side) {
+    parts.push(beam([x, 1.2, z], [x, TOP, z], 1.3));
+    for (let y = 6; y < TOP - 1; y += 3.5) parts.push(box(1.46, 0.14, 1.46, x, y, z));                         // 보강 링
+    for (const s of [-1, 1]) parts.push(beam([x + s * 0.62, 4.6, z], [x + s * 2.05, 1.45, z], 0.34, 0.62));     // 무릎 가새
+    hazParts.push(box(1.36, 2.2, 1.36, x, 2.35, z));                                                         // 경고 줄무늬
+    parts.push(box(4.6, 0.6, 1.3, x, 1.15, z));                                                              // 평형 보
+    for (const t of [-1.3, 1.3]) {
+      for (const sz of [-0.46, 0.46]) parts.push(box(1.72, 0.6, 0.08, x + t, 0.55, z + sz));                  // 대차 옆판
+      parts.push(box(1.72, 0.08, 1.0, x + t, 0.88, z));
+      for (const w of [-0.44, 0.44]) { galvParts.push(cylZ(0.3, 0.26, x + t + w, 0.3, z)); darkParts.push(cylZ(0.1, 1.0, x + t + w, 0.3, z)); }
+    }
+    for (const s of [-1, 1]) { darkParts.push(cylX(0.2, 0.36, x + s * 2.48, 1.1, z)); hazParts.push(box(0.06, 0.62, 1.32, x + s * 2.32, 1.15, z)); }
+    // 사다리 + 보호망 (크레인 바깥쪽 면)
+    const fx = x + side * 0.77, y0 = 1.45, y1 = TOP - 0.2;
+    for (const dz of [-0.26, 0.26]) galvParts.push(box(0.06, y1 - y0, 0.06, fx, (y0 + y1) / 2, z + dz));
+    for (let y = y0 + 0.3; y < y1; y += 0.3) galvParts.push(box(0.04, 0.035, 0.5, fx, y, z));
+    for (let y = 3.6; y < y1; y += 1.5) { const h = new THREE.TorusGeometry(0.4, 0.025, 4, 12, Math.PI); h.rotateX(Math.PI / 2); h.rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2); h.translate(fx, y, z); galvParts.push(h); }
+    for (const a of [0.5, 1.2, 1.94, 2.64]) galvParts.push(box(0.04, y1 - 3.6, 0.04, fx + side * Math.sin(a) * 0.4, (3.6 + y1) / 2, z + Math.cos(a) * 0.4));
+    // 전기함 (다리 옆면)
+    steelParts.push(box(0.9, 1.2, 0.42, x, 4.5, z + (z > RAIL[1] ? -0.86 : 0.86)));
+  }
   const [RZ0, RZ1] = RAIL, TOP = 27, BOOM = 30, APX = [(RZ0 + RZ1) / 2 - 1.5, 45];
   const parts = [];
   for (const X of [...cranes, -82, 80]) {
     const inside = Math.abs(X) < bound + 10;
     for (const dx of [-8, 8]) {
       for (const z of [RZ0, RZ1]) {
-        parts.push(beam([X + dx, 1.2, z], [X + dx, TOP, z], 1.3), box(3.2, 1.2, 1.5, X + dx, 0.6, z));
-        for (const w of [-1.1, 1.1]) { const g = new THREE.CylinderGeometry(0.32, 0.32, 0.3, 12); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); g.translate(X + dx + w, 0.32, z + 0.8); parts.push(g); }
-        if (physics && Math.abs(X + dx) < bound) { physics.addStaticBox(X + dx, TOP / 2, z, 0.65, TOP / 2, 0.65); physics.addStaticBox(X + dx, 0.6, z, 1.6, 0.6, 0.75); }
+        if (!inside) {   // 맵 밖 크레인: 멀리서만 보이므로 단순하게
+          parts.push(beam([X + dx, 1.2, z], [X + dx, TOP, z], 1.3), box(3.2, 1.2, 1.5, X + dx, 0.6, z));
+          for (const w of [-1.1, 1.1]) { const g = new THREE.CylinderGeometry(0.32, 0.32, 0.3, 12); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); g.translate(X + dx + w, 0.32, z + 0.8); parts.push(g); }
+          continue;
+        }
+        craneLeg(parts, X + dx, z, dx < 0 ? -1 : 1);
+        if (physics && Math.abs(X + dx) < bound) { physics.addStaticBox(X + dx, TOP / 2, z, 0.65, TOP / 2, 0.65); physics.addStaticBox(X + dx, 0.73, z, 2.62, 0.72, 0.7); }
       }
       parts.push(beam([X + dx, 8, RZ0], [X + dx, 8, RZ1], 1.1, 1.5), beam([X + dx, 8.6, RZ0], [X + dx, TOP - 1, RZ1], 0.4), beam([X + dx, TOP, RZ0], [X, APX[1], APX[0]], 0.8), beam([X + dx, TOP, RZ1], [X, APX[1], APX[0]], 0.8));
     }
@@ -123,6 +158,10 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   }
   const crane = new THREE.Mesh(mergeGeometries(parts), PM ? PM.crane(0x6f93ad) : metal(0x5d7f96, 0.6));
   crane.castShadow = true; crane.receiveShadow = true; scene.add(crane);
+  for (const [list, mat] of [[hazParts, hazMat], [darkParts, new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.85 })], [galvParts, metal(0x8d9396)], [steelParts, metal(0x4a4e52)]]) {
+    if (!list.length) continue;
+    const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  }
 
   // ───── 화물선 ─────
   const hullShape = new THREE.Shape([[-62, -9], [44, -9], [60, -2], [63, 0], [60, 2], [44, 9], [-62, 9], [-65, 5.5], [-65, -5.5]].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -137,17 +176,82 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   for (let x = -64; x <= 40; x += 2) rail.push(box(0.05, 1.1, 0.05, x, DECK + 0.55, SHIP_Z + 8.9));
   rail.push(box(104, 0.06, 0.06, -12, DECK + 1.1, SHIP_Z + 8.9));
   scene.add(new THREE.Mesh(mergeGeometries(rail), metal(0x9aa0a4)));
-  // 선미 거주구 (창문 불빛)
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const cx = cv.getContext('2d');
-  cx.fillStyle = '#000'; cx.fillRect(0, 0, 128, 128);
-  for (let fy = 0; fy < 6; fy++) for (let fx = 0; fx < 8; fx++) if (r() < 0.55) { cx.fillStyle = r() < 0.8 ? '#ffd8a0' : '#cfe4ff'; cx.fillRect(fx * 16 + 4, fy * 20 + 8, 9, 8); }
-  const wt = new THREE.CanvasTexture(cv); wt.colorSpace = THREE.SRGBColorSpace;
-  const accMat = (i) => new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.7, emissive: i === 2 || i === 3 ? 0x000000 : 0xffffff, emissiveMap: i === 2 || i === 3 ? null : wt, emissiveIntensity: 1.2 });
-  scene.add(new THREE.Mesh(box(11, 14, 16, -56, DECK + 7, SHIP_Z), [0, 1, 2, 3, 4, 5].map(accMat)));
-  scene.add(new THREE.Mesh(mergeGeometries([box(4, 1.2, 22, -53, DECK + 14.6, SHIP_Z), box(4.5, 9, 5, -62, DECK + 16, SHIP_Z), box(0.5, 10, 0.5, -56, DECK + 19, SHIP_Z),
-    beam([-20, 0.5, QUAY_Z - 0.2], [-20, DECK + 0.3, SHIP_Z + 8.5], 0.9, 0.08)]), metal(0x3b3f42)));
-  sprite(-56, DECK + 24.2, SHIP_Z, 0xffffff, 2.2);
-  sprite(-53, DECK + 15.4, SHIP_Z + 11, 0x29ff6a, 1.6);
+  // 선미 거주구: 4개 층(층마다 창 줄·불빛·녹물), 돌출 갑판+난간, 맨 위 선교(양옆 날개·띠 유리창), 굴뚝(띠·배기관), 레이더 마스트, 구명정
+  {
+    const X0 = -61.5, X1 = -50.5, Z = SHIP_Z, FL = 2.8;
+    const white = PM ? PM.paintedSteel(0xe8e5dc, 0.22, 0.6) : new THREE.MeshStandardMaterial({ color: 0xe0ddd4, roughness: 0.6, metalness: 0.2 });
+    // 한 층 벽면 텍스처 (wm × FL m): 흰 도장 + 창(유리) + 녹물, 발광 맵 = 불 켜진 창
+    const deckFace = (wm, bridge = false) => {
+      const PX = 28, W = Math.round(wm * PX), H = Math.round(FL * PX);
+      const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+      const [cm, xm] = mk(), [ce, xe] = mk();
+      xm.fillStyle = '#dcd8ce'; xm.fillRect(0, 0, W, H); xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
+      xm.fillStyle = 'rgba(70,60,50,0.18)'; xm.fillRect(0, H - 6, W, 6);
+      if (bridge) {   // 선교: 이어진 띠 유리창 (계기 불빛)
+        xm.fillStyle = '#1a2026'; xm.fillRect(0, H * 0.18, W, H * 0.45);
+        for (let x = 0; x < W; x += PX * 1.2) { xm.fillStyle = '#cfcac0'; xm.fillRect(x, H * 0.18, 4, H * 0.45); }
+        for (let i = 0; i < W / 18; i++) { xe.fillStyle = r() < 0.6 ? 'rgba(90,200,140,0.55)' : 'rgba(255,170,80,0.5)'; xe.fillRect(r() * W, H * (0.45 + r() * 0.15), 3, 2); }
+        xe.fillStyle = 'rgba(60,70,80,0.35)'; xe.fillRect(0, H * 0.2, W, H * 0.4);
+      } else {
+        const n = Math.max(2, Math.floor(wm / 2.2)), step = W / n;
+        for (let i = 0; i < n; i++) {
+          const x = step * i + step / 2 - PX * 0.55, y = H * 0.3, w = PX * 1.1, h = PX * 0.95, k = r();
+          xm.fillStyle = '#2a3036'; xm.fillRect(x, y, w, h); xm.strokeStyle = '#b9b4aa'; xm.lineWidth = 3; xm.strokeRect(x, y, w, h);
+          xm.fillStyle = 'rgba(120,70,40,0.22)'; xm.fillRect(x + w * 0.2 + r() * w * 0.5, y + h, 2, H * 0.25 + r() * H * 0.2); // 녹물 줄
+          if (k < 0.45) {
+            const g = xe.createLinearGradient(0, y, 0, y + h); const cool = k < 0.08;
+            g.addColorStop(0, cool ? '#bcd4ee' : '#ffd8a0'); g.addColorStop(1, cool ? '#4a5a70' : '#9a6a38');
+            xe.fillStyle = g; xe.fillRect(x + 2, y + 2, w - 4, h - 4);
+            if (k > 0.22) { xe.fillStyle = 'rgba(0,0,0,0.55)'; xe.fillRect(x + 2, y + 2, w * 0.35, h - 4); }   // 커튼
+          }
+        }
+      }
+      const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+      return new THREE.MeshStandardMaterial({ map: T(cm, true), emissiveMap: T(ce, true), emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.6, metalness: 0.15 });
+    };
+    // 층 상자: [+x 앞, -x 뒤, 위, 아래, +z 안벽 쪽, -z 바다 쪽]
+    const tier = (x0, x1, z0, z1, y, bridge = false) => {
+      const g = box(x1 - x0, FL, z1 - z0, (x0 + x1) / 2, y + FL / 2, (z0 + z1) / 2);
+      const side = deckFace(x1 - x0, bridge), front = deckFace(z1 - z0, bridge);
+      scene.add(new THREE.Mesh(g, [front, white, white, white, side, side]));
+    };
+    for (let i = 0; i < 4; i++) tier(X0 + (i === 3 ? 2.5 : 0), X1, Z - 8, Z + 8, DECK + i * FL);
+    tier(-56, X1 + 0.3, Z - 10.5, Z + 10.5, DECK + 4 * FL, true);              // 선교 (양옆 날개가 뱃전 밖으로)
+    // 돌출 갑판 + 난간 (앞·양옆)
+    const deckGeo = [], railGeo = [];
+    for (let i = 1; i <= 4; i++) {
+      const y = DECK + i * FL, xb = i === 4 ? -59.5 : X0 - 0.2;
+      deckGeo.push(box(X1 + 0.7 - xb, 0.2, 17.4, (xb + X1 + 0.7) / 2, y + 0.1, Z));
+      const edges = [[[X1 + 0.65, Z - 8.65], [X1 + 0.65, Z + 8.65]], [[xb, Z + 8.65], [X1 + 0.65, Z + 8.65]], [[xb, Z - 8.65], [X1 + 0.65, Z - 8.65]]];
+      for (const [[ax, az], [bx, bz]] of edges) {
+        const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 1.4);
+        for (let k = 0; k <= n; k++) { const t = k / n; railGeo.push(box(0.05, 1.0, 0.05, ax + (bx - ax) * t, y + 0.7, az + (bz - az) * t)); }
+        for (const h of [0.55, 1.18]) railGeo.push(beam([ax, y + h, az], [bx, y + h, bz], 0.05));
+      }
+    }
+    deckGeo.push(box(6.4, 0.25, 21.4, -53.1, DECK + 5 * FL + 0.12, Z));          // 선교 지붕
+    scene.add(new THREE.Mesh(mergeGeometries(deckGeo), white));
+    scene.add(new THREE.Mesh(mergeGeometries(railGeo), metal(0xd8d6d0)));
+    // 굴뚝: 회색 몸통 + 붉은 띠 + 검은 꼭대기 + 배기관 2개
+    const fx = -59, fy = DECK + 4 * FL, fh = 9.5;
+    scene.add(new THREE.Mesh(box(4.2, fh, 5.4, fx, fy + fh / 2, Z), metal(0xb9bab4)));
+    scene.add(new THREE.Mesh(box(4.3, 1.6, 5.5, fx, fy + fh - 2.4, Z), metal(0xa8241c)));
+    scene.add(new THREE.Mesh(mergeGeometries([box(4.3, 0.9, 5.5, fx, fy + fh - 0.45, Z), new THREE.CylinderGeometry(0.32, 0.32, 1.4, 14).translate(fx - 0.6, fy + fh + 0.6, Z - 1), new THREE.CylinderGeometry(0.32, 0.32, 1.4, 14).translate(fx + 0.6, fy + fh + 0.6, Z + 1)]), metal(0x1d1f20)));
+    // 레이더 마스트 (선교 지붕 위): 기둥, 가로 활대, 레이더 스캐너 2개, 안테나
+    const mx = -53.5, my = DECK + 5 * FL + 0.25;
+    const mast = [box(0.35, 7, 0.35, mx, my + 3.5, Z), box(0.18, 0.18, 6, mx, my + 5.6, Z), box(1.2, 0.12, 1.2, mx, my + 4.2, Z),
+      box(0.3, 0.22, 4.4, mx, my + 4.55, Z), box(0.3, 0.6, 0.3, mx, my + 4.3, Z), box(0.25, 0.18, 3, mx + 1.6, my + 1.2, Z + 3), box(0.25, 0.5, 0.25, mx + 1.6, my + 0.9, Z + 3),
+      box(0.06, 2.4, 0.06, mx, my + 8.2, Z), box(0.05, 1.6, 0.05, mx, my + 6.4, Z + 2.6), box(0.05, 1.6, 0.05, mx, my + 6.4, Z - 2.6)];
+    scene.add(new THREE.Mesh(mergeGeometries(mast), metal(0x3b3f42)));
+    // 구명정 (주황 폐쇄형, 안벽 쪽 뱃전 밖 대빗에 걸림)
+    const lb = new THREE.CapsuleGeometry(1.15, 5.2, 6, 14); lb.rotateZ(Math.PI / 2); lb.scale(1, 0.85, 1); lb.translate(-56, DECK + 6.6, Z + 10);
+    scene.add(new THREE.Mesh(lb, new THREE.MeshStandardMaterial({ color: 0xe5601b, roughness: 0.5 })));
+    scene.add(new THREE.Mesh(mergeGeometries([box(5.6, 0.35, 1.7, -56, DECK + 7.45, Z + 10), ...[-58.4, -53.6].flatMap(x => [beam([x, DECK + 5.6, Z + 7.9], [x, DECK + 9.2, Z + 9.2], 0.3, 0.4), beam([x, DECK + 9.2, Z + 9.2], [x, DECK + 8.9, Z + 10.2], 0.25)])]), metal(0x9aa0a4)));
+    sprite(mx, my + 9.5, Z, 0xffffff, 2.2);
+  }
+  // 현문 사다리 (안벽 → 갑판)
+  scene.add(new THREE.Mesh(beam([-20, 0.5, QUAY_Z - 0.2], [-20, DECK + 0.3, SHIP_Z + 8.5], 0.9, 0.08), metal(0x3b3f42)));
+  sprite(-51, DECK + 12.9, SHIP_Z + 10.7, 0x29ff6a, 1.6);
   for (let x = -44; x <= 46; x += 15) sprite(x, DECK + 2.5, SHIP_Z + 9.4, 0xffc27a, 2.4);
   src(-56, DECK + 10, SHIP_Z + 8, 0xffd0a0, 0.6, 4, true);
   for (let x = -30; x <= 45; x += 25) src(x, DECK + 2.5, SHIP_Z + 9.4, 0xffc27a, 0.5, 1.6, true);

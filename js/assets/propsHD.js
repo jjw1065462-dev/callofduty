@@ -87,6 +87,34 @@ function cabinSignTexture() {
   return canvasTex(c);
 }
 
+
+// 탄약 상자 스텐실 글씨 (노란색, 올리브 바탕은 투명)
+function ammoStencilTexture() {
+  const [c, x] = canvas(512, 192);
+  x.clearRect(0, 0, 512, 192);
+  x.fillStyle = 'rgba(232,204,92,0.92)'; x.textAlign = 'left';
+  x.font = '700 30px "Courier New",monospace'; x.fillText('CARTRIDGES 5.56MM', 20, 44);
+  x.font = '700 24px "Courier New",monospace'; x.fillText('BALL M855 · 10 RD CLIPS', 20, 82); x.fillText('1680 ROUNDS   LOT 2311-07', 20, 116);
+  x.fillRect(20, 132, 470, 10);
+  x.font = '700 22px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('탄약 · 취급주의', 20, 174);
+  // 스텐실 끊김·벗겨짐
+  const r = rng(13); x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(0,0,0,${0.4 + r() * 0.6})`; x.fillRect(r() * 512, r() * 192, 2 + r() * 14, 1 + r() * 4); }
+  for (let i = 0; i < 16; i++) x.fillRect(20 + r() * 470, 0, 3, 192);   // 스텐실 다리(끊긴 줄)
+  return canvasTex(c);
+}
+// 정점 색으로 아래쪽 흙때 (y 기준): 플라스틱처럼 텍스처가 없는 재질용
+function grime(geo, y0 = 0, h = 0.25, k = 0.55, extra = null) {
+  const p = geo.attributes.position, c = new Float32Array(p.count * 3);
+  geo.computeBoundingBox();
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.min(1, Math.max(0, (p.getY(i) - y0) / h)), v = 1 - (1 - k) * (1 - t) * (1 - t);
+    const n = extra ? extra(p.getX(i), p.getY(i), p.getZ(i)) : 1;
+    c[i * 3] = v * n; c[i * 3 + 1] = v * n * 0.97; c[i * 3 + 2] = v * n * 0.93;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
+}
+
 export function makePropsHD(L) {
   const PM = L.pbr ? makePortMaterials(L.pbr) : null;
   const detail = (name, color, repeat, extra = {}) => L.pbr ? L.pbr.detail(name, color, { repeat, ...extra }) : null;
@@ -329,5 +357,91 @@ export function makePropsHD(L) {
     return col(g, 3.0, 1.35, 1.2);
   };
 
-  return { dumpster, sandbags, portacabin };
+
+  // ───── 탄약 보급 상자 (올리브 도장 합판 상자, 뚜껑이 뒤로 젖혀져 안의 탄약통·탄창이 보임) ─────
+  // 크기 1.0 × 0.52 × 0.5 (이전과 같음). 앞(+z)에 스텐실 글씨
+  const ammoCrate = () => {
+    const g = G();
+    const wood = L.pbr ? L.pbr.get('weathered_planks', { repeat: [1.6, 1.6], tint: 0x7a8456, rough: 0.9 }) : L.get('painted', { base: '#44573a', repeat: [1.5, 1.5] });
+    const cleat = L.pbr ? L.pbr.get('weathered_planks', { repeat: [1.6, 1.6], tint: 0x5d6642, rough: 0.9 }) : L.flat(0x3f4c33, 0.85);
+    const inside = L.flat(0x3a3324, 0.95), can = PM ? PM.paintedSteel(0x4d5536, 0.25, 1.4) : L.flat(0x4d5536, 0.5, 0.5);
+    const rope = L.flat(0x9c8a62, 0.95), steel = L.flat(0x6d7174, 0.4, 0.8), mag = L.flat(0x2a2b2c, 0.55, 0.3);
+    // 받침 각목 2개 + 몸통 (위가 열린 통: 벽 4장 + 바닥)
+    for (const z of [-0.17, 0.17]) add(g, roundBox(1.0, 0.045, 0.07, 0.008), cleat, 0, 0.0225, z);
+    const H0 = 0.045, Hb = 0.4, T = 0.022;
+    add(g, roundBox(0.96, T, 0.46, 0.004), inside, 0, H0 + T / 2, 0);
+    for (const z of [-0.23 + T / 2, 0.23 - T / 2]) add(g, roundBox(0.96, Hb, T, 0.005), wood, 0, H0 + Hb / 2, z);
+    for (const x of [-0.48 + T / 2, 0.48 - T / 2]) add(g, roundBox(T, Hb, 0.46 - 2 * T, 0.005), wood, x, H0 + Hb / 2, 0);
+    // 모서리·위아래 띠 각목 (합판 상자 보강)
+    for (const z of [-0.24, 0.24]) { for (const y of [H0 + 0.03, H0 + Hb - 0.03]) add(g, roundBox(0.98, 0.055, 0.025, 0.006), cleat, 0, y, z); }
+    for (const x of [-0.49, 0.49]) { for (const z of [-0.2, 0.2]) add(g, roundBox(0.025, Hb, 0.055, 0.006), cleat, x, H0 + Hb / 2, z); add(g, roundBox(0.025, 0.055, 0.36, 0.006), cleat, x, H0 + Hb - 0.03, 0); }
+    // 양 끝 밧줄 손잡이 (나무 받침 2개 + 늘어진 밧줄 고리)
+    for (const s of [-1, 1]) {
+      for (const z of [-0.1, 0.1]) add(g, roundBox(0.03, 0.06, 0.05, 0.008), cleat, s * 0.505, H0 + 0.27, z);
+      add(g, tube([[s * 0.515, H0 + 0.27, -0.1], [s * 0.54, H0 + 0.2, -0.06], [s * 0.545, H0 + 0.18, 0], [s * 0.54, H0 + 0.2, 0.06], [s * 0.515, H0 + 0.27, 0.1]], 0.011, 16, 6), rope);
+    }
+    // 스텐실 글씨 (앞판)
+    const sten = new THREE.MeshStandardMaterial({ map: ammoStencilTexture(), transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+    add(g, new THREE.PlaneGeometry(0.62, 0.23), sten, 0, H0 + Hb / 2 + 0.01, 0.2315, 0, 0, 0, false);
+    // 걸쇠 (앞 위, 뚜껑이 열려 고리가 아래로 늘어짐)
+    for (const x of [-0.3, 0.3]) { add(g, roundBox(0.05, 0.06, 0.008, 0.003), steel, x, H0 + Hb - 0.09, 0.234); add(g, roundBox(0.03, 0.07, 0.006, 0.003), steel, x, H0 + Hb - 0.15, 0.239, 0, 0, 0.1); }
+    // 뚜껑: 뒤 경첩에서 뒤로 젖혀짐 (안쪽 면이 보임)
+    const lid = new THREE.Group(); lid.position.set(0, H0 + Hb, -0.24); lid.rotation.x = -(Math.PI / 2 + 0.28); g.add(lid);
+    add(lid, roundBox(0.98, 0.03, 0.48, 0.006), wood, 0, 0.015, 0.24);
+    for (const z of [0.06, 0.42]) add(lid, roundBox(0.94, 0.04, 0.05, 0.006), cleat, 0, -0.02, z);
+    for (const x of [-0.3, 0.3]) add(g, roundBox(0.07, 0.012, 0.05, 0.003), steel, x, H0 + Hb + 0.005, -0.25);
+    // 안: 탄약통 4개 (손잡이·걸쇠·고무 패킹) + 위에 탄창 몇 개
+    for (let i = 0; i < 4; i++) {
+      const cx = -0.33 + i * 0.22, cy = H0 + T;
+      add(g, roundBox(0.18, 0.26, 0.33, 0.012), can, cx, cy + 0.13, 0);
+      add(g, roundBox(0.185, 0.025, 0.335, 0.008), can, cx, cy + 0.265, 0);           // 뚜껑 테
+      add(g, roundBox(0.02, 0.014, 0.12, 0.005), steel, cx, cy + 0.285, 0);             // 손잡이
+      add(g, roundBox(0.05, 0.05, 0.012, 0.004), steel, cx, cy + 0.23, 0.17);           // 걸쇠
+      add(g, roundBox(0.12, 0.05, 0.003, 0.001), L.flat(0xd8c06a, 0.8), cx, cy + 0.12, 0.166, 0, 0, 0, false); // 노란 표기 띠
+    }
+    for (const [x, z, ry] of [[-0.15, -0.05, 0.3], [0.05, 0.04, -0.2], [0.24, -0.06, 0.9]]) {
+      const m = new THREE.Group(); m.position.set(x, H0 + T + 0.29, z); m.rotation.set(Math.PI / 2, ry, 0); g.add(m);
+      add(m, roundBox(0.065, 0.17, 0.024, 0.006), mag, 0, 0, 0, 0, 0, 0.12);           // 곡선 탄창 (살짝 휨)
+      add(m, roundBox(0.07, 0.02, 0.028, 0.006), mag, -0.01, -0.09, 0);
+    }
+    return col(g, 0.5, 0.26, 0.26);
+  };
+
+  // ───── 물통 바리케이드 (HDPE 블로우 성형): 매끈한 주황 플라스틱, 물 주입구 마개, 손잡이 구멍, 옆면 패널 무늬, 반사 띠,
+  //       끝 연결 고리(한쪽 2개·반대쪽 1개 + 핀), 아래 지게차 홈과 배수 마개, 바닥 쪽 흙때 ─────
+  const waterBarrier = () => {
+    const g = G();
+    const plastic = new THREE.MeshStandardMaterial({ color: 0xe0581e, roughness: 0.42, metalness: 0, vertexColors: true });
+    const P = (geo, y0 = 0) => grime(geo, -y0, 0.3, 0.5);
+    const addP = (geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = add(g, P(geo, y), plastic, x, y, z, rx, ry, rz); return m; };
+    // 몸통 단면 (z, y): 아래 넓고 허리 들어간 뒤 위 손잡이 띠
+    const prof = [[-0.24, 0.1], [0.24, 0.1], [0.25, 0.16], [0.2, 0.24], [0.19, 0.54], [0.135, 0.62], [0.13, 0.8], [-0.13, 0.8], [-0.135, 0.62], [-0.19, 0.54], [-0.2, 0.24], [-0.25, 0.16]];
+    addP(sideExt(prof, 1.2, { bevel: 0.035, crease: 0.9 }));
+    // 다리 2개 (사이는 지게차 홈 → 어두운 그늘)
+    for (const x of [-0.42, 0.42]) addP(roundBox(0.26, 0.11, 0.48, 0.03), x, 0.055, 0);
+    add(g, roundBox(0.56, 0.004, 0.44, 0.002), L.flat(0x0b0b0b, 0.9), 0, 0.098, 0, 0, 0, 0, false);
+    // 옆면 패널 테두리 (도드라진 성형 무늬) + 반사 띠
+    for (const s of [-1, 1]) {
+      for (const x of [-0.3, 0.3]) {
+        for (const y of [0.27, 0.51]) addP(roundBox(0.46, 0.018, 0.012, 0.005), x, y, s * 0.195);
+        for (const dx of [-0.23, 0.23]) addP(roundBox(0.018, 0.24, 0.012, 0.005), x + dx, 0.39, s * 0.195);
+      }
+      add(g, roundBox(1.0, 0.035, 0.004, 0.002), L.flat(0xf4f4ee, 0.25, 0.15, { emissive: 0x222222 }), 0, 0.768, s * 0.1335, 0, 0, 0, false);
+      // 손잡이 구멍 (위 띠를 관통한 어두운 홈)
+      for (const x of [-0.32, 0.32]) add(g, roundBox(0.26, 0.07, 0.004, 0.02), L.flat(0x120a06, 0.9), x, 0.7, s * 0.134, 0, 0, 0, false);
+    }
+    // 위: 물 주입구 마개(톱니 테) · 연결 고리
+    addP(new THREE.CylinderGeometry(0.075, 0.08, 0.025, 24), 0, 0.81, 0);
+    add(g, new THREE.CylinderGeometry(0.058, 0.058, 0.035, 18), L.flat(0x2a2a2a, 0.6), 0, 0.832, 0);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(g, roundBox(0.012, 0.03, 0.01, 0.003), L.flat(0x2a2a2a, 0.6), Math.cos(a) * 0.058, 0.832, Math.sin(a) * 0.058, 0, -a, 0, false); }
+    for (const y of [0.18, 0.56]) addP(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 18), 0.64, y, 0);
+    addP(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 18), -0.64, 0.37, 0);
+    add(g, new THREE.CylinderGeometry(0.014, 0.014, 0.62, 8), L.flat(0x3d3f41, 0.5, 0.7), 0.64, 0.38, 0);
+    add(g, new THREE.TorusGeometry(0.03, 0.008, 6, 12), L.flat(0x3d3f41, 0.5, 0.7), 0.64, 0.7, 0, Math.PI / 2);
+    // 배수 마개 (아래 옆)
+    add(g, new THREE.CylinderGeometry(0.035, 0.035, 0.025, 14).rotateZ(Math.PI / 2), L.flat(0x2a2a2a, 0.6), 0.55, 0.2, 0, 0, Math.PI / 2, 0);
+    return col(g, 0.6, 0.4, 0.25);
+  };
+
+  return { dumpster, sandbags, portacabin, ammoCrate, waterBarrier };
 }

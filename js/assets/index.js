@@ -19,7 +19,7 @@ export function createAssetKit(renderer, { textureSize = 512, pbr = null } = {})
   port.forkliftOld = port.forklift; port.forklift = makeForkliftHD(lib);
   // 쓰레기 수거함·모래주머니·현장 사무실도 개선 모델로 (이전 것은 propsOld / port.portacabinOld)
   const props = makeProps(lib), hd = makePropsHD(lib), propsOld = { ...props };
-  props.dumpster = hd.dumpster; props.sandbags = hd.sandbags;
+  props.dumpster = hd.dumpster; props.sandbags = hd.sandbags; props.ammoCrate = hd.ammoCrate; props.waterBarrier = hd.waterBarrier;
   port.portacabinOld = port.portacabin; port.portacabin = hd.portacabin;
   return {
     lib,
