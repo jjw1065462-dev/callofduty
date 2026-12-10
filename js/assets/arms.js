@@ -53,7 +53,7 @@ export function makeArms(L) {
   const rep = (t, k) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(k, k); return c; };
   const skinMat = new THREE.MeshPhysicalMaterial({
     map: rep(st.map, 26), normalMap: rep(st.normal, 26), roughnessMap: rep(st.rough, 26), roughness: 1, vertexColors: true,
-    sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xd27a64),
+    sheen: 0.1, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xb98a72),
   });
   skinMat.normalScale.set(0.7, 0.7);
   const gt = L.textures('gloveFabric');
@@ -71,8 +71,8 @@ export function makeArms(L) {
   // 피부 색 (sRGB 로 적고 선형으로 변환됨)
   const C = (s) => new THREE.Color(s);
   const TONE = {
-    back: C('#b47a5c'), palm: C('#cf957c'), knuckle: C('#a3644f'), pad: C('#d08d78'), crease: C('#965f4e'),
-    nail: C('#e0b6a6'), nailTip: C('#eee0d4'), lunula: C('#ead0c4'), foreOut: C('#ae7557'), foreIn: C('#c9937a'), vein: C('#8b7380'),
+    back: C('#a27a64'), palm: C('#bd927f'), knuckle: C('#a3644f'), pad: C('#d08d78'), crease: C('#965f4e'),
+    nail: C('#e0b6a6'), nailTip: C('#eee0d4'), lunula: C('#ead0c4'), foreOut: C('#8c705f'), foreIn: C('#a48879'), vein: C('#8b7380'),
   };
   // 전술 장갑: 손바닥·손끝은 코요테 합성 가죽, 손등은 레인저 그린 신축 원단, 너클·손가락 마디는 검은 보호 패드
   const GLOVE = { back: C('#4b4d3f'), palm: C('#7a6a55'), pad: C('#4a4840'), seam: C('#2e2c27'), strap: C('#34352d'), tip: C('#6e604d') };

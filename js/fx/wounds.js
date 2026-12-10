@@ -6,7 +6,8 @@ const V = () => new THREE.Vector3();
 const _ray = new THREE.Ray(), _a = V(), _b = V(), _c = V(), _n = V(), _hit = V(), _e1 = V(), _e2 = V();
 
 // 삼각형을 "가장 크게 묶인 뼈"별로 나눠 둠 (템플릿당 한 번)
-export function buildTriIndex(skins) {
+// keep(geometry, 정점번호): 이 병사에게 보이는 부위인지 (꺼진 부위 — 예: 안 멘 배낭 — 에는 총상을 붙이지 않음)
+export function buildTriIndex(skins, keep = null) {
   return skins.map((m) => {
     const g = m.geometry, idx = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
     const main = new Int32Array(si.count);
@@ -17,6 +18,7 @@ export function buildTriIndex(skins) {
     }
     const lists = new Map();
     for (let t = 0; t < idx.length; t += 3) {
+      if (keep && !keep(g, idx[t])) continue;
       const b = main[idx[t]];
       if (!lists.has(b)) lists.set(b, []);
       lists.get(b).push(t);

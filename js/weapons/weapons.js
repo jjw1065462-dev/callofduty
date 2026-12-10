@@ -18,7 +18,7 @@ export class Weapons {
     this.vmCam = new THREE.PerspectiveCamera(46, 1, 0.01, 10); this.vmFov = 45; this.vmFovAds = 38;
     // 1인칭 조명 (밤): 주광은 가까운 가로등 방향·세기를 따라감(night.js), 달빛 테두리광, 약한 하늘광, 총구 섬광
     const hemi = new THREE.HemisphereLight(0x8fa4c0, 0x2a2620, 0.22); this.vmScene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffc995, 0.6); key.position.set(-1.0, 1.5, 0.8); this.vmScene.add(key);
+    const key = new THREE.DirectionalLight(0xffd6b0, 0.6); key.position.set(-1.0, 1.5, 0.8); this.vmScene.add(key);
     const rim = new THREE.DirectionalLight(0x9fb8e0, 0.35); rim.position.set(1.4, 0.7, -1.4); this.vmScene.add(rim);
     const flash = new THREE.PointLight(0xffb060, 0, 3, 2); flash.position.set(0.1, 0.02, -0.9); this.vmScene.add(flash);
     this.vmLights = { hemi, key, rim, flash };

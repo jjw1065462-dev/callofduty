@@ -5,13 +5,51 @@ import { RGBELoader } from '../../lib/jsm/loaders/RGBELoader.js';
 import { U, NOISE_GLSL } from './night.js';
 
 const HDR = new URL('../../assets/hdri/night_1k.hdr', import.meta.url).href;
-const ENV_K = 0.065;          // 야경 HDRI 밝기 배율
-const MOON = 0.2, HEMI = 0.22;
+const ENV_K = 0.1;            // 야경 HDRI 밝기 배율
+const MOON = 0.3, HEMI = 0.38;
+
+// 높이 안개: 바닥 가까이는 짙고 위로 갈수록 옅어짐 (크레인 꼭대기·먼 건물 실루엣이 살아남고 바닥엔 습한 안개)
+// 모든 재질의 안개 계산을 바꿈 (FogExp2 의 fogDensity·fogColor 를 그대로 씀)
+const FOG_HB = 0.075;   // 높이에 따른 감쇠 (1/m)
+function patchHeightFog() {
+  const C = THREE.ShaderChunk;
+  if (C.fog_vertex.includes('vFogWP')) return;
+  C.fog_pars_vertex = `#ifdef USE_FOG
+    varying float vFogDepth; varying vec3 vFogWP;
+  #endif`;
+  C.fog_vertex = `#ifdef USE_FOG
+    vFogDepth = - mvPosition.z;
+    vFogWP = cameraPosition + transpose(mat3(viewMatrix)) * mvPosition.xyz;
+  #endif`;
+  C.fog_pars_fragment = `#ifdef USE_FOG
+    uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWP;
+    #ifdef FOG_EXP2
+      uniform float fogDensity;
+    #else
+      uniform float fogNear; uniform float fogFar;
+    #endif
+  #endif`;
+  C.fog_fragment = `#ifdef USE_FOG
+    #ifdef FOG_EXP2
+      vec3 fogR = vFogWP - cameraPosition; float fogD = length(fogR);
+      float fogK = ${FOG_HB.toFixed(3)} * fogR.y;
+      float fogAvg = exp(-${FOG_HB.toFixed(3)} * max(cameraPosition.y, 0.0)) * (abs(fogK) > 1e-3 ? (1.0 - exp(-fogK)) / fogK : 1.0);
+      float fogOD = fogDensity * fogD * (0.3 + 0.7 * min(fogAvg, 1.6));
+      float fogFactor = 1.0 - exp(- fogOD * fogOD);
+    #else
+      float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  #endif`;
+}
 
 export async function setupLighting(scene, quality, renderer) {
-  const hor = new THREE.Color(0x0b0e13), glow = new THREE.Color(0x120d09);
-  const fogCol = hor.clone().add(glow);
-  scene.fog = new THREE.FogExp2(fogCol, 0.017);
+  patchHeightFog();
+  // 하늘: 빛 공해로 밑이 주황·갈색으로 밝은 흐린 밤하늘 (크레인·건물 실루엣이 하늘에 비쳐 보임)
+  // 안개: 하늘 지평선보다 어둡게 → 먼 물체가 하늘보다 어두운 실루엣으로 남음
+  const hor = new THREE.Color(0x1d2430), glow = new THREE.Color(0x3a2615);
+  const fogCol = new THREE.Color(0x181b22);
+  scene.fog = new THREE.FogExp2(fogCol, 0.019);
   scene.background = fogCol;
   const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
 
@@ -27,16 +65,20 @@ export async function setupLighting(scene, quality, renderer) {
 
   // 하늘 돔 (카메라를 따라다님, 항상 가장 먼 곳에 그려짐)
   const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(0x030407) }, uGlow: { value: glow } },
+    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(0x07090e) }, uGlow: { value: glow }, uMoon: { value: sunDir } },
     vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform float uTime, uFlash; uniform vec3 uHor, uZen, uGlow; varying vec3 vDir;
+    fragmentShader: `uniform float uTime, uFlash; uniform vec3 uHor, uZen, uGlow, uMoon; varying vec3 vDir;
       ${NOISE_GLSL}
       void main() {
         vec3 d = normalize(vDir); float h = max(d.y, 0.0);
-        vec3 col = mix(uHor, uZen, smoothstep(0.0, 0.5, h)) + uGlow * exp(-h * 6.0);
+        vec3 col = mix(uHor, uZen, smoothstep(0.0, 0.55, h)) + uGlow * exp(-h * 5.0);
         vec2 uv = d.xz / (h + 0.15) * 1.3 + vec2(uTime * 0.012, uTime * 0.005);
-        float cl = vnoise(uv) * 0.55 + vnoise(uv * 2.3 + 1.7) * 0.3 + vnoise(uv * 5.1 + 4.2) * 0.15;
-        col *= mix(1.0, 0.6 + cl * 0.8, smoothstep(0.0, 0.12, h));
+        float cl = vnoise(uv) * 0.5 + vnoise(uv * 2.3 + 1.7) * 0.28 + vnoise(uv * 5.1 + 4.2) * 0.14 + vnoise(uv * 11.0 + 9.1) * 0.08;
+        float dense = smoothstep(0.35, 0.8, cl);
+        col *= mix(1.0, 0.5 + cl * 0.95, smoothstep(0.0, 0.12, h));
+        col += uGlow * 1.6 * dense * exp(-h * 3.5);                          // 도시 불빛이 구름 밑면에 비침
+        float md = max(dot(d, normalize(uMoon)), 0.0);                       // 구름 뒤 달무리
+        col += vec3(0.32, 0.38, 0.5) * (0.05 * pow(md, 8.0) + 0.12 * pow(md, 90.0)) * (1.25 - dense);
         col += vec3(0.5, 0.56, 0.72) * uFlash * (0.25 + cl * cl * 1.6) * smoothstep(0.0, 0.25, h);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -47,7 +89,7 @@ export async function setupLighting(scene, quality, renderer) {
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0x3a4a5e, 0x15130f, HEMI);
+  const hemi = new THREE.HemisphereLight(0x42546c, 0x17140f, HEMI);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0x9db6dc, MOON); // 달빛 (번개 칠 때 번쩍)
   sun.position.copy(sunDir).multiplyScalar(80);

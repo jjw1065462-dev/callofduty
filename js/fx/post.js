@@ -12,13 +12,17 @@ import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
 class GradeOutputPass extends OutputPass {
   constructor() {
     super();
-    Object.assign(this.uniforms, { contrast: { value: 1.06 }, saturation: { value: 1.0 }, vignette: { value: 0.36 }, tint: { value: new THREE.Vector3(0.97, 0.99, 1.04) },
-      nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 } });
+    Object.assign(this.uniforms, { contrast: { value: 1.08 }, saturation: { value: 1.04 }, vignette: { value: 0.38 }, tint: { value: new THREE.Vector3(0.98, 0.99, 1.03) },
+      nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 }, grain: { value: 0.022 }, ca: { value: 0 } });
     this.material.fragmentShader = this.material.fragmentShader
       .replace('varying vec2 vUv;', `varying vec2 vUv;
-        uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect; uniform vec3 tint;
+        uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect, grain, ca; uniform vec3 tint;
         float nvh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+        if (ca > 0.0) { // 렌즈 색수차: 화면 가장자리에서만 빨강/파랑이 살짝 어긋남
+          vec2 cd = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * ca;
+          gl_FragColor.r = texture2D(tDiffuse, vUv - cd).r; gl_FragColor.b = texture2D(tDiffuse, vUv + cd).b;
+        }
         if (nv > 0.0) { // 빛 증폭 (밝은 불빛은 하얗게 번짐)
           float L = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * nvGain + 0.004;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(L), nv);
@@ -27,9 +31,16 @@ class GradeOutputPass extends OutputPass {
         vec3 col = gl_FragColor.rgb * tint;
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(l), col, saturation);
+        // 분할 톤: 어두운 곳은 차가운 청록, 밝은 곳은 따뜻한 나트륨 빛 (밤 영화 색감)
+        col *= mix(vec3(0.93, 1.0, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.6, l));
+        // 부드러운 S 곡선 대비 + 아주 어두운 곳이 새까맣게 뭉개지지 않게 남색으로 살짝 들어올림
         col = (col - 0.5) * contrast + 0.5;
+        col = max(col, 0.0) * 0.985 + vec3(0.006, 0.009, 0.016);
         vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * vignette * 2.2;
         col *= v;
+        // 필름 입자 (어두운 곳에서 더 보임, 매 프레임 바뀜)
+        float gn = nvh(floor(gl_FragCoord.xy) + fract(nvTime * 7.13) * vec2(1733.0, 977.0)) - 0.5;
+        col += gn * grain * (1.0 - smoothstep(0.0, 0.7, l));
         if (nv > 0.0) {
           float y = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           vec2 px = floor(gl_FragCoord.xy * 0.75);
@@ -94,9 +105,15 @@ export class Post {
       c.addPass(ao); this.ao = ao;
     }
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
-    // 빛 번짐은 '높음'에서만 (여러 단계 흐림이라 모바일에서 무거움)
-    if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.5, 0.55, 0.8));
+    // 빛 번짐: 높음은 크게, 보통은 약하게 (가로등·네온·총구 불꽃 주변 번짐)
+    if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.78));
+    else if (mode === 'medium') { // 보통: 절반 해상도로 흐려서 가볍게
+      const b = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.42, 0.5, 0.85), ss = b.setSize.bind(b);
+      b.setSize = (W, H) => ss(Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))); c.addPass(b);
+    }
     this.grade = new GradeOutputPass(); c.addPass(this.grade);
+    this.grade.uniforms.ca.value = mode === 'high' ? 0.012 : 0;
+    this.grade.uniforms.grain.value = mode === 'lite' ? 0 : 0.022;
     this.composer = c;
     this.setSize(w, h);
   }

@@ -7,6 +7,7 @@ import { R, LOOSE_GROUPS } from '../physics.js';
 import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
+import { dressSoldier } from './soldierModel.js';
 
 const HP = 100;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -64,6 +65,9 @@ export class Soldier {
     scene.add(this.root);
 
     this.model = skClone(tpl.scene); this.body.add(this.model);
+    // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
+    this.look = opts.look || null;
+    if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
     const bone = (n) => this.model.getObjectByName('mixamorig' + n);
     this.b = {};
     for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) this.b[n] = bone(n);
@@ -108,7 +112,7 @@ export class Soldier {
     this.ragdoll = null; this.rifleBody = null;
     this.wounds = []; this.wi = 0;
     this.skins = []; this.model.traverse(o => { if (o.isSkinnedMesh) this.skins.push(o); });
-    tpl.triIdx ??= buildTriIndex(this.skins);
+    this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : (tpl.triIdx ??= buildTriIndex(this.skins));
     const bones = this.skins[0].skeleton.bones;
     this.boneIdx = new Map(bones.map((b, i) => [b, i]));
     this.bodySet = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
@@ -162,7 +166,7 @@ export class Soldier {
       set = set.map(b => this.boneIdx.get(b)).filter(i => i !== undefined);
     }
     this.model.updateMatrixWorld(true);
-    const tris = gatherSurface(this.skins, this.tpl.triIdx, set);
+    const tris = gatherSurface(this.skins, this.triIdx, set);
     const ent = raySurface(tris, V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -0.3), dir, 1.1);
     if (!ent) return null;
     const head = zone === 'head', limb = zone === 'limb';
@@ -385,7 +389,11 @@ export class Soldier {
 
 export class Soldiers {
   constructor(scene, tpl, spots, opts = {}) {
-    this.list = spots.map((s, i) => new Soldier(scene, tpl, s, i, opts));
+    // tpl: 템플릿 하나 또는 { byBuild, looks } (병사마다 체형·외모가 다름)
+    this.list = spots.map((s, i) => {
+      const look = tpl.looks ? tpl.looks[i % tpl.looks.length] : null;
+      return new Soldier(scene, look ? tpl.byBuild[look.build] : tpl, s, i, { ...opts, look });
+    });
     this.hitMeshes = this.list.flatMap(d => d.hitMeshes);
     this.ai = false;
     this.home = this.list.map(d => ({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 }));   // 웨이브 모드가 바꾼 자리 되돌리기용

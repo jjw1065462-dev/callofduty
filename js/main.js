@@ -13,7 +13,7 @@ import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
 import { Soldiers, Soldier } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
-import { loadSoldierTemplate } from './enemies/soldierModel.js';
+import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
 import { Effects } from './fx/effects.js';
 import { Audio } from './fx/audio.js';
@@ -25,7 +25,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.5.2';
 const STEP = 1 / 60;
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -38,7 +38,7 @@ async function boot() {
 
   const canvas = $('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.96;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   let shadowTick = 99;
   renderer.autoClear = false;
@@ -59,8 +59,8 @@ async function boot() {
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
-  const soldierTpl = await loadSoldierTemplate(kit, pbr);
-  const dummies = new Soldiers(scene, soldierTpl, level.dummySpots, { physics, effects: null });
+  const soldierSet = await loadSoldierSet(kit, pbr);   // 체형 4가지 × 병사별 인종·얼굴·키·장비
+  const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
   const OP = { x: 1.2, z: 35 };
