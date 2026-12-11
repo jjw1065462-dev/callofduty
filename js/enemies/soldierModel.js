@@ -187,25 +187,26 @@ const TONES = {
   asian: { skin: [0xd0a985, 0xc49c78], hair: [0x121010] },
   mideast: { skin: [0xa67858, 0x996b4b], hair: [0x1a1411, 0x241a14] },
 };
-// 병사 10명의 외모 (백인이 가장 많음). face: mask(복면)·open(맨얼굴)·beard(수염)·gaiter(넥 게이터 내림), sleeve: rolled(걷음)·down(내림)
+// 병사 10명의 외모 (백인이 가장 많음). face: mask(복면)·half(넥 게이터를 코까지 올림 — 이마·눈가 피부만 보임)
+//   ·open(맨얼굴)·beard(수염)·gaiter(넥 게이터 내림), sleeve: rolled(걷음)·down(내림). 지금은 모두 얼굴을 가림 (mask/half)
 export const LOOKS = [
   { build: 'athletic', eth: 'white', face: 'mask', pack: 1, sleeve: 'rolled', h: 1.0 },
-  { build: 'broad', eth: 'white', face: 'beard', pack: 1, sleeve: 'down', h: 1.015 },
-  { build: 'lean', eth: 'black', face: 'open', pack: 0, sleeve: 'rolled', h: 1.045 },
-  { build: 'stocky', eth: 'white', face: 'gaiter', pack: 1, sleeve: 'down', h: 0.955 },
-  { build: 'athletic', eth: 'latino', face: 'open', pack: 0, sleeve: 'down', h: 0.975 },
+  { build: 'broad', eth: 'white', face: 'half', pack: 1, sleeve: 'down', h: 1.015 },
+  { build: 'lean', eth: 'black', face: 'half', pack: 0, sleeve: 'rolled', h: 1.045 },
+  { build: 'stocky', eth: 'white', face: 'half', pack: 1, sleeve: 'down', h: 0.955 },
+  { build: 'athletic', eth: 'latino', face: 'mask', pack: 0, sleeve: 'down', h: 0.975 },
   { build: 'broad', eth: 'black', face: 'mask', pack: 1, sleeve: 'rolled', h: 1.02 },
-  { build: 'lean', eth: 'white', face: 'beard', pack: 1, sleeve: 'rolled', h: 1.03 },
-  { build: 'athletic', eth: 'asian', face: 'gaiter', pack: 0, sleeve: 'down', h: 0.97 },
-  { build: 'stocky', eth: 'white', face: 'open', pack: 1, sleeve: 'rolled', h: 0.96 },
-  { build: 'athletic', eth: 'mideast', face: 'beard', pack: 0, sleeve: 'down', h: 1.0 },
+  { build: 'lean', eth: 'white', face: 'half', pack: 1, sleeve: 'rolled', h: 1.03 },
+  { build: 'athletic', eth: 'asian', face: 'half', pack: 0, sleeve: 'down', h: 0.97 },
+  { build: 'stocky', eth: 'white', face: 'mask', pack: 1, sleeve: 'rolled', h: 0.96 },
+  { build: 'athletic', eth: 'mideast', face: 'half', pack: 0, sleeve: 'down', h: 1.0 },
 ];
 const rifleCache = {};   // 소총은 모든 체형이 같이 씀
-const PART = { mask: 1, open: 2, beard: 3, gaiter: 4, pack: 5, rolled: 6, down: 7 };
+const PART = { mask: 1, open: 2, beard: 3, gaiter: 4, pack: 5, rolled: 6, down: 7, half: 8, mouth: 9 };
 // 부위 끄기(정점을 한 점으로 모음) + 피부/머리색 바꾸기 셰이더. 재질은 병사마다 복제하지만 셰이더 프로그램은 하나
-const VAR_VS_HEAD = `attribute float aPart; attribute float aTone; uniform vec4 uPartA, uPartB; uniform vec3 uSkin, uHair; varying float vTone;
+const VAR_VS_HEAD = `attribute float aPart; attribute float aTone; uniform vec4 uPartA, uPartB; uniform float uMouth; uniform vec3 uSkin, uHair; varying float vTone;
 float partVis() { if (aPart < 0.5) return 1.0;
-  return dot(uPartA, step(abs(vec4(aPart) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5))) + dot(uPartB, step(abs(vec4(aPart) - vec4(5.0, 6.0, 7.0, 8.0)), vec4(0.5))); }`;
+  return dot(uPartA, step(abs(vec4(aPart) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5))) + dot(uPartB, step(abs(vec4(aPart) - vec4(5.0, 6.0, 7.0, 8.0)), vec4(0.5))) + uMouth * step(abs(aPart - 9.0), 0.5); }`;
 function hookVariant(m, U, depth = false) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
@@ -230,8 +231,9 @@ export function dressSoldier(model, look, idx = 0) {
   const T = TONES[look.eth] || TONES.white, pick = (a, k) => a[(idx * 7 + k) % a.length];
   const f = look.face;
   const U = {
-    uPartA: { value: new THREE.Vector4(f === 'mask' ? 1 : 0, f === 'mask' ? 0 : 1, f === 'beard' ? 1 : 0, f === 'gaiter' ? 1 : 0) },
-    uPartB: { value: new THREE.Vector4(look.pack ? 1 : 0, look.sleeve === 'down' ? 0 : 1, look.sleeve === 'down' ? 1 : 0, 0) },
+    uPartA: { value: new THREE.Vector4(f === 'mask' ? 1 : 0, f === 'mask' ? 0 : 1, f === 'beard' ? 1 : 0, f === 'gaiter' || f === 'half' ? 1 : 0) },
+    uPartB: { value: new THREE.Vector4(look.pack ? 1 : 0, look.sleeve === 'down' ? 0 : 1, look.sleeve === 'down' ? 1 : 0, f === 'half' ? 1 : 0) },
+    uMouth: { value: f === 'open' || f === 'beard' ? 1 : 0 },   // 턱끝·코·입술: 게이터를 올리면 숨김
     uSkin: { value: new THREE.Color(pick(T.skin, 0)) }, uHair: { value: new THREE.Color(pick(T.hair, 3)) },
   };
   model.traverse(o => {
@@ -239,7 +241,7 @@ export function dressSoldier(model, look, idx = 0) {
     o.material = hookVariant(o.material.clone(), U);
     o.customDepthMaterial = hookVariant(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, true);
   });
-  const vis = (pi) => pi < 0.5 ? 1 : pi < 4.5 ? U.uPartA.value.getComponent(Math.round(pi) - 1) : U.uPartB.value.getComponent(Math.round(pi) - 5);
+  const vis = (pi) => pi < 0.5 ? 1 : pi > 8.5 ? U.uMouth.value : pi < 4.5 ? U.uPartA.value.getComponent(Math.round(pi) - 1) : U.uPartB.value.getComponent(Math.round(pi) - 5);
   return { U, visible: (g, v) => vis(g.attributes.aPart.getX(v)) > 0.5 };
 }
 
@@ -486,15 +488,22 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     const O = PART.open, ball = (r, x, y, z, sx, sy, sz, ws = 20, hs = 14) => { const g = new THREE.SphereGeometry(r, ws, hs); g.scale(sx, sy, sz); g.translate(hc.x + x, hc.y + y, hc.z + z); return g; };
     add(mat.skin, headG(), headW, O, (v) => (v.y - hc.y > 0.05 || (v.z - hc.z > 0.012 && v.y - hc.y > -0.055)) ? 2 : 1);
     add(mat.skin, ball(1, 0, -0.05, -0.015, 0.07, 0.062, 0.074), headW, O);                    // 턱
-    add(mat.skin, ball(1, 0, -0.094, -0.06, 0.03, 0.024, 0.028, 14, 10), headW, O);            // 턱끝
-    add(mat.skin, ball(0.02, 0, -0.017, -0.093, 0.78, 1.3, 1.15, 12, 10), headW, O);           // 코
-    add(mat.skin, ball(0.012, 0, -0.033, -0.098, 1.5, 0.75, 1, 10, 8), headW, O);              // 콧방울
-    add(mat.lip, place(roundBox(0.036, 0.0075, 0.012, 0.003), hc.x, hc.y - 0.053, hc.z - 0.0905), headW, O);
-    add(mat.lip, place(roundBox(0.03, 0.009, 0.012, 0.004), hc.x, hc.y - 0.0615, hc.z - 0.0895), headW, O);
+    add(mat.skin, ball(1, 0, -0.094, -0.06, 0.03, 0.024, 0.028, 14, 10), headW, PART.mouth);            // 턱끝
+    add(mat.skin, ball(0.02, 0, -0.017, -0.093, 0.78, 1.3, 1.15, 12, 10), headW, PART.mouth);           // 코
+    add(mat.skin, ball(0.012, 0, -0.033, -0.098, 1.5, 0.75, 1, 10, 8), headW, PART.mouth);              // 콧방울
+    add(mat.lip, place(roundBox(0.036, 0.0075, 0.012, 0.003), hc.x, hc.y - 0.053, hc.z - 0.0905), headW, PART.mouth);
+    add(mat.lip, place(roundBox(0.03, 0.009, 0.012, 0.004), hc.x, hc.y - 0.0615, hc.z - 0.0895), headW, PART.mouth);
     for (const sx of [-1, 1]) add(mat.hair, place(roundBox(0.032, 0.0075, 0.012, 0.003), hc.x + sx * 0.03, hc.y + 0.042, hc.z - 0.088, 0, -sx * 0.32, sx * 0.12), headW, O);
     const beard = new THREE.SphereGeometry(1, 22, 12, Math.PI * 1.5 - 1.55, 3.1, 1.42, 1.2); beard.scale(0.077, 0.067, 0.081); beard.translate(hc.x, hc.y - 0.052, hc.z - 0.014);
     add(mat.hair, beard, headW, PART.beard);
     add(mat.hair, place(roundBox(0.05, 0.012, 0.012, 0.005), hc.x, hc.y - 0.044, hc.z - 0.0925), headW, PART.beard);   // 콧수염
+    // 코까지 올린 넥 게이터: 선글라스 아래부터 턱·뒤통수 아래까지 감싸고, 코 부분은 볼록 + 아래로 처진 주름
+    const cov = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 1.44, Math.PI - 1.44); cov.scale(0.089, 0.12, 0.11); cov.translate(hc.x, hc.y - 0.02, hc.z - 0.005);
+    add(mat.gaiter, cov, headW, PART.half);
+    add(mat.gaiter, ball(0.018, 0, -0.02, -0.1, 0.85, 1.15, 0.8, 12, 10), headW, PART.half);
+    for (const y of [-0.05, -0.078]) { const e = Math.sqrt(1 - ((y + 0.02) / 0.12) ** 2), fold = new THREE.TorusGeometry(1, 0.028, 5, 26, Math.PI * 1.1);
+      fold.rotateX(Math.PI / 2); fold.rotateY(Math.PI * 0.95); fold.scale(0.089 * e + 0.001, 0.09, 0.11 * e + 0.001); fold.translate(hc.x, hc.y + y, hc.z - 0.005);
+      add(mat.gaiter, fold, headW, PART.half); }
   }
   const face = new THREE.SphereGeometry(1, 18, 10, Math.PI * 1.5 - 0.95, 1.9, 0.95, 0.72); face.scale(0.0835, 0.11, 0.0995); face.translate(hc.x, hc.y, hc.z);
   add(mat.skin, face, headW);
