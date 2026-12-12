@@ -26,7 +26,7 @@ const FINGER_KO = ['엄지', '검지', '중지', '약지', '새끼'];
 
 // 뼈 배치 만들기 (T포즈, 모델 좌표: 앞 = -z, 왼쪽 = -x, 위 = +y)
 // P: Mixamo 관절 위치(이름 → 위치), K: 체형 배율, hc: 머리 중심, zc: 몸통 중심선 z(y)
-function layout(P, { K, hc, zc }) {
+function layout(P, { K, hc, zc, neckX = 0 }) {
   const defs = [], by = {};
   // drv: [[조종 뼈 이름, 가중치]...], parent: 해부학 부모 이름(없으면 엉덩이 조종 뼈)
   const add = (name, ko, group, parent, head, tail, drv, extra = {}) => {
@@ -34,7 +34,7 @@ function layout(P, { K, hc, zc }) {
     defs.push(d); by[name] = d; return d;
   };
   const Hy = P.Hips.y, sY = Hy + 0.04, cY = P.Head.y, nY = P.Neck.y;
-  const span = cY - sY, lumb = span * 0.31, thor = span * 0.48, cerv = span * 0.21;
+  const span = cY - sY - neckX, lumb = span * 0.31, thor = span * 0.48, cerv = span * 0.21 + neckX;   // 늘린 목 길이는 목뼈에만
   const kd = K.d, kw = K.w;
   // 척추 중심선 z: 허리는 앞으로(앞굽음), 등은 뒤로(뒤굽음), 목은 다시 앞으로 (몸통 중심선 기준 등 쪽 거리)
   const tY = sY + lumb, c7Y = tY + thor;

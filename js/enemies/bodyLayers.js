@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol, sparseNet, LQ } from './headLayers.js';
 import { skinLayer } from './skinLayer.js';
+import { gearLayer, gearMeshes } from './gearLayer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -30,7 +31,7 @@ const resample = (pts, n, closed = false) => {
 };
 
 // ───── 정점 묶음 (뼈 가중치 · 정점 색) ─────
-class Acc {
+export class Acc {
   // 메모리 절약: 조각마다 형식 배열로 모아 두었다가 build() 에서 한 번에 이어 붙임 (큰 JS 숫자 배열은 휴대기기에서 메모리를 크게 먹음)
   constructor() { this.parts = []; this.n = 0; this.ni = 0; }
   // wf(v, t, u) → [[뼈 번호, 가중치]...], cf(v, t, u) → Color  (t: 길이 방향 0~1, u: 둘레/폭 방향 0~1)
@@ -45,7 +46,13 @@ class Acc {
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
       nor[i * 3] = nm.getX(i); nor[i * 3 + 1] = nm.getY(i); nor[i * 3 + 2] = nm.getZ(i);
       if (uv) { uvs[i * 2] = uv.getX(i); uvs[i * 2 + 1] = uv.getY(i); }
-      const c = cf(v, t, u); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      if (cf) { const c = cf(v, t, u); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      else { const ca = geo.attributes.color; col[i * 3] = ca ? ca.getX(i) : 1; col[i * 3 + 1] = ca ? ca.getY(i) : 1; col[i * 3 + 2] = ca ? ca.getZ(i) : 1; }
+      if (!wf) {   // 가중치를 이미 가진 기하 (옷: 피부에서 물려받음)
+        const A = geo.attributes.skinIndex, Bw = geo.attributes.skinWeight;
+        for (let k = 0; k < 4; k++) { si[i * 4 + k] = A.array[i * 4 + k]; sw[i * 4 + k] = Bw.array[i * 4 + k]; }
+        continue;
+      }
       m.clear(); for (const [b, x] of wf(v, t, u)) if (x > 1e-4) m.set(b, (m.get(b) || 0) + x);
       w.length = 0; for (const e of m) w.push(e);
       w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4; if (!w.length) w.push([this.fallback, 1]);
@@ -825,7 +832,7 @@ function muscleLayer(X) {
 // 템플릿(loadSoldierTemplate 결과)에 네 겹을 붙임. 반환: { group, bone, organ, muscle, skin }
 // 단계마다 화면에 양보하며 만듦 (휴대기기에서 멈춘 것처럼 보이지 않게). 피부는 처음 켤 때 만듦 (ensure('skin'))
 const nextFrame = () => new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
-export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = {}) {
+export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin', 'gear'] } = {}) {
   if (tpl.layers) return tpl.layers;
   const c = tpl.layerCtx; if (!c) return null;
   const { anat, B } = c, D = {};
@@ -843,11 +850,15 @@ export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = 
     skin: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
   };
   const make = { bone: () => boneLayer(X), organ: () => organLayer(X), muscle: () => muscleLayer(X),
-    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); const r = skinLayer(X, a); X.faceGrid = null; return r; } };
+    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); X.coverGeos = [out.muscle, out.bone].filter(Boolean).map(m => m.geometry); const r = skinLayer(X, a); X.coverGeos = null; X.faceGrid = null; return r; } };
   const group = new THREE.Group(); group.name = 'anatLayers'; c.root.add(group);
-  const out = { group, ms: 0, verts: {}, parts: X.ms, bone: null, organ: null, muscle: null, skin: null };
+  const out = { group, ms: 0, verts: {}, parts: X.ms, bone: null, organ: null, muscle: null, skin: null, gear: null };
   const pending = {};
   const buildOne = (k) => {
+    if (k === 'gear') {   // 장비: 아이템마다 재질별 스킨 메시 묶음
+      const t = performance.now(), g = gearMeshes(gearLayer(X, out.skin, Acc), c.skeleton, c.bindMatrix);
+      g.userData.layer = 'gear'; g.userData.frames = X.gearFrames; group.add(g); out.gear = g; out.verts.gear = g.userData.verts; out.ms += performance.now() - t; return;
+    }
     const t = performance.now(), acc = make[k](), m = new THREE.SkinnedMesh(acc.build(), mats[k]());
     m.name = 'layer_' + k; m.userData.layer = k; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
     group.add(m); m.bind(c.skeleton, c.bindMatrix.clone());
@@ -856,7 +867,7 @@ export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = 
   // 아직 안 만든 층을 만듦 (피부는 근육 층의 모양 정보를 씀 → 근육 다음)
   out.ensure = (k) => {
     if (out[k]) return Promise.resolve(out[k]);
-    if (!pending[k]) pending[k] = (async () => { if (k === 'skin') await out.ensure('muscle'); onStep && onStep(k); await nextFrame(); buildOne(k); return out[k]; })();
+    if (!pending[k]) pending[k] = (async () => { if (k === 'skin') { await out.ensure('bone'); await out.ensure('muscle'); } if (k === 'gear') await out.ensure('skin'); onStep && onStep(k); await nextFrame(); buildOne(k); return out[k]; })();
     return pending[k];
   };
   for (const k of ['bone', 'organ', 'muscle', 'skin']) if (!lazy.includes(k)) await out.ensure(k);

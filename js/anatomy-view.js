@@ -78,7 +78,7 @@ async function loadBuild(build) {
   const t = await loadSoldierTemplate(kit, pbr, { build });
   dressSoldier(t.scene, LOOKS[0], 0);
   const bind = []; t.scene.traverse(o => { if (o.isBone && o.name.startsWith('mixamorig')) bind.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
-  const NAME = { bone: '뼈대', organ: '장기', muscle: '근육', skin: '피부' };
+  const NAME = { bone: '뼈대', organ: '장기', muscle: '근육', skin: '피부', gear: '장비' };
   const layers = await buildBodyLayers(t, { onStep: (k) => { $('#status').textContent = `${NAME[k]} 만드는 중…`; } });
   t.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const mixer = new THREE.AnimationMixer(t.scene);
@@ -94,14 +94,14 @@ function disposeTree(root) { root.traverse(o => { if (o.geometry) o.geometry.dis
 let building = 0;
 function applyLayers() {
   if (!cur) return;
-  cur.uniform.visible = state.uniform;
-  const L = cur.layers;
+  if (cur.uniform) cur.uniform.visible = false;   // 예전 군복 대신 새 장비 (피부 위에 입힘)
+  const L = cur.layers, want = { gear: state.uniform, skin: state.skin || state.uniform, muscle: state.muscle, organ: state.organ, bone: state.bone };
   // 아직 안 만든 층을 켜면 그때 만듦
-  for (const k of ['skin', 'muscle', 'organ', 'bone']) if (state[k] && !L[k]) {
+  for (const k of ['gear', 'skin', 'muscle', 'organ', 'bone']) if (want[k] && !L[k]) {
     building++; const c0 = cur;
     L.ensure(k).then(() => { building--; if (!building) $('#status').textContent = ''; if (cur === c0) applyLayers(); }, (e) => { building--; console.error(e); $('#status').textContent = '오류: ' + e.message; });
   }
-  for (const k of ['skin', 'muscle', 'organ', 'bone']) if (L[k]) L[k].visible = state[k];
+  for (const k of ['gear', 'skin', 'muscle', 'organ', 'bone']) if (L[k]) L[k].visible = want[k];
   const see = (mesh, x, op) => { if (!mesh) return; const m = mesh.material; m.transparent = x; m.opacity = x ? op : 1; m.depthWrite = !x; m.needsUpdate = true; mesh.renderOrder = x ? 2 : 0; mesh.castShadow = !x; };
   see(L.muscle, state.xray && (state.organ || state.bone), 0.28);
   see(L.skin, state.xray && (state.muscle || state.organ || state.bone), 0.3);

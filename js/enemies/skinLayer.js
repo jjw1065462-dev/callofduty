@@ -70,6 +70,61 @@ function bulkField(S, lo, hi, g) {
   };
 }
 
+// 피부(acc 전체)를 덮을 메시들(covers: BufferGeometry, 묶음 자세) 바깥으로: 각 덮을 점 → 가장 가까운 피부 정점, 법선 방향 깊이가 틈보다 얕으면 그만큼 필요
+//   필요량을 메시 위에서 퍼뜨리고 부드럽게(필요량 아래로는 안 내려감) → 법선 방향으로 밂. skip: 밀지 않는 정점 범위 (눈알)
+function coverPush(acc, covers, skip, gap = 0.0016, mask = null, iters = 90) {
+  const n = acc.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  { let o = 0; for (const q of acc.parts) { pos.set(q.pos, o); nor.set(q.nor, o); o += q.pos.length; } }
+  const sk = (i) => i >= skip[0] && i < skip[1];
+  // 피부 정점 격자 (1cm 칸, 정렬된 칸 번호 → 정점 목록)
+  const C = 0.01, key = (x, y, z) => ((Math.floor(x / C) + 128) * 512 + (Math.floor(y / C) + 64)) * 256 + (Math.floor(z / C) + 128);
+  const ks = new Int32Array(n), order = new Int32Array(n);
+  for (let i = 0; i < n; i++) { ks[i] = sk(i) ? -1 : key(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); order[i] = i; }
+  order.sort((a, b) => ks[a] - ks[b]);
+  const start = new Map(); for (let j = 0; j < n; j++) { const k = ks[order[j]]; if (k >= 0 && (j === 0 || ks[order[j - 1]] !== k)) start.set(k, j); }
+  const need = new Float32Array(n); let hitN = 0;
+  for (const g of covers) {
+    const P = g.attributes.position.array, m = P.length / 3;
+    for (let v = 0; v < m; v++) {
+      const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
+      let best = -1, bd = C * C;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+        const k = ((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128), j0 = start.get(k); if (j0 === undefined) continue;
+        for (let j = j0; j < n && ks[order[j]] === k; j++) { const q = order[j], dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q; } }
+      }
+      if (best < 0 || (mask && !mask(pos[best * 3], pos[best * 3 + 1], pos[best * 3 + 2]))) continue;
+      const t = (x - pos[best * 3]) * nor[best * 3] + (y - pos[best * 3 + 1]) * nor[best * 3 + 1] + (z - pos[best * 3 + 2]) * nor[best * 3 + 2] + gap;
+      if (t > need[best]) { if (!need[best]) hitN++; need[best] = Math.min(t, 0.012); }
+    }
+  }
+  if (!hitN) return 0;
+  // 이웃 (CSR)
+  const deg = new Int32Array(n + 1);
+  for (const q of acc.parts) for (const i of q.idx) deg[i + 1] += 2;
+  for (let i = 0; i < n; i++) deg[i + 1] += deg[i];
+  const NB = new Int32Array(deg[n]), fill = deg.slice(0, n);
+  for (const q of acc.parts) { const I = q.idx; for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3]; NB[fill[a]++] = b; NB[fill[b]++] = a; } }
+  // 한 고리 넓힘 → 필요량 아래로 안 내려가는 고르기
+  let D = need.slice();
+  for (let r = 0; r < 2; r++) { const T = D.slice(); for (let i = 0; i < n; i++) for (let k = deg[i]; k < deg[i + 1]; k++) if (D[NB[k]] > T[i]) T[i] = D[NB[k]]; D = T; need.set(D); }
+  const T = new Float32Array(n);
+  for (let it = 0; it < iters; it++) {
+    for (let i = 0; i < n; i++) { const c = deg[i + 1] - deg[i]; if (!c || sk(i)) { T[i] = D[i]; continue; } let s = 0; for (let k = deg[i]; k < deg[i + 1]; k++) s += D[NB[k]]; T[i] = Math.max(need[i], 0.5 * D[i] + 0.5 * s / c); }
+    D.set(T);
+  }
+  for (let i = 0; i < n; i++) if (D[i] > 1e-6 && !sk(i)) for (let k = 0; k < 3; k++) pos[i * 3 + k] += nor[i * 3 + k] * D[i];
+  // 민 곳은 법선 다시 (면 법선 합)
+  const fn = new Float32Array(n * 3);
+  for (const q of acc.parts) { const I = q.idx; for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    if (!(D[I[t]] > 1e-6 || D[I[t + 1]] > 1e-6 || D[I[t + 2]] > 1e-6)) continue;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const w of [a, b, c]) { fn[w] += nx; fn[w + 1] += ny; fn[w + 2] += nz; } } }
+  for (let i = 0; i < n; i++) { if (!(D[i] > 1e-6) || sk(i)) continue; const l = Math.hypot(fn[i * 3], fn[i * 3 + 1], fn[i * 3 + 2]); if (l < 1e-12) continue;
+    const nx = fn[i * 3] / l, ny = fn[i * 3 + 1] / l, nz = fn[i * 3 + 2] / l; if (nx * nor[i * 3] + ny * nor[i * 3 + 1] + nz * nor[i * 3 + 2] < 0) continue; nor[i * 3] = nx; nor[i * 3 + 1] = ny; nor[i * 3 + 2] = nz; }
+  { let o = 0; for (const q of acc.parts) { const L = q.pos.length; q.pos.set(pos.subarray(o, o + L)); q.nor.set(nor.subarray(o, o + L)); o += L; } }
+  return hitN;
+}
+
 export function skinLayer(X, acc) {
   const { P, D, B, hc, zc, kw, K, shape } = X, { baseE, blendW, S, samples } = shape;
   const t0 = performance.now(), tm = {};
@@ -274,14 +329,24 @@ export function skinLayer(X, acc) {
     const c = clavD(v.x, v.y, v.z); if (c > 0.03) return w;
     const a = 0.7 * sm(0.03, 0.006, c) * sm(0.006, 0.03, Math.abs(v.x)), s = w.reduce((q, e) => q + e[1], 0) || 1;   // 빗장뼈 위 피부는 빗장뼈를 따라감
     return [...w.map(([b, x]) => [b, x / s * (1 - a)]), [CLAV[v.x < 0 ? 'L' : 'R'].b, a]]; };
-  acc.add(gBody, skinW, col);
+  const R = X.skinRanges = {}, mark = (k, f) => { const a = acc.n; f(); R[k] = [a, acc.n]; };   // 옷(gearLayer)이 부위별로 고를 수 있게
+  mark('body', () => acc.add(gBody, skinW, col));
   tm.body = performance.now() - tt; tt = performance.now();
-  for (const s of ['L', 'R']) { const H = HAND[s]; acc.add(sparseNet(skinF, H.lo.toArray(), H.hi.toArray(), 0.0018 * LQ.q, 2.2), handW, col); }
+  for (const s of ['L', 'R']) { const H = HAND[s]; mark('hand' + s, () => acc.add(sparseNet(skinF, H.lo.toArray(), H.hi.toArray(), 0.0018 * LQ.q, 2.2), handW, col)); }
   tm.hands = performance.now() - tt; tt = performance.now();
-  for (const s of ['L', 'R']) { const Fo = FOOT[s]; acc.add(sparseNet(skinF, Fo.lo.toArray(), Fo.hi.toArray(), 0.0025 * LQ.q, 2.2), footW, col); }
+  for (const s of ['L', 'R']) { const Fo = FOOT[s]; mark('foot' + s, () => acc.add(sparseNet(skinF, Fo.lo.toArray(), Fo.hi.toArray(), 0.0025 * LQ.q, 2.2), footW, col)); }
   tm.feet = performance.now() - tt;
   // ── 머리 ──
-  tm.head = headSkin(acc, X, { tone: TONE, bodyF: bodyD, bodyW: skinW, bodyCol: col });
+  mark('head', () => { tm.head = headSkin(acc, X, { tone: TONE, bodyF: bodyD, bodyW: skinW, bodyCol: col }); });
+  X.HAND = HAND; X.FOOT = FOOT; X.skinW = skinW;
+  // ── 근육 · 뼈를 덮기: 실제 근육/뼈 메시가 피부 밖으로 나오거나 너무 가까운 곳은 피부를 밀어 올림 (조금의 틈을 둠) ──
+  tt = performance.now();
+  // 눈꺼풀 · 입술 둘레는 밀지 않음 (눈둘레근 · 입둘레근이 바로 밑에 있음), 귀 · 눈알도 제외
+  const coverMask = (x, y, z) => { const lx = Math.abs(x - hc.x), ly = y - hc.y, lz = z - hc.z;
+    if (hyp3(lx - 0.031, ly + 0.002, lz + 0.077) < 0.021) return false;
+    return hyp3(lx / 1.5, ly + 0.0684, (lz + 0.09) * 0.8) > 0.013; };
+  if (X.coverGeos && X.coverGeos.length) tm.coverN = coverPush(acc, X.coverGeos, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], 0.0016, coverMask);
+  tm.cover = performance.now() - tt;
   tm.all = performance.now() - t0;
   X.ms.skin = Object.fromEntries(Object.entries(tm).map(([k, v]) => [k, Math.round(v)]));
   return acc;
