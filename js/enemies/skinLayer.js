@@ -272,7 +272,7 @@ export function skinLayer(X, acc) {
     const gx = baseE(v.x + e, v.y, v.z) - baseE(v.x - e, v.y, v.z), gy = baseE(v.x, v.y + e, v.z) - baseE(v.x, v.y - e, v.z), gz = baseE(v.x, v.y, v.z + e) - baseE(v.x, v.y, v.z - e), gl = Math.hypot(gx, gy, gz) || 1;
     const k = Math.max(0, d) / gl, w = blendW(V(v.x - gx * k, v.y - gy * k, v.z - gz * k), 0.018);
     const c = clavD(v.x, v.y, v.z); if (c > 0.03) return w;
-    const a = 0.7 * sm(0.03, 0.006, c), s = w.reduce((q, e) => q + e[1], 0) || 1;   // 빗장뼈 위 피부는 빗장뼈를 따라감
+    const a = 0.7 * sm(0.03, 0.006, c) * sm(0.006, 0.03, Math.abs(v.x)), s = w.reduce((q, e) => q + e[1], 0) || 1;   // 빗장뼈 위 피부는 빗장뼈를 따라감
     return [...w.map(([b, x]) => [b, x / s * (1 - a)]), [CLAV[v.x < 0 ? 'L' : 'R'].b, a]]; };
   acc.add(gBody, skinW, col);
   tm.body = performance.now() - tt; tt = performance.now();

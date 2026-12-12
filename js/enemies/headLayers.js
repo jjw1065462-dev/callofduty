@@ -478,6 +478,7 @@ function mbase(x, y, z) {
     d = smin(d, chain(ax, y, z, [[0.023, -0.069, -0.083], [0.012, -0.0736, -0.0925], [0, -0.074, -0.0948]], 0.0052), 0.006);                              // 아랫입술
   }
   if (bnd(x, y, z, 0, -0.1, -0.087, 0.019) < d + 0.012) d = smin(d, ell(x, y + 0.1, z + 0.087, 0.017, 0.012, 0.0075), 0.012);                        // 턱끝
+  if (bnd(x, y, z, 0, -0.03, -0.092, 0.024) < d + 0.008) d = smin(d, ell(x, y + 0.03, z + 0.092, 0.0125, 0.0195, 0.021), 0.008);                     // 코 구멍(뼈) 메움: 코 연골 · 콧방울 밑 살 (코 옆으로 굴이 뚫리지 않게)
   if (bnd(x, y, z, 0, -0.017, -0.106, 0.03) < d + 0.006) d = smin(d, noseD(x, y, z), 0.006);
   if (bnd(x, y, z, 0, -0.098, 0.035, 0.045) < d + 0.02) d = smin(d, ell(x, y + 0.098, z + 0.035, 0.04, 0.028, 0.045), 0.02);                             // 입안 바닥 → 목
   if (bnd(x, y, z, 0, -0.101, -0.028, 0.04) < d + 0.014) d = smin(d, ell(x, y + 0.101, z + 0.028, 0.034, 0.011, 0.036), 0.014);                           // 턱밑 (두힘살근·턱목뿔근)
@@ -685,11 +686,16 @@ function skinFill(x, y, z, m) {
   if (bnd(ax, y, z, 0.044, 0.04, -0.06, 0.035) < m + 0.012) m = smin(m, ell(ax - 0.044, y - 0.04, z + 0.06, 0.022, 0.02, 0.022), 0.012);
   if (bnd(ax, y, z, 0.035, -0.026, -0.072, 0.03) < m + 0.012) m = smin(m, ell(ax - 0.035, y + 0.026, z + 0.072, 0.02, 0.013, 0.016), 0.012);
   if (bnd(ax, y, z, 0.031, 0.0, -0.074, 0.022) < m + 0.01) m = smin(m, ell(ax - 0.031, y + 0.002, z + 0.076, 0.022, 0.018, 0.0165), 0.012);   // 눈구멍을 채워 눈꺼풀이 고리처럼 튀지 않게
-  if (hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]) < 0.04) m = smax(m, -ell(ax - EYE[0], y - EYE[1] + 0.0006 * (ax - EYE[0]) / 0.015, z - EYE[2] + 0.014, 0.0142, 0.0054, 0.016), 0.0012);
+  if (hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]) < 0.04) { const ex = ax - EYE[0];
+    m = smax(m, -ell(ex < 0 ? ex * 1.22 : ex, y - EYE[1] + 0.0006 * ex / 0.015, z - EYE[2] + 0.014, 0.0142, 0.0054, 0.016), 0.0012); }   // 안쪽 끝은 눈알 안으로 (깊은 구석 없게)
+  // 눈알 뒤를 감싸는 결막: 눈꺼풀 틈이 눈알 가장자리를 넘어도 머리 속으로 구멍이 뚫리지 않게 (눈 안쪽 구석 = 눈물언덕)
+  const de = hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]); if (de < 0.03) m = Math.min(m, de - 0.0108);
   return m;
 }
 function headSkinCol(x, y, z, tone) {
   const ax = Math.abs(x);
+  const de = hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]);
+  if (de < 0.0114) return C(0xc98078).lerp(C(0xe0b4a8), sm(EYE[0] - 0.008, EYE[0], ax));   // 결막 · 눈물언덕
   let c = tone.clone().multiplyScalar(0.98 + 0.03 * wav(x, y, z, 3));
   c.lerp(C(0xd88a78), 0.2 * Math.exp(-((ax - 0.045) ** 2) / 0.0003 - ((y + 0.035) ** 2) / 0.0004) * (z < -0.02 ? 1 : 0));   // 볼 홍조
   // 수염 자리 (면도한 그늘)
@@ -787,6 +793,22 @@ export function headSkin(acc, X, o) {
     let b = 0;
     if (y < YB) { const hd = mbase(x, y, z) - fatH(x, y, z), bd = o.bodyF(x + hc.x, y + hc.y, z + hc.z); b = sm(0.004, -0.004, bd - hd); }
     bodyness[i] = b;
+  }
+  // 아래턱 몫 · 몸 몫을 메시 위에서 고르게 퍼뜨림 (턱밑 · 목에서 갑자기 바뀌면 움직일 때 살이 찢어짐)
+  const jaw = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const y = P[i * 3 + 1], z = P[i * 3 + 2]; jaw[i] = sm(MOUTH_Y + 0.001, MOUTH_Y - 0.006, y) * (z < -0.03 ? 1 : sm(-0.075, -0.09, y)); }
+  {
+    const ix = geo.index.array;
+    const adj = Array.from({ length: n }, () => []);
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = ix[t + e], c = ix[t + (e + 1) % 3]; adj[a].push(c); }
+    const sm1 = (A, it, keep) => { const T = new Float32Array(n);
+      for (let r = 0; r < it; r++) { for (let i = 0; i < n; i++) { const L = adj[i]; if (!L.length || keep(i)) { T[i] = A[i]; continue; } let q = 0; for (const j of L) q += A[j]; T[i] = 0.5 * A[i] + 0.5 * q / L.length; } A.set(T); } };
+    // 입 · 입술 둘레는 그대로 (입이 벌어질 때 윗입술이 따라 내려가지 않게)
+    sm1(jaw, 40, (i) => P[i * 3 + 2] < -0.075 && P[i * 3 + 1] > -0.1);
+    sm1(bodyness, 40, (i) => P[i * 3 + 1] > YB);
+  }
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], b = bodyness[i];
     W.set(x + hc.x, y + hc.y, z + hc.z);
     const ch = headSkinCol(x, y, z, o.tone);
     cols.push(b > 0 ? ch.lerp(o.bodyCol(W), b) : ch);
@@ -794,8 +816,7 @@ export function headSkin(acc, X, o) {
   moveGeo(geo, hc);
   let k = 0, kw = 0;
   acc.add(geo, (v) => {
-    const i = kw++, b = bodyness[i], y = v.y - hc.y, z = v.z - hc.z;
-    const wm = sm(MOUTH_Y + 0.001, MOUTH_Y - 0.006, y) * (z < -0.03 ? 1 : sm(-0.075, -0.09, y));
+    const i = kw++, b = bodyness[i], wm = jaw[i];
     const head = [[hb, 1 - wm], [mb, wm]];
     if (b <= 0) return head;
     return [...head.map(([bb, w]) => [bb, w * (1 - b)]), ...o.bodyW(v).map(([bb, w]) => [bb, w * b])];

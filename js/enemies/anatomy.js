@@ -167,8 +167,8 @@ function layout(P, { K, hc, zc }) {
     const x = s === 'L' ? -1 : 1, u = P[S + 'UpLeg'], k = P[S + 'Leg'], f = P[S + 'Foot'], t = P[S + 'ToeBase'];
     const si = V(x * 0.04, sY - 0.01, colZ(sY) + 0.01), z0 = zc(Hy);
     add('HipBone_' + s, `볼기뼈 (관골, ${kn})`, 'leg', 'Sacrum', si, u.clone(), [['Hips', 1]],
-      { shape: [si, V(x * 0.06, Hy + 0.06, colZ(sY) + 0.035), V(x * 0.11 * kw, Hy + 0.09, z0 + 0.03), V(x * 0.135 * kw, Hy + 0.08, z0 - 0.02),
-        V(x * 0.12 * kw, Hy + 0.035, z0 - 0.07), V(x * 0.1, u.y + 0.035, z0 - 0.06), V(u.x * 0.92, u.y, u.z - 0.01), V(x * 0.06, u.y - 0.04, z0 - 0.07),
+      { shape: [si, V(x * 0.06, Hy + 0.06, colZ(sY) + 0.035), V(x * 0.104 * kw, Hy + 0.09, z0 + 0.03), V(x * 0.124 * kw, Hy + 0.08, z0 - 0.02),
+        V(x * 0.112 * kw, Hy + 0.035, z0 - 0.07), V(x * 0.1, u.y + 0.035, z0 - 0.06), V(u.x * 0.92, u.y, u.z - 0.01), V(x * 0.06, u.y - 0.04, z0 - 0.07),
         V(x * 0.012, u.y - 0.045, z0 - 0.075), V(x * 0.03, u.y - 0.085, z0 - 0.03), V(x * 0.06, u.y - 0.095, z0 + 0.03), V(x * 0.06, u.y - 0.02, z0 + 0.06), si] });
     add('Femur_' + s, `넙다리뼈 (대퇴골, ${kn})`, 'leg', 'HipBone_' + s, u, k, [[S + 'UpLeg', 1]]);
     add('Patella_' + s, `무릎뼈 (슬개골, ${kn})`, 'leg', 'Femur_' + s, k.clone().add(V(0, 0.035, -0.05)), k.clone().add(V(0, -0.01, -0.045)), [[S + 'UpLeg', 0.5], [S + 'Leg', 0.5]]);
