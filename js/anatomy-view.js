@@ -78,7 +78,7 @@ async function loadBuild(build) {
   const actions = { idle: mixer.clipAction(t.clips.Idle), walk: mixer.clipAction(t.clips.Walk), run: mixer.clipAction(t.clips.Run) };
   const rig = new AnatomyRig(t.scene, t.anatomy);
   const o = { t, root: t.scene, mixer, actions, rig, layers, bind, uniform: t.scene.getObjectByName('soldierBody') };
-  console.log(`layers ${build}: ${layers.ms.toFixed(0)} ms`, layers.verts);
+  console.log(`layers ${build}: ${layers.ms.toFixed(0)} ms`, layers.verts, JSON.stringify(layers.parts || {}));
   return (cache[build] = o);
 }
 function applyLayers() {

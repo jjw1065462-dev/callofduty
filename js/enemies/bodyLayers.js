@@ -5,6 +5,7 @@
 //         ·대둔근·대퇴사두근·봉공근·내전근·햄스트링·비복근·가자미근 등). 힘줄·근막은 흰색, 근섬유 방향 무늬
 // 기본 자세(T포즈) 월드 좌표로 만들고 몸 메시와 같은 bindMatrix 로 묶음. 무거우므로 필요할 때만 만듦 (buildBodyLayers)
 import * as THREE from 'three';
+import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol } from './headLayers.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -260,43 +261,8 @@ function boneLayer(X) {
     put(sweep([d.head, mid(d).addScaledVector(back, 0.008), d.tail], (t) => [lerp(0.05, 0.017, t), lerp(0.014, 0.008, t), lerp(0.012, 0.006, t), 2.4], { up: back, res: 10, seg: 16 }), 'Sacrum', (v) => IV.clone().lerp(IV2, 0.4 + 0.4 * wav(v, 3)));
     const c = D.Coccyx; put(sweep([c.head, c.tail], (t) => [lerp(0.009, 0.004, t), 0.004, 0.004], { up: back, seg: 8 }), 'Coccyx'); }
 
-  // ── 머리뼈 ──
-  {
-    const H = (x, y, z) => hc.clone().add(V(x, y, z));
-    const crC = H(0, 0.016, 0.006), crR = V(0.073, 0.088, 0.091);
-    const cr = new THREE.SphereGeometry(1, 64, 44); cr.scale(crR.x, crR.y, crR.z); cr.translate(crC.x, crC.y, crC.z);
-    const suture = (v) => { const q = v.clone().sub(hc); let s = 0;
-      if (q.y > 0.0 && Math.abs(q.z + 0.025 + 0.25 * q.y) < 0.0016) s = 1;                     // 관상봉합
-      if (q.y > 0.04 && q.z > -0.02 && Math.abs(q.x) < 0.0014) s = 1;                          // 시상봉합
-      if (q.z > 0.04 && Math.abs(q.y - 0.02 + 0.45 * Math.abs(q.x)) < 0.0018) s = 1;          // 시옷봉합
-      if (Math.abs(q.x) > 0.05 && Math.abs(q.y + 0.008 - 0.3 * q.z) < 0.0016 && q.z < 0.045) s = 0.7; // 비늘봉합
-      return s; };
-    put(cr, 'Occipital', (v) => IV.clone().lerp(C(0x8a7350), suture(v)).lerp(IV2, 0.15 + 0.15 * wav(v, 2)));
-    for (const sx of [-1, 1]) {
-      const oc = H(sx * 0.031, -0.002, -0.08);
-      const rim = new THREE.TorusGeometry(0.0172, 0.0042, 8, 26); rim.scale(1.04, 0.9, 1); rim.rotateY(-sx * 0.32); rim.translate(oc.x, oc.y, oc.z);
-      put(rim, 'Frontal');
-      put(blob(oc.clone().add(V(0, 0, 0.007)), V(0.0158, 0.0138, 0.011)), sx < 0 ? 'Lacrimal_L' : 'Lacrimal_R', DARK);
-      put(blob(H(sx * 0.05, -0.024, -0.068), V(0.014, 0.011, 0.013)), sx < 0 ? 'Zygomatic_L' : 'Zygomatic_R');
-      put(sweep([H(sx * 0.054, -0.022, -0.062), H(sx * 0.064, -0.023, -0.034), H(sx * 0.064, -0.026, -0.008)], [0.0046, 0.0032], { res: 8, up: V(sx, 0, 0), seg: 8 }), sx < 0 ? 'Zygomatic_L' : 'Zygomatic_R');
-      put(blob(H(sx * 0.024, -0.032, -0.074), V(0.016, 0.015, 0.014)), sx < 0 ? 'Maxilla_L' : 'Maxilla_R');
-      put(blob(H(sx * 0.055, -0.048, 0.026), V(0.008, 0.012, 0.009)), sx < 0 ? 'Temporal_L' : 'Temporal_R');   // 꼭지돌기
-    }
-    put(sweep([H(-0.043, 0.014, -0.081), H(0, 0.02, -0.092), H(0.043, 0.014, -0.081)], [0.0042, 0.0036], { res: 12, up: V(0, 0, -1), seg: 8 }), 'Frontal');  // 눈썹뼈
-    put(blob(H(0, -0.038, -0.075), V(0.03, 0.016, 0.02)), 'Maxilla_L');
-    put(blob(H(0, -0.026, -0.093), V(0.0095, 0.014, 0.004)), 'Vomer', DARK);
-    put(sweep([H(0, 0.006, -0.089), H(0, -0.013, -0.098)], [0.006, 0.003], { up: V(0, 0, -1), seg: 8 }), 'Nasal_L');
-    // 이: 위 14 · 아래 14 (아래는 아래턱뼈를 따라)
-    for (const [y, bn] of [[-0.058, 'Maxilla_L'], [-0.0665, 'Mandible']]) for (let i = 0; i < 14; i++) {
-      const th = lerp(-1.22, 1.22, i / 13), k = Math.abs(th) / 1.22, inc = k < 0.35;
-      const p = H(Math.sin(th) * 0.026, y, -0.057 - Math.cos(th) * 0.034);
-      put(blob(p, V(inc ? 0.0036 : 0.0046, inc ? 0.0052 : 0.0044, inc ? 0.0022 : 0.0052), { q: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), th), ws: 8, hs: 6 }), bn, TOOTH);
-    }
-    const md = D.Mandible.shape.map((p, i) => (i >= 2 && i <= 4) ? p.clone().add(V(0, 0.012, 0)) : p.clone());
-    const jawC = H(0, -0.06, -0.03);
-    put(sweep(md, (t) => [Math.abs(t - 0.5) < 0.12 ? 0.0135 : 0.012, 0.0045, 0.0042], { res: 30, up: (t, p) => V(p.x - jawC.x, 0, p.z - jawC.z), seg: 10 }), 'Mandible');
-    for (const sx of [-1, 1]) put(sweep([H(sx * 0.052, -0.05, -0.005), H(sx * 0.05, -0.028, -0.018)], [0.0035, 0.003], { up: V(sx, 0, 0), seg: 6 }), 'Mandible');  // 근육돌기
-  }
+  // ── 머리뼈 22 · 아래턱뼈 · 이 32 (headLayers.js) ──
+  X.ms.skull = headBone(acc, X);
   { const d = D.Hyoid; put(sweep(d.shape, [0.0024, 0.0024], { res: 10, seg: 6 }), 'Hyoid'); }
 
   // ── 갈비뼈 · 갈비 연골 · 복장뼈 ──
@@ -417,25 +383,14 @@ function organLayer(X) {
   const zF = (y) => zc(y) - 0.085 * kd(y);
 
   // ── 뇌 · 눈 · 척수 ──
-  { const BR1 = C(0xdcaaa2), BR2 = C(0x9e6862);
-    const gy = (q) => Math.sin(q.x * 38 + 6 * Math.sin(q.z * 25)) * Math.sin(q.y * 34 + 5 * Math.sin(q.x * 21)) * 0.5 + 0.5 * Math.sin(q.z * 47 + 7 * Math.sin(q.y * 29));
-    for (const sx of [-1, 1]) {
-      const c = hc.clone().add(V(sx * 0.031, 0.024, 0.008));
-      const g = blob(c, null, { ws: 64, hs: 46, fn: (u) => {
-        const med = u.x * sx < 0, k = 1 + 0.035 * gy(u);
-        const temporal = u.y < 0 && u.z < 0.3 ? 0.006 : 0;
-        return V(c.x + u.x * (med ? 0.012 : 0.034) * k, c.y + u.y * (u.y < 0 ? 0.035 : 0.058) * k - temporal, c.z + u.z * 0.08 * k); } });
-      put(g, (v) => { const q = v.clone().sub(c).multiply(V(1 / 0.034, 1 / 0.058, 1 / 0.08)); return BR1.clone().lerp(BR2, smooth(-0.1, -0.55, gy(q.normalize()))); }, head);
-    }
-    const cb = hc.clone().add(V(0, -0.032, 0.052));
-    put(blob(cb, V(0.046, 0.022, 0.03), { ws: 32, hs: 24 }), (v) => BR1.clone().lerp(BR2, 0.5 + 0.5 * Math.sin((v.y - cb.y) * 900)), head);
-    tube([hc.clone().add(V(0, -0.005, 0.02)), hc.clone().add(V(0, -0.035, 0.03)), D.C1.head.clone().add(V(0, 0, 0.012))], (t) => [lerp(0.011, 0.0065, t), lerp(0.01, 0.006, t)], C(0xd9b8a8), 10, head);
+  X.ms.brain = headOrgan(acc, X, { blob, sweep });
+  { const head = () => [[B('anat_Occipital'), 1]];
     const cord = Object.values(D).filter(d => d.vh !== undefined && d.vh >= D.L2.vh).sort((a, b) => b.vh - a.vh).map(d => canal(d));
     tube(cord, (t) => [lerp(0.005, 0.0032, smooth(0.8, 1, t)), lerp(0.0045, 0.003, smooth(0.8, 1, t))], C(0xeadbb2), cord.length * 3, Wsp, 8);
     for (const sx of [-1, 1]) {
       const ec = hc.clone().add(V(sx * 0.031, -0.002, -0.077));
-      put(blob(ec, V(0.0118, 0.0118, 0.0118), { ws: 20, hs: 16 }), (v) => { const z = (ec.z - v.z) / 0.0118; return z > 0.975 ? C(0x0c0a09) : z > 0.88 ? C(0x5a3e2a) : C(0xf0ece4).lerp(C(0xd88a7a), smooth(0.2, -0.6, z) * 0.4); }, head);
-      tube([ec.clone().add(V(0, 0, 0.011)), ec.clone().add(V(-sx * 0.01, -0.006, 0.04))], 0.0022, C(0xe8d8b0), 6, head, 6);
+      put(eyeGeo([ec.x, ec.y, ec.z], 0.0118), (v) => eyeCol(v, [ec.x, ec.y, ec.z], 0.0118), head);
+      tube([ec.clone().add(V(0, 0, 0.011)), hc.clone().add(V(sx * 0.016, -0.001, -0.045)), hc.clone().add(V(0, 0.001, -0.032))], 0.0022, C(0xe8d8b0), 10, head, 6);   // 시신경 → 시신경교차
     }
   }
   // ── 목: 후두 · 기관 · 식도 ──
@@ -719,7 +674,10 @@ function muscleLayer(X) {
     { const np = (t, lat, fr) => { const r = rowAt(neck.prof, t); return neck.A.clone().addScaledVector(neck.d, t * neck.len).addScaledVector(neck.e1, sx * lat * r[0]).addScaledVector(neck.e2, fr * (fr >= 0 ? r[1] : r[2])); };
       strap([np(1.0, 0.92, -0.42), np(0.62, 0.86, 0.3), np(0.25, 0.5, 0.85), V(sx * 0.016, 1.497, zc(1.495) - 0.11)], 0.021, 0.011,
         (v, t) => { const kh = 1 - smooth(0.05, 0.25, t); return [[B('anat_Occipital'), kh], ...Wsp(v).map(([b, x]) => [b, x * (1 - kh)])]; }, { tendon: [0.06, 0.08], peak: 0.45 });   // 목빗근
-      strap([np(0.75, 0.16, 1), np(0.0, 0.2, 1)], 0.011, 0.0035, Wsp, { tendon: [0.04, 0.04], flat: true, res: 12 }); }                                              // 목뿔아래근
+      strap([V(sx * 0.008, D.Hyoid.head.y - 0.002, D.Hyoid.head.z - 0.004), np(0.45, 0.17, 1), np(0.0, 0.2, 1)], 0.011, 0.0035, Wsp, { tendon: [0.04, 0.04], flat: true, res: 12 });   // 목뿔아래근
+      const nW = (v, t) => { const kh = smooth(0.75, 0.95, t); return [[B('anat_Occipital'), kh], ...Wsp(v).map(([bb, x]) => [bb, x * (1 - kh)])]; };
+      strap([np(0.05, 0.08, -1), np(0.5, 0.45, -0.95), np(1.0, 0.8, -0.6)], 0.03, 0.006, nW, { tendon: [0.04, 0.06], flat: true, res: 16 });                         // 머리널판근
+    }
     // ── 손 · 발 ──
     hand(o, s); foot(o, s);
   }
@@ -753,41 +711,8 @@ function muscleLayer(X) {
       acc.add(sweep([ft.clone().add(V(-sx * 0.004 + sx * (i - 3) * 0.004, -0.03, -0.045)), D[`Metatarsal${i}_${s}`].tail.clone().add(V(0, 0.012, 0))], [0.0024, 0.0016], { res: 6, up: V(0, 1, 0), seg: 6 }), () => [[B(an('Talus')), 1]], () => TEN);
     }
   }
-  // ── 머리 ──
-  {
-    const hcE = headE.c, ocs = [-1, 1].map(sx => hc.clone().add(V(sx * 0.031, -0.002, -0.08)));
-    const g = new THREE.SphereGeometry(1, 48, 36); g.scale(0.08, 0.104, 0.096); g.translate(hcE.x, hcE.y, hcE.z);
-    const p = g.attributes.position, keep = [], ix = g.index;
-    for (let i = 0; i < ix.count; i += 3) {
-      const c = V(); for (let k = 0; k < 3; k++) c.add(V().fromBufferAttribute(p, ix.getX(i + k))); c.multiplyScalar(1 / 3);
-      const hole = c.z < hc.z - 0.05 && ocs.some(o => ((c.x - o.x) / 0.0148) ** 2 + ((c.y - o.y) / 0.0112) ** 2 < 1);
-      if (!hole) keep.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
-    }
-    g.setIndex(keep);
-    acc.add(g, () => [[B('anat_Occipital'), 1]], (v) => { const q = v.clone().sub(hc);
-      const galea = smooth(0.045, 0.075, q.y) * (1 - smooth(-0.03, -0.06, q.z) * smooth(0.075, 0.05, q.y));
-      const temp = Math.abs(q.x) > 0.06 && q.y < 0.05 && q.y > -0.035;
-      return (temp ? RED.clone().multiplyScalar(0.85) : RED.clone()).lerp(TEN, galea * 0.9).lerp(C(0x7a2a24), q.y < -0.04 && q.z > 0.02 ? 0.4 : 0); });
-    acc.add(blob(jawE.c, jawE.r, { ws: 32, hs: 22 }), () => [[B('anat_Mandible'), 1]], (v) => RED.clone().lerp(DEEP, 0.3 + 0.2 * wav(v, 4)));
-    for (const [i, sx] of [[0, -1], [1, 1]]) {
-      const oc = ocs[i];
-      const ring = new THREE.TorusGeometry(0.0178, 0.0042, 8, 28); ring.scale(1.08, 0.88, 0.55); ring.rotateY(-sx * 0.3); ring.translate(oc.x, oc.y, oc.z - 0.0015);
-      acc.add(ring, () => [[B('anat_Occipital'), 1]], () => RED.clone().multiplyScalar(1.06));
-      strap([hc.clone().add(V(sx * 0.05, -0.024, -0.075)), hc.clone().add(V(sx * 0.024, -0.058, -0.094))], 0.009, 0.004, () => [[B('anat_Occipital'), 1]], { tendon: [0.05, 0.05], res: 10 });  // 큰광대근
-      strap([hc.clone().add(V(sx * 0.058, -0.028, -0.05)), hc.clone().add(V(sx * 0.062, -0.088, -0.012))], 0.024, 0.01, () => [[B('anat_Mandible'), 1]], { tendon: [0.12, 0.06], res: 12 });     // 깨물근
-      acc.add(blob(hc.clone().add(V(sx * 0.081, -0.008, 0.01)), V(0.008, 0.028, 0.017)), () => [[B('anat_Occipital'), 1]], () => CARTI);                                                // 귀
-    }
-    const lips = new THREE.TorusGeometry(0.0145, 0.0048, 8, 26); lips.scale(1.15, 0.55, 0.6); lips.translate(hc.x, hc.y - 0.061, hc.z - 0.0855);
-    acc.add(lips, () => [[B('anat_Mandible'), 1]], () => C(0xb84a44));
-    acc.add(blob(hc.clone().add(V(0, -0.02, -0.091)), V(0.009, 0.019, 0.011)), () => [[B('anat_Occipital'), 1]], () => CARTI);
-    acc.add(blob(hc.clone().add(V(0, -0.035, -0.095)), V(0.013, 0.0075, 0.009)), () => [[B('anat_Occipital'), 1]], () => CARTI);
-    for (const sx of [-1, 1]) {
-      const ec = hc.clone().add(V(sx * 0.031, -0.002, -0.077));      // 눈알 (장기 레이어의 눈보다 조금 작게 → 겹쳐도 깜빡이지 않음)
-      acc.add(blob(ec, V(0.0114, 0.0114, 0.0114), { ws: 18, hs: 14 }), () => [[B('anat_Occipital'), 1]], (v) => { const z = (ec.z - v.z) / 0.0114; return z > 0.975 ? C(0x0c0a09) : z > 0.88 ? C(0x5a3e2a) : C(0xf0ece4); });
-      acc.add(blob(hc.clone().add(V(sx * 0.04, -0.036, -0.066)), V(0.016, 0.019, 0.011)), () => [[B('anat_Occipital'), 1]], () => RED.clone().multiplyScalar(0.95));   // 볼 (볼근·광대근)
-      acc.add(blob(hc.clone().add(V(sx * 0.022, 0.024, -0.083)), V(0.018, 0.007, 0.008), { q: new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -sx * 0.25) }), () => [[B('anat_Occipital'), 1]], () => RED.clone().multiplyScalar(0.9));  // 눈썹주름근
-    }
-  }
+  // ── 머리 · 얼굴 (headLayers.js) ──
+  X.ms.face = headMuscle(acc, X);
   return acc;
 }
 
@@ -802,7 +727,7 @@ export function buildBodyLayers(tpl) {
   const rbOf = (n) => n[0] === 'L' ? 0.02 : n[0] === 'T' ? lerp(0.012, 0.0175, (+n.slice(1) - 1) / 11) : 0.0095;
   const canal = (d) => { const dir = d.tail.clone().sub(d.head).normalize(), back = V(0, 0, 1).addScaledVector(dir, -dir.z).normalize();
     return d.head.clone().lerp(d.tail, 0.47).addScaledVector(back, rbOf(d.name) * 0.82 + (d.name[0] === 'L' ? 0.0085 : d.name[0] === 'C' ? 0.0078 : 0.0068)); };
-  const X = { ...c, D, colZ, canal, Wsp: (v) => anat.spineW(v.y).map(([n, w]) => [B(n), w]) };
+  const X = { ...c, D, colZ, canal, ms: {}, Wsp: (v) => anat.spineW(v.y).map(([n, w]) => [B(n), w]) };
   const t0 = performance.now();
   const accs = { bone: boneLayer(X), organ: organLayer(X), muscle: muscleLayer(X) };
   const mats = {
@@ -818,7 +743,7 @@ export function buildBodyLayers(tpl) {
     group.add(m); m.bind(c.skeleton, c.bindMatrix.clone());
     out[k] = m; out.verts[k] = accs[k].n;
   }
-  out.ms = performance.now() - t0;
+  out.ms = performance.now() - t0; out.parts = X.ms;
   tpl.layers = out;
   return out;
 }
