@@ -30,7 +30,7 @@ const resample = (pts, n, closed = false) => {
 };
 
 // ───── 정점 묶음 (뼈 가중치 · 정점 색) ─────
-class Acc {
+export class Acc {
   // 메모리 절약: 조각마다 형식 배열로 모아 두었다가 build() 에서 한 번에 이어 붙임 (큰 JS 숫자 배열은 휴대기기에서 메모리를 크게 먹음)
   constructor() { this.parts = []; this.n = 0; this.ni = 0; }
   // wf(v, t, u) → [[뼈 번호, 가중치]...], cf(v, t, u) → Color  (t: 길이 방향 0~1, u: 둘레/폭 방향 0~1)
@@ -45,7 +45,13 @@ class Acc {
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
       nor[i * 3] = nm.getX(i); nor[i * 3 + 1] = nm.getY(i); nor[i * 3 + 2] = nm.getZ(i);
       if (uv) { uvs[i * 2] = uv.getX(i); uvs[i * 2 + 1] = uv.getY(i); }
-      const c = cf(v, t, u); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      if (cf) { const c = cf(v, t, u); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      else { const ca = geo.attributes.color; col[i * 3] = ca ? ca.getX(i) : 1; col[i * 3 + 1] = ca ? ca.getY(i) : 1; col[i * 3 + 2] = ca ? ca.getZ(i) : 1; }
+      if (!wf) {   // 가중치를 이미 가진 기하 (옷: 피부에서 물려받음)
+        const A = geo.attributes.skinIndex, Bw = geo.attributes.skinWeight;
+        for (let k = 0; k < 4; k++) { si[i * 4 + k] = A.array[i * 4 + k]; sw[i * 4 + k] = Bw.array[i * 4 + k]; }
+        continue;
+      }
       m.clear(); for (const [b, x] of wf(v, t, u)) if (x > 1e-4) m.set(b, (m.get(b) || 0) + x);
       w.length = 0; for (const e of m) w.push(e);
       w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4; if (!w.length) w.push([this.fallback, 1]);
@@ -843,7 +849,7 @@ export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = 
     skin: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
   };
   const make = { bone: () => boneLayer(X), organ: () => organLayer(X), muscle: () => muscleLayer(X),
-    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); const r = skinLayer(X, a); X.faceGrid = null; return r; } };
+    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); X.coverGeos = [out.muscle, out.bone].filter(Boolean).map(m => m.geometry); X.neckGeo = out.muscle ? out.muscle.geometry : null; const r = skinLayer(X, a); X.coverGeos = null; X.neckGeo = null; X.faceGrid = null; out.skinRanges = X.skinRanges; return r; } };
   const group = new THREE.Group(); group.name = 'anatLayers'; c.root.add(group);
   const out = { group, ms: 0, verts: {}, parts: X.ms, bone: null, organ: null, muscle: null, skin: null };
   const pending = {};
@@ -856,7 +862,7 @@ export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = 
   // 아직 안 만든 층을 만듦 (피부는 근육 층의 모양 정보를 씀 → 근육 다음)
   out.ensure = (k) => {
     if (out[k]) return Promise.resolve(out[k]);
-    if (!pending[k]) pending[k] = (async () => { if (k === 'skin') await out.ensure('muscle'); onStep && onStep(k); await nextFrame(); buildOne(k); return out[k]; })();
+    if (!pending[k]) pending[k] = (async () => { if (k === 'skin') { await out.ensure('bone'); await out.ensure('muscle'); } onStep && onStep(k); await nextFrame(); buildOne(k); return out[k]; })();
     return pending[k];
   };
   for (const k of ['bone', 'organ', 'muscle', 'skin']) if (!lazy.includes(k)) await out.ensure(k);

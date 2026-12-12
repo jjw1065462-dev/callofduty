@@ -7,6 +7,8 @@ import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
 import { flatMerged, avgColor, mergeByMaterial } from '../world/instancer.js';
 import { makeArms } from '../assets/arms.js';
+// HD: 목을 이만큼 늘림 (머리 회전점 · 머리 모양을 함께 올림)
+const NECK_X = 0.014;
 import { buildAnatomy } from './anatomy.js';
 
 const URL_GLB = new URL('../../assets/models/soldier.glb', import.meta.url).href;
@@ -280,7 +282,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   if (HD) {
     const setW = (o, w) => { o.parent.updateMatrixWorld(true); o.position.copy(o.parent.worldToLocal(w.clone())); o.updateMatrixWorld(true); };
     const top = wpos('HeadTop_End'), nk = wpos('Neck');
-    setW(NN.Head, V(nk.x, nk.y + 0.094, nk.z - 0.008)); setW(NN.HeadTop_End, top);
+    setW(NN.Head, V(nk.x, nk.y + 0.094 + NECK_X, nk.z - 0.008)); setW(NN.HeadTop_End, top.clone().add(V(0, NECK_X, 0)));
     for (const s of ['Left', 'Right']) {
       const a = wpos(s + 'Arm'), f = wpos(s + 'ForeArm'), h = wpos(s + 'Hand');
       const nf = a.clone().addScaledVector(f.clone().sub(a).normalize(), 0.28), nh = nf.clone().addScaledVector(h.clone().sub(f).normalize(), 0.235);
@@ -298,8 +300,8 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   root.traverse(o => { if (o.name.startsWith('mixamorig')) P[o.name.replace('mixamorig', '')] = o.getWorldPosition(V()); });
   // 해부학 뼈 200개 (HD): 몸은 이 뼈들에 입힘, Mixamo 뼈는 조종용
   const zc0 = (y) => lerp(P.Hips.z, P.Neck.z, smooth(P.Hips.y, P.Neck.y, y)) - 0.012;
-  const hc0 = V(0, head0.y + 0.098, head0.z - 0.012);
-  const anat = HD ? buildAnatomy(root, NN, P, { K, hc: hc0, zc: zc0 }) : null;
+  const hc0 = V(0, head0.y + 0.098 + (HD ? NECK_X : 0), head0.z - 0.012);
+  const anat = HD ? buildAnatomy(root, NN, P, { K, hc: hc0, zc: zc0, neckX: NECK_X }) : null;
   const skeleton = new THREE.Skeleton(anat ? [...skel.bones, ...anat.bones] : skel.bones); // 지금(T포즈) 기준으로 역행렬 계산
   skeleton.bones.forEach((b, i) => { bi[b.name.replace('mixamorig', '')] = i; });
   const nodes = {}; root.traverse(o => { if (o.name.startsWith('mixamorig') || o.name.startsWith('anat_')) nodes[o.name.replace('mixamorig', '')] = o; });
@@ -683,7 +685,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   // 몸 속 세 겹(뼈대·장기·근육)을 나중에 만들 때 쓰는 정보 (bodyLayers.js)
   const layerCtx = anat ? { P, K, B, anat, zc, kw, kd, hc: hc0, skeleton, root, bindMatrix: body.children[0].bindMatrix.clone() } : null;
   const ck = HD ? 'hd' : 'legacy';
-  const headOff = 0.1 - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
+  const headOff = 0.1 + (HD ? NECK_X : 0) - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
   if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx };
   const vm = kit.viewmodel().rifle;
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
