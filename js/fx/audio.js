@@ -243,6 +243,8 @@ export class Audio {
   }
   // 웨이브 시작: 낮은 경보음 두 번
   waveStart() { if (!this.ok) return; for (const d of [0, 0.42]) { this.tone({ f0: 330, f1: 300, dec: 0.32, peak: 0.16, type: 'square', delay: d }); this.tone({ f0: 165, f1: 150, dec: 0.32, peak: 0.2, type: 'sawtooth', delay: d }); } }
+  // 무전: 잡음 '칙' + 짧은 삑
+  radio() { if (!this.ok) return; this.noiseHit({ f0: 2600, f1: 1400, type: 'bandpass', q: 1.2, peak: 0.25, dec: 0.12 }); this.tone({ f0: 1250, f1: 1250, dec: 0.08, peak: 0.07, type: 'square', delay: 0.1 }); }
   pickup() { if (this.ok) { this.click(0, 1800); this.tone({ f0: 600, f1: 900, dec: 0.15, peak: 0.2, type: 'triangle', delay: 0.05 }); } }
   explosion(dist, flash = false) {
     if (!this.ok) return;

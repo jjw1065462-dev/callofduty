@@ -414,6 +414,17 @@ export class Soldiers {
     this.setAI(true);
     for (const d of this.list) { d.manual = true; d.brain.hunt = true; this.hide(d); }
   }
+  // 캠페인: 모두 숨겨 두고 임무가 spawnGuard / spawn 으로 꺼냄. 저절로 살아나지 않음
+  setCampaign() {
+    this.setAI(true);
+    for (const d of this.list) { d.manual = true; this.hide(d); }
+  }
+  // 경계병: 그 자리(또는 순찰 경로)에서 경계하다가 보거나 들으면 교전
+  spawnGuard(d, { p, yaw = 0, patrol = null, hp = HP }) {
+    d.base.copy(p); d.patrol = patrol; d.yaw0 = yaw; d.phase = Math.random() * 6;
+    d.reset(); d.rise = 1; d.rifle.visible = true; d.hp = hp;
+    const B = d.brain; B.on = true; B.hunt = false; B.boost = 1;
+  }
   hide(d) {
     d.reset(); d.alive = false; d.deathT = 1e3; d.root.visible = false; d.rifle.visible = false; d.ring.visible = false;
   }

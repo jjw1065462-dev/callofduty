@@ -149,7 +149,9 @@ function signTexture(text, color) {
 // ───── 밤 연출 전체 ─────
 export class Night {
   // lamps: [{head:Vector3, shadow}], signs: [{x,y,z,ry,n:[nx,nz]}], extraLights(번쩍이는 경고등 등)
-  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6 }) {
+  // indoor(p): 카메라가 지붕 아래(실내)면 true → 비를 끔
+  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6, indoor = null }) {
+    this.indoor = indoor;
     this.quayZ = quayZ; this.waterY = waterY;
     this.scene = scene; this.light = light; this.quality = quality; this.ground = ground;
     this.lamps = lamps; this.sources = [];
@@ -179,24 +181,62 @@ export class Night {
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
+    // 실제 광원(SpotLight)은 POOL 개까지만: 가로등이 그보다 많으면(캠페인 맵) 카메라에 가까운 가로등에 광원을 옮겨 붙임
+    // (광원 수가 바뀌면 셰이더를 다시 만들어야 해서 개수는 고정)
+    const POOL = 12;
+    this.dynamicPool = this.lamps.length > POOL;
     let shadows = quality === 'high' ? 4 : 0;
-    this.spots = [];
-    for (const l of this.lamps) {
-      // power: 세기 배율(높은 조명탑은 멀리서 비추므로 큼), h: 바닥에서 높이, color
-      const pw = l.power || 1, hk = (l.h || 7.6) / 7.6, lc = l.color || LAMP_COLOR;
-      const s = new THREE.SpotLight(lc, 55 * pw, 30 * hk, l.angle || 1.12, 0.8, 1.7);
-      s.position.copy(l.head).y -= 0.1;
-      s.target.position.set(l.head.x, 0, l.head.z);
-      if (l.shadow && shadows > 0) {
+    this.spots = []; this.lampVis = [];
+    const n = Math.min(this.lamps.length, POOL);
+    for (let i = 0; i < n; i++) {
+      const l = this.lamps[i], s = new THREE.SpotLight(0xffffff, 1, 1, 1, 0.8, 1.7);
+      const cast = this.dynamicPool ? shadows > 0 : (l.shadow && shadows > 0);
+      if (cast) {
         shadows--; s.castShadow = true; s.shadow.mapSize.set(512, 512);
-        s.shadow.bias = -0.0008; s.shadow.normalBias = 0.04; s.shadow.camera.near = 0.6; s.shadow.camera.far = 26 * hk;
+        s.shadow.bias = -0.0008; s.shadow.normalBias = 0.04; s.shadow.camera.near = 0.6;
       }
       scene.add(s, s.target); this.spots.push(s);
-      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }) : halo);
-      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(3.2 * Math.sqrt(hk)); scene.add(sp);
-      const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.copy(l.head).y -= 0.1; cone.scale.set(hk * 0.8, hk, hk * 0.8); cone.renderOrder = 2; scene.add(cone);
-      this.sources.push({ p: l.head, col: new THREE.Color(lc), k: hk > 1.5 ? 1.3 : 1, w: hk > 1.5 ? 1.6 : 0.9 });
+      this.assign(s, l);
     }
+    this.poolT = 0;
+    for (const l of this.lamps) {
+      // power: 세기 배율(높은 조명탑은 멀리서 비추므로 큼), h: 바닥에서 높이, color, indoor: 실내 천장등 (원뿔·큰 번짐 없음)
+      const hk = (l.h || 7.6) / 7.6, lc = l.color || LAMP_COLOR;
+      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }) : halo);
+      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(l.indoor ? 0.9 : 3.2 * Math.sqrt(hk)); scene.add(sp);
+      const vis = [sp];
+      if (!l.indoor) {
+        const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.copy(l.head).y -= 0.1; cone.scale.set(hk * 0.8, hk, hk * 0.8); cone.renderOrder = 2; scene.add(cone);
+        vis.push(cone);
+        this.sources.push({ p: l.head, col: new THREE.Color(lc), k: hk > 1.5 ? 1.3 : 1, w: hk > 1.5 ? 1.6 : 0.9 });
+      }
+      this.lampVis.push(vis);
+    }
+  }
+  // 광원 하나를 가로등 l 에 맞춤
+  assign(s, l) {
+    if (s.userData.lamp === l) return;
+    s.userData.lamp = l;
+    const pw = l.power || 1, hk = (l.h || 7.6) / 7.6;
+    s.color.set(l.color || LAMP_COLOR); s.intensity = 55 * pw;
+    s.distance = l.indoor ? 8 : 30 * hk; s.angle = l.indoor ? 1.3 : (l.angle || 1.12);
+    s.position.copy(l.head).y -= 0.1;
+    s.target.position.set(l.head.x, 0, l.head.z); s.target.updateMatrixWorld();
+    if (s.castShadow) { s.shadow.camera.far = l.indoor ? 9 : 26 * hk; s.shadow.camera.updateProjectionMatrix(); }
+  }
+  // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
+  updatePool(cam) {
+    const d = this.lamps.map((l, i) => ({ l, i, d: l.head.distanceToSquared(cam) })).sort((a, b) => a.d - b.d);
+    for (let i = 0; i < this.lampVis.length; i++) { const far = this.lamps[i].head.distanceToSquared(cam) > 115 * 115; for (const o of this.lampVis[i]) o.visible = !far; }
+    const near = d.slice(0, this.spots.length), shadowSpots = this.spots.filter(s => s.castShadow), plain = this.spots.filter(s => !s.castShadow);
+    const want = [...near.filter(x => x.l.shadow), ...near.filter(x => !x.l.shadow)];
+    // 이미 맞는 광원은 그대로 두고 나머지만 다시 배정
+    const used = new Set(), free = [];
+    for (const s of [...shadowSpots, ...plain]) { const hit = want.find(x => x.l === s.userData.lamp && !used.has(x.l)); if (hit) used.add(hit.l); else free.push(s); }
+    for (const x of want) if (!used.has(x.l)) { const s = free.shift(); if (!s) break; this.assign(s, x.l); used.add(x.l); }
+    // 비에 비치는 가로등 16개
+    const out = d.filter(x => !x.l.indoor).slice(0, 16);
+    this.rainU.uLamps.value.forEach((v, i) => out[i] ? v.copy(out[i].l.head) : v.set(0, -999, 0));
   }
 
   buildSigns(signs) {
@@ -343,6 +383,8 @@ export class Night {
 
   update(dt, camera, { audio, vm, muzzle = 0 } = {}) {
     U.uTime.value += dt;
+    if (this.dynamicPool && (this.poolT -= dt) <= 0) { this.poolT = 0.3; this.updatePool(camera.position); }
+    if (this.indoor) { const inside = this.indoor(camera.position); this.rain.visible = this.splash.visible = !inside; }
     // 번개
     this.nextBolt -= dt;
     if (this.nextBolt <= 0) { this.lightning(audio); this.nextBolt = 20 + Math.random() * 30; }

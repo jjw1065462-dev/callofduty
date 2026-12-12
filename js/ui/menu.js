@@ -37,7 +37,7 @@ const $ = id => document.getElementById(id);
 
 export class Menu {
   constructor(handlers) {
-    this.h = handlers; // { start(mode), resume, retry, quit, fullscreen }
+    this.h = handlers; // { start(mode), resume, retry, quit, fullscreen, campaign, resultRetry }
     this.stack = [];
     this.buildSettings();
     document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => this.open(b.dataset.open)));
@@ -49,6 +49,10 @@ export class Menu {
     $('btnRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnRetry').addEventListener('click', () => this.h.retry(this.lastPointer));
     $('btnDeadQuit').addEventListener('click', () => this.h.quit());
+    $('btnCampaign').addEventListener('click', () => this.h.campaign());
+    $('btnResRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
+    $('btnResRetry').addEventListener('click', () => this.h.resultRetry(this.lastPointer));
+    $('btnResQuit').addEventListener('click', () => this.h.quit());
     $('btnCombat').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnCombat').addEventListener('click', () => this.h.start('combat', this.lastPointer));
     $('btnResume').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
@@ -59,7 +63,7 @@ export class Menu {
     onSettings(() => this.refresh());
   }
 
-  show(id) { for (const s of ['title', 'pause', 'settings', 'help', 'dead']) $(s).hidden = s !== id; this.current = id; }
+  show(id) { for (const s of ['title', 'pause', 'settings', 'help', 'dead', 'result']) $(s).hidden = s !== id; this.current = id; }
   hideAll() { this.show(null); this.stack = []; }
   open(id) { if (this.current) this.stack.push(this.current); this.show(id); }
   back() { this.show(this.stack.pop() || null); }

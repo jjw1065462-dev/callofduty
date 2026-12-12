@@ -108,5 +108,13 @@ export async function setupLighting(scene, quality, renderer) {
   };
   apply(quality);
   const flash = (f) => { sun.intensity = MOON + f * 7; hemi.intensity = HEMI + f * 2.2; };
-  return { sun, hemi, sky, apply, sunDir, env, flash };
+  // 넓은 맵: 달빛 그림자 범위(±62m)를 플레이어 주변으로 옮김 (그림자 칸 크기 단위로 맞춰 흔들림 방지)
+  const follow = (p) => {
+    const step = 124 / sun.shadow.mapSize.x * 4;
+    const x = Math.round(p.x / step) * step, z = Math.round(p.z / step) * step;
+    if (sun.target.position.x === x && sun.target.position.z === z) return;
+    sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld();
+    sun.position.copy(sunDir).multiplyScalar(80).add(sun.target.position);
+  };
+  return { sun, hemi, sky, apply, sunDir, env, flash, follow };
 }

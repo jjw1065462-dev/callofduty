@@ -8,17 +8,19 @@ import { add } from '../assets/geo.js';
 import { makePortMaterials } from '../assets/portMaterials.js';
 import { makeWet, litWindowMats, shopGlassMat } from './night.js';
 import { QUAY_Z } from './harbor.js';
+import { buildCampaignZones, CAMPAIGN } from './campaignMap.js';
 
 const BOUND = 47;           // 플레이 가능 범위 ±47m
 const ROAD = 7;             // 도로 반폭
 const CURB = 0.15;          // 인도 높이
 const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
-export function buildLevel(scene, physics, M, kit) {
+export function buildLevel(scene, physics, M, kit, opts = {}) {
+  const C = !!opts.campaign;   // 캠페인 맵: 이 항구를 가운데 두고 북쪽 시가지 · 서쪽 야적장/사무소 · 동쪽 안벽으로 넓힘
   const k = new Kit(scene, physics, M);
   const L = kit.lib, P = kit.props, BK = kit.building, Port = kit.port;
   const PM = L.pbr ? makePortMaterials(L.pbr) : null;
-  const inst = new Instancer(scene);
+  const inst = new Instancer(scene, C ? 40 : 0);   // 캠페인 맵은 무거운 재질만 40m 칸마다 따로 합쳐서 화면 밖 칸은 안 그림
   const roadFoot = [];
   const interactables = [];
   const rand = (() => { let s = 4242; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
@@ -53,13 +55,14 @@ export function buildLevel(scene, physics, M, kit) {
   };
 
   // ───── 바닥: 부두 전체가 아스팔트(비에 젖음). 남쪽 끝은 안벽 → 바다. 사무동 앞만 보도 ─────
-  k.box(0, -0.4, (120 + QUAY_Z) / 2, 240, 0.4, 120 - QUAY_Z, WM.asphalt, { shadow: false });
+  if (C) k.box(0, -0.4, (150 + QUAY_Z) / 2, 330, 0.4, 150 - QUAY_Z, WM.asphalt, { shadow: false });
+  else k.box(0, -0.4, (120 + QUAY_Z) / 2, 240, 0.4, 120 - QUAY_Z, WM.asphalt, { shadow: false });
   k.box(-35.5, 0, 36, 23, CURB, 22, WM.tiles, { shadow: false, map: '#4a4f55' });
   // 안벽 작업장 바닥: 콘크리트 포장 (아스팔트 위에 얇게)
   if (PM) {
-    const ap = new THREE.Mesh(new THREE.PlaneGeometry(240, 21.5), makeWet(PM.apron(), { puddles: 0.9, dark: 0.6, rough: 0.5 }));
+    const AW = C ? 300 : 240, ap = new THREE.Mesh(new THREE.PlaneGeometry(AW, 21.5), makeWet(PM.apron(), { puddles: 0.9, dark: 0.6, rough: 0.5 }));
     ap.material.polygonOffset = true; ap.material.polygonOffsetFactor = -2; ap.material.polygonOffsetUnits = -2;
-    ap.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v * 21.5 : v * 240; });
+    ap.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v * 21.5 : v * AW; });
     ap.rotation.x = -Math.PI / 2; ap.position.set(0, 0.006, QUAY_Z + 10.75); ap.receiveShadow = true; scene.add(ap);
   }
   k.box(-24.14, 0, 36.15, 0.3, CURB + 0.01, 21.72, WM.curb, { shadow: false, collide: false });
@@ -286,7 +289,7 @@ export function buildLevel(scene, physics, M, kit) {
   }
 
   // ───── 정문 (북쪽 진입로 끝) + 울타리 ─────
-  const fence = (x0, z0, x1, z1, h = 2.6) => {
+  const fence = (x0, z0, x1, z1, h = 2.6, collide = C) => {
     const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const g = new THREE.Group(), post = flat(0x5d6265, 0.5, 0.7);
     const net = new THREE.Mesh(new THREE.PlaneGeometry(len, h), L.get('chainLink', { repeat: [len / 2.2, h / 2] })); net.position.y = h / 2; g.add(net);
@@ -295,9 +298,10 @@ export function buildLevel(scene, physics, M, kit) {
     for (const dy of [0.15, 0.3]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, len, 4), post); w.rotation.z = Math.PI / 2; w.position.set(0, h + dy, -0.1); g.add(w); }
     g.position.set(cx, 0, cz); g.rotation.y = -ang; scene.add(g); k.freeze(g);
     k.footprints.push({ x: cx, z: cz, w: len, d: 0.25, rot: -ang, c: '#8a8f94' });
+    if (collide) physics.addStaticBox(cx, h / 2 + 0.2, cz, len / 2, h / 2 + 0.2, 0.08, -ang);
   };
   fence(-27, 46.8, -6.5, 46.8); fence(6.5, 46.8, 18, 46.8);
-  fence(-46.8, -35.6, -46.8, 25); fence(46.8, -35.6, 46.8, 26);
+  if (!C) { fence(-46.8, -35.6, -46.8, 25); fence(46.8, -35.6, 46.8, 26); }
   {
     const g = new THREE.Group();
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const cx = cv.getContext('2d');
@@ -376,7 +380,7 @@ export function buildLevel(scene, physics, M, kit) {
   const bg = [[50, 70, 44, 75, 7, 'facadeConcrete'], [8, 44, 50, 70, 8, 'facadeConcrete'], [-44, -8, 50, 68, 11, 'facadeBrick'], [-75, -50, 50, 75, 9, 'facadeConcrete'], [-8, 8, 58, 72, 6, 'facadeBrick']];
   const facadeSets = { facadeBrick: [['red_brick_03', 1.1, 0xd8c8be]], facadeConcrete: [['grey_plaster_02', 2, 0xe8e4dc], ['painted_plaster_wall', 2, 0xd8d2c6], ['concrete_wall_008', 2, 0xd0ccc4]] };
   let fi = 0;
-  for (const [x0, x1, z0, z1, f, kind] of bg) {
+  const facadeBlock = (x0, x1, z0, z1, f, kind, collide = false) => {
     const opts = facadeSets[kind], [set, tileM, tint] = opts[fi % opts.length];
     const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: ++fi }), u: 12, v: 6.4 } : kind;
     k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false });
@@ -388,10 +392,13 @@ export function buildLevel(scene, physics, M, kit) {
     }
     inst.add('waterTank', BK.waterTank, mat4(x0 + (x1 - x0) * 0.72, h, z0 + Math.min(6, (z1 - z0) * 0.4), fi * 1.3));
     for (const x of [x0 + 0.8, x1 - 0.8]) drainpipe(x, z0 - 0.16, Math.PI, h - 0.5);
-  }
+    if (collide) physics.addStaticBox((x0 + x1) / 2, h / 2, (z0 + z1) / 2, (x1 - x0) / 2, h / 2, (z1 - z0) / 2);
+    return h;
+  };
+  if (!C) for (const b of bg) facadeBlock(...b);
 
   // ───── 경계 (보이지 않는 벽) ─────
-  for (const s of [-1, 1]) { physics.addStaticBox(s * (BOUND + 0.5), 15, 0, 0.5, 15, 60); physics.addStaticBox(0, 15, s * (BOUND + 0.5), 60, 15, 0.5); }
+  if (!C) for (const s of [-1, 1]) { physics.addStaticBox(s * (BOUND + 0.5), 15, 0, 0.5, 15, 60); physics.addStaticBox(0, 15, s * (BOUND + 0.5), 60, 15, 0.5); }
 
   // ───── 컨테이너 야적장 ─────
   const CT = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, grey: 0x8a8f94, white: 0xd8d4cc, maroon: 0x7a3d32, navy: 0x2f5f8a };
@@ -521,7 +528,7 @@ export function buildLevel(scene, physics, M, kit) {
   const dynamic = (key, make, x, y, z, hy, colDesc, phys, ry = 0) => {
     const tpl = dynTpl[key] ??= mergedObject(make());
     const outer = new THREE.Group(); const body = tpl.clone(); body.position.y = -hy; outer.add(body);
-    outer.position.set(x, y + hy, z); outer.rotation.y = ry; scene.add(outer);
+    outer.position.set(x, y + hy, z); outer.rotation.y = ry; outer.userData.dyn = true; scene.add(outer);
     dyn.push(physics.addDynamic(outer, colDesc, phys));
   };
   const cylI = (m, r, h) => ({ x: m * (3 * r * r + h * h) / 12, y: m * r * r / 2, z: m * (3 * r * r + h * h) / 12 });
@@ -539,18 +546,22 @@ export function buildLevel(scene, physics, M, kit) {
     interactables.push({ type: 'ammo', pos: new THREE.Vector3(x, y + 0.5, z) });
   }
 
+  let camp = null;
+  if (C) camp = buildCampaignZones({ scene, physics, k, inst, L, P, BK, Port, PM, WM, W, flat, paint, boxT, prop, pp, building, fence, facadeBlock, container, stack,
+    jersey, sandbags, car, crate, dynamic, R, lamps, interactables, roadFoot, signs, drainpipe, rand, whites, yellows, stripes, lineMat, CURB, FH, GROUND, cTop });
   const drawCalls = inst.build();
   // 비에 젖은 바닥 (아스팔트·보도블록은 물웅덩이까지, 연석·옥상은 젖기만)
   makeWet(WM.asphalt.mat, { puddles: 1, dark: 0.55, rough: 0.45 });
   makeWet(WM.tiles.mat, { puddles: 0.8, dark: 0.6, rough: 0.5 });
   makeWet(WM.curb.mat, { puddles: 0, dark: 0.65, rough: 0.55 });
   makeWet(WM.roof.mat, { puddles: 0.6, dark: 0.6, rough: 0.6 });
-  const ground = (x, z) => z < QUAY_Z ? -1.6 : (x < -24 && z > 25 ? CURB : 0);
+  const farCull = C ? makeFarCull(scene) : null;
+  const ground = camp ? camp.ground : (x, z) => z < QUAY_Z ? -1.6 : (x < -24 && z > 25 ? CURB : 0);
   return {
-    spawn: { x: 0, y: 0, z: 40, yaw: 0 }, instancedDrawCalls: drawCalls,
-    footprints: k.footprints, roads: roadFoot, interactables, dynamic: dyn, bound: BOUND, lamps, signs, ground,
+    spawn: camp ? camp.spawn : { x: 0, y: 0, z: 40, yaw: 0 }, instancedDrawCalls: drawCalls, campaign: camp, farCull,
+    footprints: k.footprints, roads: roadFoot, interactables, dynamic: dyn, bound: C ? CAMPAIGN.bound : BOUND, lamps, signs, ground,
     containerT,
-    dummySpots: [
+    dummySpots: camp ? camp.pool : [
       { p: [0, 0, 12], yaw: 0 },
       { p: [-3, 0, 0], patrol: [1, 0, 4] },
       { p: [8, 0, -4], yaw: 0.6 },
@@ -562,6 +573,33 @@ export function buildLevel(scene, physics, M, kit) {
       { p: [-34, 0, 10], patrol: [0, 1, 3] },
       { p: [0, 0, -32], yaw: 0 },
     ],
+  };
+}
+
+// 넓은 캠페인 맵: 안개에 거의 다 묻히는 거리(100m+)의 낮은 정적 물체는 아예 그리지 않음
+// (높은 건물·크레인·창고는 하늘에 비치는 실루엣이라 남김). 움직이는 물리 물체는 제외.
+const FAR_D = 100, FAR_TOP = 12;
+function makeFarCull(scene) {
+  scene.updateMatrixWorld(true);
+  const list = [], box = new THREE.Box3();
+  const visit = o => {
+    if (o.userData.dyn || !o.visible) return;
+    if (o.isMesh && o.geometry) {
+      if (o.isInstancedMesh) { o.computeBoundingBox(); box.copy(o.boundingBox).applyMatrix4(o.matrixWorld); }
+      else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
+      if (box.max.y < FAR_TOP) {
+        const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
+        const r = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+        if (r < 60) { list.push({ o, x, z, r: FAR_D + r }); return; }
+      }
+    }
+    for (const c of o.children) visit(c);
+  };
+  for (const c of scene.children) visit(c);
+  let t = 0;
+  return (cam, dt) => {
+    if ((t -= dt) > 0) return; t = 0.25;
+    for (const e of list) { const dx = e.x - cam.x, dz = e.z - cam.z; e.o.visible = dx * dx + dz * dz < e.r * e.r; }
   };
 }
 

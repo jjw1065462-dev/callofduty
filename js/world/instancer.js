@@ -95,7 +95,8 @@ export function mergedObject(root) {
 }
 
 export class Instancer {
-  constructor(scene) { this.scene = scene; this.kinds = new Map(); this.drawCalls = 0; }
+  // cell > 0: 그 크기(m)의 바둑판 칸마다 따로 합침 → 넓은 맵에서 화면 밖 칸은 통째로 안 그림 (그리기 호출은 조금 늘어남)
+  constructor(scene, cell = 0) { this.scene = scene; this.kinds = new Map(); this.drawCalls = 0; this.cell = cell; }
   // 템플릿은 키마다 한 번만 만듦 (콜라이더 크기 등을 읽을 때도 사용)
   template(key, make, opts = {}) {
     let k = this.kinds.get(key);
@@ -113,12 +114,25 @@ export class Instancer {
         p.geometry.computeBoundingSphere();
         // 아주 작은 소품은 그림자를 생략 (그림자 패스 비용 절약)
         const cast = k.shadow && p.cast && !p.material.transparent && p.geometry.boundingSphere.radius > 0.5;
-        const key = p.material.uuid + (cast ? ':s' : '');
-        if (!groups.has(key)) groups.set(key, { material: p.material, cast, list: [] });
-        for (const m of k.list) groups.get(key).list.push(p.geometry.clone().applyMatrix4(m));
+        const base = p.material.uuid + (cast ? ':s' : '');
+        if (!groups.has(base)) groups.set(base, { material: p.material, cast, items: [], verts: 0 });
+        const G = groups.get(base);
+        for (const m of k.list) { G.items.push([p.geometry, m]); G.verts += p.geometry.attributes.position.count; }
       }
     }
-    for (const g of groups.values()) {
+    // 칸 나누기는 무거운 재질만: 가벼운 재질은 맵 전체를 한 덩어리로 (칸×재질만큼 그리기 호출이 불어나는 것 방지)
+    const out = [];
+    for (const G of groups.values()) {
+      if (!this.cell || G.verts < 24000) { out.push({ material: G.material, cast: G.cast, list: G.items.map(([g, m]) => g.clone().applyMatrix4(m)) }); continue; }
+      const cells = new Map();
+      for (const [g, m] of G.items) {
+        const e = m.elements, key = Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(g.clone().applyMatrix4(m));
+      }
+      for (const list of cells.values()) out.push({ material: G.material, cast: G.cast, list });
+    }
+    for (const g of out) {
       const mesh = new THREE.Mesh(concat(g.list), g.material);
       mesh.castShadow = g.cast; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();

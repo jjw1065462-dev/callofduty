@@ -41,7 +41,7 @@ export function beam(a, b, t = 0.8, t2 = t) {
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
 
 // cranes: 크레인 중심 x 목록. physics 가 있으면 플레이 범위 안 다리·바퀴틀에 충돌
-export function buildHarbor(scene, L, night, { cranes = [], physics = null, bound = 47, containerT = null } = {}) {
+export function buildHarbor(scene, L, night, { cranes = [], physics = null, bound = 47, containerT = null, yard = true } = {}) {
   const lights = [], blink = [];
   const glow = glowTexture();
   const sprite = (x, y, z, col, s) => {
@@ -65,7 +65,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   for (const z of RAIL) rails.push(box(300, 0.05, 0.16, 0, 0.025, z), box(300, 0.01, 0.9, 0, 0.005, z));
   scene.add(new THREE.Mesh(mergeGeometries(fenders), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.8 })));
   scene.add(new THREE.Mesh(mergeGeometries(rails), metal(0x3a3d40, 0.35)));
-  if (physics) physics.addStaticBox(0, 2, QUAY_Z - 0.3, 60, 2.5, 0.3); // 바다로 못 떨어지게
+  if (physics) physics.addStaticBox(0, 2, QUAY_Z - 0.3, bound + 13, 2.5, 0.3); // 바다로 못 떨어지게
 
   // ───── 컨테이너 (배 위 + 맵 밖 양옆 야적장): 하나의 InstancedMesh ─────
   let cMat = PM ? PM.containerWhite() : null;
@@ -73,7 +73,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   const cGeo = uvBox(new THREE.BoxGeometry(6.06, 2.6, 2.44)); cGeo.translate(0, 1.3, 0);
   const COLS = [0xb5574a, 0x5a7fae, 0x6b8f6c, 0xc9964a, 0x8a8f94, 0xd8d4cc, 0x7a3d32, 0x2f5f8a, 0x9a3c58, 0x47607a];
   const list = [];
-  for (const side of [-1, 1]) for (let z = QUAY_Z + 18; z < 44; z += 2.6) for (let x = 54; x < 100; x += 6.4) {
+  if (yard) for (const side of [-1, 1]) for (let z = QUAY_Z + 18; z < 44; z += 2.6) for (let x = 54; x < 100; x += 6.4) {
     if ((z > -2 && z < 6) || (x > 72 && x < 79)) continue; // 통로
     const h = 1 + Math.floor(r() * 4.5);
     for (let k = 0; k < h; k++) list.push([side * x, k * 2.6, z, 0]);
