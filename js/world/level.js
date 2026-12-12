@@ -37,8 +37,8 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   const trimMat = flat(0xb3aea4, 0.9), plinthMat = flat(0x7c7973, 0.92), cornerMat = flat(0xa9a49a, 0.9);
   const interiorMat = new THREE.MeshBasicMaterial({ color: 0x0c0c0d });
   // 정적 소품 배치: 템플릿의 userData.collider 로 충돌 상자도 같이
-  const prop = (key, make, x, y, z, rot = 0, { collide = true, map = null } = {}) => {
-    const tpl = inst.add(key, make, mat4(x, y, z, rot));
+  const prop = (key, make, x, y, z, rot = 0, { collide = true, map = null, into = inst } = {}) => {
+    const tpl = into.add(key, make, mat4(x, y, z, rot));
     const c = tpl.userData.collider, list = tpl.userData.colliders;
     if (list) {   // 여러 조각 (반원 모래주머니 등): [x, 반높이, z, 반폭, 반높이, 반깊이, 회전] — 소품 기준 좌표
       const cs = Math.cos(rot), sn = Math.sin(rot);
@@ -380,10 +380,10 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   const bg = [[50, 70, 44, 75, 7, 'facadeConcrete'], [8, 44, 50, 70, 8, 'facadeConcrete'], [-44, -8, 50, 68, 11, 'facadeBrick'], [-75, -50, 50, 75, 9, 'facadeConcrete'], [-8, 8, 58, 72, 6, 'facadeBrick']];
   const facadeSets = { facadeBrick: [['red_brick_03', 1.1, 0xd8c8be]], facadeConcrete: [['grey_plaster_02', 2, 0xe8e4dc], ['painted_plaster_wall', 2, 0xd8d2c6], ['concrete_wall_008', 2, 0xd0ccc4]] };
   let fi = 0;
-  const facadeBlock = (x0, x1, z0, z1, f, kind, collide = false) => {
+  const facadeBlock = (x0, x1, z0, z1, f, kind, collide = false, shadow = true) => {
     const opts = facadeSets[kind], [set, tileM, tint] = opts[fi % opts.length];
-    const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: ++fi }), u: 12, v: 6.4 } : kind;
-    k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false });
+    const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: C ? 1 + (++fi % 2) : ++fi, gate: C ? 0.3 : 0 }), u: 12, v: 6.4 } : kind;
+    k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false, shadow });
     const h = f * 3.2;
     // 옥상 난간 · 물탱크, 남쪽 면 선홈통 (밋밋한 상자 실루엣 깨기)
     for (const [ox, oz, dx, dz, ry, len] of [[x0, z0 + 0.25, 1, 0, Math.PI, x1 - x0], [x0, z1 - 0.25, 1, 0, 0, x1 - x0], [x0 + 0.25, z0, 0, 1, -Math.PI / 2, z1 - z0], [x1 - 0.25, z0, 0, 1, Math.PI / 2, z1 - z0]]) {
