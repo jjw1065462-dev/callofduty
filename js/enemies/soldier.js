@@ -8,6 +8,7 @@ import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
+import { AnatomyRig } from './anatomy.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -111,12 +112,19 @@ export class Soldier {
     this.model.traverse(o => { if (o.name.startsWith('mixamorig')) this.nodes[o.name.replace('mixamorig', '')] = o; });
     this.ragdoll = null; this.rifleBody = null;
     this.wounds = []; this.wi = 0;
-    this.skins = []; this.model.traverse(o => { if (o.isSkinnedMesh) this.skins.push(o); });
+    this.skins = []; this.model.traverse(o => { if (o.isSkinnedMesh && !o.userData.layer) this.skins.push(o); });
     this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : (tpl.triIdx ??= buildTriIndex(this.skins));
     const bones = this.skins[0].skeleton.bones;
     this.boneIdx = new Map(bones.map((b, i) => [b, i]));
+    // 해부학 뼈대: 몸은 해부학 뼈 200개에 입혀져 있고 Mixamo 뼈(조종)를 따라감
+    this.anat = tpl.anatomy ? new AnatomyRig(this.model, tpl.anatomy) : null;
+    this.headOff = tpl.headOff ?? 0.1;
+    const byName = new Map(bones.map(b => [b.name, b]));
+    // 조종 뼈 하나 → 그 뼈가 움직이는 몸 뼈들 (총상: 맞은 부위의 실제 표면을 찾을 때)
+    this.deformIdx = (b) => [b, ...((tpl.anatomy?.deformOf[b.name.replace('mixamorig', '')]) || []).map(n => byName.get(n))]
+      .map(x => this.boneIdx.get(x)).filter(i => i !== undefined);
     this.bodySet = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
-      .map(n => this.boneIdx.get(bone(n))).filter(i => i !== undefined);
+      .flatMap(n => bone(n) ? this.deformIdx(bone(n)) : []);
 
     this.aimT = 0; this.pitch = 0; this.flinch = 0;
     this.reset();
@@ -142,7 +150,7 @@ export class Soldier {
   }
 
   chest(out) { return this.b.Spine2.getWorldPosition(out); }
-  head(out) { return this.b.Head.getWorldPosition(out).add(new THREE.Vector3(0, 0.1, 0)); }
+  head(out) { return this.b.Head.getWorldPosition(out).add(new THREE.Vector3(0, this.headOff, 0)); }
 
   // info: { point, dir(총알 방향), proxy(맞은 판정 메시), force(충격 크기), blast(폭발 중심) }
   // 추가 info: zone/part(대거처럼 판정 메시 없이 부위를 알 때), k(폭발에 가까운 정도 0~1), melee
@@ -308,7 +316,7 @@ export class Soldier {
       set = [bone];
       if (bone.parent?.isBone) set.push(bone.parent);
       for (const c of bone.children) if (c.isBone) set.push(c);
-      set = set.map(b => this.boneIdx.get(b)).filter(i => i !== undefined);
+      set = set.flatMap(b => this.deformIdx(b));
     }
     this.model.updateMatrixWorld(true);
     const tris = gatherSurface(this.skins, this.triIdx, set);
@@ -454,7 +462,7 @@ export class Soldier {
     if (!this.alive) {
       this.deathT += dt;
       if (this.ragdoll) {
-        if (!this.ragdoll.sleeping()) this.ragdoll.sync(setWorldQuat);
+        if (!this.ragdoll.sleeping()) { this.ragdoll.sync(setWorldQuat); this.anatDirty = true; }
         if (this.rifleBody && !this.rifleBody.isSleeping()) {
           const t = this.rifleBody.translation(), q = this.rifleBody.rotation();
           this.rifle.position.set(t.x, t.y, t.z); this.rifle.quaternion.set(q.x, q.y, q.z, q.w);
@@ -474,6 +482,8 @@ export class Soldier {
         if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
         if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
       }
+      if (this.anatDirty && this.root.visible && this.anat) { this.root.updateMatrixWorld(true); this.anat.update(); }
+      this.anatDirty = false;
       if (!this.manual && this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
       this.root.updateMatrixWorld(true);
       return;
@@ -544,6 +554,7 @@ export class Soldier {
     this.root.updateMatrixWorld(true);
     if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);
+    if (this.anat && this.root.visible) this.anat.update();
   }
 }
 

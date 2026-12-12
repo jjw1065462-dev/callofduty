@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>인체 레이어 뷰어 · CITY FRONT</title>
+<style>
+  :root { --bg: #15181b; --ink: #ece8df; --sub: #9aa3aa; --line: #2e353a; --acc: #e0a33a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .bar { position: fixed; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  #top { top: 10px; } #bot { bottom: 12px; }
+  h1 { font-size: 16px; margin: 0 10px 0 2px; letter-spacing: .02em; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  .grp { display: flex; gap: 4px; padding: 4px; background: rgba(20, 23, 26, .78); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); }
+  .grp span { font-size: 11px; color: var(--sub); align-self: center; padding: 0 4px 0 6px; }
+  button { font: inherit; font-size: 13px; color: var(--ink); background: #23292e; border: 1px solid #353d43; border-radius: 7px; padding: 6px 10px; cursor: pointer; min-height: 32px; }
+  button.on { background: var(--acc); color: #1a1408; border-color: var(--acc); font-weight: 700; }
+  button:active { transform: translateY(1px); }
+  #status { color: var(--acc); font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #help { position: fixed; right: 14px; top: 56px; font-size: 11.5px; color: var(--sub); text-align: right; line-height: 1.5; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  @media (max-width: 700px) { button { padding: 5px 8px; font-size: 12px; } #help { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="bar" id="top">
+  <h1>인체 레이어 뷰어</h1>
+  <div class="grp"><span>레이어</span>
+    <button data-layer="uniform">군복</button><button data-layer="muscle">근육</button><button data-layer="organ">장기</button><button data-layer="bone">뼈대</button><button data-layer="xray">근육 투명</button>
+  </div>
+  <div class="grp"><span>빠르게</span>
+    <button data-preset="muscle">근육만</button><button data-preset="organ">장기+뼈</button><button data-preset="bone">뼈만</button><button data-preset="xray">투시</button>
+  </div>
+  <span id="status">불러오는 중…</span>
+</div>
+<div id="help">끌기: 돌리기 · 휠/두 손가락 집기: 확대<br>오른쪽 끌기·Shift/두 손가락 끌기: 위아래</div>
+<div class="bar" id="bot">
+  <div class="grp"><span>자세</span>
+    <button data-pose="tpose">T포즈</button><button data-pose="idle">서기</button><button data-pose="walk">걷기</button><button data-pose="run">달리기</button>
+  </div>
+  <div class="grp"><span>보기</span>
+    <button data-view="full">전신</button><button data-view="torso">상체</button><button data-view="head">머리</button><button data-view="legs">다리</button>
+  </div>
+  <div class="grp"><span>체형</span>
+    <button data-build="athletic">보통</button><button data-build="lean">호리호리</button><button data-build="broad">근력형</button><button data-build="stocky">다부진</button>
+  </div>
+</div>
+<script type="module" src="./js/anatomy-view.js"></script>
+</body>
+</html>

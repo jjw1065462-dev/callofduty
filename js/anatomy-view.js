@@ -1,0 +1,133 @@
+// 인체 레이어 뷰어: 적군 병사 모델의 군복 · 근육 · 장기 · 뼈대(뼈 200개)를 켜고 끄며 돌려 봄
+import * as THREE from 'three';
+import { createAssetKit } from './assets/index.js';
+import { PBRLibrary } from './assets/pbr.js';
+import { loadSoldierTemplate, dressSoldier, LOOKS } from './enemies/soldierModel.js';
+import { AnatomyRig } from './enemies/anatomy.js';
+import { buildBodyLayers } from './enemies/bodyLayers.js';
+
+const $ = (s) => document.querySelector(s);
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15181b);
+{ // 흐린 스튜디오 환경광
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec3 d; void main(){ float h = d.y; vec3 c = mix(vec3(.32,.33,.35), vec3(.75,.76,.78), clamp(h*.5+.5,0.,1.)); c += vec3(1.,.95,.88) * pow(max(dot(d, normalize(vec3(-.4,.7,-.6))),0.), 18.) * 1.5; gl_FragColor = vec4(c,1.); }' })));
+  const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, 0.02).texture; p.dispose();
+}
+scene.add(new THREE.HemisphereLight(0xe4e8ee, 0x3a3532, 0.5));
+const key = new THREE.DirectionalLight(0xfff2e2, 2.4); key.position.set(-2.5, 4.5, -3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.2, bottom: -0.2, near: 0.5, far: 15 }); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0xbfd4ff, 0.9); rim.position.set(3, 3, 4); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: 0x2b2e31, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.02, 50);
+// 궤도 카메라: 모델 앞(-z)에서 시작
+const cam = { yaw: Math.PI + 0.45, pitch: 0.08, dist: 4.4, ty: 0.95 };
+const VIEWS = { full: { dist: 4.4, ty: 0.95, pitch: 0.08 }, torso: { dist: 2.1, ty: 1.3, pitch: 0.05 }, head: { dist: 0.85, ty: 1.66, pitch: 0.05 }, legs: { dist: 2.3, ty: 0.5, pitch: 0.12 } };
+function placeCam() {
+  cam.pitch = Math.max(-1.2, Math.min(1.35, cam.pitch)); cam.dist = Math.max(0.35, Math.min(9, cam.dist));
+  const c = Math.cos(cam.pitch);
+  camera.position.set(Math.sin(cam.yaw) * c * cam.dist, cam.ty + Math.sin(cam.pitch) * cam.dist, Math.cos(cam.yaw) * c * cam.dist);
+  camera.lookAt(0, cam.ty, 0);
+}
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// 끌기 = 돌리기, 두 손가락/오른쪽 끌기 = 위아래 이동, 휠/집기 = 확대
+const pts = new Map(); let pinch0 = 0, dist0 = 0, ty0 = 0, mid0 = 0;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button });
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = cam.dist; ty0 = cam.ty; mid0 = (a.y + b.y) / 2; } });
+canvas.addEventListener('pointermove', (e) => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch0 > 0) cam.dist = dist0 * pinch0 / Math.max(10, d); cam.ty = ty0 + ((a.y + b.y) / 2 - mid0) * 0.003 * cam.dist / 3; }
+  else if (p.b === 2 || e.shiftKey) cam.ty += dy * 0.0025 * cam.dist / 3;
+  else { cam.yaw -= dx * 0.008; cam.pitch += dy * 0.006; }
+});
+const up = (e) => { pts.delete(e.pointerId); pinch0 = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+
+// ───── 모델 ─────
+const pbr = new PBRLibrary(renderer, { quality: 'high' });
+const kit = createAssetKit(renderer, { textureSize: 512, pbr });
+const state = { uniform: false, muscle: true, organ: true, bone: true, xray: false, pose: 'idle', build: 'athletic' };
+let cur = null;   // { t, root, mixer, actions, rig, layers, bind }
+const cache = {};
+
+async function loadBuild(build) {
+  if (cache[build]) return cache[build];
+  $('#status').textContent = '모델 만드는 중…';
+  const t = await loadSoldierTemplate(kit, pbr, { build });
+  dressSoldier(t.scene, LOOKS[0], 0);
+  const bind = []; t.scene.traverse(o => { if (o.isBone && o.name.startsWith('mixamorig')) bind.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+  const layers = buildBodyLayers(t);
+  t.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const mixer = new THREE.AnimationMixer(t.scene);
+  const actions = { idle: mixer.clipAction(t.clips.Idle), walk: mixer.clipAction(t.clips.Walk), run: mixer.clipAction(t.clips.Run) };
+  const rig = new AnatomyRig(t.scene, t.anatomy);
+  const o = { t, root: t.scene, mixer, actions, rig, layers, bind, uniform: t.scene.getObjectByName('soldierBody') };
+  console.log(`layers ${build}: ${layers.ms.toFixed(0)} ms`, layers.verts);
+  return (cache[build] = o);
+}
+function applyLayers() {
+  if (!cur) return;
+  cur.uniform.visible = state.uniform;
+  const L = cur.layers;
+  L.muscle.visible = state.muscle; L.organ.visible = state.organ; L.bone.visible = state.bone;
+  const m = L.muscle.material, x = state.xray && (state.organ || state.bone);
+  m.transparent = x; m.opacity = x ? 0.28 : 1; m.depthWrite = !x; m.needsUpdate = true;
+  L.muscle.renderOrder = x ? 2 : 0; L.muscle.castShadow = !x;
+  for (const b of document.querySelectorAll('[data-layer]')) b.classList.toggle('on', !!state[b.dataset.layer]);
+  for (const b of document.querySelectorAll('[data-pose]')) b.classList.toggle('on', b.dataset.pose === state.pose);
+  for (const b of document.querySelectorAll('[data-build]')) b.classList.toggle('on', b.dataset.build === state.build);
+}
+function applyPose() {
+  if (!cur) return;
+  const A = cur.actions;
+  for (const a of Object.values(A)) a.stop();
+  if (state.pose === 'tpose') for (const [o, p, q, s] of cur.bind) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
+  else { A[state.pose].reset().play(); cur.mixer.update(state.pose === 'idle' ? 0.6 : 0.3); }
+}
+async function setBuild(b) {
+  state.build = b;
+  const o = await loadBuild(b);
+  if (cur) scene.remove(cur.root);
+  cur = o; scene.add(o.root);
+  applyPose(); applyLayers();
+  $('#status').textContent = '';
+}
+
+for (const b of document.querySelectorAll('[data-layer]')) b.addEventListener('click', () => { state[b.dataset.layer] = !state[b.dataset.layer]; applyLayers(); });
+for (const b of document.querySelectorAll('[data-pose]')) b.addEventListener('click', () => { state.pose = b.dataset.pose; applyPose(); applyLayers(); });
+for (const b of document.querySelectorAll('[data-build]')) b.addEventListener('click', () => setBuild(b.dataset.build));
+for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => Object.assign(cam, VIEWS[b.dataset.view]));
+for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => {
+  const P = { skin: [1, 0, 0, 0, 0], muscle: [0, 1, 0, 0, 0], organ: [0, 0, 1, 1, 0], bone: [0, 0, 0, 1, 0], xray: [0, 1, 1, 1, 1] }[b.dataset.preset];
+  [state.uniform, state.muscle, state.organ, state.bone, state.xray] = P.map(Boolean); applyLayers(); });
+
+let last = performance.now(), paused = false;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (cur) {
+    if (state.pose !== 'tpose' && !paused) cur.mixer.update(dt);
+    cur.root.updateMatrixWorld(true); cur.rig.update();
+  }
+  placeCam(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+// 시험·스크린숏용
+window.__view = { state, cam, VIEWS, applyLayers, applyPose, setBuild, pause: (v) => { paused = v; }, get cur() { return cur; }, renderer, scene, camera };
+setBuild('athletic').then(() => { window.__ready = true; }).catch(e => { console.error(e); $('#status').textContent = '오류: ' + e.message; });
+requestAnimationFrame(frame);

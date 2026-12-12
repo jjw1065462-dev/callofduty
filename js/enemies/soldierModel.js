@@ -7,6 +7,7 @@ import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
 import { flatMerged, avgColor, mergeByMaterial } from '../world/instancer.js';
 import { makeArms } from '../assets/arms.js';
+import { buildAnatomy } from './anatomy.js';
 
 const URL_GLB = new URL('../../assets/models/soldier.glb', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -28,7 +29,7 @@ class Batch {
       this.uv.push(uv ? uv.getX(i) * uvScale : 0, uv ? uv.getY(i) * uvScale : 0);
       const vc = geo.attributes.color, k0 = color || _white;
       if (vc) this.col.push(vc.getX(i) * k0.r, vc.getY(i) * k0.g, vc.getZ(i) * k0.b); else this.col.push(k0.r, k0.g, k0.b);
-      const w = weightFn(v, i).filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const w = (this.remap ? this.remap(weightFn(v, i), v) : weightFn(v, i)).filter(e => e[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
       const s = w.reduce((a, e) => a + e[1], 0) || 1;
       for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] / s : 0); }
       this.part.push(part); this.tone.push(typeof tone === 'function' ? tone(v) : tone);
@@ -269,14 +270,39 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
       o.parent.updateMatrixWorld(true); o.position.copy(o.parent.worldToLocal(w)); o.updateMatrixWorld(true); } });
     root.updateMatrixWorld(true);
   }
+  // 해부학 비율로 관절 옮기기 (HD): 회전 트랙만 쓰므로 뼈 길이를 바꿔도 애니메이션은 그대로
+  //  - 목: 머리 회전점을 목뼈 1번(고리뼈) 높이로 (원래는 목 뿌리에서 3cm 위 → 고개가 목 밑동에서 꺾였음). 머리 모양 위치는 그대로
+  //  - 팔: 위팔 28cm · 아래팔 23.5cm (원래 23 · 24 → 위팔이 더 짧았음)
+  //  - 다리: 넙다리 : 정강이 ≈ 54 : 46 (원래 정강이가 더 길었음). 엉덩이·발목 높이는 그대로
+  const NN = {}; root.traverse(o => { if (o.name.startsWith('mixamorig')) NN[o.name.replace('mixamorig', '')] = o; });
+  const wpos = (n) => NN[n].getWorldPosition(V());
+  const head0 = wpos('Head');
+  if (HD) {
+    const setW = (o, w) => { o.parent.updateMatrixWorld(true); o.position.copy(o.parent.worldToLocal(w.clone())); o.updateMatrixWorld(true); };
+    const top = wpos('HeadTop_End'), nk = wpos('Neck');
+    setW(NN.Head, V(nk.x, nk.y + 0.094, nk.z - 0.008)); setW(NN.HeadTop_End, top);
+    for (const s of ['Left', 'Right']) {
+      const a = wpos(s + 'Arm'), f = wpos(s + 'ForeArm'), h = wpos(s + 'Hand');
+      const nf = a.clone().addScaledVector(f.clone().sub(a).normalize(), 0.28), nh = nf.clone().addScaledVector(h.clone().sub(f).normalize(), 0.235);
+      setW(NN[s + 'ForeArm'], nf); setW(NN[s + 'Hand'], nh);
+      const u = wpos(s + 'UpLeg'), k = wpos(s + 'Leg'), ft = wpos(s + 'Foot');
+      setW(NN[s + 'Leg'], V(k.x, ft.y + (u.y - ft.y) * 0.46, k.z)); setW(NN[s + 'Foot'], ft);
+    }
+    root.updateMatrixWorld(true);
+  }
   // 새 손: 손가락 관절 위치를 옮기므로 애니메이션의 손가락 위치 트랙은 버림 (회전만 씀)
   const hands = HD ? fitHands(root, kit.lib) : null;
   if (HD) for (const a of gltf.animations) a.tracks = a.tracks.filter(t => !/Hand(Index|Middle|Ring|Pinky|Thumb)\d\.position$/.test(t.name));
-  const skeleton = new THREE.Skeleton(skel.bones); // 지금(T포즈) 기준으로 역행렬 계산
   const bi = {}, P = {};
-  skeleton.bones.forEach((b, i) => { bi[b.name.replace('mixamorig', '')] = i; });
+  root.updateMatrixWorld(true);
   root.traverse(o => { if (o.name.startsWith('mixamorig')) P[o.name.replace('mixamorig', '')] = o.getWorldPosition(V()); });
-  const nodes = {}; root.traverse(o => { if (o.name.startsWith('mixamorig')) nodes[o.name.replace('mixamorig', '')] = o; });
+  // 해부학 뼈 200개 (HD): 몸은 이 뼈들에 입힘, Mixamo 뼈는 조종용
+  const zc0 = (y) => lerp(P.Hips.z, P.Neck.z, smooth(P.Hips.y, P.Neck.y, y)) - 0.012;
+  const hc0 = V(0, head0.y + 0.098, head0.z - 0.012);
+  const anat = HD ? buildAnatomy(root, NN, P, { K, hc: hc0, zc: zc0 }) : null;
+  const skeleton = new THREE.Skeleton(anat ? [...skel.bones, ...anat.bones] : skel.bones); // 지금(T포즈) 기준으로 역행렬 계산
+  skeleton.bones.forEach((b, i) => { bi[b.name.replace('mixamorig', '')] = i; });
+  const nodes = {}; root.traverse(o => { if (o.name.startsWith('mixamorig') || o.name.startsWith('anat_')) nodes[o.name.replace('mixamorig', '')] = o; });
   const B = (n) => { let o = nodes[n]; while (o && bi[o.name.replace('mixamorig', '')] === undefined) o = o.parent; return o ? bi[o.name.replace('mixamorig', '')] : 0; };
 
   // ───── 재질 ─────
@@ -306,6 +332,22 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   const camoMat = mat.camo.clone(); camoMat.vertexColors = true; camoMat.color.set(0xffffff);
   const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05, normalMap: mat.nylon.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) });
   const batches = new Map([['camo', new Batch(camoMat)], ['flat', new Batch(flatMat)]]);
+  if (anat) {
+    // Mixamo 뼈에 준 가중치 → 해부학 뼈 (아래팔은 자뼈→노뼈로 팔꿈치에서 손목까지 점점 옮겨 감)
+    const names = skeleton.bones.map(b => b.name.replace('mixamorig', ''));
+    const remap = (w, v) => {
+      const out = new Map(), put = (n, x) => { const k = bi[n]; out.set(k, (out.get(k) || 0) + x); };
+      for (const [b, x] of w) {
+        const n = names[b], fa = anat.forearm[n];
+        if (n.startsWith('anat_')) put(n, x);
+        else if (fa) { const d = fa.h.clone().sub(fa.f), t = smooth(0.05, 0.95, v.clone().sub(fa.f).dot(d) / d.lengthSq()); put(fa.ulna, x * (1 - t)); put(fa.radius, x * t); }
+        else if (anat.rep[n]) put(anat.rep[n], x);
+        else out.set(b, (out.get(b) || 0) + x);
+      }
+      return [...out];
+    };
+    for (const b of batches.values()) b.remap = remap;
+  }
   // part: 병사마다 켜고 끄는 부위 (VAR 모델만), tone: 피부/머리색 정점 (기본은 재질로 정함)
   const add = (m, geo, wf, part = 0, tone = null) => {
     if (!VAR) part = 0;
@@ -317,7 +359,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
 
   // ───── 몸통 가중치: 높이에 따라 엉덩이~목 뼈 사이 보간, 어깨 끝은 어깨뼈 ─────
   const spineN = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck'];
-  const torsoW = (p) => {
+  const torsoW = anat ? (p) => anat.spineW(p.y).map(([n, w]) => [B(n), w]) : (p) => {
     const ys = spineN.map(n => P[n].y);
     let w = [];
     if (p.y <= ys[0]) w = [[B('Hips'), 1]];
@@ -431,7 +473,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     // 무릎 보호대: 앞쪽 껍데기 + 고무 테두리 + 끈
     const kp = new THREE.SphereGeometry(0.07, 16, 10, Math.PI * 1.5 - 1.15, 2.3, 0.35, 2.3);
     kp.scale(kc, 1.35 * kc, 0.75 * kc); kp.translate(k.x, k.y - 0.025, k.z - 0.03);
-    add(mat.pad, kp, rigid(s + 'Leg'));
+    add(mat.pad, kp, anat ? rigid('anat_Patella_' + s[0]) : rigid(s + 'Leg'));   // 무릎 보호대는 무릎뼈를 따라 (굽히면 넙다리·정강이 사이에 남음)
     for (const dy of [0.05, -0.1]) { const st = new THREE.TorusGeometry(0.066 * kc, 0.0055, 5, 20); st.rotateX(Math.PI / 2); st.translate(k.x, k.y + dy, k.z); add(mat.black, st, rigid(s + 'Leg')); }
     // 부츠 목
     const bt = f.clone().add(V(0, 0.15, 0));
@@ -468,9 +510,9 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   }
 
   // ───── 머리: 마스크, 눈가 피부, 선글라스, 헤드셋, 헬멧 ─────
-  const hc = V(0, P.Head.y + 0.098, P.Head.z - 0.012);
+  const hc = hc0;   // 머리 모양은 원래 자리 (회전점만 고리뼈로 옮김)
   const headW = rigid('Head');
-  const neckW = (p) => { const w = smooth(P.Neck.y, P.Head.y + 0.02, p.y); return [[B('Neck'), 1 - w], [B('Head'), w]]; };
+  const neckW = anat ? torsoW : (p) => { const w = smooth(P.Neck.y, P.Head.y + 0.02, p.y); return [[B('Neck'), 1 - w], [B('Head'), w]]; };
   const neckG = () => limb(P.Neck.clone().add(V(0, -0.02, 0)), hc, sc([[0, 0.06, 0.062], [0.6, 0.058, 0.06]], K.neck), V(0, 0, -1), 16);
   add(mat.mask, neckG(), neckW, PART.mask);
   if (VAR) add(mat.skin, neckG(), neckW, PART.open);
@@ -638,8 +680,11 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   }
 
   // ───── 소총 (1인칭 모델에서 손을 떼고 재질별로 합침) ─────
+  // 몸 속 세 겹(뼈대·장기·근육)을 나중에 만들 때 쓰는 정보 (bodyLayers.js)
+  const layerCtx = anat ? { P, K, B, anat, zc, kw, kd, hc: hc0, skeleton, root, bindMatrix: body.children[0].bindMatrix.clone() } : null;
   const ck = HD ? 'hd' : 'legacy';
-  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build };
+  const headOff = 0.1 - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
+  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx };
   const vm = kit.viewmodel().rifle;
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
@@ -658,5 +703,5 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
 
   rifleCache[ck] = rifle;
   const clips = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
-  return { scene: root, clips, rifle, P, materials: mat, build };
+  return { scene: root, clips, rifle, P, materials: mat, build, anatomy: anat, headOff, layerCtx };
 }

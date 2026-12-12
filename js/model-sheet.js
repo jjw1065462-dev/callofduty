@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createAssetKit } from './assets/index.js';
 import { PBRLibrary } from './assets/pbr.js';
 import { loadSoldierTemplate, dressSoldier, LOOKS } from './enemies/soldierModel.js';
+import { AnatomyRig } from './enemies/anatomy.js';
 
 const $ = (s) => document.querySelector(s);
 const W = 1600, H = 1000, COLS = 3, ROWS = 3, CW = Math.floor(W / COLS), CH = Math.floor(H / ROWS);
@@ -99,6 +100,7 @@ async function build() {
     const t = await loadSoldierTemplate(kit, pbr, { legacy });
     if (!legacy) dressSoldier(t.scene, LOOKS[0], 0);
     const mx = new THREE.AnimationMixer(t.scene); mx.clipAction(t.clips.Idle).play(); mx.update(0.6);
+    if (t.anatomy) { t.scene.updateMatrixWorld(true); new AnatomyRig(t.scene, t.anatomy).update(); }
     return shadowAll(t.scene);
   };
   { const s = studio(3); const o = await soldier(true); o.rotation.y = Math.PI + 0.5; s.add(o);
