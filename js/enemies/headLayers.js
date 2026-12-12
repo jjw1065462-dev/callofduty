@@ -38,25 +38,30 @@ function chain(x, y, z, pts, r) { let d = 1e9; for (let i = 0; i < pts.length - 
 const nrm = (v) => { const l = Math.hypot(...v); return v.map(c => c / l); };
 
 // ───── 표면 그물: f(x,y,z) < 0 이 안쪽. 거친 격자로 표면 근처만 골라 촘촘히 계산 ─────
-export function surfaceNet(f, lo, hi, h, project = false) {
+export function surfaceNet(f, lo, hi, h, project = false, keep = null) {
   const S = 4, H = h * S;
   const [nx, ny, nz] = [0, 1, 2].map(a => Math.ceil((hi[a] - lo[a]) / H) * S + 1);
   const cx = (nx - 1) / S + 1, cy = (ny - 1) / S + 1, cz = (nz - 1) / S + 1;
   const cv = new Float32Array(cx * cy * cz);
   for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) cv[i + cx * (j + cy * k)] = f(lo[0] + i * H, lo[1] + j * H, lo[2] + k * H);
-  const sxy = nx * ny, val = new Float32Array(sxy * nz).fill(NaN), thr = H * 0.95;
+  const sxy = nx * ny, val = new Float32Array(sxy * nz).fill(NaN), thr = H * 0.95, exact = keep ? new Uint8Array(sxy * nz) : null;
   for (let K = 0; K < cz - 1; K++) for (let J = 0; J < cy - 1; J++) for (let I = 0; I < cx - 1; I++) {
     let mn = 1e9, neg = 0;
     for (let c = 0; c < 8; c++) { const v = cv[(I + (c & 1)) + cx * ((J + ((c >> 1) & 1)) + cy * (K + (c >> 2)))]; const a = Math.abs(v); if (a < mn) mn = a; if (v < 0) neg++; }
     if (mn > thr && (neg === 0 || neg === 8)) continue;
     for (let k = K * S; k <= K * S + S; k++) for (let j = J * S; j <= J * S + S; j++) for (let i = I * S; i <= I * S + S; i++) {
-      const id = i + nx * j + sxy * k; if (val[id] !== val[id]) val[id] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+      const id = i + nx * j + sxy * k; if (val[id] !== val[id]) { val[id] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); if (exact) exact[id] = 1; }
     }
   }
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const id = i + nx * j + sxy * k; if (val[id] !== val[id]) val[id] = cv[Math.round(i / S) + cx * (Math.round(j / S) + cy * Math.round(k / S))];
   }
-  const mx = nx - 1, my = ny - 1, mz = nz - 1, cell = new Int32Array(mx * my * mz).fill(-1), P = [], G = [];
+  if (keep) Object.assign(keep, { val, exact, nx, ny, nz, lo, h });
+  return meshVals(val, nx, ny, nz, lo, h, f, project);
+}
+// 격자 값 → 표면 그물 메시
+export function meshVals(val, nx, ny, nz, lo, h, f = null, project = false) {
+  const sxy = nx * ny, mx = nx - 1, my = ny - 1, mz = nz - 1, cell = new Int32Array(mx * my * mz).fill(-1), P = [], G = [];
   const CO = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
   const EG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   const g = new Float32Array(8);
@@ -105,6 +110,84 @@ export function surfaceNet(f, lo, hi, h, project = false) {
   return geo;
 }
 const moveGeo = (geo, o) => { geo.translate(o.x, o.y, o.z); return geo; };
+
+// 큰 영역용 표면 그물: 표면 근처 거친 칸(블록)만 촘촘한 값을 저장 (몸 전체처럼 넓은 곳에서 메모리 절약)
+//   inset(x,y,z) → 선택: 이 값만큼 안으로 (겹치는 다른 그물 밑으로 숨길 때)
+//   thrK: 거리장 기울기가 1보다 클 수 있으면 키움 (표면을 놓치는 블록이 없게)
+export function sparseNet(f, lo, hi, h, thrK = 0.95, cellOk = null) {
+  const S = 4, H = h * S, S1 = S + 1, BS = S1 * S1 * S1;
+  const cx = Math.ceil((hi[0] - lo[0]) / H) + 1, cy = Math.ceil((hi[1] - lo[1]) / H) + 1, cz = Math.ceil((hi[2] - lo[2]) / H) + 1;
+  const cv = new Float32Array(cx * cy * cz);
+  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) cv[i + cx * (j + cy * k)] = f(lo[0] + i * H, lo[1] + j * H, lo[2] + k * H);
+  const bx = cx - 1, by = cy - 1, bz = cz - 1, bid = new Int32Array(bx * by * bz).fill(-1), blocks = [], bpos = [], thr = H * thrK;
+  for (let K = 0; K < bz; K++) for (let J = 0; J < by; J++) for (let I = 0; I < bx; I++) {
+    let mn = 1e9, neg = 0;
+    for (let c = 0; c < 8; c++) { const v = cv[(I + (c & 1)) + cx * ((J + ((c >> 1) & 1)) + cy * (K + (c >> 2)))]; const a = Math.abs(v); if (a < mn) mn = a; if (v < 0) neg++; }
+    if (mn > thr && (neg === 0 || neg === 8)) continue;
+    bid[I + bx * (J + by * K)] = blocks.length; blocks.push(null); bpos.push(I, J, K);
+  }
+  // 블록 값 채우기 (앞 블록과 겹치는 면은 복사)
+  for (let b = 0; b < blocks.length; b++) {
+    const I = bpos[b * 3], J = bpos[b * 3 + 1], K = bpos[b * 3 + 2], a = new Float32Array(BS);
+    const nb = (dI, dJ, dK) => { const i = I + dI, j = J + dJ, k = K + dK; if (i < 0 || j < 0 || k < 0) return -1; return bid[i + bx * (j + by * k)]; };
+    const nX = nb(-1, 0, 0), nY = nb(0, -1, 0), nZ = nb(0, 0, -1);
+    for (let lk = 0; lk < S1; lk++) for (let lj = 0; lj < S1; lj++) for (let li = 0; li < S1; li++) {
+      const id = li + S1 * (lj + S1 * lk);
+      if (li === 0 && nX >= 0 && nX < b) a[id] = blocks[nX][S + S1 * (lj + S1 * lk)];
+      else if (lj === 0 && nY >= 0 && nY < b) a[id] = blocks[nY][li + S1 * (S + S1 * lk)];
+      else if (lk === 0 && nZ >= 0 && nZ < b) a[id] = blocks[nZ][li + S1 * (lj + S1 * S)];
+      else a[id] = f(lo[0] + (I * S + li) * h, lo[1] + (J * S + lj) * h, lo[2] + (K * S + lk) * h);
+    }
+    blocks[b] = a;
+  }
+  // 칸마다 꼭짓점
+  const mx = bx * S, my = by * S, cell = new Map(), P = [], G = [];
+  const CO = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+  const EG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const g = new Float32Array(8);
+  for (let b = 0; b < blocks.length; b++) {
+    const I = bpos[b * 3], J = bpos[b * 3 + 1], K = bpos[b * 3 + 2], a = blocks[b];
+    for (let lk = 0; lk < S; lk++) for (let lj = 0; lj < S; lj++) for (let li = 0; li < S; li++) {
+      let mask = 0;
+      for (let c = 0; c < 8; c++) { g[c] = a[(li + CO[c][0]) + S1 * ((lj + CO[c][1]) + S1 * (lk + CO[c][2]))]; if (g[c] < 0) mask |= 1 << c; }
+      if (mask === 0 || mask === 255) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [p, q] of EG) {
+        const ga = g[p], gb = g[q]; if ((ga < 0) === (gb < 0)) continue;
+        const t = ga / (ga - gb); sx += CO[p][0] + (CO[q][0] - CO[p][0]) * t; sy += CO[p][1] + (CO[q][1] - CO[p][1]) * t; sz += CO[p][2] + (CO[q][2] - CO[p][2]) * t; n++;
+      }
+      const fx = sx / n, fy = sy / n, fz = sz / n;
+      let gx = 0, gy = 0, gz = 0;
+      for (let c = 0; c < 8; c++) {
+        const [ox, oy, oz] = CO[c], wx = ox ? fx : 1 - fx, wy = oy ? fy : 1 - fy, wz = oz ? fz : 1 - fz;
+        gx += g[c] * (ox ? 1 : -1) * wy * wz; gy += g[c] * (oy ? 1 : -1) * wx * wz; gz += g[c] * (oz ? 1 : -1) * wx * wy;
+      }
+      const i = I * S + li, j = J * S + lj, k = K * S + lk;
+      if (cellOk && !cellOk(lo[0] + (i + 0.5) * h, lo[1] + (j + 0.5) * h, lo[2] + (k + 0.5) * h)) continue;
+      cell.set(i + mx * (j + my * k), P.length / 3);
+      P.push(lo[0] + (i + fx) * h, lo[1] + (j + fy) * h, lo[2] + (k + fz) * h); G.push(gx, gy, gz);
+    }
+  }
+  // 부호가 바뀌는 모서리마다 사각형 (모서리는 시작 마디가 속한 블록이 맡음)
+  const idx = [], c3 = (i, j, k) => { const v = cell.get(i + mx * (j + my * k)); return v === undefined ? -1 : v; };
+  const quad = (p, q, r, s, inside) => { if (p < 0 || q < 0 || r < 0 || s < 0) return; if (inside) idx.push(p, q, r, p, r, s); else idx.push(p, r, q, p, s, r); };
+  for (let b = 0; b < blocks.length; b++) {
+    const I = bpos[b * 3], J = bpos[b * 3 + 1], K = bpos[b * 3 + 2], a = blocks[b];
+    for (let lk = 0; lk < S; lk++) for (let lj = 0; lj < S; lj++) for (let li = 0; li < S; li++) {
+      const v0 = a[li + S1 * (lj + S1 * lk)], in0 = v0 < 0, i = I * S + li, j = J * S + lj, k = K * S + lk;
+      if (in0 !== (a[li + 1 + S1 * (lj + S1 * lk)] < 0) && j > 0 && k > 0) quad(c3(i, j - 1, k - 1), c3(i, j, k - 1), c3(i, j, k), c3(i, j - 1, k), in0);
+      if (in0 !== (a[li + S1 * (lj + 1 + S1 * lk)] < 0) && i > 0 && k > 0) quad(c3(i - 1, j, k - 1), c3(i - 1, j, k), c3(i, j, k), c3(i, j, k - 1), in0);
+      if (in0 !== (a[li + S1 * (lj + S1 * (lk + 1))] < 0) && i > 0 && j > 0) quad(c3(i - 1, j - 1, k), c3(i, j - 1, k), c3(i, j, k), c3(i - 1, j, k), in0);
+    }
+  }
+  const nv = P.length / 3, pos = new Float32Array(P), nor = new Float32Array(nv * 3);
+  for (let v = 0; v < nv; v++) { const gx = G[v * 3], gy = G[v * 3 + 1], gz = G[v * 3 + 2], gl = hyp3(gx, gy, gz) || 1; nor[v * 3] = gx / gl; nor[v * 3 + 1] = gy / gl; nor[v * 3 + 2] = gz / gl; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
 
 // ════════════════════════ 머리뼈 ════════════════════════
 const EYE = [0.031, -0.002, -0.077];
@@ -177,7 +260,7 @@ const RAMUS = [[0.008, -0.088], [0.005, -0.07], [0.001, -0.045], [-0.001, -0.031
 function mandD(x, y, z) {
   const ax = Math.abs(x);
   const lb = hyp3(Math.max(ax - 0.066, 0), Math.max(-0.118 - y, y + 0.012, 0), Math.max(-0.097 - z, z - 0.016, 0));
-  if (lb > 0.012) return lb;
+  if (lb > 0.035) return lb;   // (부드러운 합집합 k 0.012 + 표면 근처 0.02 보다 멀 때만 어림)
   let dh = 1e9, s = 0;
   for (let i = 0; i < MARCH.length - 1; i++) {
     const [ax0, az0] = MARCH[i], ex = MARCH[i + 1][0] - ax0, ez = MARCH[i + 1][1] - az0, t = clamp(((ax - ax0) * ex + (z - az0) * ez) / (ex * ex + ez * ez), 0, 1);
@@ -387,8 +470,8 @@ function mbase(x, y, z) {
   let d = skullD(x, y, z, true);
   d = smin(d, mandD(x, y, z), 0.012) - 0.0042;
   if (bnd(ax, y, z, 0.05, 0.01, -0.018, 0.05) < d + 0.015) d = smin(d, ell(ax - 0.05, y - 0.01, z + 0.018, 0.016, 0.045, 0.05), 0.015);                    // 관자근
-  if (bnd(ax, y, z, 0.056, -0.059, -0.022, 0.05) < d + 0.01) d = smin(d, flat(ax, y, z, [0.057, -0.03, -0.033], [0.055, -0.088, -0.011], 0.0062, 0.016, 0.018, [0, 0.355, 0.935]), 0.012);  // 깨물근
-  if (bnd(ax, y, z, 0.036, -0.056, -0.07, 0.02) < d + 0.014) d = smin(d, ell(ax - 0.036, y + 0.056, z + 0.07, 0.017, 0.02, 0.017), 0.014);             // 볼
+  if (bnd(ax, y, z, 0.056, -0.059, -0.022, 0.05) < d + 0.01) d = smin(d, flat(ax, y, z, [0.057, -0.03, -0.033], [0.055, -0.088, -0.011], 0.005, 0.016, 0.018, [0, 0.355, 0.935]), 0.012);  // 깨물근
+  if (bnd(ax, y, z, 0.036, -0.056, -0.066, 0.02) < d + 0.012) d = smin(d, ell(ax - 0.036, y + 0.056, z + 0.066, 0.014, 0.018, 0.014), 0.012);             // 볼
   if (bnd(ax, y, z, 0.012, -0.07, -0.092, 0.035) < d + 0.012) {
     d = smin(d, ell(x, y + 0.05, z + 0.092, 0.019, 0.012, 0.009), 0.01);                                                                                 // 인중
     d = smin(d, chain(ax, y, z, [[0.024, -0.067, -0.083], [0.014, -0.0635, -0.0945], [0, -0.0628, -0.0985]], 0.0051), 0.006);                             // 윗입술
@@ -397,8 +480,8 @@ function mbase(x, y, z) {
   if (bnd(x, y, z, 0, -0.1, -0.087, 0.019) < d + 0.012) d = smin(d, ell(x, y + 0.1, z + 0.087, 0.017, 0.012, 0.0075), 0.012);                        // 턱끝
   if (bnd(x, y, z, 0, -0.017, -0.106, 0.03) < d + 0.006) d = smin(d, noseD(x, y, z), 0.006);
   if (bnd(x, y, z, 0, -0.098, 0.035, 0.045) < d + 0.02) d = smin(d, ell(x, y + 0.098, z + 0.035, 0.04, 0.028, 0.045), 0.02);                             // 입안 바닥 → 목
-  if (bnd(x, y, z, 0, -0.103, -0.032, 0.042) < d + 0.014) d = smin(d, ell(x, y + 0.103, z + 0.032, 0.037, 0.012, 0.04), 0.014);                           // 턱밑 (두힘살근·턱목뿔근)
-  if (bnd(ax, y, z, 0.052, -0.045, -0.02, 0.04) < d + 0.014) d = smin(d, ell(ax - 0.052, y + 0.045, z + 0.02, 0.0135, 0.038, 0.034), 0.014);           // 귀밑샘 · 깨물근 자리
+  if (bnd(x, y, z, 0, -0.101, -0.028, 0.04) < d + 0.014) d = smin(d, ell(x, y + 0.101, z + 0.028, 0.034, 0.011, 0.036), 0.014);                           // 턱밑 (두힘살근·턱목뿔근)
+  if (bnd(ax, y, z, 0.049, -0.045, -0.018, 0.04) < d + 0.014) d = smin(d, ell(ax - 0.049, y + 0.045, z + 0.018, 0.0105, 0.034, 0.03), 0.014);           // 귀밑샘 · 깨물근 자리
   if (bnd(ax, y, z, EYE[0], EYE[1], EYE[2], 0.02) < d + 0.008) {
     d = smin(d, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]) - 0.0135, 0.008);                                                                              // 눈꺼풀
     d = smax(d, -ell(ax - EYE[0], y - EYE[1] + 0.0006 * (ax - EYE[0]) / 0.015, z - EYE[2] + 0.014, 0.0145, 0.0056, 0.016), 0.0018);                     // 눈꺼풀 틈
@@ -457,7 +540,8 @@ function stripPath(pts2) {
 export function headMuscle(acc, X) {
   const { hc, B } = X, t0 = performance.now(), hb = B('anat_Occipital'), mb = B('anat_Mandible');
   const RED = C(0xa8382e), TEN = C(0xe6dac8), GAL = C(0xd3c8ad), LIP = C(0xb4574e), NOSE = C(0xc98f80), DEEP = C(0x86302a);
-  const geo = surfaceNet(mbase, [-0.09, -0.135, -0.13], [0.09, 0.118, 0.108], 0.0015);
+  const keep = {}, geo = surfaceNet(mbase, [-0.095, -0.17, -0.13], [0.095, 0.118, 0.122], 0.0015, false, keep);
+  X.faceGrid = keep;   // 피부 그물이 같은 격자 값을 다시 씀
   const paths = Object.fromEntries(Object.entries(STRIPS).map(([k, v]) => [k, stripPath(v[0])]));
   const order = ['Buccinator', 'Floor', 'Temporalis', 'Masseter', 'Frontalis', 'Occipitalis', 'Procerus', 'Nasalis', 'LLSAN', 'LLS', 'ZygMin', 'ZygMaj', 'Risorius', 'DLI', 'Mentalis', 'DAO', 'Oris', 'Oculi'];
   const tones = Object.fromEntries(order.map((k, i) => [k, RED.clone().multiplyScalar(0.86 + 0.26 * ((i * 0.618) % 1))]));
@@ -578,4 +662,149 @@ export function eyeCol(v, ec, r) {
   if (k > 0.9) { const t = (k - 0.9) / 0.082, a = Math.atan2(v.y - ec[1], v.x - ec[0]); return C(0x3a2416).lerp(C(0x7a5434), Math.sin(t * Math.PI) * (0.75 + 0.25 * Math.sin(a * 23))); }
   if (k > 0.885) return C(0x2a1a10);
   return C(0xf2eee6).lerp(C(0xd88a7a), sm(0.4, -0.6, k) * 0.55);
+}
+
+// ════════════════════════ 머리 피부 ════════════════════════
+// 근육 바탕 표면(faceNet)을 피하 지방 두께만큼 밖으로: 볼 두껍게, 눈꺼풀 · 코 · 입술 얇게, 머리덮개는 두피 + 짧은 머리
+function fatH(x, y, z) {
+  const ax = Math.abs(x);
+  let f = 0.0018 + 0.0006 * sm(-0.06, -0.02, y) + 0.0026 * sm(-0.02, 0.04, y + Math.max(0, z) * 0.6);
+  if (z < -0.02) f += 0.0014 * Math.exp(-((ax - 0.045) ** 2) / 0.0004 - ((y + 0.032) ** 2) / 0.0005);     // 볼 지방
+  f += 0.0012 * Math.exp(-(x * x) / 0.0003 - ((y + 0.1) ** 2) / 0.0002);                                    // 턱끝
+  f = mix(0.0007, f, sm(0.0155, 0.026, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2])));                          // 눈꺼풀
+  f = mix(0.0008, f, sm(0.0, 0.009, noseD(x, y, z)));                                                         // 코
+  f = mix(0.0026, f, sm(0.012, 0.022, hyp3(ax / 1.5, y - MOUTH_Y, (z + 0.09) * 0.8)));                        // 입술 (도톰하게)
+  return f;
+}
+// 피부만의 살: 아래 옆얼굴을 좁혀 V 턱선, 눈썹 바깥 · 눈밑 볼을 채움, 눈꺼풀 틈은 다시 엶
+function skinFill(x, y, z, m) {
+  const ax = Math.abs(x);
+  m += 0.0055 * sm(0.044, 0.064, ax) * sm(-0.025, -0.075, y) * sm(0.025, -0.005, z);   // 아래 옆얼굴 · 턱각을 안으로
+  m += 0.003 * Math.exp(-((ax - 0.044) ** 2) / 0.00018 - ((y + 0.092) ** 2) / 0.0002) * sm(-0.01, -0.04, z);   // 턱살(볼처짐)
+  m += 0.0022 * Math.exp(-((ax - 0.032) ** 2) / 0.0001 - ((y + 0.072) ** 2) / 0.00025) * sm(-0.06, -0.085, z);  // 입 옆 주둥이
+  if (bnd(ax, y, z, 0.044, 0.04, -0.06, 0.035) < m + 0.012) m = smin(m, ell(ax - 0.044, y - 0.04, z + 0.06, 0.022, 0.02, 0.022), 0.012);
+  if (bnd(ax, y, z, 0.035, -0.026, -0.072, 0.03) < m + 0.012) m = smin(m, ell(ax - 0.035, y + 0.026, z + 0.072, 0.02, 0.013, 0.016), 0.012);
+  if (bnd(ax, y, z, 0.031, 0.0, -0.074, 0.022) < m + 0.01) m = smin(m, ell(ax - 0.031, y + 0.002, z + 0.076, 0.022, 0.018, 0.0165), 0.012);   // 눈구멍을 채워 눈꺼풀이 고리처럼 튀지 않게
+  if (hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]) < 0.04) m = smax(m, -ell(ax - EYE[0], y - EYE[1] + 0.0006 * (ax - EYE[0]) / 0.015, z - EYE[2] + 0.014, 0.0142, 0.0054, 0.016), 0.0012);
+  return m;
+}
+function headSkinCol(x, y, z, tone) {
+  const ax = Math.abs(x);
+  let c = tone.clone().multiplyScalar(0.98 + 0.03 * wav(x, y, z, 3));
+  c.lerp(C(0xd88a78), 0.2 * Math.exp(-((ax - 0.045) ** 2) / 0.0003 - ((y + 0.035) ** 2) / 0.0004) * (z < -0.02 ? 1 : 0));   // 볼 홍조
+  // 수염 자리 (면도한 그늘)
+  const beard = (z < 0.005 ? 1 : 0) * sm(-0.045, -0.06, y) * sm(-0.135, -0.11, y) * (1 - sm(0.0, 0.018, -z - 0.0) * 0) * (ax < 0.07 ? 1 : 0);
+  c.lerp(C(0x9a8378), 0.16 * beard);
+  // 입술
+  const lr = Math.hypot(ax / 0.0245, (y - MOUTH_Y - 0.0004) / (y > MOUTH_Y ? 0.0075 : 0.0088));
+  if (z < -0.08) c.lerp(C(0xb46a60), sm(1.0, 0.82, lr) * 0.85);
+  if (ax < 0.024 && Math.abs(y - (MOUTH_Y - 0.001 * (ax / 0.024) ** 2)) < 0.0008 && z < -0.08) c.lerp(C(0x4a1e1a), 0.8);
+  // 콧구멍
+  if (ax < 0.012 && y < -0.043 && y > -0.05 && z > -0.115 && z < -0.103 && ell(ax - 0.0065, y + 0.0465, z + 0.111, 0.0042, 0.003, 0.0065) < 0) c.lerp(C(0x3a1a14), 0.85);
+  // 속눈썹 선 · 눈꺼풀 그늘
+  const dE = hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]);
+  if (dE < 0.02 && z < -0.07) {
+    const fis = ell(ax - EYE[0], y - EYE[1] + 0.0006 * (ax - EYE[0]) / 0.015, z - EYE[2] + 0.014, 0.0145, 0.0056, 0.016);
+    c.lerp(C(0x2a1a14), 0.75 * sm(0.0026, 0.0006, Math.abs(fis)));
+    c.lerp(C(0xa87a6a), 0.25 * sm(0.02, 0.012, dE) * (y > EYE[1] ? 1 : 0.4));
+  }
+  // 눈썹
+  const bt = clamp((ax - 0.008) / 0.046, 0, 1), yb = 0.022 + 0.0065 * Math.sin(Math.PI * Math.min(1, bt * 1.25)) - 0.003 * bt, bw = 0.0048 * (1 - 0.55 * bt);
+  if (z < -0.055 && bt > 0 && bt < 1) c.lerp(C(0x2e2219).multiplyScalar(0.9 + 0.2 * wav(x, y, z, 9)), 0.85 * sm(bw, bw * 0.45, Math.abs(y - yb)) * sm(0, 0.08, bt) * sm(1, 0.85, bt));
+  // 짧은 머리 (머리선: 이마 · 관자 · 뒤)
+  // 이마 0.05 → 관자 0.022 → 구레나룻 (귀 앞 -0.022) → 귀 위 0.012 → 뒤통수 -0.058
+  let hl = mix(0.05, 0.028, sm(-0.075, -0.052, z) * sm(0.03, 0.055, ax));
+  hl = mix(hl, 0.016, sm(-0.045, -0.03, z) * sm(0.045, 0.06, ax));
+  hl = mix(hl, -0.058, sm(0.012, 0.055, z));
+  let hair = sm(hl - 0.003, hl + 0.007, y);
+  if (hair > 0) c.lerp(C(0x241e1a).multiplyScalar(0.8 + 0.4 * Math.abs(wav(x, y, z, 17))), 0.84 * hair);
+  return c;
+}
+// 머리 피부: 근육 바탕 격자 값(faceGrid)에서 지방 두께를 빼고, 목 아래는 몸 피부 거리장과 부드럽게 합침 → 턱 밑 · 목덜미가 매끈하게 이어짐
+//   o: { tone, bodyF(x,y,z 월드), bodyW(p), bodyCol(p) }
+export function headSkin(acc, X, o) {
+  const { hc, B } = X, G = X.faceGrid, t0 = performance.now(), hb = B('anat_Occipital'), mb = B('anat_Mandible');
+  const { val, exact, nx, ny, nz, lo, h } = G, sxy = nx * ny, sv = new Float32Array(val.length), YB = -0.03, KB = 0.016;
+  const S4 = 4, cX = Math.ceil(nx / S4) + 1, cY = Math.ceil(ny / S4) + 1, coarse = new Float32Array(cX * cY * (Math.ceil(nz / S4) + 1)).fill(NaN);
+  // 1차: 근육 격자 값으로 어림 → 2차: 표면이 지나는 칸의 꼭짓점 중 어림값이었던 곳만 정확히 다시 계산
+  const done = new Uint8Array(val.length);
+  const evalNode = (i, j, k, id, precise) => {
+    const x = lo[0] + i * h, y = lo[1] + j * h, z = lo[2] + k * h;
+    let v = val[id];
+    if (precise && !exact[id]) v = mbase(x, y, z);
+    let m = v > 0.03 ? v - 0.004 : skinFill(x, y, z, v - fatH(x, y, z));
+    if (y < YB) {
+      const ci = Math.round(i / S4), cj = Math.round(j / S4), ck = Math.round(k / S4), cid = ci + cX * (cj + cY * ck);
+      let b = coarse[cid]; if (b !== b) b = coarse[cid] = o.bodyF(lo[0] + ci * S4 * h + hc.x, lo[1] + cj * S4 * h + hc.y, lo[2] + ck * S4 * h + hc.z);
+      if (Math.abs(b) < 0.016) b = o.bodyF(x + hc.x, y + hc.y, z + hc.z);
+      m = smin(m, b, KB);
+    }
+    return m;
+  };
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const id = i + nx * j + sxy * k; sv[id] = evalNode(i, j, k, id, false); if (exact[id]) done[id] = 1; }
+  for (let pass = 0; pass < 3; pass++) {
+    let fixed = 0;
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const id = i + nx * j + sxy * k, s0 = sv[id] < 0;
+      let mixd = false;
+      for (let c = 1; c < 8 && !mixd; c++) if ((sv[id + (c & 1) + nx * ((c >> 1) & 1) + sxy * (c >> 2)] < 0) !== s0) mixd = true;
+      if (!mixd) continue;
+      for (let c = 0; c < 8; c++) {
+        const q = id + (c & 1) + nx * ((c >> 1) & 1) + sxy * (c >> 2);
+        if (done[q]) continue;
+        done[q] = 1; fixed++; sv[q] = evalNode(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2), q, true);
+      }
+    }
+    if (!fixed) break;
+  }
+  const geo = meshVals(sv, nx, ny, nz, lo, h);
+  // 살짝 다듬기 (Taubin): 눈 · 입술 · 코 · 아래 경계는 그대로
+  const p = geo.attributes.position, n = p.count, P = p.array, ix = geo.index.array, wt = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], ax = Math.abs(x);
+    wt[i] = sm(0.0145, 0.024, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2])) * mix(0.25, 1, sm(0.012, 0.024, hyp3(ax / 1.5, y - MOUTH_Y, (z + 0.09) * 0.8)))
+      * mix(0.35, 1, sm(0.0, 0.007, noseD(x, y, z))) * sm(lo[1] + 0.004, lo[1] + 0.012, y);
+  }
+  const nb = Array.from({ length: n }, () => new Set());
+  for (let i = 0; i < ix.length; i += 3) for (let e = 0; e < 3; e++) { const a = ix[i + e], b = ix[i + (e + 1) % 3]; nb[a].add(b); nb[b].add(a); }
+  const NB = nb.map(s_ => [...s_]), tmp = new Float32Array(n * 3);
+  for (let it = 0; it < 200; it++) {
+    const lam = it % 2 ? -0.53 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const L = NB[i]; if (!L.length || !wt[i]) { tmp[i * 3] = P[i * 3]; tmp[i * 3 + 1] = P[i * 3 + 1]; tmp[i * 3 + 2] = P[i * 3 + 2]; continue; }
+      let ax = 0, ay = 0, az = 0; for (const q of L) { ax += P[q * 3]; ay += P[q * 3 + 1]; az += P[q * 3 + 2]; }
+      const k = lam * wt[i], c = 1 / L.length;
+      tmp[i * 3] = P[i * 3] + k * (ax * c - P[i * 3]); tmp[i * 3 + 1] = P[i * 3 + 1] + k * (ay * c - P[i * 3 + 1]); tmp[i * 3 + 2] = P[i * 3 + 2] + k * (az * c - P[i * 3 + 2]);
+    }
+    P.set(tmp);
+  }
+  geo.computeVertexNormals();
+  // 머리 쪽인지 몸(목) 쪽인지: 두 거리장 중 가까운 쪽
+  const bodyness = new Float32Array(n), cols = [];
+  const W = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+    let b = 0;
+    if (y < YB) { const hd = mbase(x, y, z) - fatH(x, y, z), bd = o.bodyF(x + hc.x, y + hc.y, z + hc.z); b = sm(0.004, -0.004, bd - hd); }
+    bodyness[i] = b;
+    W.set(x + hc.x, y + hc.y, z + hc.z);
+    const ch = headSkinCol(x, y, z, o.tone);
+    cols.push(b > 0 ? ch.lerp(o.bodyCol(W), b) : ch);
+  }
+  moveGeo(geo, hc);
+  let k = 0, kw = 0;
+  acc.add(geo, (v) => {
+    const i = kw++, b = bodyness[i], y = v.y - hc.y, z = v.z - hc.z;
+    const wm = sm(MOUTH_Y + 0.001, MOUTH_Y - 0.006, y) * (z < -0.03 ? 1 : sm(-0.075, -0.09, y));
+    const head = [[hb, 1 - wm], [mb, wm]];
+    if (b <= 0) return head;
+    return [...head.map(([bb, w]) => [bb, w * (1 - b)]), ...o.bodyW(v).map(([bb, w]) => [bb, w * b])];
+  }, () => cols[k++]);
+  for (const s of [-1, 1]) acc.add(earGeo(s, hc), () => [[hb, 1]], (v) => earCol(v, s, hc).lerp(o.tone, 0.55));
+  for (const s of [-1, 1]) {
+    const ec = [hc.x + s * EYE[0], hc.y + EYE[1], hc.z + EYE[2]];
+    acc.add(eyeGeo(ec, 0.0116), () => [[hb, 1]], (v) => eyeCol(v, ec, 0.0116));
+  }
+  X.faceGrid = null;
+  return performance.now() - t0;
 }

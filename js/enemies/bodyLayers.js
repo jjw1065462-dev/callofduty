@@ -5,7 +5,8 @@
 //         ·대둔근·대퇴사두근·봉공근·내전근·햄스트링·비복근·가자미근 등). 힘줄·근막은 흰색, 근섬유 방향 무늬
 // 기본 자세(T포즈) 월드 좌표로 만들고 몸 메시와 같은 bindMatrix 로 묶음. 무거우므로 필요할 때만 만듦 (buildBodyLayers)
 import * as THREE from 'three';
-import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol } from './headLayers.js';
+import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol, sparseNet } from './headLayers.js';
+import { skinLayer } from './skinLayer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -147,6 +148,27 @@ class Tube {
     this.e2 = front.clone().addScaledVector(this.d, -front.dot(this.d)).normalize();
     this.e1 = V().crossVectors(this.e2, this.d).normalize();
     this.t0 = prof[0][0]; this.t1 = prof[prof.length - 1][0];
+    // 숫자 계산용 (거리장 그물)
+    this.s = [A.x, A.y, A.z, this.d.x, this.d.y, this.d.z, this.e1.x, this.e1.y, this.e1.z, this.e2.x, this.e2.y, this.e2.z];
+    const P0 = A.clone().addScaledVector(this.d, this.t0 * this.len), P1 = A.clone().addScaledVector(this.d, this.t1 * this.len);
+    this.cb = [P0.x, P0.y, P0.z, P1.x - P0.x, P1.y - P0.y, P1.z - P0.z, P1.distanceToSquared(P0) || 1e-9];
+    this.rmax = Math.max(...prof.map(r => Math.max(r[1], r[2], r[3])));
+  }
+  // 아래 경계 (뼈대 선분까지 거리 − 최대 반지름)
+  lb(x, y, z) {
+    const c = this.cb, px = x - c[0], py = y - c[1], pz = z - c[2], t = clamp((px * c[3] + py * c[4] + pz * c[5]) / c[6], 0, 1);
+    return Math.hypot(px - c[3] * t, py - c[4] * t, pz - c[5] * t) - this.rmax;
+  }
+  sd(x, y, z) {
+    const s = this.s, qx = x - s[0], qy = y - s[1], qz = z - s[2], t = (qx * s[3] + qy * s[4] + qz * s[5]) / this.len, P = this.prof;
+    const tc = t < this.t0 ? this.t0 : t > this.t1 ? this.t1 : t;
+    let i = 1; while (i < P.length - 1 && tc > P[i][0]) i++;
+    const a = P[i - 1], b = P[i], w = b[0] > a[0] ? clamp((tc - a[0]) / (b[0] - a[0]), 0, 1) : 0;
+    const rx = a[1] + (b[1] - a[1]) * w, rf = a[2] + (b[2] - a[2]) * w, rb = a[3] + (b[3] - a[3]) * w;
+    const X = qx * s[6] + qy * s[7] + qz * s[8], Y = qx * s[9] + qy * s[10] + qz * s[11], ry = Y >= 0 ? rf : rb;
+    const rho = Math.hypot(X / rx, Y / ry) || 1e-6, d = Math.hypot(X, Y) * (1 - 1 / rho);
+    const over = Math.max(0, (t - this.t1) * this.len, (this.t0 - t) * this.len);
+    return over > 0 ? Math.hypot(Math.max(d, 0), over) : d;
   }
   sdf(p) {
     const q = p.clone().sub(this.A), t = q.dot(this.d) / this.len, tc = clamp(t, this.t0, this.t1);
@@ -164,7 +186,22 @@ class Tube {
 }
 // 몸통: 높이별 초타원 단면 [y, 반폭, 앞, 뒤, 각진 정도]
 class Torso {
-  constructor(rows, zc, kw, kd) { this.rows = rows; this.zc = zc; this.kw = kw; this.kd = kd; this.y0 = rows[0][0]; this.y1 = rows[rows.length - 1][0]; }
+  constructor(rows, zc, kw, kd) {
+    this.rows = rows; this.zc = zc; this.kw = kw; this.kd = kd; this.y0 = rows[0][0]; this.y1 = rows[rows.length - 1][0];
+    this.dy = 0.0025; this.T = [];
+    for (let y = this.y0; y <= this.y1 + this.dy; y += this.dy) { const r = this.ring(Math.min(y, this.y1)); this.T.push([r.cz, r.hw, r.f, r.b, r.n]); }
+    // 행 사이 꺾임을 없앰 (±2 cm 이동 평균, 끝은 그대로)
+    const R = 8, src = this.T.map(r => r.slice());
+    for (let i = 0; i < src.length; i++) { const a = Math.max(0, i - R), b = Math.min(src.length - 1, i + R), n = Math.min(i - a, b - i);
+      for (let c = 1; c < 5; c++) { let sum = 0; for (let j = i - n; j <= i + n; j++) sum += src[j][c]; this.T[i][c] = sum / (2 * n + 1); } }
+  }
+  sd(x, y, z) {
+    const yc = y < this.y0 ? this.y0 : y > this.y1 ? this.y1 : y, fi = (yc - this.y0) / this.dy, i = Math.min(Math.floor(fi), this.T.length - 2), w = fi - i;
+    const a = this.T[i], b = this.T[i + 1], cz = a[0] + (b[0] - a[0]) * w, hw = a[1] + (b[1] - a[1]) * w, n = a[4] + (b[4] - a[4]) * w;
+    const Y = cz - z, ry = Y >= 0 ? a[2] + (b[2] - a[2]) * w : a[3] + (b[3] - a[3]) * w;
+    const rho = Math.pow(Math.abs(x / hw) ** n + Math.abs(Y / ry) ** n, 1 / n) || 1e-6, d = Math.hypot(x, Y) * (1 - 1 / rho), dy = Math.abs(y - yc);
+    return dy > 0 ? Math.hypot(Math.max(d, 0), dy) : d;
+  }
   ring(y) { const [hw, f, b, n] = rowAt(this.rows, y); return { cz: this.zc(y), hw: hw * this.kw(y), f: f * this.kd(y), b: b * this.kd(y), n }; }
   sdf(p) {
     const y = clamp(p.y, this.y0, this.y1), r = this.ring(y), x = p.x, Y = -(p.z - r.cz), ry = Y >= 0 ? r.f : r.b;
@@ -180,12 +217,28 @@ class Torso {
   }
 }
 class Ellip {
-  constructor(c, r) { this.c = c.clone(); this.r = r.clone(); }
+  constructor(c, r) { this.c = c.clone(); this.r = r.clone(); this.rmax = Math.max(r.x, r.y, r.z); }
+  lb(x, y, z) { return Math.hypot(x - this.c.x, y - this.c.y, z - this.c.z) - this.rmax; }
+  sd(x, y, z) {
+    const qx = (x - this.c.x) / this.r.x, qy = (y - this.c.y) / this.r.y, qz = (z - this.c.z) / this.r.z, k0 = Math.hypot(qx, qy, qz);
+    const k1 = Math.hypot(qx / this.r.x, qy / this.r.y, qz / this.r.z);
+    return k1 > 1e-12 ? k0 * (k0 - 1) / k1 : -Math.min(this.r.x, this.r.y, this.r.z);
+  }
   sdf(p) { const q = p.clone().sub(this.c), rho = Math.hypot(q.x / this.r.x, q.y / this.r.y, q.z / this.r.z) || 1e-6; return q.length() * (1 - 1 / rho); }
 }
 // 굽은 관 (점 + 반지름 열)
 class Chain {
-  constructor(pts, rs) { this.p = pts; this.r = rs; }
+  constructor(pts, rs) { this.p = pts; this.r = rs; this.rmax = Math.max(...rs); }
+  lb(x, y, z) { let m = 1e9; for (const q of this.p) m = Math.min(m, Math.hypot(x - q.x, y - q.y, z - q.z)); return m - this.rmax - 0.06; }
+  sd(x, y, z) {
+    let best = 1e9;
+    for (let i = 0; i < this.p.length - 1; i++) {
+      const a = this.p[i], b = this.p[i + 1], bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, px = x - a.x, py = y - a.y, pz = z - a.z;
+      const t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1);
+      best = Math.min(best, Math.hypot(px - bx * t, py - by * t, pz - bz * t) - lerp(this.r[i], this.r[i + 1], t));
+    }
+    return best;
+  }
   sdf(p) {
     let best = 1e9;
     for (let i = 0; i < this.p.length - 1; i++) {
@@ -197,8 +250,8 @@ class Chain {
 }
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 class Body {
-  constructor(prims, k = 0.014) { this.prims = prims; this.k = k; }
-  sdf(p) { let d = 1e9; for (const o of this.prims) d = smin(d, o.sdf(p), this.k); return d; }
+  constructor(f) { this.f = f; }
+  sdf(p) { return this.f(p.x, p.y, p.z); }
   grad(p) {
     const h = 0.0015, g = V(), q = p.clone();
     for (const ax of ['x', 'y', 'z']) { q[ax] += h; const a = this.sdf(q); q[ax] -= 2 * h; const b = this.sdf(q); q[ax] += h; g[ax] = (a - b) / (2 * h); }
@@ -498,14 +551,15 @@ function muscleLayer(X) {
   const mixW = (...parts) => (v, t, u) => { const out = []; for (const [k, f] of parts) { const w = typeof k === 'function' ? k(v, t, u) : k; if (w > 1e-4) for (const [b, x] of f(v, t, u)) out.push([b, x * w]); } return out; };
   const ka = K.arm, kf = lerp(1, K.arm, 0.7), kl = K.leg, kc = lerp(1, K.leg, 0.6);
 
-  // ── 바탕 몸 (깊은 근육) ──
-  const TB = [[0.87, 0.135, 0.085, 0.095, 2.2], [0.94, 0.16, 0.095, 0.115, 2.4], [1.04, 0.16, 0.095, 0.112, 2.3], [1.14, 0.15, 0.09, 0.11, 2.2], [1.26, 0.152, 0.1, 0.11, 2.3],
+  // ── 바탕 몸 (깊은 근육): 몸통 · 골반 · 엉덩이 · 팔다리를 한 거리장으로 이어 붙여 한 장의 메시로 (겹침·이음매 없음) ──
+  //   몸통은 허리 아래에서 둥글게 끝나고, 넙다리는 엉덩관절에서 시작, 엉덩이 살은 따로 → 샅 · 볼기 주름이 생김
+  const TB = [[0.87, 0.022, 0.03, 0.035, 2.0], [0.9, 0.06, 0.055, 0.065, 2.0], [0.93, 0.105, 0.075, 0.087, 2.1], [0.965, 0.142, 0.087, 0.1, 2.3], [1.01, 0.149, 0.092, 0.106, 2.4],
+    [1.06, 0.145, 0.093, 0.105, 2.35], [1.14, 0.139, 0.09, 0.104, 2.2], [1.26, 0.152, 0.1, 0.11, 2.3],
     [1.37, 0.16, 0.11, 0.118, 2.4], [1.45, 0.16, 0.108, 0.112, 2.4], [1.505, 0.138, 0.092, 0.09, 2.3], [1.545, 0.062, 0.056, 0.058, 2]];
   const torso = new Torso(TB, zc, kw, kd);
   const neck = new Tube(V(0, 1.515, zc(1.515) + 0.008), hc.clone().add(V(0, -0.03, 0.015)), [[0, 0.056 * K.neck, 0.05 * K.neck, 0.06 * K.neck], [0.5, 0.05 * K.neck, 0.046 * K.neck, 0.054 * K.neck], [1, 0.05 * K.neck, 0.046 * K.neck, 0.054 * K.neck]]);
   const headE = new Ellip(hc.clone().add(V(0, 0.008, 0.004)), V(0.08, 0.104, 0.096)), jawE = new Ellip(hc.clone().add(V(0, -0.055, -0.018)), V(0.064, 0.05, 0.072));
   const S = {};
-  const prims = [torso, neck, headE, jawE];
   for (const [s, Sd, sx] of SIDES) {
     const a = P[Sd + 'Arm'], f = P[Sd + 'ForeArm'], h = P[Sd + 'Hand'], dA = f.clone().sub(a).normalize(), dH = h.clone().sub(f).normalize();
     const u = P[Sd + 'UpLeg'], k = P[Sd + 'Leg'], ft = P[Sd + 'Foot'];
@@ -514,15 +568,13 @@ function muscleLayer(X) {
       yoke: new Tube(V(a.x - sx * 0.1, a.y - 0.005, a.z), a.clone().addScaledVector(dA, 0.11), sc([[0, 0.068, 0.08, 0.076], [0.3, 0.064, 0.076, 0.072], [0.5, 0.058, 0.062, 0.06], [0.72, 0.054, 0.054, 0.054], [1, 0.05, 0.052, 0.052]], ka)),
       ua: new Tube(a.clone().addScaledVector(dA, -0.02), f.clone().addScaledVector(dA, 0.02), sc([[0, 0.05, 0.05, 0.05], [0.2, 0.05, 0.048, 0.05], [0.5, 0.044, 0.042, 0.044], [0.85, 0.038, 0.036, 0.038], [1, 0.036, 0.034, 0.036]], ka)),
       fa: new Tube(f.clone().addScaledVector(dH, -0.03), h.clone().addScaledVector(dH, 0.005), sc([[0, 0.038, 0.04, 0.04], [0.25, 0.036, 0.041, 0.04], [0.6, 0.028, 0.035, 0.034], [0.92, 0.02, 0.033, 0.032], [1, 0.019, 0.032, 0.031]], kf)),
-      th: new Tube(u.clone().add(V(0, 0.07, 0)), k, sc([[0, 0.088, 0.09, 0.09], [0.2, 0.087, 0.09, 0.088], [0.55, 0.074, 0.078, 0.074], [0.88, 0.056, 0.06, 0.056], [1.03, 0.05, 0.056, 0.052]], kl)),
+      th: new Tube(u, k, sc([[-0.1, 0.07, 0.072, 0.07], [0.06, 0.086, 0.088, 0.088], [0.2, 0.086, 0.09, 0.088], [0.55, 0.074, 0.078, 0.074], [0.88, 0.056, 0.06, 0.056], [1.03, 0.05, 0.056, 0.052]], kl)),
       sh: new Tube(k, ft.clone().add(V(0, -0.025, 0.004)), sc([[-0.04, 0.05, 0.052, 0.05], [0.18, 0.05, 0.046, 0.062], [0.45, 0.044, 0.04, 0.054], [0.78, 0.031, 0.032, 0.034], [1, 0.034, 0.03, 0.03]], kc)),
+      glute: new Ellip(V(sx * 0.068 * K.waist, 0.958, zc(0.958) + 0.052 * kl), V(0.074, 0.088, 0.064).multiplyScalar(kl)),
     };
     const ys = [0.98, 1.08, 1.2, 1.32, 1.44], back = (y) => zc(y) + rowAt(TB, y)[2] * kd(y);
     o.erector = new Chain(ys.map(y => V(sx * 0.03, y, back(y) - 0.014)), [0.022, 0.022, 0.019, 0.016, 0.013]);
-    prims.push(o.yoke, o.ua, o.fa, o.th, o.sh, o.erector);
   }
-  const body = new Body(prims);
-  const snap = (p) => body.snap(p);
 
   // ── 가중치 (조종: 해부학 뼈 이름) ──
   const projT = (A, Bp, p) => { const d = Bp.clone().sub(A); return p.clone().sub(A).dot(d) / d.lengthSq(); };
@@ -545,20 +597,54 @@ function muscleLayer(X) {
   for (const s of ['L', 'R']) S[s].W = Wj(S[s]);
   const armW = (o) => (p) => projT(o.a, o.f, p) < 0.97 ? o.W.ua(p) : o.W.fa(p);
   const legW = (o) => (p) => projT(o.u, o.k, p) < 0.97 ? o.W.th(p) : o.W.sh(p);
+  const mixList = (A, Bf, k) => [...A.map(([b, x]) => [b, x * (1 - k)]), ...Bf.map(([b, x]) => [b, x * k])];
 
-  // ── 바탕 메시 ──
+  // 쪽마다 붙는 도형 (부드러운 합집합 반경 k, 가중치 W)
+  const SP = {};
+  for (const s of ['L', 'R']) {
+    const o = S[s];
+    const gW = (p) => mixList(Wsp(p), o.W.th(p), 0.35 * smooth(0.97, 0.86, p.y));
+    const yW = (p) => { const t = p.clone().sub(o.a).dot(o.dA), ws = 1 - smooth(-0.075, -0.02, t), wa = smooth(-0.015, 0.07, t);
+      return [...Wsp(p).map(([b, x]) => [b, x * ws]), ...o.W.scap().map(([b, x]) => [b, x * Math.max(0, 1 - ws - wa)]), ...o.W.hum().map(([b, x]) => [b, x * wa])]; };
+    SP[s] = [{ o: o.glute, k: 0.026, W: gW }, { o: o.th, k: 0.034, W: o.W.th }, { o: o.sh, k: 0.034, W: o.W.sh },
+      { o: o.yoke, k: 0.03, W: yW }, { o: o.ua, k: 0.024, W: o.W.ua }, { o: o.fa, k: 0.03, W: o.W.fa }];
+  }
+  // 거리장: x 부호로 한쪽 팔다리만 (가운데선에서 좌우가 같으므로 이어짐 · 다리 사이가 메워지지 않음)
+  const baseF = (x, y, z) => {
+    let d = torso.sd(x, y, z);
+    if (neck.lb(x, y, z) < d + 0.02) d = smin(d, neck.sd(x, y, z), 0.02);
+    for (const e of SP[x < 0 ? 'L' : 'R']) if (e.o.lb(x, y, z) < d + e.k) d = smin(d, e.o.sd(x, y, z), e.k);
+    return d;
+  };
+  const baseE = (x, y, z) => { let d = baseF(x, y, z); const er = S[x < 0 ? 'L' : 'R'].erector; if (er.lb(x, y, z) < d + 0.014) d = smin(d, er.sd(x, y, z), 0.014); return d; };
+  const allF = (x, y, z) => {
+    let d = baseE(x, y, z);
+    for (const e of [headE, jawE]) if (e.lb(x, y, z) < d + 0.014) d = smin(d, e.sd(x, y, z), 0.014);
+    return d;
+  };
+  const body = new Body(allF);
+  const snap = (p) => body.snap(p);
+  // 정점 가중치: 가까운 도형들의 가중치를 거리로 부드럽게 섞음 (이음매에서 매끈하게 휨)
+  const blendW = (p, tau = 0.011) => {
+    const x = p.x, y = p.y, z = p.z, L = [[torso.sd(x, y, z), Wsp], [neck.sd(x, y, z), Wsp]];
+    for (const e of SP[x < 0 ? 'L' : 'R']) L.push([e.o.sd(x, y, z), e.W]);
+    let m = 1e9; for (const [d] of L) m = Math.min(m, d);
+    const out = []; for (const [d, W] of L) { const w = Math.exp(-(d - m) / tau); if (w > 0.03) for (const [b, x_] of W(p)) out.push([b, x_ * w]); }
+    return out;
+  };
+  const samples = [];   // 근육 부피 표본 (피부가 근육을 덮도록): [x, y, z, nx, ny, nz, 두께, 반경]
+  X.shape = { baseF, baseE, blendW, S, SP, torso, neck, samples, Wsp };
+
+  // ── 바탕 메시 (한 장) ──
   const deep = (geo, w, tint = null) => acc.add(geo, w, (v) => (tint ? tint(v) : DEEP).clone().lerp(C(0x6a221e), 0.25 + 0.2 * wav(v, 3)));
-  deep(torso.mesh(40), Wsp, (v) => { const zf = v.z - zc(v.y);
+  const xm = Math.max(Math.abs(S.L.h.x), Math.abs(S.R.h.x)) + 0.025, tb0 = performance.now();
+  deep(sparseNet(baseF, [-xm, 0.085, -0.2], [xm, hc.y - 0.07, 0.21], 0.0055), blendW, (v) => { const zf = v.z - zc(v.y);
     if (Math.abs(v.x) < 0.006 * kw(v.y) && zf < 0 && v.y > 0.98 && v.y < 1.32) return FAS;               // 백색선
     if (zf > 0 && v.y < 1.16 && v.y > 0.98 && Math.abs(v.x) < lerp(0.02, 0.08, smooth(1.16, 1.06, v.y))) return FAS;  // 허리 근막
     return DEEP; });
-  deep(neck.mesh(24), Wsp);
+  X.ms.base = performance.now() - tb0;
   for (const s of ['L', 'R']) {
-    const o = S[s];
-    deep(o.yoke.mesh(22), (p) => { const t = p.clone().sub(o.a).dot(o.dA), ws = 1 - smooth(-0.075, -0.02, t), wa = smooth(-0.015, 0.07, t);
-      return [...Wsp(p).map(([b, x]) => [b, x * ws]), ...o.W.scap().map(([b, x]) => [b, x * Math.max(0, 1 - ws - wa)]), ...o.W.hum().map(([b, x]) => [b, x * wa])]; });
-    deep(o.ua.mesh(), o.W.ua); deep(o.fa.mesh(), o.W.fa); deep(o.th.mesh(22, 18), o.W.th); deep(o.sh.mesh(22, 18), o.W.sh);
-    const ec = o.erector, ep = resample(ec.p, 24), er = (t) => rowAt(ec.r.map((r, i) => [i / (ec.r.length - 1), r]), t)[0];
+    const ec = S[s].erector, ep = resample(ec.p, 24), er = (t) => rowAt(ec.r.map((r, i) => [i / (ec.r.length - 1), r]), t)[0];
     deep(tubeAlong(ep, (t) => [er(t) * 0.9, er(t), er(t)], { up: V(0, 0, 1), seg: 14 }), Wsp, () => RED.clone().lerp(DEEP, 0.3));
   }
 
@@ -572,6 +658,7 @@ function muscleLayer(X) {
       const x = (t - tA) / (tB - tA), b = x < peak ? Math.sin(x / peak * Math.PI / 2) : Math.cos((x - peak) / (1 - peak) * Math.PI / 2);
       return [0.5 + 0.5 * Math.pow(b, 0.7), 0.3 + 0.7 * Math.pow(b, 0.8)]; };
     const ctr = sn.map((s, i) => s.p.clone().addScaledVector(s.n, th * prof(i / res)[1] * 0.42 + 0.0007));
+    sn.forEach((q, i) => { const [wf_, tf] = prof(i / res); samples.push(q.p.x, q.p.y, q.p.z, q.n.x, q.n.y, q.n.z, th * tf + 0.0007, Math.max(w * 0.5 * wf_, 0.008)); });
     const g = tubeAlong(ctr, (t) => { const [wf_, tf] = prof(t); return [w * 0.5 * wf_, th * tf * 0.58, th * tf * 0.42, flat ? 2.4 : 2]; }, { ups: sn.map(s => s.n), seg: 12 });
     acc.add(g, (v, t, u) => wf(v, t, u), (v, t, u) => { const tn = t < tA - 0.02 || t > tB + 0.02 ? 1 : t < tA + 0.03 ? smooth(tA + 0.03, tA - 0.02, t) : t > tB - 0.03 ? smooth(tB - 0.03, tB + 0.02, t) : 0;
       const edge = Math.abs(Math.cos(u * Math.PI * 2)); return c0.clone().multiplyScalar(1 - 0.45 * Math.pow(edge, 5)).lerp(TEN, tn); });
@@ -579,7 +666,7 @@ function muscleLayer(X) {
   // 넓은 근육 (판): O(u) 이는 곳 → I(u) 닿는 곳, 몸 표면에 붙임. ten(u, v) → 힘줄/근막이면 1
   const sheet = (O, I, th, wf, { nu = 16, nv = 20, ten = null, bulge = null, colr = null, mid = null, segs = 0 } = {}) => {
     const c0 = colr || tone(), Oc = resample(O, nu), Ic = resample(I, nu), Mc = mid ? resample(mid, nu) : null;
-    const pos = [], uv = [], at = [], au = [], idx = [];
+    const pos = [], uv = [], at = [], au = [], idx = [], sp = [];
     const grid = [];
     for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
       const v = i / nv, u = j / nu;
@@ -589,7 +676,13 @@ function muscleLayer(X) {
       if (bulge) k *= bulge(u, v);
       if (segs) k *= 0.75 + 0.25 * Math.abs(Math.sin(v * segs * Math.PI));
       const p = s.p.clone().addScaledVector(s.n, th * k + 0.0008);
-      grid.push(p); pos.push(p.x, p.y, p.z); uv.push(u * 3, v * 3); at.push(v); au.push(u);
+      grid.push(p); pos.push(p.x, p.y, p.z); uv.push(u * 3, v * 3); at.push(v); au.push(u); sp.push(s.p, s.n, th * k + 0.0008);
+    }
+    for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
+      const id = i * (nu + 1) + j, q = sp[id * 3], n = sp[id * 3 + 1];
+      const du = sp[(i * (nu + 1) + Math.min(j + 1, nu)) * 3].distanceTo(sp[(i * (nu + 1) + Math.max(j - 1, 0)) * 3]) / (j > 0 && j < nu ? 2 : 1);
+      const dv = sp[(Math.min(i + 1, nv) * (nu + 1) + j) * 3].distanceTo(sp[(Math.max(i - 1, 0) * (nu + 1) + j) * 3]) / (i > 0 && i < nv ? 2 : 1);
+      samples.push(q.x, q.y, q.z, n.x, n.y, n.z, sp[id * 3 + 2], clamp(1.7 * Math.max(du, dv), 0.01, 0.035));
     }
     const W = nu + 1;
     const pu = grid[Math.floor(nv / 2) * W + Math.floor(nu / 2) + 1].clone().sub(grid[Math.floor(nv / 2) * W + Math.floor(nu / 2)]);
@@ -716,7 +809,7 @@ function muscleLayer(X) {
   return acc;
 }
 
-// 템플릿(loadSoldierTemplate 결과)에 세 겹을 붙임. 반환: { group, bone, organ, muscle }
+// 템플릿(loadSoldierTemplate 결과)에 네 겹을 붙임. 반환: { group, bone, organ, muscle, skin }
 export function buildBodyLayers(tpl) {
   if (tpl.layers) return tpl.layers;
   const c = tpl.layerCtx; if (!c) return null;
@@ -730,14 +823,16 @@ export function buildBodyLayers(tpl) {
   const X = { ...c, D, colZ, canal, ms: {}, Wsp: (v) => anat.spineW(v.y).map(([n, w]) => [B(n), w]) };
   const t0 = performance.now();
   const accs = { bone: boneLayer(X), organ: organLayer(X), muscle: muscleLayer(X) };
+  { const a = new Acc(); a.fallback = B('anat_Sacrum'); accs.skin = skinLayer(X, a); }
   const mats = {
     bone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }),
     organ: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
     muscle: new THREE.MeshPhysicalMaterial({ vertexColors: true, map: fiberTexture(), roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.45, side: THREE.DoubleSide }),
+    skin: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
   };
   const group = new THREE.Group(); group.name = 'anatLayers'; c.root.add(group);
   const out = { group, ms: 0, verts: {} };
-  for (const k of ['bone', 'organ', 'muscle']) {
+  for (const k of ['bone', 'organ', 'muscle', 'skin']) {
     const m = new THREE.SkinnedMesh(accs[k].build(), mats[k]);
     m.name = 'layer_' + k; m.userData.layer = k; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
     group.add(m); m.bind(c.skeleton, c.bindMatrix.clone());

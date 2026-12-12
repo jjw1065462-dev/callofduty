@@ -62,7 +62,7 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist *= Math.e
 // ───── 모델 ─────
 const pbr = new PBRLibrary(renderer, { quality: 'high' });
 const kit = createAssetKit(renderer, { textureSize: 512, pbr });
-const state = { uniform: false, muscle: true, organ: true, bone: true, xray: false, pose: 'idle', build: 'athletic' };
+const state = { uniform: false, skin: false, muscle: true, organ: true, bone: true, xray: false, pose: 'idle', build: 'athletic' };
 let cur = null;   // { t, root, mixer, actions, rig, layers, bind }
 const cache = {};
 
@@ -85,10 +85,11 @@ function applyLayers() {
   if (!cur) return;
   cur.uniform.visible = state.uniform;
   const L = cur.layers;
-  L.muscle.visible = state.muscle; L.organ.visible = state.organ; L.bone.visible = state.bone;
-  const m = L.muscle.material, x = state.xray && (state.organ || state.bone);
-  m.transparent = x; m.opacity = x ? 0.28 : 1; m.depthWrite = !x; m.needsUpdate = true;
-  L.muscle.renderOrder = x ? 2 : 0; L.muscle.castShadow = !x;
+  L.skin.visible = state.skin; L.muscle.visible = state.muscle; L.organ.visible = state.organ; L.bone.visible = state.bone;
+  const see = (mesh, x, op) => { const m = mesh.material; m.transparent = x; m.opacity = x ? op : 1; m.depthWrite = !x; m.needsUpdate = true; mesh.renderOrder = x ? 2 : 0; mesh.castShadow = !x; };
+  see(L.muscle, state.xray && (state.organ || state.bone), 0.28);
+  see(L.skin, state.xray && (state.muscle || state.organ || state.bone), 0.3);
+  L.skin.renderOrder = L.skin.material.transparent ? 3 : 0;
   for (const b of document.querySelectorAll('[data-layer]')) b.classList.toggle('on', !!state[b.dataset.layer]);
   for (const b of document.querySelectorAll('[data-pose]')) b.classList.toggle('on', b.dataset.pose === state.pose);
   for (const b of document.querySelectorAll('[data-build]')) b.classList.toggle('on', b.dataset.build === state.build);
@@ -114,8 +115,8 @@ for (const b of document.querySelectorAll('[data-pose]')) b.addEventListener('cl
 for (const b of document.querySelectorAll('[data-build]')) b.addEventListener('click', () => setBuild(b.dataset.build));
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => Object.assign(cam, VIEWS[b.dataset.view]));
 for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => {
-  const P = { skin: [1, 0, 0, 0, 0], muscle: [0, 1, 0, 0, 0], organ: [0, 0, 1, 1, 0], bone: [0, 0, 0, 1, 0], xray: [0, 1, 1, 1, 1] }[b.dataset.preset];
-  [state.uniform, state.muscle, state.organ, state.bone, state.xray] = P.map(Boolean); applyLayers(); });
+  const P = { uniform: [1, 0, 0, 0, 0, 0], skin: [0, 1, 0, 0, 0, 0], muscle: [0, 0, 1, 0, 0, 0], organ: [0, 0, 0, 1, 1, 0], bone: [0, 0, 0, 0, 1, 0], xray: [0, 1, 1, 1, 1, 1] }[b.dataset.preset];
+  [state.uniform, state.skin, state.muscle, state.organ, state.bone, state.xray] = P.map(Boolean); applyLayers(); });
 
 let last = performance.now(), paused = false;
 function frame(now) {
