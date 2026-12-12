@@ -650,7 +650,8 @@ function muscleLayer(X) {
   // ── 바탕 메시 (한 장) ──
   const deep = (geo, w, tint = null) => acc.add(geo, w, (v) => (tint ? tint(v) : DEEP).clone().lerp(C(0x6a221e), 0.25 + 0.2 * wav(v, 3)));
   const xm = Math.max(Math.abs(S.L.h.x), Math.abs(S.R.h.x)) + 0.025, tb0 = performance.now();
-  deep(sparseNet(baseF, [-xm, 0.085, -0.2], [xm, hc.y - 0.07, 0.21], 0.0055 * LQ.q), blendW, (v) => { const zf = v.z - zc(v.y);
+  // 가중치 함수는 감싸서 넘김: acc.add 가 (v, t, u) 로 부르면 t 가 blendW 의 tau 로 들어가 팔이 몸통 뼈에 반쯤 붙던 버그
+  deep(sparseNet(baseF, [-xm, 0.085, -0.2], [xm, hc.y - 0.07, 0.21], 0.0055 * LQ.q), (v) => blendW(v), (v) => { const zf = v.z - zc(v.y);
     if (Math.abs(v.x) < 0.006 * kw(v.y) && zf < 0 && v.y > 0.98 && v.y < 1.32) return FAS;               // 백색선
     if (zf > 0 && v.y < 1.16 && v.y > 0.98 && Math.abs(v.x) < lerp(0.02, 0.08, smooth(1.16, 1.06, v.y))) return FAS;  // 허리 근막
     return DEEP; });
