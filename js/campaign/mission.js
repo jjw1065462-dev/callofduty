@@ -75,12 +75,12 @@ export class Mission {
     this.active = false; this.el.obj.hidden = true; this.el.wp.hidden = true; this.c.hud.waveBanner(null);
     const s = this.c.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
     const medal = this.retries === 0 && acc >= 35 ? 'gold' : this.retries <= 2 ? 'silver' : 'bronze';
-    const res = { time: this.t, kills: s.kills, heads: s.heads, acc, retries: this.retries, medal };
+    const res = { time: this.t, kills: s.kills, heads: s.heads, acc, shots: s.shots, hits: s.hits, retries: this.retries, medal };
     const all = loadCampaign(), prev = all[this.def.id] || {};
     const rank = { gold: 3, silver: 2, bronze: 1 };
     const best = !prev.best || rank[medal] > rank[prev.best.medal] || (medal === prev.best.medal && res.time < prev.best.time) ? res : prev.best;
     all[this.def.id] = { best, done: true }; saveCampaign(all);   // 끝까지 깼으니 체크포인트는 지움
-    this.c.onComplete?.(res, best);
+    this.c.onComplete?.(res, best, prev.best || null);
   }
 
   // ───── 병력 ─────

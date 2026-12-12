@@ -26,8 +26,9 @@ import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
+import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 const STEP = 1 / 60;
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
@@ -99,7 +100,7 @@ async function boot() {
   ctx.onShot = (pos) => dummies.noise(pos, hearR());
   if (CAMP) dummies.setCampaign();
   // ───── 캠페인 임무 ─────
-  const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, onComplete: (res, best) => missionDone(res, best) });
+  const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, onComplete: (res, best, prev) => missionDone(res, best, prev) });
   let missionDef = null;
   // ───── 웨이브 서바이벌 ─────
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
@@ -157,38 +158,21 @@ async function boot() {
     $('modeLabel').textContent = `임무 ${def.no} · ${def.title}`;
     play(pointerType);
   };
-  // 캠페인 맵 타이틀: 임무 목록
-  const buildCampMenu = () => {
-    const box = $('campModes'), save = loadCampaign();
-    box.innerHTML = '';
-    const btn = (cls, html, fn) => { const b = document.createElement('button'); b.className = 'mode ' + cls; b.innerHTML = html; if (fn) { b.addEventListener('pointerdown', e => { b.pt = e.pointerType; }); b.addEventListener('click', () => fn(b.pt)); } else b.disabled = true; box.append(b); };
-    const MEDAL = { gold: '금', silver: '은', bronze: '동' };
-    for (const m of MISSIONS) {
-      const sv = save[m.id] || {};
-      btn('primary' + (sv.done ? ' done' : ''), `<b>임무 ${m.no} · ${m.title}</b>${sv.best ? `<span class="medalTag">${MEDAL[sv.best.medal]}</span>` : ''}<span>${m.sub}</span>`, pt => startMission(m, null, pt));
-      if (sv.cp != null) btn('', `<b>이어하기 · 임무 ${m.no}</b><span>마지막 체크포인트부터</span>`, pt => startMission(m, sv.cp, pt));
-    }
-    btn('', '<b>임무 2 · 컨테이너 미로</b><span>준비 중</span>');
-    btn('', '<b>다른 모드</b><span>교전 · 사격장 · 웨이브 (기본 맵으로 돌아갑니다)</span>', () => { location.href = location.pathname; });
-  };
+  // 캠페인 맵 타이틀: 임무 선택 로비
+  const lobby = CAMP ? new CampaignLobby({ missions: MISSIONS, level, load: loadCampaign, upcoming: [{ no: 2, title: '컨테이너 미로' }],
+    onStart: (m, cp, pt) => startMission(m, cp, pt), onOther: () => { location.href = location.pathname; }, onFull: () => fullscreen() }) : null;
+  const buildCampMenu = () => lobby?.render();
   if (CAMP) {
-    for (const b of document.querySelectorAll('#title .modes:not(#campModes)')) b.hidden = true;
-    $('campModes').hidden = false; document.querySelector('#title .sub').textContent = '캠페인 · 베타';
+    document.querySelector('#title .titlePanel').hidden = true; $('title').classList.add('camp');
+    $('campLobby').hidden = false;
     buildCampMenu();
   }
-  const missionDone = (res, best) => {
+  const missionDone = (res, best, prev) => {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview();
     if (document.pointerLockElement) document.exitPointerLock();
-    const mm = Math.floor(res.time / 60), ss = Math.floor(res.time % 60);
-    const MED = { gold: ['gold', '금'], silver: ['silver', '은'], bronze: ['bronze', '동'] }[res.medal];
-    $('resMedal').className = 'medal ' + MED[0]; $('resMedal').textContent = MED[1];
-    $('resTitle').textContent = `임무 완료 · ${missionDef.title}`;
-    $('resTable').innerHTML = [['걸린 시간', `${mm}분 ${String(ss).padStart(2, '0')}초`], ['처치', res.kills], ['헤드샷', res.heads], ['명중률', res.acc + '%'], ['재시도', res.retries + '회']]
-      .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
-    $('resBest').textContent = '훈장: 금 = 재시도 없이 명중률 35% 이상 · 은 = 재시도 2회 이하' + (best && best !== res ? ` · 최고 기록 ${MEDAL_K[best.medal]}` : '');
     menu.show('result');
+    showResult(missionDef, res, prev);
   };
-  const MEDAL_K = { gold: '금', silver: '은', bronze: '동' };
   const start = (mode, pointerType) => {
     if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
       player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
@@ -395,7 +379,6 @@ async function boot() {
     dummies.update(dt, player.position());
     waves.update(dt);
     mission.update(dt);
-    level.farCull?.(camera.position, dt);
     effects.update(dt);
     weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
@@ -476,7 +459,7 @@ async function boot() {
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
-    if (CAMP) light.follow(camera.position);
+    if (CAMP) { light.follow(camera.position); level.farCull(camera.position, dt); }
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     post.update(dt);
     post.render(state !== 'title');

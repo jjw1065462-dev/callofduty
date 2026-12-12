@@ -94,13 +94,25 @@
       <button class="mode" disabled><b>봇 팀 데스매치</b><span>준비 중</span></button>
       <button class="mode" id="btnCampaign"><b>캠페인</b><span>넓어진 항구 · 임무 1 '검은 밀물' (캠페인 맵을 불러옵니다)</span></button>
     </div>
-    <div class="modes" id="campModes" hidden></div>
     <div class="row gap">
       <button class="btn" data-open="settings">설정</button>
       <button class="btn" data-open="help">조작법</button>
       <button class="btn" id="btnFull">전체화면</button>
     </div>
     <div class="best" id="bestLine"></div>
+  </div>
+  <div id="campLobby" hidden>
+    <header class="clHead"><div class="logo">CITY FRONT</div><div class="clSub">캠페인 · 베타</div></header>
+    <div class="clBody">
+      <nav class="clList" id="clList"></nav>
+      <section class="clBrief" id="clBrief"></section>
+    </div>
+    <footer class="clFoot">
+      <button class="btn" data-open="settings">설정</button>
+      <button class="btn" data-open="help">조작법</button>
+      <button class="btn" id="clFull">전체화면</button>
+      <button class="btn ghost" id="clOther">다른 모드 (교전 · 사격장 · 웨이브) ›</button>
+    </footer>
   </div>
 </div>
 
@@ -170,9 +182,18 @@
 </div>
 
 <div id="result" class="screen dim" hidden>
-  <div class="panel"><div class="medal" id="resMedal"></div><h2 id="resTitle">임무 완료</h2>
-    <table class="resTable" id="resTable"></table><p class="note" id="resBest"></p>
-    <div class="col gap"><button class="btn primary" id="btnResRetry">다시 하기</button><button class="btn" id="btnResQuit">타이틀로</button></div></div>
+  <div class="debrief">
+    <div class="dbHead">
+      <div><div class="dbKicker" id="resKicker">결과 보고</div><h2 id="resTitle">임무 완료</h2></div>
+      <div class="dbStamp">작전 성공</div>
+    </div>
+    <div class="dbBody">
+      <div class="dbMedal"><div class="dbMedalArt" id="resMedal"></div><div class="dbMedalName" id="resMedalName"></div><ul class="dbCrit" id="resCrit"></ul></div>
+      <div class="dbStats"><div class="dbGrid" id="resTable"></div><div class="dbBest" id="resBest"></div></div>
+    </div>
+    <div class="dbFoot"><button class="btn" id="btnResQuit">작전 목록</button><button class="btn" disabled>다음 작전 · 준비 중</button><button class="btn primary" id="btnResRetry">다시 하기</button></div>
+  </div>
+</div>
 </div>
 
 <div id="rotate" class="screen"><div class="panel"><h2>가로로 돌려주세요</h2><p>이 게임은 가로 화면에서 플레이합니다.</p></div></div>
