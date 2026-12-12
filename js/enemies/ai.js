@@ -44,6 +44,7 @@ export class Brain {
     this.crouch = 0; this.speed = 0; this.run = false; this.aim = 0;
     this.home = false; this.searchT = 0; this.target = null;
     this.hot = false; this.lookT = 0; this.vis = 1;
+    this.fetchT = 0; this.pickT = 0;
   }
   // 알아채는 속도 (초당 aware 증가량): 가까울수록, 눈에 잘 띌수록 빠름
   gain(dist, D) { return (dist < 5 ? 2.0 : 16 / Math.max(8, dist)) * this.vis / (0.5 + D.react); }
@@ -186,7 +187,7 @@ export class Brain {
     if (!this.seen) this.lostT += dt;
     this.settle = Math.min(1, this.settle + dt / 1.5);
 
-    if (s.stun > 0) { this.state = this.state === 'patrol' ? 'combat' : this.state; this.mode = this.mode === 'run' ? 'run' : 'hide'; }
+    if (s.stun > 0) { this.state = this.state === 'patrol' ? 'combat' : this.state; this.mode = this.mode === 'run' ? 'run' : this.cover ? 'hide' : this.mode === 'pick' ? 'open' : this.mode; }
 
     switch (this.state) {
       case 'patrol': {
@@ -212,6 +213,18 @@ export class Brain {
       }
       case 'combat': {
         if (this.reactT > 0) this.reactT -= dt;
+        // 주저앉음: 움직이지 못하고 앉은 채로 돌아서 쏨 (총이 없으면 쳐다보기만)
+        if (s.down) { this.faceYaw = yawToP; wantAim = s.disarmed ? 0 : 1; if (!s.disarmed) this.fire(dt, dist); break; }
+        // 총을 놓침: 떨어진 총으로 달려가 주움. 못 가는 곳이면 그 자리에 웅크림
+        if (s.disarmed) {
+          const rp = s.rifleSpot(); this.fetchT += dt;
+          const t = rp && V(rp.x, me.y, rp.z), far = !rp || Math.abs(rp.y - me.y) > 0.9 || t.distanceTo(me) > 8;
+          if (!far && this.fetchT < 5) {
+            if (t.distanceTo(me) > 0.45) { this.run = true; this.moveTo(t, SPEED.run * 0.85, dt); wantAim = 0; }
+            else { wantCrouch = 1; this.pickT += dt; if (this.pickT > 0.55) { s.pickUp(); this.mode = 'pick'; } }
+          } else { wantCrouch = 1; this.faceYaw = yawToP; }
+          break;
+        }
         // 오래 못 보면 수색
         if (this.lostT > 7 && this.lastKnown && !this.hunt) { this.state = 'search'; this.searchT = 0; this.cover = null; break; }
         if (this.hunt && this.lostT > 5 && (this.mode === 'hide' || this.mode === 'open')) { this.mode = 'advance'; this.target = null; }
@@ -309,7 +322,7 @@ export class Brain {
     const D = diff();
     if (this.shotT > 0) this.shotT -= dt;
     if (this.restT > 0) { this.restT -= dt; return; }
-    if (!this.seen || this.reactT > 0 || this.s.stun > 0 || this.aim < 0.85 || this.w.player.dead) return;
+    if (!this.seen || this.reactT > 0 || this.s.stun > 0 || this.s.disarmed || this.aim < 0.85 || this.w.player.dead) return;
     if (this.burst <= 0) this.burst = Math.round(rand(D.burst[0], D.burst[1] + 0.49));
     if (this.shotT > 0) return;
     this.shot(dist);
@@ -328,6 +341,7 @@ export class Brain {
     acc *= 0.45 + 0.55 * this.settle;
     acc *= this.boost || 1;   // 웨이브가 오를수록 정확해짐
     if (this.s.flinch > 0.2) acc *= 0.4;
+    if (this.s.down) acc *= 0.6;   // 다친 채로 앉아서 쏨
     const eye = w.camera.position;
     const hit = Math.random() < acc;
     let end;

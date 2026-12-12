@@ -28,7 +28,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 const STEP = 1 / 60;
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
@@ -335,17 +335,19 @@ async function boot() {
     if (!flash) {
       const h = physics.ray(src, { x: 0, y: -1, z: 0 }, 1.5, player.collider, PLAYER_QUERY);
       if (h) effects.scorch(h.point, h.normal);
+      const fresh = new Set();
       for (const d of dummies.list) {
         if (!d.alive) continue;
         const dd = d.chest(tmp).distanceTo(pos);
         if (dd < W.radius && los(src, tmp)) {
           const k = 1 - dd / W.radius;
-          const killed = d.hit(W.damage * Math.pow(k, 0.6), { blast: pos, force: 2.5 + 3.5 * k, dir: tmp.clone().sub(pos) });
-          if (killed) { stats.kills++; hud.kill(false, 'grenade'); audio.kill(); }
+          // 피해: 약 4.3m 안은 거의 즉사, 그 밖은 다쳐서 쓰러지거나 총을 놓침
+          const killed = d.hit(W.damage * Math.pow(k, 0.9), { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos) });
+          if (killed) { stats.kills++; fresh.add(d); hud.kill(false, 'grenade'); audio.kill(); }
           hud.hitmarker(killed, false);
         }
       }
-      for (const d of dummies.list) if (!d.alive) d.blast(pos, 5);   // 이미 쓰러진 시체도 날아감
+      for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
       if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now()); player.lastCause = 'grenade'; }
       dummies.noise(pos, hearR() * 1.3);
       for (const r of physics.dynamic) {
@@ -424,7 +426,7 @@ async function boot() {
     let best = null, bd = 1.8;
     for (const d of dummies.list) {
       const B = d.brain;
-      if (!d.alive || !d.root.visible || d.held || !B?.on || (B.state === 'combat' && B.seen)) continue;
+      if (!d.alive || !d.root.visible || d.held || d.down || !B?.on || (B.state === 'combat' && B.seen)) continue;
       const q = d.root.position, dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz);
       if (dist > bd || dist < 0.2 || Math.abs(q.y - fy) > 0.7) continue;
       const ex = -Math.sin(d.root.rotation.y), ez = -Math.cos(d.root.rotation.y);

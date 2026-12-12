@@ -35,13 +35,15 @@ function basisQ(dir, xHint) {
 
 export class Ragdoll {
   // nodes: 이름 → Object3D (모델 안의 뼈/끝점), ref: 기준 회전(병사 몸의 월드 회전)
-  constructor(world, nodes, ref) {
+  // skip: 떨어져 나간 조각 이름 (그 조각은 만들지 않음)
+  constructor(world, nodes, ref, skip = null) {
     this.world = world; this.parts = []; this.joints = [];
     const wp = (n) => nodes[n].getWorldPosition(V());
     const refInv = ref.clone().invert();
     const xAxis = V(1, 0, 0).applyQuaternion(ref);
     const byName = {};
     for (const S of SEGS) {
+      if (skip?.has(S.n)) continue;
       const A = wp(S.a), B = wp(S.b);
       if (S.ext) B.add(B.clone().sub(A).normalize().multiplyScalar(S.ext));
       const c = A.clone().add(B).multiplyScalar(0.5), len = A.distanceTo(B);
@@ -94,6 +96,16 @@ export class Ragdoll {
     let best = null, bd = Infinity;
     for (const p of this.parts) { const t = p.body.translation(); const d = (t.x - point.x) ** 2 + (t.y - point.y) ** 2 + (t.z - point.z) ** 2; if (d < bd) { bd = d; best = p; } }
     if (best) best.body.applyImpulseAtPoint(vec, point, true);
+  }
+  // 폭발: 조각마다 폭발 중심에서의 거리에 따라 다르게 (가까운 다리가 더 세게 → 발이 쓸려 나가며 넘어짐)
+  // F: 가장 가까운 조각의 속도 변화(m/s), lift: 위로 뜨는 비율
+  blast(c, F, lift = 0.4) {
+    for (const p of this.parts) {
+      const t = p.body.translation(), dx = t.x - c.x, dz = t.z - c.z, dy = t.y - c.y;
+      const hd = Math.max(0.05, Math.hypot(dx, dz)), d = Math.hypot(hd, dy);
+      const k = F / (1 + 0.9 * Math.max(0, d - 0.5)), m = p.body.mass();
+      p.body.applyImpulse({ x: dx / hd * k * m, y: (k * lift + 0.3) * m, z: dz / hd * k * m }, true);
+    }
   }
   // 조각들에 같은 속도 변화 (names 없으면 전부)
   push(vec, names = null) {

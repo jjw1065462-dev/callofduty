@@ -11,7 +11,7 @@ export function waveSpec(n) {
   return {
     total: 3 + n * 2,                          // 이번 웨이브 적 수
     maxAlive: Math.min(8, 2 + n),              // 동시에 나와 있는 최대 수
-    hp: Math.min(220, 100 + 15 * (n - 1)),     // 체력
+    hp: Math.min(150, 65 + 10 * (n - 1)),     // 체력
     boost: Math.min(1.5, 1 + 0.07 * (n - 1)),  // 명중률 배율
     gap: Math.max(1.2, 4 - n * 0.3),           // 투입 간격(초)
   };

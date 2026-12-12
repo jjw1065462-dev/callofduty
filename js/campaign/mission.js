@@ -97,8 +97,8 @@ export class Mission {
     for (const u of list) {
       const d = this.take(); if (!d) break;
       const p = new THREE.Vector3(...u.p);
-      if (u.hunt) soldiers.spawn(d, p, u.yaw ?? Math.atan2(-(camera.position.x - p.x), -(camera.position.z - p.z)), { hp: u.hp || 100, eye: camera.position });
-      else soldiers.spawnGuard(d, { p, yaw: u.yaw || 0, patrol: u.patrol || null, hp: u.hp || 100 });
+      if (u.hunt) soldiers.spawn(d, p, u.yaw ?? Math.atan2(-(camera.position.x - p.x), -(camera.position.z - p.z)), { hp: u.hp, eye: camera.position });
+      else soldiers.spawnGuard(d, { p, yaw: u.yaw || 0, patrol: u.patrol || null, hp: u.hp });
       got.push(d);
     }
     this.groups.set(name, got);
@@ -116,7 +116,7 @@ export class Mission {
       const p = this.pickSpot(spec.from), d = p && this.take();
       if (d && p) {
         const eye = this.c.camera.position;
-        this.c.soldiers.spawn(d, p, Math.atan2(-(eye.x - p.x), -(eye.z - p.z)), { hp: spec.hp || 100, boost: spec.boost || 1, eye });
+        this.c.soldiers.spawn(d, p, Math.atan2(-(eye.x - p.x), -(eye.z - p.z)), { hp: spec.hp, boost: spec.boost || 1, eye });
         h.alive.push(d); h.left--;
       }
       h.spawnT = (spec.gap || 3) * (0.7 + Math.random() * 0.6);

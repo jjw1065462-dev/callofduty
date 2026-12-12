@@ -24,7 +24,7 @@ export const WEAPONS = {
   },
   knife: {
     slot: 5, name: '전투 대거', short: '대거', kind: 'melee',
-    damage: 60, reach: 2.1, rate: 0.55,   // 뒤에서 / 눈치채지 못한 적은 한 번에
+    damage: 45, reach: 2.1, rate: 0.55,   // 뒤에서 / 눈치채지 못한 적은 한 번에
   },
 };
 export const SLOT_ORDER = ['rifle', 'pistol', 'grenade', 'flash', 'knife'];

@@ -286,10 +286,15 @@ export class Weapons {
     const ef = new THREE.Vector3(-Math.sin(d.root.rotation.y), 0, -Math.cos(d.root.rotation.y));
     const toMe = new THREE.Vector3(eye.x - d.root.position.x, 0, eye.z - d.root.position.z).normalize();
     const behind = ef.dot(toMe) < -0.2, unaware = !B?.on || B.state !== 'combat';
-    const killed = d.hit(behind || unaware ? 999 : w.damage, { dir: fwd.clone(), force: 0.9, point: bp });
+    // 찌른 부위: 시선이 닿는 판정 메시 (머리 = 즉사, 다리 = 주저앉음, 팔 = 총 놓침)
+    const rc = new THREE.Raycaster(eye, fwd, 0, w.reach + 0.6);
+    const ph = rc.intersectObjects(d.hitMeshes, false)[0];
+    const zone = ph?.object.userData.zone || 'body', part = ph?.object.parent?.name || '';
+    if (ph) bp = ph.point.clone();
+    const killed = d.hit(behind || unaware ? 999 : w.damage, { dir: fwd.clone(), force: 0.9, point: bp, zone, part, melee: true });
     effects.blood(bp, fwd, null, 'body');
     audio.stab?.();
-    if (killed) { stats.kills++; audio.kill(false); hud.kill(false, 'knife'); }
+    if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', 'knife'); }
     else audio.hit(false);
     hud.hitmarker(killed, false);
     this.kick = 0.6;
