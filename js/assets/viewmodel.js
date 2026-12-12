@@ -284,6 +284,16 @@ export function makeViewmodel(L, { hd = false } = {}) {
     add(g, roundBox(0.004, 0.008, 0.008, 0.0015), black, -0.0138, 0.006, 0.005);
     add(g, roundBox(0.003, 0.004, 0.014, 0.001), black, -0.0128, 0.0, -0.035);
     add(g, roundBox(0.004, 0.009, 0.008, 0.002), black, -0.013, -0.02, 0.026);
+    // 소음기: 나사산 총열 끝 + 원통(앞뒤 마개, 미끄럼 방지 띠, 총구 구멍)
+    {
+      const supM = L.flat(0x1b1c1e, 0.55, 0.55), capM = gunWear(L.flat(0x252629, 0.42, 0.7), { amount: 0.6, bare: 0x7e8184, key: 'sup' });
+      add(g, new THREE.CylinderGeometry(0.0056, 0.0056, 0.016, 12), steel, 0, 0.031, -0.104, Math.PI / 2);
+      add(g, new THREE.CylinderGeometry(0.0152, 0.0152, 0.15, 22), supM, 0, 0.031, -0.187, Math.PI / 2);
+      add(g, new THREE.CylinderGeometry(0.0148, 0.0156, 0.012, 22), capM, 0, 0.031, -0.113, Math.PI / 2);
+      add(g, new THREE.CylinderGeometry(0.0156, 0.0146, 0.01, 22), capM, 0, 0.031, -0.263, Math.PI / 2);
+      for (let i = 0; i < 4; i++) add(g, new THREE.CylinderGeometry(0.0157, 0.0157, 0.0025, 22), capM, 0, 0.031, -0.125 - i * 0.005, Math.PI / 2);
+      add(g, new THREE.CircleGeometry(0.0042, 12), port, 0, 0.031, -0.2682, Math.PI, 0, 0, false);
+    }
     // 탄창 (따로 빠짐): 몸통·바닥판·위로 보이는 탄
     const mag = new THREE.Group(); g.add(mag);
     const MA = -0.22;   // 손잡이 기울기
@@ -368,7 +378,7 @@ export function makeViewmodel(L, { hd = false } = {}) {
         return { p: add3(val(gs, 'gp'), j.p), r: add3(val(gs, 'gr'), j.r), slide: sl };
       },
     };
-    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, -0.105); g.add(muzzle);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, -0.27); g.add(muzzle);
     // 조준선: 가늠자 위 (0,0.058,0.07) → 가늠쇠 (0,0.058,-0.085)
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, slide, mag, hip: [0.085, -0.12, -0.42], hipRot: [0.03, 0.07, 0], ads: [0, -0.058, -0.34] };
   }
@@ -499,7 +509,71 @@ export function makeViewmodel(L, { hd = false } = {}) {
     return { group: g, arms: { r: rh, l: lh }, anim, item, hip: [0.12, -0.115, -0.34], hipRot: [0.1, 0.15, 0.1], ads: [0.1, -0.1, -0.34] };
   }
 
-  const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash') };
+  // ───────── 전투 대거 ─────────
+  // 양날 단검: 날(가운데 능선·날 경사), 십자 손잡이 가드, 홈 파인 고무 손잡이, 폼멜. 오른손 정방향 파지, 날은 앞-위
+  function knife() {
+    const g = new THREE.Group(); g.name = 'knife';
+    const item = new THREE.Group(); g.add(item);
+    const bladeM = gunWear(L.flat(0x3b3e41, 0.3, 0.85), { amount: 1, bare: 0xbfc2c4, key: 'kb' });
+    const ridgeM = L.flat(0x8d9194, 0.22, 0.95);
+    const gripM = L.get('polymer', { base: '#222222', repeat: [5, 5] }), steelD = L.flat(0x2c2d30, 0.38, 0.8);
+    // 날: 폭 방향 = 로컬 z, 두께 = x, 길이 = +y
+    const pts = [[-0.0155, 0], [0.0155, 0], [0.0148, 0.06], [0.012, 0.105], [0.0065, 0.142], [0, 0.162], [-0.0065, 0.142], [-0.012, 0.105], [-0.0148, 0.06]];
+    const bg = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.0016, bevelEnabled: true, bevelSize: 0.0034, bevelThickness: 0.0013, bevelSegments: 1, curveSegments: 1 });
+    bg.translate(0, 0, -0.0008); bg.rotateY(Math.PI / 2);
+    add(item, bg, bladeM, 0, 0.058, 0);
+    add(item, roundBox(0.0042, 0.13, 0.0016, 0.0006), ridgeM, 0, 0.058 + 0.068, 0);              // 가운데 능선
+    add(item, roundBox(0.011, 0.007, 0.058, 0.003), steelD, 0, 0.054, 0);                         // 가드
+    const hg = new THREE.CylinderGeometry(0.0128, 0.0138, 0.1, 18); hg.scale(0.78, 1, 1);
+    add(item, hg, gripM, 0, 0.0, 0);
+    for (let i = 0; i < 4; i++) { const tg = new THREE.TorusGeometry(0.0133, 0.0016, 6, 20).rotateX(Math.PI / 2); tg.scale(0.78, 1, 1); add(item, tg, gripM, 0, -0.036 + i * 0.022, 0); }
+    add(item, roundBox(0.017, 0.014, 0.03, 0.005), steelD, 0, -0.058, 0);                         // 폼멜
+    const A_ = V(0, -0.55, 0.83).normalize();
+    item.quaternion.setFromUnitVectors(V(0, 1, 0), A_.clone().negate());
+    const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.32);
+    rh.grasp(V(0, 0, 0), A_, V(1, 0, 0.1), 0.0135, { thumb: [16, 8, 30] });
+    rh.update(); g.add(rh.group);
+    const stabTrack = track([
+      { t: 0, gp: [0, 0, 0], gr: [0, 0, 0] },
+      { t: 0.08, gp: [0.012, 0.012, 0.05], gr: [0.14, -0.06, 0.06] },              // 뒤로 당김
+      { t: 0.15, gp: [-0.075, 0.06, -0.21], gr: [-0.3, 0.32, 0.12], e: 'out' },    // 찌름
+      { t: 0.26, gp: [-0.068, 0.055, -0.19], gr: [-0.28, 0.3, 0.1] },
+      { t: 0.55, gp: [0, 0, 0], gr: [0, 0, 0] },
+    ]);
+    const anim = { stab(t) { if (t < 0) return null; const s = stabTrack(t); return { p: val(s, 'gp'), r: val(s, 'gr') }; } };
+    return { group: g, arms: { r: rh }, anim, item, hip: [0.09, -0.105, -0.36], hipRot: [0.06, 0.2, -0.1], ads: [0.09, -0.105, -0.36] };
+  }
+
+  // ───────── 맨손 제압 ─────────
+  // 뒤에서 왼손으로 입을 막고 오른팔로 목·어깨를 감아 끌어내림. anim.takedown(t) (0 ~ 1.3초)
+  function hands() {
+    const g = new THREE.Group(); g.name = 'hands';
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.26, -0.36, 0.1); lh.elbow.set(-0.3, -0.3, 0.08);
+    const lGrab = placeHand(lh, V(-0.03, 0.025, -0.46), V(-0.15, 0.25, -1), V(1, 0.15, -0.1), HAND_POSES.grab);
+    const rGrab = placeHand(rh, V(0.07, -0.075, -0.42), V(0.2, 0.15, -1), V(-1, 0.25, 0.05), HAND_POSES.fist);
+    const low = (s, o) => ({ ...s, p: s.p.clone().add(V(...o)) });
+    const L_ = { low: low(lGrab, [-0.12, -0.32, 0.18]), grab: lGrab }, R_ = { low: low(rGrab, [0.14, -0.34, 0.16]), grab: rGrab };
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const keys = (sgn) => track([
+      { t: 0, h: 'low' },
+      { t: 0.2, h: 'grab', e: 'out' },
+      { t: 0.95, h: 'grab', ho: [0.01 * sgn, -0.03, 0.02] },        // 끌어내림
+      { t: 1.3, h: 'low', ho: [0, -0.05, 0.03], e: 'in' },
+    ]);
+    const tl = keys(-1), tr = keys(1);
+    const anim = {
+      takedown(t) {
+        applyHand(lh, L_, tl(t)); applyHand(rh, R_, tr(t));
+        const k = t > 0.2 && t < 0.95 ? 1 : 0, sh = Math.sin(t * 38) * 0.005 * k;
+        return { p: [sh, Math.sin(t * 27) * 0.004 * k - (t > 0.6 ? Math.min(1, (t - 0.6) / 0.35) * 0.02 : 0), 0], r: [(t > 0.6 ? -Math.min(1, (t - 0.6) / 0.35) * 0.06 : 0), sh * 2, 0] };
+      },
+    };
+    lh.blend(L_.low, L_.low, 0); rh.blend(R_.low, R_.low, 0);
+    return { group: g, arms: { r: rh, l: lh }, anim, hip: [0, 0, 0], hipRot: [0, 0, 0], ads: [0, 0, 0] };
+  }
+
+  const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
   for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

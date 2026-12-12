@@ -37,7 +37,10 @@
   <div id="vitals">
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><span id="hpNum">100</span><div class="bar"><div id="hpBar"></div></div></div>
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span id="arNum">50</span><div class="bar ar"><div id="arBar"></div></div></div>
+    <div class="vrow st"><i id="stIcon"></i><span id="stText">서기</span></div>
   </div>
+  <canvas id="detect" width="360" height="360"></canvas>
+  <div id="stealth" hidden><i class="eye"></i><span id="stealthText">은신</span><div class="sbar"><div id="stealthBar"></div></div></div>
 
   <div id="weaponBox">
     <div id="weaponName">돌격소총</div>
@@ -62,6 +65,17 @@
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
 </div>
 
+<div id="clickHint" hidden>화면을 클릭하면 조작이 시작됩니다</div>
+
+<!-- ───────── 캠페인 인트로 ───────── -->
+<div id="intro" hidden>
+  <div class="lb top"></div><div class="lb bot"></div>
+  <div id="introCap"><small id="introSmall"></small><span id="introText"></span></div>
+  <div id="introCard"><small>CITY FRONT · CAMPAIGN</small><b>OPERATION BLACK TIDE</b><span>임무 1 · 검은 밀물</span></div>
+  <div class="skip">클릭 · 탭 · 아무 키 — 건너뛰기</div>
+  <div id="introFade"></div>
+</div>
+
 <!-- ───────── 터치 조작 ───────── -->
 <div id="touch" hidden>
   <div id="lookZone"></div>
@@ -73,6 +87,7 @@
   <button class="tb sm" id="tReload" data-act="reload">재장전</button>
   <button class="tb sm" id="tWeapon" data-act="weapon">무기</button>
   <button class="tb sm" id="tInteract" data-act="interact" hidden>보급</button>
+  <button class="tb sm" id="tMelee" data-act="melee">대거</button>
   <button class="tb sm" id="tNV" data-act="nv">야투</button>
 </div>
 
@@ -111,6 +126,7 @@
       <button class="btn" data-open="settings">설정</button>
       <button class="btn" data-open="help">조작법</button>
       <button class="btn" id="clFull">전체화면</button>
+      <button class="btn" id="clIntro">인트로 다시 보기</button>
       <button class="btn ghost" id="clOther">다른 모드 (교전 · 사격장 · 웨이브) ›</button>
     </footer>
   </div>
@@ -144,11 +160,12 @@
         <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>이동</td></tr>
         <tr><td><kbd>Space</kbd></td><td>점프</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>달리기</td></tr>
-        <tr><td><kbd>C</kbd></td><td>앉기 / 일어서기</td></tr>
-        <tr><td><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></td><td>소총 · 권총 · 수류탄 · 섬광탄</td></tr>
+        <tr><td><kbd>C</kbd></td><td>앉기 / 일어서기 · 빠르게 두 번: 엎드려 포복</td></tr>
+        <tr><td><kbd>1</kbd>~<kbd>5</kbd></td><td>소총 · 소음 권총 · 수류탄 · 섬광탄 · 대거</td></tr>
+        <tr><td><kbd>F</kbd></td><td>대거로 빠르게 찌르기 (뒤에서 / 눈치 못 챈 적은 한 번에)</td></tr>
         <tr><td><kbd>Q</kbd></td><td>직전 무기</td></tr>
         <tr><td><kbd>R</kbd></td><td>재장전</td></tr>
-        <tr><td><kbd>E</kbd></td><td>상호작용 (탄약 보급)</td></tr>
+        <tr><td><kbd>E</kbd></td><td>상호작용 (탄약 보급) · 적 바로 뒤에서: 맨손 제압</td></tr>
         <tr><td><kbd>V</kbd></td><td>야간 투시경 켜기 / 끄기</td></tr>
         <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>일시정지</td></tr>
       </table></section>
@@ -171,6 +188,8 @@
         <tr><td>조준 버튼</td><td>한 번 탭하면 정조준 유지, 다시 탭하면 해제 (달리기·무기 교체 시 자동 해제)</td></tr>
         <tr><td>수류탄 + 위아래 드래그</td><td>던지는 거리 직접 조절</td></tr>
         <tr><td>야투 버튼 (오른쪽 위)</td><td>야간 투시경 켜기 / 끄기</td></tr>
+        <tr><td>앉기 버튼</td><td>한 번: 앉기 / 일어서기 · 빠르게 두 번: 엎드리기</td></tr>
+        <tr><td>대거 버튼</td><td>대거로 찌르기 · 적 뒤에서는 '제압' 버튼이 나타남</td></tr>
       </table><p class="note">터치 버튼 표시 방식은 설정 → 조작 모드에서 고릅니다.</p></section>
     </div>
   </div>

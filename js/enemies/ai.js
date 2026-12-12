@@ -10,12 +10,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rand = (a, b) => a + Math.random() * (b - a);
 const DOWN = { x: 0, y: -1, z: 0 };
 
-// 난이도: 반응 시간(초), 기본 명중률, 한 발 피해, 점사 발수, 점사 사이 쉬는 시간, 시야 거리, 총소리 듣는 거리
+// 난이도: 반응 시간(초), 기본 명중률, 한 발 피해, 점사 발수, 점사 사이 쉬는 시간, 시야 거리(경계 중), 큰 소리 듣는 거리
+// 시야: 경계(순찰) 중에는 view, 교전 중에는 view × 1.5. 앉으면 / 엎드리면 더 가까이 와야 보임
 export const DIFFICULTY = {
-  easy: { react: 1.2, acc: 0.2, dmg: 6, burst: [2, 3], rest: [1.6, 2.6], view: 38, hear: 26, peek: [1.4, 2.2], hide: [1.8, 3] },
-  normal: { react: 0.75, acc: 0.3, dmg: 8, burst: [3, 4], rest: [1.1, 1.9], view: 50, hear: 36, peek: [1.8, 2.8], hide: [1.4, 2.4] },
-  hard: { react: 0.45, acc: 0.42, dmg: 10, burst: [3, 5], rest: [0.7, 1.3], view: 62, hear: 46, peek: [2.2, 3.4], hide: [1, 1.8] },
+  easy: { react: 1.2, acc: 0.2, dmg: 6, burst: [2, 3], rest: [1.6, 2.6], view: 24, hear: 28, peek: [1.4, 2.2], hide: [1.8, 3] },
+  normal: { react: 0.75, acc: 0.3, dmg: 8, burst: [3, 4], rest: [1.1, 1.9], view: 32, hear: 36, peek: [1.8, 2.8], hide: [1.4, 2.4] },
+  hard: { react: 0.45, acc: 0.42, dmg: 10, burst: [3, 5], rest: [0.7, 1.3], view: 40, hear: 44, peek: [2.2, 3.4], hide: [1, 1.8] },
 };
+// 자세별로 눈에 띄는 정도 (서기 / 앉기 / 엎드리기), 바로 옆이면 등 뒤라도 알아채는 거리
+const VIS = [1, 0.7, 0.45], NEAR = [1.3, 0.9, 0.5];   // 등 뒤 기척은 거의 닿을 때만 (발소리는 따로 들림)
 const diff = () => DIFFICULTY[settings.difficulty] || DIFFICULTY.normal;
 
 const RIFLE_MUZZLE = V(0, 0.04, -0.72);
@@ -40,6 +43,16 @@ export class Brain {
     this.reactT = 0; this.burst = 0; this.shotT = 0; this.restT = 0; this.settle = 0;
     this.crouch = 0; this.speed = 0; this.run = false; this.aim = 0;
     this.home = false; this.searchT = 0; this.target = null;
+    this.hot = false; this.lookT = 0; this.vis = 1;
+  }
+  // 알아채는 속도 (초당 aware 증가량): 가까울수록, 눈에 잘 띌수록 빠름
+  gain(dist, D) { return (dist < 5 ? 2.0 : 16 / Math.max(8, dist)) * this.vis / (0.5 + D.react); }
+  // 이상한 소리·쓰러진 동료: 교전 대신 그쪽을 보다가 확인하러 감
+  suspect(pos, amt = 0.45) {
+    if (!this.s.alive || !this.on || this.s.held || this.state === 'combat') return;
+    this.lastKnown = pos.clone(); this.aware = Math.max(this.aware, amt);
+    if (this.state !== 'search') { this.state = 'search'; this.searchT = 0; this.lookT = rand(0.6, 1.1); this.cover = null; }
+    else this.searchT = Math.min(this.searchT, 2);
   }
   leash() { return this.hunt ? 1e9 : LEASH; }
   // 사냥: 플레이어 쪽으로 몇 m 나아갈 지점 (막히면 좌우로 틀어 봄, 마지막으로 틀었던 쪽을 먼저)
@@ -72,12 +85,13 @@ export class Brain {
   }
 
   // 총소리·폭발을 들음 / 총에 맞음
-  alert(pos, react = true) {
-    if (!this.s.alive) return;
-    this.lastKnown = pos.clone();
+  alert(pos, react = true, spread = true) {
+    if (!this.s.alive || this.s.held) return;
+    this.lastKnown = pos.clone(); this.aware = 1; this.hot = true;
     if (this.state === 'patrol' || this.state === 'search' || this.state === 'return') {
       this.state = 'combat'; this.cover = null; this.mode = 'pick';
       if (react) this.reactT = diff().react * rand(0.8, 1.3);
+      if (spread) this.w.shout?.(this.s, pos);   // 근처 동료에게 소리침
     }
   }
   shotBy(pos) { this.alert(pos, false); this.reactT = Math.max(this.reactT, 0.25); this.settle = 0; if (this.mode === 'peek' && Math.random() < 0.6) this.modeT = 0; }
@@ -154,10 +168,14 @@ export class Brain {
       this.think = 0.2 + Math.random() * 0.06;
       const head = s.head(V());
       let see = false;
-      if (dist < D.view && !w.player.dead) {
+      const P = w.player, st = P.stance || 0;
+      this.vis = VIS[st] * (P.sprinting ? 1.25 : 1) * (P.moving > 0.5 || st === 0 ? 1 : 0.8);
+      const alerted = this.state === 'combat' || this.hunt;
+      const range = alerted ? D.view * 1.5 : D.view * (0.55 + 0.45 * Math.min(1, this.vis));
+      if (dist < range && !P.dead) {
         const fwd = V(-Math.sin(s.root.rotation.y), 0, -Math.cos(s.root.rotation.y));
         const facing = toP.clone().normalize().dot(fwd);
-        const inView = this.state !== 'patrol' || facing > 0.2 || dist < 6;
+        const inView = alerted || facing > (this.state === 'patrol' ? 0.4 : 0.1) || dist < NEAR[st];
         see = inView && this.clearTo(head, eye);
       }
       if (see && !this.seen) this.settle = 0;
@@ -173,11 +191,12 @@ export class Brain {
     switch (this.state) {
       case 'patrol': {
         if (this.seen) {
-          // 가까울수록 빨리 알아챔
-          this.aware += dt * (dist < 8 ? 4 : 1.6 * 30 / Math.max(10, dist)) / D.react;
-          this.faceYaw = yawToP;
+          // 가까울수록 · 눈에 잘 띌수록 빨리 알아챔. 반쯤 알아채면 그쪽으로 고개를 돌림
+          this.aware += dt * this.gain(dist, D);
+          if (this.aware > 0.3) this.faceYaw = yawToP;
           if (this.aware >= 1) this.alert(eye, true);
-        } else this.aware = Math.max(0, this.aware - dt * 0.3);
+        } else if (this.aware > 0.5) { this.suspect(this.lastKnown || eye, this.aware); break; }   // 보다가 놓침 → 확인하러 감
+        else this.aware = Math.max(0, this.aware - dt * 0.25);
         if (this.state === 'patrol' && this.aware < 0.3) {
           if (s.patrol) {
             s.phase += dt;
@@ -248,7 +267,18 @@ export class Brain {
       case 'search': {
         // 마지막으로 본 곳 쪽으로 걸어가며 둘러봄 (처음 자리에서 너무 멀면 거기까지만)
         this.searchT += dt; wantAim = 0.7;
-        if (this.seen) { this.alert(eye, false); this.reactT = D.react * 0.5; break; }
+        if (this.seen) {
+          // 이미 교전했던 적은 바로, 아니면 조금 더 지켜보고 확신하면 교전
+          this.aware += dt * this.gain(dist, D) * 1.6; this.faceYaw = yawToP; this.lookT = 0;
+          if (this.hot || this.aware >= 1) { this.alert(eye, false); this.reactT = D.react * 0.5; }
+          break;
+        }
+        if (!this.hot) this.aware = Math.max(0.35, this.aware - dt * 0.04);
+        if (this.lookT > 0) {   // 소리 난 쪽을 잠깐 바라봄
+          this.lookT -= dt; wantAim = 0.5;
+          this.faceYaw = Math.atan2(-(this.lastKnown.x - me.x), -(this.lastKnown.z - me.z));
+          break;
+        }
         const t = this.lastKnown.clone(), b = s.base;
         const off = V(t.x - b.x, 0, t.z - b.z); if (off.length() > this.leash()) { off.setLength(this.leash()); t.set(b.x + off.x, me.y, b.z + off.z); }
         t.y = me.y;
@@ -259,8 +289,13 @@ export class Brain {
       }
       case 'return': {
         wantAim = 0.3;
-        if (this.seen) { this.alert(eye, false); break; }
-        if (this.moveTo(s.base, SPEED.walk, dt)) { this.state = 'patrol'; this.aware = 0; s.phase = 0; }
+        if (this.seen) {
+          this.aware += dt * this.gain(dist, D) * 1.3; this.faceYaw = yawToP;
+          if (this.hot || this.aware >= 1) this.alert(eye, false);
+          break;
+        }
+        this.aware = Math.max(0, this.aware - dt * 0.1);
+        if (this.moveTo(s.base, SPEED.walk, dt)) { this.state = 'patrol'; this.aware = 0; this.hot = false; s.phase = 0; }
         break;
       }
     }

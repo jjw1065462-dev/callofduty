@@ -103,6 +103,15 @@ export class Audio {
 
   shot(kind) {
     if (!this.ok) return;
+    if (kind === 'pistolSup') {
+      // 소음기: 낮고 짧은 '퍽' + 슬라이드 철컥 (멀리 안 퍼짐)
+      this.noiseHit({ f0: 1700, f1: 260, peak: 0.55, dec: 0.07, q: 0.8 });
+      this.noiseHit({ f0: 420, f1: 90, peak: 0.4, dec: 0.12, q: 0.6 });
+      this.tone({ f0: 150, f1: 60, dec: 0.06, peak: 0.25 });
+      this.noiseHit({ f0: 3600, f1: 2400, type: 'bandpass', q: 3, peak: 0.32, dec: 0.035, delay: 0.035 });
+      this.noiseHit({ f0: 2600, f1: 1900, type: 'bandpass', q: 4, peak: 0.22, dec: 0.03, delay: 0.075 });
+      return;
+    }
     if (this.buf.gunshot) {
       // 녹음된 총소리: 권총은 조금 높고 가볍게. 매번 음높이를 살짝 바꿔 기계적으로 안 들리게
       const rifle = kind === 'rifle';
@@ -302,6 +311,23 @@ export class Audio {
     // 메아리 (부두 건물에 반사)
     const dl = c.createDelay(1.5); dl.delayTime.value = 0.9; const fb = c.createGain(); fb.gain.value = 0.35;
     lp.connect(g); g.connect(this.master); g.connect(dl); dl.connect(fb); fb.connect(this.master);
+  }
+  // 대거: 휘두르는 바람 소리 / 찌르는 둔탁한 소리
+  swish(delay = 0) { if (this.ok) this.noiseHit({ f0: 2400, f1: 700, type: 'bandpass', q: 1.4, peak: 0.28, dec: 0.16, delay }); }
+  stab() { if (!this.ok) return; this.noiseHit({ f0: 900, f1: 160, peak: 0.6, dec: 0.1, q: 0.7 }); this.tone({ f0: 110, f1: 55, dec: 0.08, peak: 0.35 }); }
+  // 맨손 제압: 붙잡는 소리 + 옷 스치는 소리 + 쿵
+  takedown() {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 1400, f1: 300, peak: 0.45, dec: 0.18, q: 0.6 });
+    for (const d of [0.25, 0.5, 0.75]) this.noiseHit({ f0: 2000, f1: 900, type: 'bandpass', q: 1.2, peak: 0.12, dec: 0.2, delay: d });
+    this.tone({ f0: 90, f1: 40, dec: 0.25, peak: 0.45, delay: 1.0 });
+    this.noiseHit({ f0: 600, f1: 120, peak: 0.4, dec: 0.2, delay: 1.0 });
+  }
+  // 적이 알아챔: 짧은 경고음 (의심 = 낮게, 발각 = 높게 두 번)
+  detect(full) {
+    if (!this.ok) return;
+    if (full) { this.tone({ f0: 880, f1: 880, dec: 0.09, peak: 0.12, type: 'square' }); this.tone({ f0: 1175, f1: 1175, dec: 0.14, peak: 0.12, type: 'square', delay: 0.09 }); }
+    else this.tone({ f0: 520, f1: 600, dec: 0.16, peak: 0.08, type: 'triangle' });
   }
   swap() { if (this.ok) this.click(0, 1400); }
 }

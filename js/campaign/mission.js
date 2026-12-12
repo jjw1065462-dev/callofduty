@@ -141,12 +141,14 @@ export class Mission {
 
   // ───── 무전 자막 ─────
   radio(who, text) { this.radioQ.push({ who, text }); }
+  // 한 줄씩 잠깐 보였다가 사라짐 (줄 사이 짧은 틈)
   updateRadio(dt) {
-    if (this.radioT > 0) { this.radioT -= dt; if (this.radioT <= 0) this.el.radio.classList.remove('on'); return; }
+    if (this.radioT > 0) { this.radioT -= dt; if (this.radioT <= 0) { this.el.radio.classList.remove('on'); this.gapT = 0.45; } return; }
+    if (this.gapT > 0) { this.gapT -= dt; return; }
     const r = this.radioQ.shift(); if (!r) return;
     this.el.radio.innerHTML = `<b>${r.who}</b>${r.text}`;
     this.el.radio.classList.add('on');
-    this.radioT = Math.max(2.6, r.text.length * 0.085 + 1.2);
+    this.radioT = Math.max(2.0, r.text.length * 0.058 + 1.0);
     this.c.audio.radio?.();
   }
 

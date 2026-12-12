@@ -135,6 +135,8 @@ body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tRe
 #tNV { right: calc(16px + var(--sar)); top: calc(172px + var(--sat)); width: calc(48px * var(--bs)); height: calc(48px * var(--bs)); }
 #tNV.lit { background: rgba(70,220,110,.45); border-color: #6dff9a; opacity: 1; }
 #nvTag { position: absolute; left: calc(50% - 64px); top: calc(14px + var(--sat)); transform: translateX(-100%); font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #8dffaa; padding: 3px 8px; border: 1px solid rgba(141,255,170,.5); border-radius: 3px; background: rgba(0,0,0,.3); }
+#tMelee { right: calc(252px * var(--bs) + 34px + var(--sar)); bottom: calc(26px * var(--bs) + var(--sab)); }
+body.hybrid #tMelee { display: none; }
 #tInteract { right: calc(230px * var(--bs) + 34px + var(--sar)); bottom: calc(124px * var(--bs) + var(--sab)); border-color: var(--accent); color: var(--accent); }
 body.touchUI #weaponBox { bottom: auto; top: calc(170px + var(--sat)); }
 body.touchUI #slots { bottom: auto; top: calc(262px + var(--sat)); }
@@ -337,3 +339,40 @@ body.touchUI #objective { top: calc(52px + var(--sat)); }
   .dbTile { padding: 8px 10px; } .dbTile b { font-size: 22px; }
 }
 @media (max-width: 560px) { .dbBody { grid-template-columns: 1fr; } .dbGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── 잠입: 발각 게이지 (조준점 둘레의 방향 호) + 상태 표시 + 자세 ── */
+#detect { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; transform: translate(-50%, -50%); pointer-events: none; }
+#stealth { position: absolute; left: 50%; top: calc(92px + var(--sat)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 14px; background: rgba(0,0,0,.42); font-weight: 800; font-size: 13px; letter-spacing: .08em; color: #d9dde2; transition: color .2s, background .2s; }
+#stealth .eye { width: 18px; height: 12px; border: 2px solid currentColor; border-radius: 50% / 60%; position: relative; }
+#stealth .eye::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: currentColor; }
+#stealth .sbar { width: 72px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+#stealth .sbar div { height: 100%; width: 0; background: currentColor; }
+#stealth.sus { color: #ffd35a; }
+#stealth.search { color: #ff9a3c; }
+#stealth.seen { color: #ff4b3a; background: rgba(90,0,0,.45); }
+#stealth.hidden .sbar { opacity: .4; }
+#vitals .st { font-size: 12px; color: var(--hud-dim); gap: 6px; }
+#vitals .st i { width: 18px; height: 18px; display: inline-block; }
+#vitals .st i svg { width: 18px; height: 18px; fill: var(--hud); }
+body.touchUI #stealth { top: calc(96px + var(--sat)); }
+#vitals .st span { font-size: 12px; font-weight: 700; letter-spacing: .06em; grid-column: 2 / 4; color: var(--hud-dim); }
+
+#tCrouch.lit { background: rgba(240,180,41,.3); border-color: var(--accent); }
+#clickHint { position: fixed; left: 50%; top: calc(50% - 96px); transform: translateX(-50%); padding: 8px 16px; border-radius: 4px; background: rgba(0,0,0,.6); font-weight: 700; z-index: 5; pointer-events: none; animation: hintPulse 1.6s ease-in-out infinite; }
+@keyframes hintPulse { 50% { opacity: .55; } }
+
+/* ── 캠페인 인트로 (영화식 위아래 검은 띠 + 자막 + 작전 이름 카드) ── */
+#intro { position: fixed; inset: 0; z-index: 30; pointer-events: auto; cursor: pointer; }
+#intro .lb { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+#intro .lb.top { top: 0; } #intro .lb.bot { bottom: 0; }
+#introFade { position: absolute; inset: 0; background: #000; opacity: 1; pointer-events: none; }
+#introCap { position: absolute; left: 7vw; bottom: calc(11vh + 5vh); max-width: 70vw; opacity: 0; transform: translateY(8px); transition: opacity .6s, transform .8s; z-index: 2; text-shadow: 0 2px 8px #000; }
+#introCap.on { opacity: 1; transform: none; }
+#introCap small { display: block; font-size: 13px; letter-spacing: .28em; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+#introCap span { font-size: clamp(18px, 2.4vw, 28px); font-weight: 700; letter-spacing: .02em; }
+#introCard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.96); text-align: center; opacity: 0; transition: opacity .9s, transform 3s ease-out; z-index: 2; white-space: nowrap; }
+#introCard.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#introCard small { display: block; font-size: 12px; letter-spacing: .4em; color: var(--hud-dim); margin-bottom: 10px; }
+#introCard b { display: block; font-size: clamp(28px, 5vw, 56px); letter-spacing: .14em; font-weight: 900; }
+#introCard span { display: block; margin-top: 12px; font-size: 15px; letter-spacing: .2em; color: var(--accent); font-weight: 700; }
+#intro .skip { position: absolute; right: 24px; bottom: calc(11vh - 30px); font-size: 12px; color: rgba(255,255,255,.55); letter-spacing: .08em; z-index: 2; }

@@ -3,13 +3,14 @@
 import { settings } from './settings.js';
 
 const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE', 'KeyV',
-  'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab']);
+  'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab']);
 
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
     this.pressed = new Set();      // 이번 프레임에 새로 눌린 키
+    this.pressAt = new Map();      // 키/버튼 → 이번 프레임에 눌린 시각들 (두 번 누르기 판정용, 프레임이 느려도 정확)
     this.lookDX = 0; this.lookDY = 0;
     this.lastManualPitch = -1e9;   // 직접 상하 조작한 마지막 시간
     this.lastMouseLook = -1e9;
@@ -27,7 +28,7 @@ export class Input {
       const code = codeOf(e);
       if (GAME_CODES.has(code) && this.active) e.preventDefault();
       this.usedKeyboard = true;
-      if (!e.repeat) this.pressed.add(code);
+      if (!e.repeat) { this.pressed.add(code); this.stamp(code, e.timeStamp); }
       this.keys.add(code);
     });
     addEventListener('keyup', e => { this.keys.delete(codeOf(e)); });
@@ -124,7 +125,7 @@ export class Input {
         }
         btn.classList.add('on');
         if (act === 'fire') { this.touch.fire = true; look.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
-        else this.tap.add(act);
+        else { this.tap.add(act); this.stamp('tap:' + act, e.timeStamp); }
       });
       btn.addEventListener('pointermove', e => { if (act === 'fire') lookMove(e); });
       const up = e => {
@@ -153,6 +154,9 @@ export class Input {
   }
 
   // ───────── 프레임 단위 조회 ─────────
+  stamp(k, t) { if (!this.pressAt.has(k)) this.pressAt.set(k, []); this.pressAt.get(k).push(t); }
+  // 이번 프레임에 눌린 시각들 (키 code 또는 'tap:버튼')
+  presses(...keys) { const out = []; for (const k of keys) for (const t of this.pressAt.get(k) || []) out.push(t); return out.sort((a, b) => a - b); }
   down(code) { return this.keys.has(code); }
   hit(code) { return this.pressed.has(code); }
 
@@ -190,5 +194,5 @@ export class Input {
     return 'keyboard';
   }
 
-  endFrame() { this.pressed.clear(); this.tap.clear(); }
+  endFrame() { this.pressed.clear(); this.tap.clear(); this.pressAt.clear(); }
 }

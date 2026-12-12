@@ -28,7 +28,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.6.2';
+export const VERSION = '0.7.0';
 const STEP = 1 / 60;
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
@@ -97,7 +97,10 @@ async function boot() {
       audio.hurt(); effects.shake = Math.max(effects.shake, 0.25);
     },
   });
-  ctx.onShot = (pos) => dummies.noise(pos, hearR());
+  // 총소리: 소총은 멀리까지 (들은 적은 교전), 소음 권총은 가까운 적만 '의심'. 소음 권총 탄착음도 바로 옆 적에게 들림
+  ctx.onShot = (pos, quiet) => quiet ? dummies.noise(pos, 7, 'quiet') : dummies.noise(pos, hearR());
+  ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
+  hud.onAlarm = (full) => audio.detect(full);
   if (CAMP) dummies.setCampaign();
   // ───── 캠페인 임무 ─────
   const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, onComplete: (res, best, prev) => missionDone(res, best, prev) });
@@ -152,11 +155,13 @@ async function boot() {
 
   const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타' };
   const startMission = (def, fromCp, pointerType) => {
+    if (intro) { intro = null; $('intro').hidden = true; }
     waves.stop(); gameMode = 'campaign'; missionDef = def;
     mission.start(def, fromCp);
-    hud.killLabel = '적 처치'; hud.scoreFn = null;
+    hud.killLabel = '적 처치'; hud.scoreFn = null; hud.stealthMode = true;
     $('modeLabel').textContent = `임무 ${def.no} · ${def.title}`;
     play(pointerType);
+    if (!fromCp) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · 적 뒤에서 E: 맨손 제압 · F: 대거', 5); }, 1200);
   };
   // 캠페인 맵 타이틀: 임무 선택 로비
   const lobby = CAMP ? new CampaignLobby({ missions: MISSIONS, level, load: loadCampaign, upcoming: [{ no: 2, title: '컨테이너 미로' }],
@@ -166,9 +171,73 @@ async function boot() {
     document.querySelector('#title .titlePanel').hidden = true; $('title').classList.add('camp');
     $('campLobby').hidden = false;
     buildCampMenu();
+    $('clIntro').addEventListener('click', () => runIntro(false));
   }
+
+  // ───── 캠페인 인트로: 항구 위를 나는 카메라 + 자막 → 처음이면 바로 임무 1 시작 ─────
+  const INTRO_KEY = 'cityfront.intro.v1';
+  const SHOTS = [
+    { d: 5.6, p0: [96, 5, -70], p1: [80, 8, -62], l0: [20, 9, -36], l1: [6, 8, -26], small: '제3부두 · 02:40', text: '비 · 짙은 안개 · 항만 전역 통신 두절' },
+    { d: 5.6, p0: [-28, 23, -16], p1: [-56, 16, 0], l0: [-80, 3, 24], l1: [-86, 3, 26], small: 'PORT 3 · OPERATIONS OFFICE', text: '불법 무장조직 BLACK TIDE가 밤사이 항만을 장악했다' },
+    { d: 5.6, p0: [3.5, 5.4, 134], p1: [0.6, 2.4, 115], l0: [0, 2.2, 92], l1: [0, 1.6, 86], small: 'CALLSIGN · RED HAWK', text: '단독 침투 — 화물 기록을 확보하고 빠져나와라' },
+  ];
+  const CARD_T = 3.2;
+  let intro = null;
+  const easeIO = t => t * t * (3 - 2 * t);
+  function runIntro(thenMission) {
+    try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) {}
+    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false;
+    $('intro').hidden = false; $('introCard').classList.remove('on'); $('introCap').classList.remove('on');
+    state = 'intro'; input.active = false;
+    intro = { t: 0, shot: -1, then: thenMission, total: SHOTS.reduce((a, s) => a + s.d, 0) + CARD_T };
+    camera.fov = 55; camera.updateProjectionMatrix();
+  }
+  function endIntro() {
+    if (!intro) return;
+    const then = intro.then; intro = null;
+    $('intro').hidden = true;
+    if (then) startMission(MISSIONS[0], null, input.locked ? 'mouse' : lastPointer);
+    else { state = 'title'; operator.root.visible = true; menu.show('title'); buildCampMenu(); }
+  }
+  function introCamera(dt) {
+    const I = intro; I.t += dt;
+    let t = I.t, i = 0;
+    while (i < SHOTS.length && t > SHOTS[i].d) { t -= SHOTS[i].d; i++; }
+    const fade = $('introFade');
+    if (i < SHOTS.length) {
+      const S = SHOTS[i], k = easeIO(t / S.d);
+      if (I.shot !== i) { I.shot = i; $('introSmall').textContent = S.small; $('introText').textContent = S.text; $('introCap').classList.remove('on'); }
+      if (t > 0.7 && t < S.d - 0.5) $('introCap').classList.add('on'); else $('introCap').classList.remove('on');
+      const L = (a, b) => a + (b - a) * k;
+      camera.position.set(L(S.p0[0], S.p1[0]), L(S.p0[1], S.p1[1]), L(S.p0[2], S.p1[2]));
+      camera.lookAt(L(S.l0[0], S.l1[0]), L(S.l0[1], S.l1[1]), L(S.l0[2], S.l1[2]));
+      fade.style.opacity = Math.max(0, 1 - t / 0.6, (t - (S.d - 0.5)) / 0.5).toFixed(3);
+    } else {
+      // 마지막: 작전 이름 카드 (마지막 장면 위에서 천천히 어두워짐)
+      if (I.shot !== 99) { I.shot = 99; $('introCap').classList.remove('on'); $('introCard').classList.add('on'); }
+      fade.style.opacity = Math.min(1, 0.55 + t / CARD_T * 0.45).toFixed(3);
+      if (t > CARD_T) endIntro();
+    }
+    camera.updateMatrixWorld();
+    light.sky.position.copy(camera.position);
+    dummies.update(dt, camera.position);
+    physics.world.step(); physics.sync();
+    effects.update(dt);
+  }
+  // 건너뛰기: 아무 키 / 클릭 / 탭
+  let lastPointer = null;
+  const skipIntro = (e) => {
+    if (e.pointerType) lastPointer = e.pointerType;
+    if (state !== 'intro' || !intro) return;
+    if (e.type === 'keydown' && e.repeat) return;
+    if (intro.shot === 99) endIntro(); else intro.t = intro.total - CARD_T + 0.01;
+  };
+  addEventListener('pointerdown', skipIntro); addEventListener('keydown', skipIntro);
+  // 소리는 첫 입력 때 켬 (브라우저 정책)
+  const unlockAudio = () => { audio.init(); removeEventListener('pointerdown', unlockAudio, true); removeEventListener('keydown', unlockAudio, true); };
+  addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
   const missionDone = (res, best, prev) => {
-    state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview();
+    state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
     menu.show('result');
     showResult(missionDef, res, prev);
@@ -178,7 +247,7 @@ async function boot() {
       player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     }
     if (gameMode === 'campaign') { mission.stop(); player.spawn = level.spawn; }
-    gameMode = mode;
+    gameMode = mode; hud.stealthMode = false;
     if (mode === 'wave') waves.start();
     else { waves.stop(); dummies.setAI(mode === 'combat'); }
     hud.killLabel = mode === 'range' ? '표적 처치' : '적 처치';
@@ -194,6 +263,7 @@ async function boot() {
   };
   const pause = () => {
     if (state !== 'playing') return;
+    $('clickHint').hidden = true;
     state = 'paused'; input.active = false; input.releaseTouches();
     menu.show('pause');
     if (document.pointerLockElement) document.exitPointerLock();
@@ -206,7 +276,7 @@ async function boot() {
   };
   const quit = () => {
     saveRecord(); waves.stop(); mission.stop(); if (nvOn) setNV(false, false);
-    state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true;
+    state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
     player.spawn = level.spawn; player.respawn(); weapons.refill();
     if (CAMP) { dummies.setCampaign(); buildCampMenu(); } else dummies.setAI(false);
@@ -319,20 +389,73 @@ async function boot() {
     if (input.hit('Digit2')) weapons.selectSlot(2);
     if (input.hit('Digit3')) weapons.selectSlot(3);
     if (input.hit('Digit4')) weapons.selectSlot(4);
+    if (input.hit('Digit5')) weapons.selectSlot(5);
+    if ((input.hit('KeyF') || input.tap.has('melee')) && !td) weapons.quickMelee();
     if (input.hit('KeyQ')) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
     if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
     if (input.tap.has('weapon')) weapons.next();
     if (input.hit('Space') || input.tap.has('jump')) player.jumpQueued = true;
-    if (input.hit('KeyC') || input.tap.has('crouch')) player.crouchQueued = true;
+    // C 한 번: 앉기 ↔ 서기 (엎드린 상태면 앉기), 빠르게 두 번: 엎드리기 (엎드린 데서 두 번이면 일어섬)
+    for (const now of input.presses('KeyC', 'tap:crouch')) {   // 실제로 누른 시각 기준
+      const cur = player.stanceQueued >= 0 ? player.stanceQueued : player.stance;
+      if (now - cTap.t < 380 && cTap.from !== 2) player.stanceQueued = 2;
+      else { cTap.from = cur; player.stanceQueued = cur === 1 ? 0 : 1; }
+      cTap.t = now;
+    }
     interactCd -= dt;
-    const it = nearbyInteract();
-    if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
+    tdTarget = takedownTarget();
+    const it = tdTarget ? null : nearbyInteract();
+    if (tdTarget && (input.hit('KeyE') || input.tap.has('interact'))) startTakedown(tdTarget);
+    else if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
       if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
       else mission.interact(it);
     }
     return it;
+  }
+
+  // ───── 맨손 제압: 눈치 못 챈 적 바로 뒤(1.8m 안)에서 E ─────
+  const cTap = { t: -1e9, from: 0 };
+  let td = null, tdTarget = null;
+  function takedownTarget() {
+    if (td || weapons.busy() || player.dead || player.prone || !dummies.ai) return null;
+    const p = player.position(), fy = player.feetY(), fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    let best = null, bd = 1.8;
+    for (const d of dummies.list) {
+      const B = d.brain;
+      if (!d.alive || !d.root.visible || d.held || !B?.on || (B.state === 'combat' && B.seen)) continue;
+      const q = d.root.position, dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz);
+      if (dist > bd || dist < 0.2 || Math.abs(q.y - fy) > 0.7) continue;
+      const ex = -Math.sin(d.root.rotation.y), ez = -Math.cos(d.root.rotation.y);
+      if ((ex * -dx + ez * -dz) / dist > -0.3) continue;     // 적이 등을 보이고 있어야 함
+      if ((fx * dx + fz * dz) / dist < 0.55) continue;        // 내가 적 쪽을 보고 있어야 함
+      best = d; bd = dist;
+    }
+    return best;
+  }
+  function startTakedown(d) {
+    td = { d, t: 0, yaw: player.yaw, from: d.root.position.clone(), ry: d.root.rotation.y };
+    d.held = true; d.brain.aware = 0;
+    weapons.startTakedown(); audio.takedown();
+    player.locked = 1.25; if (player.stance === 2) player.stanceQueued = 1;
+  }
+  function updateTakedown(dt) {
+    if (!td) return;
+    const d = td.d; td.t += dt;
+    player.yaw = td.yaw; player.pitch += (-0.12 - player.pitch) * Math.min(1, dt * 6);
+    if (!d.alive || !d.held) { td = null; return; }
+    const p = player.position(), fx = -Math.sin(td.yaw), fz = -Math.cos(td.yaw);
+    const k = Math.min(1, td.t / 0.22), e = k * k * (3 - 2 * k);
+    d.root.position.x = td.from.x + (p.x + fx * 0.6 - td.from.x) * e;
+    d.root.position.z = td.from.z + (p.z + fz * 0.6 - td.from.z) * e;
+    let dy = td.yaw - td.ry; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    d.root.rotation.y = td.ry + dy * e;
+    if (td.t >= 0.95) {
+      d.subdue(new THREE.Vector3(fx, -0.2, fz));
+      stats.kills++; hud.kill(false, 'hand'); hud.hitmarker(true, false);
+      td = null;
+    }
   }
 
   function updateUiMode() {
@@ -351,8 +474,10 @@ async function boot() {
   function updateGame(dt, now) {
     const it = handleActions(dt);
     if (state !== 'playing') return;
-    $('tInteract').hidden = !it;
-    if (it) { const t = it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
+    $('tInteract').hidden = !it && !tdTarget;
+    if (it || tdTarget) { const t = tdTarget ? '제압' : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
+    { const h = input.locked || uiMode !== 'keyboard'; if ($('clickHint').hidden !== h) $('clickHint').hidden = h; }
+    { const t = ['앉기', '앉음', '엎드림'][player.stance]; if ($('tCrouch').textContent !== t) { $('tCrouch').textContent = t; $('tCrouch').classList.toggle('lit', player.stance > 0); } }
     const kind = WEAPONS[weapons.current].kind;
     if (player.sprinting || weapons.switchTo || kind !== 'gun') input.cancelAdsToggle(); // 터치 정조준 유지 해제
     const ads = input.adsHeld();
@@ -361,6 +486,7 @@ async function boot() {
     const sprint = input.sprintHeld() && !fire;
 
     const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun', weaponKind: kind });
+    updateTakedown(dt);
 
     acc += dt; let n = 0;
     while (acc >= STEP && n < 5) {
@@ -374,14 +500,14 @@ async function boot() {
     footsteps();
 
     placeCamera(acc / STEP, dt);
-    weapons.update(dt, { fire, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire });
+    weapons.update(dt, { fire: fire && !td, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td, crawling: player.prone && player.moving > 0.3 });
     grenades.update(dt, explode);
     dummies.update(dt, player.position());
     waves.update(dt);
     mission.update(dt);
     effects.update(dt);
     weapons.shells.update(dt);
-    hud.update(dt, { player, weapons, stats, prompt: it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
+    hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
 
     if (player.dead) {
       const cause = player.lastCause === 'enemy' ? '적에게 당했습니다.' : '자기 수류탄에 당했습니다.';
@@ -392,7 +518,7 @@ async function boot() {
       $('btnRetry').textContent = camp ? '체크포인트에서 다시' : '다시 하기';
       if (wave) { saveRecord(); waves.stop(); }
       if (btns && document.pointerLockElement) document.exitPointerLock();
-      state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview();
+      state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
     }
   }
 
@@ -401,7 +527,15 @@ async function boot() {
   function footsteps() {
     if (player.landed) { audio.land(Math.min(1, 0.5 + player.landed)); player.landed = 0; stepIdx = Math.floor(player.bob / Math.PI + 0.25); return; }
     const i = Math.floor(player.bob / Math.PI + 0.25);
-    if (i !== stepIdx) { stepIdx = i; if (player.grounded && player.moving > 0.8) audio.step({ sprint: player.sprinting, crouch: player.crouched || weapons.adsAmount() > 0.5 }); }
+    if (i !== stepIdx) {
+      stepIdx = i;
+      if (player.grounded && player.moving > 0.8 && !player.prone) {
+        audio.step({ sprint: player.sprinting, crouch: player.crouched || weapons.adsAmount() > 0.5 });
+        // 발소리도 적에게 들림: 달리기 11m, 걷기 5m (정조준 걸음 3m), 앉아 걷기 1.5m, 포복은 안 들림
+        const r = player.sprinting ? 11 : player.crouched ? 1.5 : weapons.adsAmount() > 0.5 ? 3 : 5;
+        dummies.noise(player.position(), r, 'quiet');
+      }
+    }
   }
 
   function placeCamera(alpha, dt) {
@@ -452,6 +586,7 @@ async function boot() {
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
     else if (state === 'title') titleCamera(dt);
+    else if (state === 'intro') introCamera(dt);
     else {
       input.consumeLook();
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
@@ -462,13 +597,13 @@ async function boot() {
     if (CAMP) { light.follow(camera.position); level.farCull(camera.position, dt); }
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     post.update(dt);
-    post.render(state !== 'title');
+    post.render(state !== 'title' && state !== 'intro');
     input.endFrame();
     adaptResolution(dt);
   }
   // 1초 평균 프레임 시간으로 해상도 배율 조절 (0.6 ~ 1)
   function adaptResolution(dt) {
-    if (state !== 'playing' && state !== 'title') return;
+    if (state !== 'playing' && state !== 'title' && state !== 'intro') return;
     dyn.acc += dt; dyn.n++;
     if (dyn.acc < 1) return;
     const ms = dyn.acc / dyn.n * 1000; dyn.acc = 0; dyn.n = 0;
@@ -481,9 +616,11 @@ async function boot() {
 
   await loadStep(1, '완료');
   $('loading').hidden = true;
-  menu.show('title');
+  // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
+  const firstCamp = CAMP && !(() => { try { return localStorage.getItem(INTRO_KEY); } catch (e) { return '1'; } })() && !Object.keys(loadCampaign()).length;
+  if (firstCamp) runIntro(true); else menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { runIntro, endIntro, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

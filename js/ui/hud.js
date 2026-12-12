@@ -5,18 +5,26 @@ import { settings } from '../settings.js';
 // 무기 / 처치 아이콘 (SVG 실루엣, 에셋 시트 E 칸)
 const ICON = {
   rifle: '<svg viewBox="0 0 64 20"><path d="M2 8h8l2-2h20l1-3h7l1 3h12v2h7v2h-7v1h-9l-2 1h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 4H2z"/></svg>',
-  pistol: '<svg viewBox="0 0 40 24"><path d="M4 3h30v6H22l-1 2h-5l-1-2h-1l2 13H9l1-13H4z"/></svg>',
+  pistol: '<svg viewBox="0 0 60 24"><path d="M2 3.5h22v5H2zM24 3h30v6H42l-1 2h-5l-1-2h-1l2 13h-7l1-13h-6z"/></svg>',
+  knife: '<svg viewBox="0 0 56 20"><path d="M2 10l14-5h18v10H16zM34 3h3v14h-3zM37 7h15l3 3-3 3H37z"/></svg>',
+  hand: '<svg viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v5.5h.5V8a1.5 1.5 0 0 1 3 0v6c0 4.4-3.1 8-7.5 8-3 0-4.6-1.3-6-3.6L4.3 13.3a1.6 1.6 0 0 1 2.6-1.8z"/></svg>',
   grenade: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="8"/><path d="M8 5h6v3H8zM14 5l6 6-1 1-6-5z"/></svg>',
   flash: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="11" height="16" rx="2"/><path d="M8 2h7v3H8zM15 3l6 5-1 1-6-4z"/></svg>',
   skull: '<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.4 4.6 3 5.6V20h3v-2h2v2h2v-2h2v2h3v-3.9c1.6-1 3-2.8 3-5.6C21 5.8 17.5 2 12 2zM8.5 13.5a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>',
 };
 
 const $ = id => document.getElementById(id);
+// 자세 아이콘 (서기 / 앉기 / 엎드리기)
+const STANCE = [
+  ['서기', '<svg viewBox="0 0 24 24"><circle cx="12" cy="3.5" r="2.3"/><path d="M9 7h6l1 7h-2l-.5 8h-3L10 14H8z"/></svg>'],
+  ['앉기', '<svg viewBox="0 0 24 24"><circle cx="11" cy="6" r="2.3"/><path d="M8 9.5h6l2.5 6.5H19v3h-5l-1.6-4H11l-1 4H7l1.4-5z"/></svg>'],
+  ['엎드림', '<svg viewBox="0 0 24 24"><circle cx="4" cy="14" r="2.2"/><path d="M7 13l9-1 6 1.5V16l-6-.5-9 .5z"/></svg>'],
+];
 
 export class Hud {
   constructor(level) {
     this.el = {};
-    for (const id of ['hud', 'crosshair', 'hitmarker', 'vignette', 'hurtFlash', 'dmgDir', 'flashOverlay', 'score', 'killfeed', 'minimap', 'hpNum', 'hpBar', 'arNum', 'arBar',
+    for (const id of ['detect', 'stealth', 'stealthText', 'stealthBar', 'stIcon', 'stText', 'hud', 'crosshair', 'hitmarker', 'vignette', 'hurtFlash', 'dmgDir', 'flashOverlay', 'score', 'killfeed', 'minimap', 'hpNum', 'hpBar', 'arNum', 'arBar',
       'weaponName', 'mag', 'reserve', 'gCount', 'fCount', 'twG', 'twF', 'slots', 'reloadHint', 'prompt', 'toast', 'fps', 'version', 'waveBanner']) this.el[id] = $(id);
     this.scoreFn = null;          // 모드별 점수 줄 (없으면 처치·헤드샷·명중률)
     this.killLabel = '표적 처치';
@@ -28,6 +36,7 @@ export class Hud {
     this.slotEls = [...this.el.slots.children];
     this.hitT = 0; this.toastT = 0; this.flash = 0; this.flashDur = 1;
     this.fpsAcc = 0; this.fpsN = 0;
+    this.dc = this.el.detect.getContext('2d'); this.detectOn = false; this.alarm = 0;
   }
   set(key, val, fn) { if (this.cache[key] !== val) { this.cache[key] = val; fn(val); } }
 
@@ -75,6 +84,9 @@ export class Hud {
     if (w.kind === 'gun') {
       this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v <= Math.ceil(w.mag * 0.25)); });
       this.set('res', s.reserve, v => { e.reserve.textContent = v; });
+    } else if (w.kind === 'melee') {
+      this.set('mag', '∞', () => { e.mag.textContent = '–'; e.mag.classList.remove('low'); });
+      this.set('res', '-', () => { e.reserve.textContent = '–'; });
     } else {
       this.set('mag', 'T' + s.count, () => { e.mag.textContent = s.count; e.mag.classList.remove('low'); });
       this.set('res', '-', () => { e.reserve.textContent = '–'; });
@@ -125,6 +137,55 @@ export class Hud {
     if (settings.showFps) { this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 0.5) { e.fps.textContent = Math.round(this.fpsN / this.fpsAcc) + ' FPS'; this.fpsAcc = 0; this.fpsN = 0; } }
 
     this.drawMinimap(eye, yaw, dummies);
+    // 자세
+    const st = player.stance || 0;
+    this.set('stance', st, v => { e.stIcon.innerHTML = STANCE[v][1]; e.stText.textContent = STANCE[v][0]; });
+    this.drawDetect(dt, eye, yaw, dummies);
+  }
+
+  // 발각 게이지: 알아채는 중인 적마다 조준점 둘레에 그 방향으로 호 (흰색 → 노랑 → 빨강, 채워질수록 굵고 진함)
+  // 위쪽 가운데 상태: 은신 / 의심 / 수색 / 발각 (캠페인에서만)
+  drawDetect(dt, eye, yaw, dummies) {
+    const on = this.stealthMode && dummies.ai;
+    const c = this.dc, W = 360;
+    if (!on) {
+      if (this.detectOn) { c.clearRect(0, 0, W, W); this.el.stealth.hidden = true; this.detectOn = false; }
+      return;
+    }
+    this.detectOn = true;
+    c.clearRect(0, 0, W, W);
+    let top = 0, seen = false, search = false;
+    for (const d of dummies.list) {
+      const B = d.brain;
+      if (!d.alive || !B?.on || d.held) continue;
+      let k = B.aware, red = false;
+      if (B.state === 'combat') { if (B.lostT < 4) { k = 1; red = true; seen = true; } else { k = 0.75; search = true; } }
+      else if (B.state === 'search') search = search || B.hot;
+      if (k < 0.03) continue;
+      top = Math.max(top, k);
+      const p = d.root.position, ang = Math.atan2(p.x - eye.x, -(p.z - eye.z)) + yaw;   // 화면 위 = 앞
+      const a = ang - Math.PI / 2, span = 0.16 + 0.12 * k, R = 92;
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 7;
+      c.beginPath(); c.arc(W / 2, W / 2, R, a - 0.28, a + 0.28); c.stroke();
+      c.strokeStyle = red ? 'rgba(255,60,45,.95)' : k > 0.5 ? `rgba(255,${Math.round(230 - (k - 0.5) * 200)},60,${0.55 + 0.4 * k})` : `rgba(255,255,255,${0.35 + 0.6 * k})`;
+      c.lineWidth = 3 + 3 * k;
+      c.beginPath(); c.arc(W / 2, W / 2, R, a - span * Math.min(1, k * 1.4), a + span * Math.min(1, k * 1.4)); c.stroke();
+      if (red || k > 0.5) {   // 방향 화살촉
+        const x = W / 2 + Math.cos(a) * (R + 10), y = W / 2 + Math.sin(a) * (R + 10);
+        c.fillStyle = c.strokeStyle; c.beginPath();
+        c.moveTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); c.lineTo(x + Math.cos(a + 1.9) * 5, y + Math.sin(a + 1.9) * 5); c.lineTo(x + Math.cos(a - 1.9) * 5, y + Math.sin(a - 1.9) * 5); c.fill();
+      }
+    }
+    const lvl = seen ? 'seen' : search ? 'search' : top > 0.03 ? 'sus' : 'hidden';
+    const txt = { seen: '발각', search: '수색 중', sus: '의심', hidden: '은신' }[lvl];
+    this.set('stealthLvl', lvl, v => { this.el.stealth.hidden = false; this.el.stealth.className = v; this.el.stealthText.textContent = txt; });
+    this.set('stealthPct', Math.round((seen ? 1 : search ? Math.max(top, 0.75) : top) * 20), v => { this.el.stealthBar.style.width = v * 5 + '%'; });
+    // 경고음: 의심이 막 시작될 때 / 발각되는 순간
+    const st = seen ? 2 : top > 0.35 ? 1 : 0;
+    this.alarmCd = Math.max(0, (this.alarmCd || 0) - dt);
+    if (st > this.alarm && (st === 2 || this.alarmCd <= 0)) { this.onAlarm?.(st === 2); this.alarmCd = 3; }
+    this.alarm = st;
   }
 
   // 미니맵: 플레이어 방향이 위

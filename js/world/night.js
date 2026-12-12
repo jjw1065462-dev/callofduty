@@ -130,8 +130,8 @@ export function shopGlassMat() {
 
 // ───── 네온 간판 ─────
 const SIGNS = [
-  ['선원 식당', '#ffd84a'], ['편의점 24시', '#36ff9a'], ['해운 대리점', '#38c8ff'], ['수산 도매', '#ff3a4c'],
-  ['치킨·호프', '#ffae1c'], ['노래연습장', '#ff4ed6'], ['선용품', '#7cd8ff'], ['모텔', '#ff5a7a'],
+  ['부두식당 24시', '#ffd84a'], ['해든마트 24', '#36ff9a'], ['동해해운 대리점', '#38c8ff'], ['남항수산 직판장', '#ff3a4c'],
+  ['치킨 & 호프', '#ffae1c'], ['코인노래방', '#ff4ed6'], ['SHIP CHANDLER 선용품', '#7cd8ff'], ['HOTEL 마리나', '#ff5a7a'],
 ];
 function signTexture(text, color) {
   const [c, x] = canvas(512, 52);

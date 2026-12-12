@@ -128,7 +128,7 @@ export class Soldier {
     if (this.rifle.parent !== this.body) this.body.add(this.rifle);
     for (const w of this.wounds) w.visible = false;
     this.pooled = false;
-    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0;
+    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.held = false; this.subdued = false;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.visible = true; this.ring.visible = !this.brain?.on;
@@ -142,12 +142,14 @@ export class Soldier {
   hit(dmg, info = {}) {
     if (!this.alive) return false;
     this.hp -= dmg; this.flinch = 1;
-    if (this.brain?.on) this.brain.shotBy(this.brain.w.camera.position);
+    // 살아남으면 쏜 쪽으로 교전 (한 번에 쓰러지면 소리칠 틈이 없음 → 본 동료만 의심)
+    if (this.brain?.on && this.hp > 0) this.brain.shotBy(this.brain.w.camera.position);
     if (info.point && info.proxy && info.dir) { const w = this.wound(info); if (w) { info.surf = w.entry; info.exit = w.exit; } }
     if (this.hp <= 0) {
-      this.alive = false; this.deathT = 0; this.ring.visible = false;
+      this.alive = false; this.deathT = 0; this.ring.visible = false; this.held = false;
       this.fallDir = Math.random() < 0.5 ? -1 : 1;
       this.die(info);
+      this.onDown?.(this);
       return true;
     }
     return false;
@@ -233,6 +235,16 @@ export class Soldier {
     this.physics.world.createCollider(R.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(cen.x, cen.y, cen.z)
       .setDensity(300).setFriction(0.9).setRestitution(0.1).setCollisionGroups(LOOSE_GROUPS), rb);
     this.rifleBody = rb;
+  }
+
+  // 맨손 제압: 피 없이 축 늘어져 앞으로 쓰러짐
+  subdue(dir) {
+    if (!this.alive) return false;
+    this.hp = 0; this.alive = false; this.deathT = 0; this.ring.visible = false;
+    this.held = false; this.subdued = true; this.pooled = true;
+    this.die({ dir, force: 0.6 });
+    this.onDown?.(this);
+    return true;
   }
 
   // 쓰러진 시체에 폭발 충격
@@ -335,7 +347,12 @@ export class Soldier {
     let speed = 0, run = false, crouch = 0;
     if (this.stun > 0) { this.stun -= dt; this.body.rotation.z = Math.sin(this.stun * 9) * 0.06; }
     else this.body.rotation.z = 0;
-    if (this.brain?.on) {
+    if (this.held) {
+      // 붙잡힘 (맨손 제압 중): 위치는 제압하는 쪽이 정함, 총을 내림
+      this.aimT += (0 - this.aimT) * Math.min(1, dt * 6);
+      this.pitch += (-0.3 - this.pitch) * Math.min(1, dt * 6);
+      this.body.rotation.z = Math.sin(performance.now() * 0.025) * 0.04;   // 버둥거림
+    } else if (this.brain?.on) {
       // 교전 모드: AI가 위치·방향·자세를 정함
       const B = this.brain;
       B.update(dt);
@@ -399,7 +416,26 @@ export class Soldiers {
     this.home = this.list.map(d => ({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 }));   // 웨이브 모드가 바꾼 자리 되돌리기용
   }
   // 교전 모드용 AI 준비 (world: ai.js 의 Brain 참고)
-  setupAI(world) { world.all = () => this.list; for (const d of this.list) d.brain = new Brain(d, world); }
+  setupAI(world) {
+    world.all = () => this.list;
+    // 발견한 병사가 근처 동료에게 소리침
+    world.shout = (src, pos) => { for (const o of this.list) if (o !== src && o.alive && o.brain?.on && o.root.position.distanceTo(src.root.position) < 14) o.brain.alert(pos, true, false); };
+    for (const d of this.list) { d.brain = new Brain(d, world); d.onDown = (x) => this.bodyDown(x); }
+  }
+  // 동료가 쓰러지는 걸(또는 쓰러진 몸을) 본 병사는 확인하러 감
+  bodyDown(d) {
+    if (!this.ai) return;
+    const c = d.chest(new THREE.Vector3()), h = new THREE.Vector3(), to = new THREE.Vector3();
+    for (const o of this.list) {
+      if (o === d || !o.alive || !o.brain?.on || o.brain.state === 'combat') continue;
+      o.head(h); const dist = h.distanceTo(c); if (dist > 18) continue;
+      to.set(c.x - h.x, 0, c.z - h.z).normalize();
+      const facing = to.x * -Math.sin(o.root.rotation.y) + to.z * -Math.cos(o.root.rotation.y);
+      if (facing < 0.3 && dist > 4) continue;
+      if (!o.brain.clearTo(h, c, 0.5)) continue;
+      o.brain.suspect(c, dist < 8 ? 0.8 : 0.6);
+    }
+  }
   // on=true: 교전 모드 (적이 반격), false: 사격장 (가만히 있는 표적)
   setAI(on) {
     this.ai = on;
@@ -436,10 +472,13 @@ export class Soldiers {
     const B = d.brain; B.on = B.hunt = true; B.boost = boost;
     B.state = 'combat'; B.mode = 'pick'; B.lostT = 3; B.reactT = 0.8; B.lastKnown = eye ? eye.clone() : null;
   }
-  // 총소리·폭발: 들리는 거리 안의 적이 경계
-  noise(pos, radius) {
+  // 소리: loud(총소리·폭발) = 들은 적이 교전, quiet(소음기·발소리·탄착음) = 그쪽을 의심하고 확인하러 감
+  noise(pos, radius, kind = 'loud') {
     if (!this.ai) return;
-    for (const d of this.list) if (d.alive && d.brain && d.root.position.distanceTo(pos) < radius) d.brain.alert(pos);
+    for (const d of this.list) {
+      if (!d.alive || !d.brain || d.held || d.root.position.distanceTo(pos) >= radius) continue;
+      if (kind === 'loud') d.brain.alert(pos); else d.brain.suspect(pos, 0.5);
+    }
   }
   // 플레이어가 죽었다 살아나면 적은 다시 순찰
   calm() { for (const d of this.list) if (d.brain) { const a = d.alive; d.brain.reset(); if (!a) d.brain.state = 'patrol'; } }

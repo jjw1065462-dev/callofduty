@@ -59,8 +59,14 @@ export function buildCampaignZones(api) {
   // 배경 건물 1층 (상점 띠)
   const BAND = PB('painted_plaster_wall', 0.5, 0x8f8a82), BAND_BACK = PB('concrete_wall_008', 0.5, 0x9a958c), CORNICE = { mat: flat(0x5d6064, 0.7, 0.2), u: 1, v: 1 };
   const SHUTTER = L.pbr ? { mat: L.pbr.get('painted_metal_shutter', { repeat: [0.5, 0.5], tint: 0x9aa3a8 }), u: 1, v: 1 }.mat : flat(0x7d868b, 0.5, 0.5);
-  const SHOPS = [['편의점', '#ffffff', '#1d6e3f'], ['약국', '#1d6e3f', '#ffffff'], ['분식', '#e2b22a', '#5a1d0e'], ['세탁', '#2350a8', '#ffffff'], ['철물점', '#5a1d0e', '#ffe9b0'], ['꽃집', '#f3d6e0', '#8a1d4a'], ['PC방', '#121418', '#4fd0ff'], ['부동산', '#f1efe9', '#b8321f']];
-  const SIGN_ROWS = [...SHOPS, ['3층 학원', '#f1efe9', '#1d3f6e'], ['2층 치과', '#f1efe9', '#1d3f6e'], ['사무실 임대', '#f1efe9', '#1d3f6e']];
+  // 간판: [상호, 바탕, 글자색, 아랫줄(영문·업종·전화)] — 실제 동네 간판처럼 상호 + 작은 안내 줄 (가상의 상호)
+  const SHOPS = [
+    ['해든마트 24', '#ffffff', '#1d6e3f', 'HAEDEUN MART · 24H OPEN'], ['항구약국', '#1d6e3f', '#ffffff', 'PHARMACY  ☎ 051-462-1187'],
+    ['바다분식', '#e2b22a', '#5a1d0e', '김밥 · 라면 · 떡볶이 · 포장'], ['크린세탁', '#2350a8', '#ffffff', 'LAUNDRY · 수선 · 드라이클리닝'],
+    ['대성철물', '#5a1d0e', '#ffe9b0', 'HARDWARE · 공구 · 열쇠'], ['플로라 꽃집', '#f3d6e0', '#8a1d4a', 'FLORA FLOWER & GIFT'],
+    ['NEXUS PC', '#121418', '#4fd0ff', 'PC방 · 24시간 · 고사양'], ['항만공인중개사', '#f1efe9', '#b8321f', '부동산 · 상가 · 원룸  ☎ 462-0090'],
+  ];
+  const SIGN_ROWS = [...SHOPS, ['한결수학학원', '#f1efe9', '#1d3f6e', '3F · 초 · 중 · 고 내신'], ['미소치과', '#f1efe9', '#1d6e6a', '2F · DENTAL CLINIC 09:30-19:00'], ['임대 문의', '#f1efe9', '#b8321f', 'FOR LEASE  ☎ 010-4417-2290']];
   let signMat = null, shopMat = null;
 
   // ═════ 경계: 북쪽 울타리(정문 양옆으로 끝까지), 동서 끝, 시가지 둘레 ═════
@@ -117,7 +123,7 @@ export function buildCampaignZones(api) {
   // 길가 주차 차량
   car(-5.3, 0, 62, 0.02, 'carBlue'); car(-5.4, 0, 104, -0.03, 'carWhite'); car(5.3, 0, 68, Math.PI, 'carGrey'); car(5.4, 0, 113, Math.PI + 0.04, 'carRed');
   car(-30, 0, 82.7, Math.PI / 2, 'carWhite'); car(-48, 0, 82.6, Math.PI / 2 + 0.03, 'carRed'); car(40, 0, 88.4, -Math.PI / 2, 'carBlue'); car(58, 0, 88.5, -Math.PI / 2, 'carGrey');
-  // 흑조 검문소 (교차로): 컨테이너 1개 + 콘크리트 방벽 지그재그 + 모래주머니 + 불탄 차
+  // BLACK TIDE 검문소 (교차로): 컨테이너 1개 + 콘크리트 방벽 지그재그 + 모래주머니 + 불탄 차
   container(-4.1, 0, 91.2, 0.04, 'navy');
   jersey(2.2, 88.4, 0); jersey(4.2, 88.4, 0); jersey(6.2, 88.5, 0.05, true);
   jersey(-6.3, 83.6, 0, true); jersey(-4.3, 83.5, 0); jersey(-2.3, 83.6, 0);
@@ -237,6 +243,7 @@ export function buildCampaignZones(api) {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
     x.fillStyle = '#e9e6de'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#1d3f6e'; x.fillRect(0, 76, 512, 20);
     x.font = 'bold 50px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1d3f6e'; x.fillText(label, 256, 58);
+    x.font = 'bold 15px system-ui, sans-serif'; x.fillStyle = '#e9e6de'; x.fillText({ 한빛물류: 'HANBIT LOGISTICS CO., LTD.', 동방해운: 'DONGBANG SHIPPING · BONDED AREA' }[label] || '', 256, 91);
     const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace;
     add(g, new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }), fx + nx * 0.08, H - 0.9, fz + nz * 0.08, 0, ry);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -282,8 +289,16 @@ export function buildCampaignZones(api) {
   }
   function signPlane(g, row, y, w = 2.7) {
     if (!signMat) {
-      const N = SIGN_ROWS.length, cv = document.createElement('canvas'); cv.width = 384; cv.height = 72 * N; const x = cv.getContext('2d');
-      SIGN_ROWS.forEach(([text, bg, fg], r) => { x.fillStyle = bg; x.fillRect(0, r * 72, 384, 72); x.fillStyle = fg; x.font = 'bold 40px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillText(text, 192, r * 72 + 50); });
+      const N = SIGN_ROWS.length, RH = 144, cv = document.createElement('canvas'); cv.width = 768; cv.height = RH * N; const x = cv.getContext('2d');
+      const KR = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
+      SIGN_ROWS.forEach(([text, bg, fg, sub], r) => {
+        const o = r * RH;
+        x.fillStyle = bg; x.fillRect(0, o, 768, RH);
+        x.fillStyle = fg; x.globalAlpha = 0.9; x.fillRect(0, o + RH - 30, 768, 30); x.globalAlpha = 1;   // 아랫단 띠
+        x.fillRect(0, o, 768, 6);
+        x.textAlign = 'center'; x.fillStyle = fg; x.font = `900 70px ${KR}`; x.fillText(text, 384, o + 86, 720);
+        x.fillStyle = bg; x.font = `700 21px ${KR}`; x.fillText(sub || '', 384, o + RH - 8, 720);
+      });
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
       signMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 });
     }
