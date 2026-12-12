@@ -37,6 +37,8 @@ function flat(x, y, z, a, b, r1, r2a, r2b, w) {
 function chain(x, y, z, pts, r) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, cap(x, y, z, pts[i], pts[i + 1], r)); return d; }
 const nrm = (v) => { const l = Math.hypot(...v); return v.map(c => c / l); };
 
+// 해상도 배율 (휴대기기는 1보다 크게 → 격자가 성겨져 계산 · 메모리가 줄어듦)
+export const LQ = { q: 1 };
 // ───── 표면 그물: f(x,y,z) < 0 이 안쪽. 거친 격자로 표면 근처만 골라 촘촘히 계산 ─────
 export function surfaceNet(f, lo, hi, h, project = false, keep = null) {
   const S = 4, H = h * S;
@@ -335,7 +337,7 @@ export function headBone(acc, X) {
   const IV = C(0xe4d6b8), IV2 = C(0xd2c09c), SUT = C(0x8a7350), DARK = C(0x2e2018), TOOTH = C(0xf2eee2);
   const t0 = performance.now(), lab = new Map();
   // 머리뼈 (아래턱뼈 제외)
-  const sk = surfaceNet((x, y, z) => skullD(x, y, z), [-0.082, -0.075, -0.112], [0.082, 0.112, 0.1], 0.00135);
+  const sk = sparseNet((x, y, z) => skullD(x, y, z), [-0.082, -0.075, -0.112], [0.082, 0.112, 0.1], 0.00135 * LQ.q);
   {
     const p = sk.attributes.position, nv = p.count, cols = [], L = [], sut = new Uint8Array(nv), ix = sk.index.array;
     for (let i = 0; i < nv; i++) L.push(skullLabel(p.getX(i), p.getY(i), p.getZ(i)));
@@ -364,7 +366,7 @@ export function headBone(acc, X) {
     acc.add(sk, () => [[lab.get(L[kw++]), 1]], () => cols[k++]);
   }
   // 아래턱뼈
-  const md = moveGeo(surfaceNet(mandD, [-0.066, -0.118, -0.097], [0.066, -0.012, 0.016], 0.0012), hc);
+  const md = moveGeo(sparseNet(mandD, [-0.066, -0.118, -0.097], [0.066, -0.012, 0.016], 0.0012 * LQ.q), hc);
   const mb = B('anat_Mandible');
   acc.add(md, () => [[mb, 1]], (v) => IV.clone().lerp(IV2, 0.18 + 0.18 * wav(v.x - hc.x, v.y - hc.y, v.z - hc.z, 2)));
   // 이: 위 16 (위턱뼈) · 아래 16 (아래턱뼈)
@@ -419,7 +421,7 @@ export function headOrgan(acc, X, kit) {
   const { hc, B, D, colZ } = X, hb = B('anat_Occipital'), t0 = performance.now();
   const L = (v) => [v.x - hc.x, v.y - hc.y, v.z - hc.z];
   const med = L(D.C1.head.clone().add(new THREE.Vector3(0, 0, 0.012)));
-  const geo = surfaceNet((x, y, z) => brainD(x, y, z, med), [-0.068, -0.075, -0.09], [0.068, 0.1, 0.092], 0.0011);
+  const geo = sparseNet((x, y, z) => brainD(x, y, z, med), [-0.068, -0.075, -0.09], [0.068, 0.1, 0.092], 0.0011 * LQ.q);
   const GY = C(0xd9b29b), SU = C(0x8c4f42), ART = C(0xb8261f), CB = C(0xd9a593), CB2 = C(0x9c5c4e), ST = C(0xe6cbb6);
   const o = {}, cols = [], p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -541,7 +543,7 @@ function stripPath(pts2) {
 export function headMuscle(acc, X) {
   const { hc, B } = X, t0 = performance.now(), hb = B('anat_Occipital'), mb = B('anat_Mandible');
   const RED = C(0xa8382e), TEN = C(0xe6dac8), GAL = C(0xd3c8ad), LIP = C(0xb4574e), NOSE = C(0xc98f80), DEEP = C(0x86302a);
-  const keep = {}, geo = surfaceNet(mbase, [-0.095, -0.17, -0.13], [0.095, 0.118, 0.122], 0.0015, false, keep);
+  const keep = {}, geo = surfaceNet(mbase, [-0.095, -0.17, -0.13], [0.095, 0.118, 0.122], 0.0015 * LQ.q, false, keep);
   X.faceGrid = keep;   // 피부 그물이 같은 격자 값을 다시 씀
   const paths = Object.fromEntries(Object.entries(STRIPS).map(([k, v]) => [k, stripPath(v[0])]));
   const order = ['Buccinator', 'Floor', 'Temporalis', 'Masseter', 'Frontalis', 'Occipitalis', 'Procerus', 'Nasalis', 'LLSAN', 'LLS', 'ZygMin', 'ZygMaj', 'Risorius', 'DLI', 'Mentalis', 'DAO', 'Oris', 'Oculi'];
@@ -636,8 +638,14 @@ function earFrame(s) {
   let cD = crs(aD, bD); if (cD[0] * s < 0) cD = cD.map(v => -v);
   return { O: [s * 0.069, -0.012, 0.014], aD, bD, cD, flip: dot(crs(aD, bD), cD) < 0 };
 }
+const EAR_CACHE = new Map();
 function earGeo(s, hc) {
-  const F = earFrame(s), g = surfaceNet(earD, [-0.024, -0.036, -0.016], [0.024, 0.036, 0.012], 0.0008);
+  const key = s + ':' + hc.x + ',' + hc.y + ',' + hc.z + ':' + LQ.q;
+  if (!EAR_CACHE.has(key)) EAR_CACHE.set(key, earGeo0(s, hc));
+  return EAR_CACHE.get(key).clone();
+}
+function earGeo0(s, hc) {
+  const F = earFrame(s), g = surfaceNet(earD, [-0.024, -0.036, -0.016], [0.024, 0.036, 0.012], 0.0008 * Math.min(LQ.q, 1.15));
   const p = g.attributes.position, n = g.attributes.normal, lc = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i), b = p.getY(i), c = p.getZ(i), na = n.getX(i), nb = n.getY(i), nc = n.getZ(i);
@@ -704,9 +712,9 @@ function headSkinCol(x, y, z, tone) {
   // 입술
   const lr = Math.hypot(ax / 0.0245, (y - MOUTH_Y - 0.0004) / (y > MOUTH_Y ? 0.0075 : 0.0088));
   if (z < -0.08) c.lerp(C(0xb46a60), sm(1.0, 0.82, lr) * 0.85);
-  if (ax < 0.024 && Math.abs(y - (MOUTH_Y - 0.001 * (ax / 0.024) ** 2)) < 0.0008 && z < -0.08) c.lerp(C(0x4a1e1a), 0.8);
+  if (ax < 0.026 && z < -0.08) { const dl = Math.abs(y - (MOUTH_Y - 0.001 * (ax / 0.024) ** 2)); if (dl < 0.0022) c.lerp(C(0x6a3028), 0.6 * sm(0.0022, 0.0006, dl) * sm(0.026, 0.02, ax)); }   // 입술 사이 (부드럽게)
   // 콧구멍
-  if (ax < 0.012 && y < -0.043 && y > -0.05 && z > -0.115 && z < -0.103 && ell(ax - 0.0065, y + 0.0465, z + 0.111, 0.0042, 0.003, 0.0065) < 0) c.lerp(C(0x3a1a14), 0.85);
+  if (ax < 0.012 && y < -0.043 && y > -0.05 && z > -0.115 && z < -0.103 ) { const e = ell(ax - 0.0065, y + 0.0465, z + 0.111, 0.0042, 0.003, 0.0065); if (e < 0.0012) c.lerp(C(0x3a1a14), 0.8 * sm(0.0012, -0.0008, e)); }
   // 속눈썹 선 · 눈꺼풀 그늘
   const dE = hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]);
   if (dE < 0.02 && z < -0.07) {
@@ -719,9 +727,9 @@ function headSkinCol(x, y, z, tone) {
   if (z < -0.055 && bt > 0 && bt < 1) c.lerp(C(0x2e2219).multiplyScalar(0.9 + 0.2 * wav(x, y, z, 9)), 0.85 * sm(bw, bw * 0.45, Math.abs(y - yb)) * sm(0, 0.08, bt) * sm(1, 0.85, bt));
   // 짧은 머리 (머리선: 이마 · 관자 · 뒤)
   // 이마 0.05 → 관자 0.022 → 구레나룻 (귀 앞 -0.022) → 귀 위 0.012 → 뒤통수 -0.058
-  let hl = mix(0.05, 0.028, sm(-0.075, -0.052, z) * sm(0.03, 0.055, ax));
-  hl = mix(hl, 0.016, sm(-0.045, -0.03, z) * sm(0.045, 0.06, ax));
-  hl = mix(hl, -0.058, sm(0.012, 0.055, z));
+  let hl = mix(0.05, 0.03, sm(-0.085, -0.045, z) * sm(0.025, 0.06, ax));   // 이마 → 관자 (둥글게 이어짐)
+  hl = mix(hl, 0.014, sm(-0.05, -0.012, z) * sm(0.04, 0.062, ax));          // 귀 위
+  hl = mix(hl, -0.058, sm(0.0, 0.075, z));                                   // 귀 뒤 → 뒤통수 아래
   let hair = sm(hl - 0.003, hl + 0.007, y);
   if (hair > 0) c.lerp(C(0x241e1a).multiplyScalar(0.8 + 0.4 * Math.abs(wav(x, y, z, 17))), 0.84 * hair);
   return c;
@@ -738,7 +746,8 @@ export function headSkin(acc, X, o) {
     const x = lo[0] + i * h, y = lo[1] + j * h, z = lo[2] + k * h;
     let v = val[id];
     if (precise && !exact[id]) v = mbase(x, y, z);
-    let m = v > 0.03 ? v - 0.004 : skinFill(x, y, z, v - fatH(x, y, z));
+    // 1차의 먼 점(근육 표면에서 2cm 넘게 떨어진 어림값)은 덧살 계산 생략 (표면 근처는 2차에서 정확히)
+    let m = v > 0.03 || (!precise && !exact[id] && v > 0.02) ? v - 0.004 : (!precise && !exact[id] && v < -0.02) ? v : skinFill(x, y, z, v - fatH(x, y, z));
     if (y < YB) {
       const ci = Math.round(i / S4), cj = Math.round(j / S4), ck = Math.round(k / S4), cid = ci + cX * (cj + cY * ck);
       let b = coarse[cid]; if (b !== b) b = coarse[cid] = o.bodyF(lo[0] + ci * S4 * h + hc.x, lo[1] + cj * S4 * h + hc.y, lo[2] + ck * S4 * h + hc.z);
@@ -763,6 +772,37 @@ export function headSkin(acc, X, o) {
     }
     if (!fixed) break;
   }
+  // 피하 지방처럼 근육 굴곡을 고르게: 2배 성긴 격자에서 흐린 거리장을 표면 근처에만 섞음 (눈 · 입술 · 코는 그대로)
+  {
+    const mx = Math.ceil(nx / 2), my = Math.ceil(ny / 2), mz = Math.ceil(nz / 2), mxy = mx * my, Cg = new Float32Array(mxy * mz);
+    for (let k = 0; k < mz; k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+      let a = 0, c = 0;
+      for (let q = 0; q < 8; q++) { const ii = 2 * i + (q & 1), jj = 2 * j + ((q >> 1) & 1), kk = 2 * k + (q >> 2); if (ii < nx && jj < ny && kk < nz) { a += sv[ii + nx * jj + sxy * kk]; c++; } }
+      Cg[i + mx * j + mxy * k] = a / c;
+    }
+    const KR = 4, KW = []; let ks = 0; for (let q = -KR; q <= KR; q++) { const w = Math.exp(-q * q / (2 * 1.6 * 1.6)); KW.push(w); ks += w; }
+    for (let q = 0; q < KW.length; q++) KW[q] /= ks;
+    const line = new Float32Array(Math.max(mx, my, mz));
+    for (let rep = 0; rep < 2; rep++) for (const [n_, st, n1, s1, n2, s2] of [[mx, 1, my, mx, mz, mxy], [my, mx, mx, 1, mz, mxy], [mz, mxy, mx, 1, my, mx]]) {
+      for (let b = 0; b < n2; b++) for (let a = 0; a < n1; a++) {
+        const base = a * s1 + b * s2;
+        for (let i = 0; i < n_; i++) line[i] = Cg[base + i * st];
+        for (let i = 0; i < n_; i++) { let v = 0; for (let q = -KR; q <= KR; q++) { const j = Math.min(n_ - 1, Math.max(0, i + q)); v += line[j] * KW[q + KR]; } Cg[base + i * st] = v; }
+      }
+    }
+    const H2 = 2 * h;
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const id = i + nx * j + sxy * k; if (Math.abs(sv[id]) > 0.012) continue;
+      const x = lo[0] + i * h, y = lo[1] + j * h, z = lo[2] + k * h, ax = Math.abs(x);
+      let w = sm(0.017, 0.028, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2])) * sm(0.011, 0.024, hyp3(ax / 1.5, y - MOUTH_Y, (z + 0.09) * 0.7)) * sm(lo[1] + 0.006, lo[1] + 0.02, y);
+      if (w <= 0) continue;
+      if (z < -0.06 && ax < 0.03 && y > -0.06 && y < 0.02) { w *= sm(0.002, 0.012, noseD(x, y, z)); if (w <= 0) continue; }
+      const fx = Math.min(mx - 1.001, (i - 0.5) / 2), fy = Math.min(my - 1.001, (j - 0.5) / 2), fz = Math.min(mz - 1.001, (k - 0.5) / 2);
+      const i0 = Math.max(0, Math.floor(fx)), j0 = Math.max(0, Math.floor(fy)), k0 = Math.max(0, Math.floor(fz)), u = Math.max(0, fx - i0), v = Math.max(0, fy - j0), t = Math.max(0, fz - k0);
+      let bv = 0; for (let q = 0; q < 8; q++) { const ox = q & 1, oy = (q >> 1) & 1, oz = q >> 2; bv += Cg[(i0 + ox) + mx * (j0 + oy) + mxy * (k0 + oz)] * (ox ? u : 1 - u) * (oy ? v : 1 - v) * (oz ? t : 1 - t); }
+      sv[id] += w * (bv - sv[id]);
+    }
+  }
   const geo = meshVals(sv, nx, ny, nz, lo, h);
   // 살짝 다듬기 (Taubin): 눈 · 입술 · 코 · 아래 경계는 그대로
   const p = geo.attributes.position, n = p.count, P = p.array, ix = geo.index.array, wt = new Float32Array(n);
@@ -774,7 +814,7 @@ export function headSkin(acc, X, o) {
   const nb = Array.from({ length: n }, () => new Set());
   for (let i = 0; i < ix.length; i += 3) for (let e = 0; e < 3; e++) { const a = ix[i + e], b = ix[i + (e + 1) % 3]; nb[a].add(b); nb[b].add(a); }
   const NB = nb.map(s_ => [...s_]), tmp = new Float32Array(n * 3);
-  for (let it = 0; it < 200; it++) {
+  for (let it = 0; it < 120; it++) {
     const lam = it % 2 ? -0.53 : 0.5;
     for (let i = 0; i < n; i++) {
       const L = NB[i]; if (!L.length || !wt[i]) { tmp[i * 3] = P[i * 3]; tmp[i * 3 + 1] = P[i * 3 + 1]; tmp[i * 3 + 2] = P[i * 3 + 2]; continue; }

@@ -3,7 +3,7 @@
 //   머리: 얼굴 근육 바탕 표면을 지방 두께만큼 밖으로 (headLayers.headSkin), 귀 · 눈알 포함
 //   가중치: 근육 바탕과 같은 방식 (가까운 도형들의 가중치를 거리로 섞음) → 관절에서 매끈하게 휨
 import * as THREE from 'three';
-import { sparseNet, headSkin } from './headLayers.js';
+import { sparseNet, headSkin, LQ } from './headLayers.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (h) => new THREE.Color(h);
@@ -213,7 +213,7 @@ export function skinLayer(X, acc) {
     // 속옷 (짧은 사각)
     if (y < 1.05 && y > 0.75 && ax < 0.26) {
       const zf = z - zc(y), yt = 1.0 + 0.012 * sm(0, 0.08, zf), yl = 0.79 + 0.035 * sm(0.03, 0.17, ax) - 0.012 * sm(-0.02, 0.06, zf);
-      const inB = sm(yt + 0.002, yt - 0.002, y) * sm(yl - 0.002, yl + 0.002, y);
+      const inB = sm(yt + 0.004, yt - 0.004, y) * sm(yl - 0.005, yl + 0.005, y);   // 경계를 조금 넓혀 꼭짓점 간격(모바일 ×1.3)에서도 톱니 줄임
       if (inB > 0) {
         const band = sm(yt - 0.014, yt - 0.01, y);
         c.lerp(C(0x2c3036).multiplyScalar(0.92 + 0.12 * Math.abs(wav(x, y, z, 6))).lerp(C(0x454a52), band * 0.8), inB);
@@ -266,7 +266,7 @@ export function skinLayer(X, acc) {
   // 목 위쪽(머리 그물이 덮는 곳)만 잘라내고, 어깨 위는 몸 그물이 끝까지 덮음
   const YC = hc.y - 0.142, XC = 0.088;
   const inset = (x, y) => 0.0016 * (sm(XH - 0.032, XH + 0.032, Math.abs(x)) + sm(0.165, 0.105, y) + sm(hc.y - 0.168, YC, y) * sm(0.1, 0.084, Math.abs(x)));
-  const gBody = sparseNet((x, y, z) => skinF(x, y, z) + inset(x, y), [-xb, 0.105, -0.24], [xb, hc.y - 0.04, 0.26], 0.004, 2.2, (x, y) => !(y > YC && Math.abs(x) < XC));
+  const gBody = sparseNet((x, y, z) => skinF(x, y, z) + inset(x, y), [-xb, 0.105, -0.24], [xb, hc.y - 0.04, 0.26], 0.004 * LQ.q, 2.2, (x, y) => !(y > YC && Math.abs(x) < XC));
   // 가중치는 바탕 몸 표면 쪽으로 내려간 점에서 (피부 두께만큼 바깥이라 이음매가 날카로워지지 않게) + 더 부드럽게 섞음
   const skinW = (v) => { const d = baseE(v.x, v.y, v.z), e = 0.002;
     const gx = baseE(v.x + e, v.y, v.z) - baseE(v.x - e, v.y, v.z), gy = baseE(v.x, v.y + e, v.z) - baseE(v.x, v.y - e, v.z), gz = baseE(v.x, v.y, v.z + e) - baseE(v.x, v.y, v.z - e), gl = Math.hypot(gx, gy, gz) || 1;
@@ -276,9 +276,9 @@ export function skinLayer(X, acc) {
     return [...w.map(([b, x]) => [b, x / s * (1 - a)]), [CLAV[v.x < 0 ? 'L' : 'R'].b, a]]; };
   acc.add(gBody, skinW, col);
   tm.body = performance.now() - tt; tt = performance.now();
-  for (const s of ['L', 'R']) { const H = HAND[s]; acc.add(sparseNet(skinF, H.lo.toArray(), H.hi.toArray(), 0.0018, 2.2), handW, col); }
+  for (const s of ['L', 'R']) { const H = HAND[s]; acc.add(sparseNet(skinF, H.lo.toArray(), H.hi.toArray(), 0.0018 * LQ.q, 2.2), handW, col); }
   tm.hands = performance.now() - tt; tt = performance.now();
-  for (const s of ['L', 'R']) { const Fo = FOOT[s]; acc.add(sparseNet(skinF, Fo.lo.toArray(), Fo.hi.toArray(), 0.0025, 2.2), footW, col); }
+  for (const s of ['L', 'R']) { const Fo = FOOT[s]; acc.add(sparseNet(skinF, Fo.lo.toArray(), Fo.hi.toArray(), 0.0025 * LQ.q, 2.2), footW, col); }
   tm.feet = performance.now() - tt;
   // ── 머리 ──
   tm.head = headSkin(acc, X, { tone: TONE, bodyF: bodyD, bodyW: skinW, bodyCol: col });

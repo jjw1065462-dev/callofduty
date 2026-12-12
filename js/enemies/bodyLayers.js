@@ -5,7 +5,7 @@
 //         ·대둔근·대퇴사두근·봉공근·내전근·햄스트링·비복근·가자미근 등). 힘줄·근막은 흰색, 근섬유 방향 무늬
 // 기본 자세(T포즈) 월드 좌표로 만들고 몸 메시와 같은 bindMatrix 로 묶음. 무거우므로 필요할 때만 만듦 (buildBodyLayers)
 import * as THREE from 'three';
-import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol, sparseNet } from './headLayers.js';
+import { headBone, headOrgan, headMuscle, eyeGeo, eyeCol, sparseNet, LQ } from './headLayers.js';
 import { skinLayer } from './skinLayer.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -31,36 +31,45 @@ const resample = (pts, n, closed = false) => {
 
 // ───── 정점 묶음 (뼈 가중치 · 정점 색) ─────
 class Acc {
-  constructor() { Object.assign(this, { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], n: 0 }); }
+  // 메모리 절약: 조각마다 형식 배열로 모아 두었다가 build() 에서 한 번에 이어 붙임 (큰 JS 숫자 배열은 휴대기기에서 메모리를 크게 먹음)
+  constructor() { this.parts = []; this.n = 0; this.ni = 0; }
   // wf(v, t, u) → [[뼈 번호, 가중치]...], cf(v, t, u) → Color  (t: 길이 방향 0~1, u: 둘레/폭 방향 0~1)
   add(geo, wf, cf) {
     if (!geo.attributes.normal) geo.computeVertexNormals();
-    const p = geo.attributes.position, nm = geo.attributes.normal, uv = geo.attributes.uv, ta = geo.attributes.aT, ua = geo.attributes.aU;
-    const v = V();
-    for (let i = 0; i < p.count; i++) {
+    const p = geo.attributes.position, nm = geo.attributes.normal, uv = geo.attributes.uv, ta = geo.attributes.aT, ua = geo.attributes.aU, cnt = p.count;
+    const pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3), uvs = new Float32Array(cnt * 2), col = new Float32Array(cnt * 3), si = new Uint16Array(cnt * 4), sw = new Float32Array(cnt * 4);
+    const v = V(), m = new Map(), w = [];
+    for (let i = 0; i < cnt; i++) {
       v.fromBufferAttribute(p, i);
       const t = ta ? ta.getX(i) : 0.5, u = ua ? ua.getX(i) : 0.5;
-      this.pos.push(v.x, v.y, v.z); this.nor.push(nm.getX(i), nm.getY(i), nm.getZ(i));
-      this.uv.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
-      const c = cf(v, t, u); this.col.push(c.r, c.g, c.b);
-      const m = new Map(); for (const [b, x] of wf(v, t, u)) if (x > 1e-4) m.set(b, (m.get(b) || 0) + x);
-      let w = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4); if (!w.length) w = [[this.fallback, 1]];
-      const s = w.reduce((a, e) => a + e[1], 0);
-      for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] / s : 0); }
+      pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      nor[i * 3] = nm.getX(i); nor[i * 3 + 1] = nm.getY(i); nor[i * 3 + 2] = nm.getZ(i);
+      if (uv) { uvs[i * 2] = uv.getX(i); uvs[i * 2 + 1] = uv.getY(i); }
+      const c = cf(v, t, u); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      m.clear(); for (const [b, x] of wf(v, t, u)) if (x > 1e-4) m.set(b, (m.get(b) || 0) + x);
+      w.length = 0; for (const e of m) w.push(e);
+      w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4; if (!w.length) w.push([this.fallback, 1]);
+      let s = 0; for (const e of w) s += e[1];
+      for (let k = 0; k < 4; k++) { si[i * 4 + k] = w[k] ? w[k][0] : 0; sw[i * 4 + k] = w[k] ? w[k][1] / s : 0; }
     }
-    if (geo.index) for (let i = 0; i < geo.index.count; i++) this.idx.push(geo.index.getX(i) + this.n);
-    else for (let i = 0; i < p.count; i++) this.idx.push(i + this.n);
-    this.n += p.count;
+    let idx;
+    if (geo.index) { const src = geo.index.array; idx = new Uint32Array(src.length); for (let i = 0; i < src.length; i++) idx[i] = src[i] + this.n; }
+    else { idx = new Uint32Array(cnt); for (let i = 0; i < cnt; i++) idx[i] = i + this.n; }
+    this.parts.push({ pos, nor, uvs, col, si, sw, idx });
+    this.n += cnt; this.ni += idx.length;
+    geo.dispose();
   }
   build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    g.setIndex(this.idx); g.computeBoundingSphere();
+    const cat = (key, C, len) => { const out = new C(len); let o = 0; for (const q of this.parts) { out.set(q[key], o); o += q[key].length; } return out; };
+    const n = this.n, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(cat('pos', Float32Array, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(cat('nor', Float32Array, n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(cat('uvs', Float32Array, n * 2), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(cat('col', Float32Array, n * 3), 3));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(cat('si', Uint16Array, n * 4), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(cat('sw', Float32Array, n * 4), 4));
+    g.setIndex(new THREE.BufferAttribute(cat('idx', Uint32Array, this.ni), 1));
+    this.parts = []; g.computeBoundingSphere();
     return g;
   }
 }
@@ -641,7 +650,7 @@ function muscleLayer(X) {
   // ── 바탕 메시 (한 장) ──
   const deep = (geo, w, tint = null) => acc.add(geo, w, (v) => (tint ? tint(v) : DEEP).clone().lerp(C(0x6a221e), 0.25 + 0.2 * wav(v, 3)));
   const xm = Math.max(Math.abs(S.L.h.x), Math.abs(S.R.h.x)) + 0.025, tb0 = performance.now();
-  deep(sparseNet(baseF, [-xm, 0.085, -0.2], [xm, hc.y - 0.07, 0.21], 0.0055), blendW, (v) => { const zf = v.z - zc(v.y);
+  deep(sparseNet(baseF, [-xm, 0.085, -0.2], [xm, hc.y - 0.07, 0.21], 0.0055 * LQ.q), blendW, (v) => { const zf = v.z - zc(v.y);
     if (Math.abs(v.x) < 0.006 * kw(v.y) && zf < 0 && v.y > 0.98 && v.y < 1.32) return FAS;               // 백색선
     if (zf > 0 && v.y < 1.16 && v.y > 0.98 && Math.abs(v.x) < lerp(0.02, 0.08, smooth(1.16, 1.06, v.y))) return FAS;  // 허리 근막
     return DEEP; });
@@ -813,7 +822,9 @@ function muscleLayer(X) {
 }
 
 // 템플릿(loadSoldierTemplate 결과)에 네 겹을 붙임. 반환: { group, bone, organ, muscle, skin }
-export function buildBodyLayers(tpl) {
+// 단계마다 화면에 양보하며 만듦 (휴대기기에서 멈춘 것처럼 보이지 않게). 피부는 처음 켤 때 만듦 (ensure('skin'))
+const nextFrame = () => new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
+export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = {}) {
   if (tpl.layers) return tpl.layers;
   const c = tpl.layerCtx; if (!c) return null;
   const { anat, B } = c, D = {};
@@ -824,24 +835,30 @@ export function buildBodyLayers(tpl) {
   const canal = (d) => { const dir = d.tail.clone().sub(d.head).normalize(), back = V(0, 0, 1).addScaledVector(dir, -dir.z).normalize();
     return d.head.clone().lerp(d.tail, 0.47).addScaledVector(back, rbOf(d.name) * 0.82 + (d.name[0] === 'L' ? 0.0085 : d.name[0] === 'C' ? 0.0078 : 0.0068)); };
   const X = { ...c, D, colZ, canal, ms: {}, Wsp: (v) => anat.spineW(v.y).map(([n, w]) => [B(n), w]) };
-  const t0 = performance.now();
-  const accs = { bone: boneLayer(X), organ: organLayer(X), muscle: muscleLayer(X) };
-  { const a = new Acc(); a.fallback = B('anat_Sacrum'); accs.skin = skinLayer(X, a); }
   const mats = {
-    bone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }),
-    organ: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
-    muscle: new THREE.MeshPhysicalMaterial({ vertexColors: true, map: fiberTexture(), roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.45, side: THREE.DoubleSide }),
-    skin: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
+    bone: () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 }),
+    organ: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
+    muscle: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, map: fiberTexture(), roughness: 0.42, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.45, side: THREE.DoubleSide }),
+    skin: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
   };
+  const make = { bone: () => boneLayer(X), organ: () => organLayer(X), muscle: () => muscleLayer(X),
+    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); const r = skinLayer(X, a); X.faceGrid = null; return r; } };
   const group = new THREE.Group(); group.name = 'anatLayers'; c.root.add(group);
-  const out = { group, ms: 0, verts: {} };
-  for (const k of ['bone', 'organ', 'muscle', 'skin']) {
-    const m = new THREE.SkinnedMesh(accs[k].build(), mats[k]);
+  const out = { group, ms: 0, verts: {}, parts: X.ms, bone: null, organ: null, muscle: null, skin: null };
+  const pending = {};
+  const buildOne = (k) => {
+    const t = performance.now(), acc = make[k](), m = new THREE.SkinnedMesh(acc.build(), mats[k]());
     m.name = 'layer_' + k; m.userData.layer = k; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
     group.add(m); m.bind(c.skeleton, c.bindMatrix.clone());
-    out[k] = m; out.verts[k] = accs[k].n;
-  }
-  out.ms = performance.now() - t0; out.parts = X.ms;
+    out[k] = m; out.verts[k] = acc.n; out.ms += performance.now() - t;
+  };
+  // 아직 안 만든 층을 만듦 (피부는 근육 층의 모양 정보를 씀 → 근육 다음)
+  out.ensure = (k) => {
+    if (out[k]) return Promise.resolve(out[k]);
+    if (!pending[k]) pending[k] = (async () => { if (k === 'skin') await out.ensure('muscle'); onStep && onStep(k); await nextFrame(); buildOne(k); return out[k]; })();
+    return pending[k];
+  };
+  for (const k of ['bone', 'organ', 'muscle', 'skin']) if (!lazy.includes(k)) await out.ensure(k);
   tpl.layers = out;
   return out;
 }

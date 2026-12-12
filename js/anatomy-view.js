@@ -5,11 +5,17 @@ import { PBRLibrary } from './assets/pbr.js';
 import { loadSoldierTemplate, dressSoldier, LOOKS } from './enemies/soldierModel.js';
 import { AnatomyRig } from './enemies/anatomy.js';
 import { buildBodyLayers } from './enemies/bodyLayers.js';
+import { LQ } from './enemies/headLayers.js';
+
+// 휴대기기(터치): 격자를 성기게 · 화면 배율 낮춤 · 그림자 지도 작게 → 빨리 뜨고 메모리 적게
+const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+const qp = +new URLSearchParams(location.search).get('q');
+LQ.q = qp > 0 ? qp : touch ? 1.3 : 1;
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(touch ? 1.5 : 2, devicePixelRatio || 1));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -22,7 +28,7 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15181b);
   const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, 0.02).texture; p.dispose();
 }
 scene.add(new THREE.HemisphereLight(0xe4e8ee, 0x3a3532, 0.5));
-const key = new THREE.DirectionalLight(0xfff2e2, 2.4); key.position.set(-2.5, 4.5, -3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+const key = new THREE.DirectionalLight(0xfff2e2, 2.4); key.position.set(-2.5, 4.5, -3.5); key.castShadow = true; key.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
 Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 2.2, bottom: -0.2, near: 0.5, far: 15 }); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.004;
 scene.add(key, key.target);
 const rim = new THREE.DirectionalLight(0xbfd4ff, 0.9); rim.position.set(3, 3, 4); scene.add(rim);
@@ -72,24 +78,34 @@ async function loadBuild(build) {
   const t = await loadSoldierTemplate(kit, pbr, { build });
   dressSoldier(t.scene, LOOKS[0], 0);
   const bind = []; t.scene.traverse(o => { if (o.isBone && o.name.startsWith('mixamorig')) bind.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
-  const layers = buildBodyLayers(t);
+  const NAME = { bone: '뼈대', organ: '장기', muscle: '근육', skin: '피부' };
+  const layers = await buildBodyLayers(t, { onStep: (k) => { $('#status').textContent = `${NAME[k]} 만드는 중…`; } });
   t.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const mixer = new THREE.AnimationMixer(t.scene);
   const actions = { idle: mixer.clipAction(t.clips.Idle), walk: mixer.clipAction(t.clips.Walk), run: mixer.clipAction(t.clips.Run) };
   const rig = new AnatomyRig(t.scene, t.anatomy);
   const o = { t, root: t.scene, mixer, actions, rig, layers, bind, uniform: t.scene.getObjectByName('soldierBody') };
   console.log(`layers ${build}: ${layers.ms.toFixed(0)} ms`, layers.verts, JSON.stringify(layers.parts || {}));
+  // 휴대기기는 체형 하나만 메모리에 둠
+  if (touch) for (const k of Object.keys(cache)) { if (k !== build) { disposeTree(cache[k].root); delete cache[k]; } }
   return (cache[build] = o);
 }
+function disposeTree(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) m.dispose(); }); }
+let building = 0;
 function applyLayers() {
   if (!cur) return;
   cur.uniform.visible = state.uniform;
   const L = cur.layers;
-  L.skin.visible = state.skin; L.muscle.visible = state.muscle; L.organ.visible = state.organ; L.bone.visible = state.bone;
-  const see = (mesh, x, op) => { const m = mesh.material; m.transparent = x; m.opacity = x ? op : 1; m.depthWrite = !x; m.needsUpdate = true; mesh.renderOrder = x ? 2 : 0; mesh.castShadow = !x; };
+  // 아직 안 만든 층을 켜면 그때 만듦
+  for (const k of ['skin', 'muscle', 'organ', 'bone']) if (state[k] && !L[k]) {
+    building++; const c0 = cur;
+    L.ensure(k).then(() => { building--; if (!building) $('#status').textContent = ''; if (cur === c0) applyLayers(); }, (e) => { building--; console.error(e); $('#status').textContent = '오류: ' + e.message; });
+  }
+  for (const k of ['skin', 'muscle', 'organ', 'bone']) if (L[k]) L[k].visible = state[k];
+  const see = (mesh, x, op) => { if (!mesh) return; const m = mesh.material; m.transparent = x; m.opacity = x ? op : 1; m.depthWrite = !x; m.needsUpdate = true; mesh.renderOrder = x ? 2 : 0; mesh.castShadow = !x; };
   see(L.muscle, state.xray && (state.organ || state.bone), 0.28);
   see(L.skin, state.xray && (state.muscle || state.organ || state.bone), 0.3);
-  L.skin.renderOrder = L.skin.material.transparent ? 3 : 0;
+  if (L.skin) L.skin.renderOrder = L.skin.material.transparent ? 3 : 0;
   for (const b of document.querySelectorAll('[data-layer]')) b.classList.toggle('on', !!state[b.dataset.layer]);
   for (const b of document.querySelectorAll('[data-pose]')) b.classList.toggle('on', b.dataset.pose === state.pose);
   for (const b of document.querySelectorAll('[data-build]')) b.classList.toggle('on', b.dataset.build === state.build);
@@ -129,6 +145,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 // 시험·스크린숏용
-window.__view = { state, cam, VIEWS, applyLayers, applyPose, setBuild, pause: (v) => { paused = v; }, get cur() { return cur; }, renderer, scene, camera };
+window.__view = { get busy() { return building > 0; }, state, cam, VIEWS, applyLayers, applyPose, setBuild, pause: (v) => { paused = v; }, get cur() { return cur; }, renderer, scene, camera };
 setBuild('athletic').then(() => { window.__ready = true; }).catch(e => { console.error(e); $('#status').textContent = '오류: ' + e.message; });
 requestAnimationFrame(frame);
