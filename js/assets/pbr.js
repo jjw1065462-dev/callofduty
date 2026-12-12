@@ -39,8 +39,9 @@ export class PBRLibrary {
     return m;
   }
   // 배경 건물 외벽: 사진 벽면 + 창문 4칸 × 2층 (12m × 6.4m 한 장). 유리는 매끈해서 하늘이 비침
-  facade(set, { tileM = 2, tint = 0xffffff, seed = 1 } = {}) {
-    const key = 'facade:' + set + ':' + seed + ':' + tint;
+  // gate: 창마다 따로 켜고 끔 (셰이더에서 창 칸·벽면마다 해시) → 같은 재질을 여러 건물이 나눠 써도 불빛 무늬가 반복되지 않음
+  facade(set, { tileM = 2, tint = 0xffffff, seed = 1, gate = 0 } = {}) {
+    const key = 'facade:' + set + ':' + seed + ':' + tint + ':' + gate;
     if (this.mats.has(key)) return this.mats.get(key);
     const W = 1024, H = 546, px = W / 12;
     const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
@@ -63,7 +64,7 @@ export class PBRLibrary {
       for (const w of win) {
         const { x, y, w: ww, h } = w;
         xm.fillStyle = 'rgba(0,0,0,.35)'; xm.fillRect(x - 5, y - 4, ww + 10, h + 9);
-        const lit = w.k < 0.34, curtain = w.k > 0.75, broken = w.k > 0.66 && w.k <= 0.75;
+        const curtain = w.k > 0.75, broken = w.k > 0.66 && w.k <= 0.75, lit = gate ? false : w.k < 0.34, glow = gate ? !broken : lit;
         const g = xm.createLinearGradient(x, y, x, y + h);
         if (lit) { g.addColorStop(0, '#a88a58'); g.addColorStop(1, '#6a5232'); }
         else { g.addColorStop(0, '#7d8e9c'); g.addColorStop(0.45, '#33404b'); g.addColorStop(1, '#1b2228'); }
@@ -74,8 +75,8 @@ export class PBRLibrary {
         xm.fillStyle = '#cfcac0'; xm.fillRect(x + ww / 2 - 2, y, 4, h); xm.fillRect(x, y + h * 0.36, ww, 4);
         xm.fillStyle = '#b9b3a8'; xm.fillRect(x - 8, y + h + 3, ww + 16, 0.1 * px);   // 창턱
         xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(x, y, ww, h);
-        if (lit) {
-          const ge = xe.createLinearGradient(x, y, x, y + h); const cool = w.k < 0.08;
+        if (glow) {
+          const ge = xe.createLinearGradient(x, y, x, y + h); const cool = gate ? (w.k * 7) % 1 < 0.22 : w.k < 0.08;
           ge.addColorStop(0, cool ? '#cfe0f0' : '#ffd49a'); ge.addColorStop(1, cool ? '#5a6a80' : '#8a5a2a');
           xe.fillStyle = ge; xe.fillRect(x, y, ww, h);
           if (curtain || w.k > 0.2) { xe.fillStyle = 'rgba(0,0,0,.6)'; xe.fillRect(x, y, ww * 0.3, h); }
@@ -90,6 +91,27 @@ export class PBRLibrary {
     Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {});
     xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
     xm.fillStyle = '#8a857c'; xm.fillRect(0, 0, W, H); xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(0, 0, W, H);
+    if (gate) {
+      const LIT = gate.toFixed(3);
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFacWP;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n  vFacWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFacWP;')
+          .replace('#include <emissivemap_fragment>', `
+          #ifdef USE_EMISSIVEMAP
+            vec4 emissiveColor = texture2D(emissiveMap, vEmissiveMapUv);
+            vec3 fN = abs(normalize(cross(dFdx(vFacWP), dFdy(vFacWP))));
+            float fPlane = fN.x > 0.5 ? floor(vFacWP.x + 0.5) + 311.0 : floor(vFacWP.z + 0.5);
+            float fSide = step(0.0, vFacWP.x) * 2.0 + step(0.0, vFacWP.z);
+            vec2 fCell = floor(vEmissiveMapUv * vec2(4.0, 2.0) + 0.01);
+            float fH = fract(sin(dot(fCell + vec2(fPlane * 0.37, fSide * 5.3), vec2(12.9898, 78.233))) * 43758.5453);
+            float fH2 = fract(fH * 91.7);
+            emissiveColor.rgb *= step(fH, ${LIT}) * (0.55 + 0.7 * fH2);
+            totalEmissiveRadiance *= emissiveColor.rgb;
+          #endif`);
+      };
+      mat.customProgramCacheKey = () => 'facadeGate' + LIT;
+    }
     this.mats.set(key, mat);
     return mat;
   }

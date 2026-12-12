@@ -382,7 +382,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   let fi = 0;
   const facadeBlock = (x0, x1, z0, z1, f, kind, collide = false) => {
     const opts = facadeSets[kind], [set, tileM, tint] = opts[fi % opts.length];
-    const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: ++fi }), u: 12, v: 6.4 } : kind;
+    const fac = kit.lib.pbr ? { mat: kit.lib.pbr.facade(set, { tileM, tint, seed: C ? 1 + (++fi % 2) : ++fi, gate: C ? 0.3 : 0 }), u: 12, v: 6.4 } : kind;
     k.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, f * 3.2, z1 - z0, [fac, fac, WM.roof, WM.roof, fac, fac], { map: '#7d838a', collide: false });
     const h = f * 3.2;
     // 옥상 난간 · 물탱크, 남쪽 면 선홈통 (밋밋한 상자 실루엣 깨기)

@@ -255,10 +255,15 @@ export class Night {
       const col = new THREE.Color(hex);
       // 간판 아래 바닥에 번지는 색 빛 + 상점 유리 빛
       q.setFromAxisAngle(up, s.ry);
-      const gy = this.ground(s.x + s.n[0] * 2.4, s.z + s.n[1] * 2.4) + 0.015;
-      m4.compose(new THREE.Vector3(s.x + s.n[0] * 2.4, gy, s.z + s.n[1] * 2.4), q, new THREE.Vector3(7.5, 1, 5.5));
+      // 빛 웅덩이는 벽 앞 같은 높이 바닥(인도) 안에서만: 연석 너머(차도)로 나가면 공중에 뜬 얼룩처럼 보임
+      const g0 = this.ground(s.x + s.n[0] * 0.4, s.z + s.n[1] * 0.4);
+      let reach = 5.6;
+      for (let d = 0.6; d < 5.6; d += 0.2) if (Math.abs(this.ground(s.x + s.n[0] * d, s.z + s.n[1] * d) - g0) > 0.02) { reach = d - 0.15; break; }
+      const dep = Math.min(5.5, reach + 0.2), off = dep / 2 - 0.2, dep2 = Math.min(3.4, reach + 0.1), off2 = Math.min(1.6, dep2 / 2 - 0.1);
+      const gy = g0 + 0.015;
+      m4.compose(new THREE.Vector3(s.x + s.n[0] * off, gy, s.z + s.n[1] * off), q, new THREE.Vector3(7.5, 1, dep));
       pools.setMatrixAt(i * 2, m4); pools.setColorAt(i * 2, col.clone().multiplyScalar(0.22));
-      m4.compose(new THREE.Vector3(s.x + s.n[0] * 1.6 - Math.cos(s.ry) * 0.8, gy + 0.002, s.z + s.n[1] * 1.6 + Math.sin(s.ry) * 0.8), q, new THREE.Vector3(5, 1, 3.4));
+      m4.compose(new THREE.Vector3(s.x + s.n[0] * off2 - Math.cos(s.ry) * 0.8, gy + 0.002, s.z + s.n[1] * off2 + Math.sin(s.ry) * 0.8), q, new THREE.Vector3(5, 1, dep2));
       pools.setMatrixAt(i * 2 + 1, m4); pools.setColorAt(i * 2 + 1, new THREE.Color(0.16, 0.18, 0.2));
       this.sources.push({ p: new THREE.Vector3(s.x, s.y, s.z), col, k: 0.3, w: 1.2 }); // 네온 반사 띠: 좁고 은은하게 (물체 밑까지 번지지 않게)
     });

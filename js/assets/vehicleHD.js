@@ -102,15 +102,57 @@ export function makeVehiclesHD(L) {
   const LOWER = [[-2.2, 0.3], [-2.26, 0.44], [-2.26, 0.66], [-2.19, 0.9], [-1.62, 0.97], [1.08, 0.97], [1.9, 0.86], [2.2, 0.75],
     [2.27, 0.5], [2.21, 0.3], ...arch(1.36), [0.93, 0.26], [-0.93, 0.26], ...arch(-1.36)];
   const GREEN = [[-1.5, 0.94], [-1.02, 1.38], [0.38, 1.41], [1.14, 0.95]];
+  // 불탄 차체: 그을음(검정) · 녹(주황 갈색) · 흰 재 · 아래쪽에 남은 원래 도장 조각. 로컬 좌표 노이즈라 인스턴싱해도 됨
+  function burntPaint() {
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.35, roughness: 0.9 });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vCarP;
+        float ch(vec2 p) { p = fract(p * vec2(0.1031, 0.103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), f.x), f.y); }
+        float fb(vec2 p) { return cn(p) * 0.55 + cn(p * 2.7) * 0.3 + cn(p * 7.3) * 0.15; }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 q = vec2(vCarP.z + vCarP.x * 1.3, vCarP.y + vCarP.x * 0.6);
+          float rust = smoothstep(0.42, 0.62, fb(q * 2.2));
+          float ash = smoothstep(0.62, 0.8, fb(q * 3.1 + 7.0)) * smoothstep(0.7, 1.1, vCarP.y);
+          float paintLeft = smoothstep(0.55, 0.35, vCarP.y + (fb(q * 4.0) - 0.5) * 0.3) * 0.8;
+          vec3 c = vec3(0.035, 0.032, 0.03);
+          c = mix(c, mix(vec3(0.30, 0.13, 0.05), vec3(0.45, 0.22, 0.09), cn(q * 9.0)), rust);
+          c = mix(c, vec3(0.42, 0.41, 0.39), ash * 0.85);
+          c = mix(c, vec3(0.22, 0.24, 0.27), paintLeft * (1.0 - rust));
+          diffuseColor.rgb = c * (0.75 + 0.5 * cn(q * 25.0));`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.6, paintLeft);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = 0.15 + 0.3 * rust;');
+    };
+    m.customProgramCacheKey = () => 'burntPaint';
+    return m;
+  }
   const ROOF = [[-1.06, 1.35], [0.42, 1.38], [0.44, 1.445], [-1.03, 1.42]];
 
   function sedan(color, { burnt = false, plateText = '12가 3456' } = {}) {
     const g = new THREE.Group();
-    const paint = burnt ? (L.pbr ? L.get('rustyBlue', { tint: 0x55463c, repeat: [0.8, 0.8] }) : M.soot) : once('paint:' + color, () => carPaint(color));
+    const paint = burnt ? once('burntPaint', burntPaint) : once('paint:' + color, () => carPaint(color));
     const lift = burnt ? -0.12 : 0;
     const part = (geo, mat, shadow = true) => { const m = add(g, geo, mat, 0, lift, 0, 0, 0, 0, shadow); return m; };
     part(body(LOWER, 1.8, { bevel: 0.06 }), paint);
-    part(body(GREEN, 1.62, { bevel: 0.04, steps: 6 }), burnt ? M.soot : M.glass, false);
+    if (!burnt) part(body(GREEN, 1.62, { bevel: 0.04, steps: 6 }), M.glass, false);
+    else {
+      // 유리는 다 깨져 없고, 실내는 타 버린 시트 철골 + 핸들 고리만 남음
+      const frame = once('burntFrame', () => L.flat(0x2a2522, 0.85, 0.5)), ash = once('burntAsh', () => L.flat(0x3b3936, 1, 0));
+      part(roundBox(1.5, 0.02, 2.3, 0.01).translate(0, 0.975, -0.15), ash, false);   // 차 바닥(재) — 벨트라인 바로 아래
+      for (const sx of [-1, 1]) {
+        const x = sx * 0.38;
+        part(new THREE.TorusGeometry(0.2, 0.014, 4, 4, Math.PI * 2).scale(1, 1.5, 1).rotateY(Math.PI / 2).rotateX(-0.18).translate(x, 1.2, -0.2), frame);
+        for (const dx of [-0.2, 0.2]) part(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 5).rotateX(Math.PI / 2).translate(x + dx, 0.99, 0.05), frame);
+      }
+      part(new THREE.TorusGeometry(0.2, 0.012, 4, 8, Math.PI * 2).scale(1.0, 1.4, 1).rotateX(-0.18).translate(0, 1.13, -1.05), frame);
+      part(new THREE.TorusGeometry(0.17, 0.016, 6, 18).rotateX(-1.0).translate(0.38, 1.08, 0.62), frame);
+      part(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6).rotateX(1.0 - Math.PI / 2).translate(0.38, 1.02, 0.76), frame);
+      part(roundBox(1.4, 0.1, 0.3, 0.03).translate(0, 1.02, 0.86), frame);   // 대시보드 뼈대
+    }
     part(body(ROOF, 1.6, { bevel: 0.035, steps: 8 }), paint);
     // 기둥: 앞(A)·가운데(B)·뒤(C) — 유리와 같은 변형을 받아 면이 맞음
     part(body([[-1.52, 0.94], [-1.24, 0.94], [-0.9, 1.38], [-1.04, 1.38]], 1.635, { bevel: 0.012, steps: 2 }), paint);
