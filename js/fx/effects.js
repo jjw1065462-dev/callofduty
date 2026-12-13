@@ -113,7 +113,7 @@ export class Effects {
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring); this.ringT = 0;
     // 파티클 풀
     this.parts = [];
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 320; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.smoke, transparent: true, depthWrite: false, fog: true }));
       s.visible = false; scene.add(s);
       this.parts.push({ s, life: 0, max: 1, vel: new THREE.Vector3(), g: 0, drag: 0, s0: 1, s1: 1, o: 1 });
@@ -133,10 +133,10 @@ export class Effects {
     const splats = [bloodMaterial('splat'), new THREE.MeshStandardMaterial().copy(bloodMaterial('splat'))];
     splats[1].map = bloodTexture('splat', 5);
     this.bloods = [];
-    for (let i = 0; i < 70; i++) { const m = new THREE.Mesh(plane, splats[i % 2]); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.bloods.push(m); }
+    for (let i = 0; i < 140; i++) { const m = new THREE.Mesh(plane, splats[i % 2]); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.bloods.push(m); }
     this.bi = 0;
     this.pools = [];
-    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(plane, bloodMaterial('pool')); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.pools.push({ m, t: 0, max: 1 }); }
+    for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(plane, bloodMaterial('pool')); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.pools.push({ m, t: 0, max: 1 }); }
     this.poi = 0;
     // 예광탄
     this.tracers = [];
@@ -186,14 +186,14 @@ export class Effects {
   //  안개는 금방 사라지고(0.2~0.35초) 아래로 처지며, 방울은 중력으로 떨어짐 → 공중에 떠 있지 않음
   blood(p, dir, exit = null, zone = 'body') {
     const R = () => Math.random() - 0.5, head = zone === 'head';
-    for (let i = 0; i < 2; i++) this.emit(p, { vel: [-dir.x * 0.5 + R() * 0.4, R() * 0.3, -dir.z * 0.5 + R() * 0.4], life: 0.2 + Math.random() * 0.08, size: [0.04, 0.16], color: 0x6a0806, opacity: 0.8, drag: 7, gravity: 2.5 });
-    for (let i = 0; i < 5; i++) {
-      const s = 0.6 + Math.random() * 1.2;
+    for (let i = 0; i < 3; i++) this.emit(p, { vel: [-dir.x * 0.5 + R() * 0.4, R() * 0.3, -dir.z * 0.5 + R() * 0.4], life: 0.22 + Math.random() * 0.1, size: [0.05, 0.2], color: 0x6a0806, opacity: 0.8, drag: 7, gravity: 2.5 });
+    for (let i = 0; i < 9; i++) {
+      const s = 0.6 + Math.random() * 1.6;
       this.emit(p, { vel: [-dir.x * s + R() * 1.2, 0.4 + Math.random() * 1.2, -dir.z * s + R() * 1.2], life: 0.45 + Math.random() * 0.3, size: [0.016, 0.012], color: 0x420403, opacity: 1, gravity: 9.8, drag: 0.3 });
     }
     const q = exit || p, k = exit ? 1 : 0.45;
-    for (let i = 0; i < (exit ? 4 : 2); i++) this.emit(q, { vel: [dir.x * 2.2 * k + R() * 0.8, dir.y * 1.5 + R() * 0.6, dir.z * 2.2 * k + R() * 0.8], life: 0.26 + Math.random() * 0.1, size: [0.06, head ? 0.42 : 0.32], color: 0x560604, opacity: 0.85, drag: 6, gravity: 3 });
-    const drops = exit ? (head ? 22 : 16) : 6;
+    for (let i = 0; i < (exit ? 6 : 3); i++) this.emit(q, { vel: [dir.x * 2.4 * k + R() * 0.9, dir.y * 1.5 + R() * 0.7, dir.z * 2.4 * k + R() * 0.9], life: 0.3 + Math.random() * 0.12, size: [0.07, head ? 0.5 : 0.4], color: 0x560604, opacity: 0.85, drag: 6, gravity: 3 });
+    const drops = exit ? (head ? 32 : 24) : 11;
     for (let i = 0; i < drops; i++) {
       const s = (1.8 + Math.random() * 3.8) * k, big = Math.random() < 0.3;
       this.emit(q, { vel: [dir.x * s + R() * 1.4, dir.y * s + 0.3 + Math.random() * 1.4, dir.z * s + R() * 1.4], life: 0.45 + Math.random() * 0.4, size: big ? [0.034, 0.026] : [0.02, 0.015], color: 0x3a0302, opacity: 1, gravity: 9.8, drag: 0.35 });
@@ -202,10 +202,10 @@ export class Effects {
     // 뒤쪽 벽/바닥 (2.8m 안): 관통했을 때만 크게
     const o = q.clone().addScaledVector(dir, 0.06);
     const h = this.physics.ray(o, dir, exit ? 2.8 : 1.2, null, PLAYER_QUERY);
-    if (h) this.bloodDecal(h.point, h.normal, (exit ? 0.34 : 0.16) + h.toi * 0.16);
+    if (h) this.bloodDecal(h.point, h.normal, (exit ? 0.42 : 0.2) + h.toi * 0.18);
     // 떨어진 방울: 총알 방향으로 0.2~1.4m 앞 바닥에 작은 자국 몇 개
-    for (let i = 0; i < (exit ? 3 : 1); i++) {
-      const f = 0.2 + Math.random() * 1.2 * k;
+    for (let i = 0; i < (exit ? 5 : 2); i++) {
+      const f = 0.2 + Math.random() * 1.5 * k;
       const d2 = new THREE.Vector3(dir.x * f + R() * 0.3, 0, dir.z * f + R() * 0.3);
       const g = this.physics.ray(q.clone().add(d2), { x: 0, y: -1, z: 0 }, 2.5, null, PLAYER_QUERY);
       if (g) this.bloodDecal(g.point, g.normal, 0.07 + Math.random() * (i ? 0.08 : 0.16));
@@ -234,7 +234,7 @@ export class Effects {
     if (!h) return;
     const P = this.pools[this.poi]; this.poi = (this.poi + 1) % this.pools.length;
     const n = new THREE.Vector3(h.normal.x, h.normal.y, h.normal.z);
-    P.m.position.set(h.point.x, h.point.y, h.point.z).addScaledVector(n, 0.006 + this.poi * 0.0004);
+    P.m.position.set(h.point.x, h.point.y, h.point.z).addScaledVector(n, 0.006 + this.poi * 0.00025);
     P.m.lookAt(P.m.position.clone().add(n)); P.m.rotateZ(Math.random() * 6.28);
     P.t = 0; P.max = 1.1 + Math.random() * 0.5; P.m.scale.setScalar(0.05); P.m.visible = true;
   }

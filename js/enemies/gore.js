@@ -37,14 +37,23 @@ function setCut(U, k, d) {
   U.uCC.value[k].set(d.C.x, d.C.y, d.C.z, d.R); U.uCD.value[k].set(d.n.x, d.n.y, d.n.z, d.sx);
   U.uCE.value[k].copy(d.ch[1]); U.uCF.value[k].copy(d.ch[2] || d.ch[1]); U.uCG.value[k].copy(d.ch[3] || d.ch[2] || d.ch[1]);
 }
-const vsBind = (gib) => (s) => (gib ? 'attribute vec3 aBind;\n' : '') + 'varying vec3 vBindP;\n' + s.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vBindP = ${gib ? 'aBind' : 'position'};`);
+const vsBind = (bind) => (s) => (bind ? 'attribute vec3 aBind;\n' : '') + 'varying vec3 vBindP;\n' + s.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vBindP = ${bind ? 'aBind' : 'position'};`);
+// 같은 값의 uniform 묶음 (굳은 시체용: 병사가 다시 쓰여도 그 시체의 구멍·절단은 그대로)
+function copyU(U) {
+  if (!U) return null;
+  const C = makeU();
+  for (const k of Object.keys(U)) { const v = U[k].value; if (Array.isArray(v)) v.forEach((x, i) => C[k].value[i].copy(x)); else C[k].value = v; }
+  return C;
+}
 
 // 옷·피부: 구멍·절단 너머는 버리고, 둘레는 피에 젖음.  gib: 떨어진 조각(절단 0번의 가까운 쪽을 버림)
-function clothMat(base, U, gib = false) {
+//   bind: 정점의 묶음 좌표를 aBind 속성에서 읽음 (조각·굳은 시체처럼 미리 자세를 입힌 정적 메시)
+function clothMat(base, U, gib = false, bind = gib) {
   const m = base.clone();
+  m.userData.gm = { kind: 'cloth', base, U, gib };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = vsBind(gib)(sh.vertexShader);
+    sh.vertexShader = vsBind(bind)(sh.vertexShader);
     sh.fragmentShader = 'varying vec3 vBindP;\n' + GLSL + sh.fragmentShader.replace('void main() {', `void main() {
   float gSoak = 0.0, gIn = 0.0;
   ${gib ? `float cs = gcut(0, vBindP); if (cs < 0.0) discard; gSoak = 1.0 - smoothstep(0.0, 0.07, cs);` : `
@@ -55,12 +64,13 @@ function clothMat(base, U, gib = false) {
     if (!gl_FrontFacing && length(q) < uHA[i].w * 3.0 + 0.14) gIn = 1.0; }   // 구멍으로 들여다보이는 몸 안쪽(옷 안감)은 붉은 살로 채움`}
 `).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.012, 0.008), gSoak * 0.9);\n  if (gIn > 0.5) diffuseColor.rgb = vec3(0.2, 0.018, 0.012) * (0.7 + 0.6 * gn(vBindP * 60.0));');
   };
-  m.customProgramCacheKey = () => 'goreCloth' + gib;
+  m.customProgramCacheKey = () => 'goreCloth' + gib + bind;
   return m;
 }
 // 해부 층 재질   mode 'hole': 구멍 원기둥 안만 · 'cut': 절단 평면 한쪽만 (U.uCC[0]·uCD[0], uCD.w 부호로 남는 쪽/떨어진 쪽) · 'plain'
 function anatMat(mode, U = null, gib = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
+  m.userData.gm = { kind: 'anat', mode, U, gib };
   m.onBeforeCompile = (sh) => {
     if (U) Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute float aL; varying float vL;\n' + vsBind(gib)(sh.vertexShader).replace('vBindP =', 'vL = aL; vBindP =');
@@ -397,12 +407,22 @@ export class Gore {
       sk(e.geo, e.hmat ??= clothMat(e.mat, this.U));
       grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), (cd.gibMats ??= {})[e.m.name] ??= clothMat(e.mat, cd.Ugib, true)));
     }
+    for (const e of this.worn) if (e.m.name !== 'gear_glass') grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), clothMat(e.mat, this.U, false, true)));
+    else grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), e.mat));
+    grp.add(new THREE.Mesh(tiny([['color', 3], ['aL', 1]]), anatMat('hole', this.U, true)));
     const kg = kitGeo(kit, new Uint16Array(3));
     sk(kg, this.holeMat ??= anatMat('hole', this.U)); sk(kg, cd.matStump); sk(kg, plainMat());
     grp.add(new THREE.Mesh(tiny([['color', 3], ['aL', 1]]), cd.matGibAnat)); grp.add(new THREE.Mesh(tiny([['color', 3], ['aL', 1]]), cd.matGibCap ??= anatMat('plain', null, true)));
     grp.traverse(o => { o.frustumCulled = false; });
     try { await renderer.compileAsync(grp, camera, scene); } catch (e) { console.warn('gore prewarm', e); }
     grp.clear();
+  }
+  // 굳은 시체용 재질: 같은 모양, 정적 메시(aBind)에서 그대로 보이도록 (구멍·절단 값은 복사)
+  frozenMat(mesh) {
+    const e = this.worn.find(e => e.m === mesh), g = mesh.material.userData.gm;
+    if (e && e.m.name !== 'gear_glass') return { mat: clothMat(e.mat, copyU(this.U), false, true), bind: true };
+    if (g && g.kind === 'anat') return { mat: anatMat(g.mode, copyU(g.U), true), bind: true };
+    return { mat: mesh.material, bind: false };
   }
   useMats() { for (const e of this.worn) if (e.m.name !== 'gear_glass') { e.hmat ??= clothMat(e.mat, this.U); e.m.material = e.hmat; } }
   addSkinned(geo, mat, shadow = true) {

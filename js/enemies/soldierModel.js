@@ -702,15 +702,16 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   const headOff = 0.1 + (HD ? NECK_X : 0) - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
   if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx };
   if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx };
-  const vm = kit.viewmodel().rifle;
+  const vm = kit.viewmodel({ wear: HD }).rifle;   // 모양은 그대로, 재질은 1인칭 소총과 같은 마모 재질
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
   for (const o of drop) o.parent.remove(o);
   // HD: 1인칭 총과 같은 재질(아노다이즈 금속·폴리머·모서리 마모 텍스처)을 유지하고 재질별로만 합침
   let rifle;
-  if (HD) { // 재질 수를 3개로 줄임 (병사 10명 × 재질 수 = 그리기 호출): 가장 많이 쓰인 3개만 남기고 나머지는 색이 가장 비슷한 것으로
+  if (HD) { // 재질 수 줄이기 (병사 수 × 재질 수 = 그리기 호출): 많이 쓰인 재질(1인칭 소총과 같은 것)은 그대로, 아주 조금 쓰인 것만 색이 가장 비슷한 것으로
     const use = new Map(); vm.group.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) use.set(o.material, (use.get(o.material) || 0) + o.geometry.attributes.position.count); });
-    const top = [...use].sort((x, y) => y[1] - x[1]).slice(0, 3).map(e => e[0]), swap = new Map();
+    const tot = [...use.values()].reduce((a, b) => a + b, 0);
+    const top = [...use].sort((x, y) => y[1] - x[1]).filter((e, i) => i < 3 || e[1] > tot * 0.03).slice(0, 6).map(e => e[0]), swap = new Map();
     const dc = (m1, m2) => { const c1 = avgColor(m1), c2 = avgColor(m2); return (c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2 + 0.3 * ((m1.metalness || 0) - (m2.metalness || 0)) ** 2; };
     for (const m of use.keys()) if (!top.includes(m)) swap.set(m, top.reduce((bm, t) => dc(m, t) < dc(m, bm) ? t : bm, top[0]));
     rifle = new THREE.Group();

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { R, RAGDOLL_GROUPS } from '../physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = V(), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = V(), _t = V(), _m = new THREE.Matrix4();
 const DENSITY = 900;
 
 // 조각: 이름, 움직일 뼈, 시작/끝 지점(뼈 이름), 반지름, 부모 조각, 관절
@@ -48,7 +48,9 @@ export class Ragdoll {
       if (S.ext) B.add(B.clone().sub(A).normalize().multiplyScalar(S.ext));
       const c = A.clone().add(B).multiplyScalar(0.5), len = A.distanceTo(B);
       const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(c.x, c.y, c.z)
-        .setRotation({ x: ref.x, y: ref.y, z: ref.z, w: ref.w }).setLinearDamping(0.2).setAngularDamping(1.4));
+        .setRotation({ x: ref.x, y: ref.y, z: ref.z, w: ref.w }).setLinearDamping(0.25).setAngularDamping(1.8)
+        .setCcdEnabled(true));   // 빠르게 날아가도 바닥·벽을 뚫지 않게
+      body.setAdditionalSolverIterations?.(4);   // 관절이 늘어나거나 떨리지 않게
       // 충돌체: 조각 방향에 맞춰 회전 (몸 좌표 기준)
       const cq = refInv.clone().multiply(basisQ(B.clone().sub(A), xAxis));
       let desc;
@@ -59,7 +61,8 @@ export class Ragdoll {
         .setCollisionGroups(RAGDOLL_GROUPS);
       world.createCollider(desc, body);
       const bone = nodes[S.bone], bq = bone.getWorldQuaternion(new THREE.Quaternion());
-      const part = { S, body, bone, offQ: ref.clone().invert().multiply(bq), offP: wp(S.bone).sub(c).applyQuaternion(refInv), A, B };
+      const part = { S, body, bone, offQ: ref.clone().invert().multiply(bq), offP: wp(S.bone).sub(c).applyQuaternion(refInv), A, B,
+        pp: c.clone(), cp: c.clone(), pq: ref.clone(), cq: ref.clone() };   // 물리 단계 사이 보간용 (이전·현재)
       this.parts.push(part); byName[S.n] = part;
       // 관절 (부모 조각과 연결)
       if (S.parent) {
@@ -88,8 +91,19 @@ export class Ragdoll {
         this.joints.push(j);
       }
     }
-    this.byName = byName;
+    this.byName = byName; this.hold = 2;
   }
+  // 물리 한 단계가 끝날 때마다: 이전 ← 현재, 현재 ← 물리 결과
+  snap() {
+    if (this.sleeping()) { if (this.hold > 0) this.hold--; } else this.hold = 2;
+    if (this.hold <= 0) return;
+    for (const p of this.parts) {
+      const t = p.body.translation(), r = p.body.rotation();
+      p.pp.copy(p.cp); p.pq.copy(p.cq); p.cp.set(t.x, t.y, t.z); p.cq.set(r.x, r.y, r.z, r.w);
+    }
+  }
+  // 그려야 하는지 (보간 중이면 멈춘 뒤 한두 번 더)
+  active(interp) { return interp ? this.hold > 0 : !this.sleeping(); }
 
   // 총알/폭발 충격 (월드 좌표)
   impulse(point, vec) {
@@ -112,12 +126,13 @@ export class Ragdoll {
     for (const p of this.parts) if (!names || names.includes(p.S.n)) p.body.applyImpulse({ x: vec.x * p.body.mass(), y: vec.y * p.body.mass(), z: vec.z * p.body.mass() }, true);
   }
 
-  // 물리 결과를 뼈에 옮김 (부모 조각부터 순서대로)
-  sync(setWorldQuat) {
+  // 물리 결과를 뼈에 옮김 (부모 조각부터 순서대로). alpha: 이전·현재 물리 단계 사이 위치 (없으면 지금 물리 값 그대로)
+  sync(setWorldQuat, alpha = null) {
     for (const p of this.parts) {
-      const r = p.body.rotation(); _q.set(r.x, r.y, r.z, r.w);
+      let t;
+      if (alpha == null) { const r = p.body.rotation(); _q.set(r.x, r.y, r.z, r.w); t = p.body.translation(); }
+      else { _q.slerpQuaternions(p.pq, p.cq, alpha); t = _t.lerpVectors(p.pp, p.cp, alpha); }
       if (p.S.n === 'pelvis') {
-        const t = p.body.translation();
         _p.copy(p.offP).applyQuaternion(_q).add(t);
         p.bone.position.copy(p.bone.parent.worldToLocal(_p));
       }

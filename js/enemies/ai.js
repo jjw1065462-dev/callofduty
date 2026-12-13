@@ -45,6 +45,7 @@ export class Brain {
     this.home = false; this.searchT = 0; this.target = null;
     this.hot = false; this.lookT = 0; this.vis = 1;
     this.fetchT = 0; this.pickT = 0;
+    this.flee = null; this.nadeT = Math.random() * 0.15;
   }
   // 알아채는 속도 (초당 aware 증가량): 가까울수록, 눈에 잘 띌수록 빠름
   gain(dist, D) { return (dist < 5 ? 2.0 : 16 / Math.max(8, dist)) * this.vis / (0.5 + D.react); }
@@ -144,6 +145,37 @@ export class Brain {
     return best;
   }
 
+  // ── 수류탄 회피: 눈에 보이는(또는 발치에 떨어진) 수류탄에서 최대한 멀리 달아남 ──
+  spotGrenade(head) {
+    const list = this.w.grenades?.list; if (!list?.length) return null;
+    const me = this.s.root.position, fwd = V(-Math.sin(this.s.root.rotation.y), 0, -Math.cos(this.s.root.rotation.y));
+    let best = null, bd = 1e9;
+    for (const g of list) {
+      if (g.type !== 'grenade') continue;
+      const gp = g.mesh.position, d = Math.hypot(gp.x - me.x, gp.z - me.z);
+      if (d > 11 || Math.abs(gp.y - me.y) > 6 || d >= bd) continue;
+      const to = V(gp.x - me.x, 0, gp.z - me.z).normalize();
+      // 시야 안(앞쪽 넓게)이거나, 아주 가까이 떨어져 굴러오는 소리가 들림
+      if (d > 2.5 && to.dot(fwd) < -0.2 && this.state !== 'combat') continue;
+      if (d > 2.5 && !this.clearTo(head, V(gp.x, gp.y + 0.05, gp.z), 0.15)) continue;
+      best = g; bd = d;
+    }
+    return best;
+  }
+  // 수류탄 반대쪽으로 갈 수 있는 지점 (막히면 좌우로 틀어 봄)
+  fleePoint(gp) {
+    const me = this.s.root.position, base = Math.atan2(me.z - gp.z, me.x - gp.x);
+    for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.7, -1.7]) {
+      const a = base + da, len = 3.2;
+      const x = me.x + Math.cos(a) * len, z = me.z + Math.sin(a) * len;
+      const y = this.floorAt(x, z, me.y);
+      if (y === null || Math.abs(y - me.y) > 0.45) continue;
+      if (this.w.physics.ray(V(me.x, me.y + 0.6, me.z), { x: Math.cos(a), y: 0, z: Math.sin(a) }, len + 0.4, this.w.player.collider, PLAYER_QUERY)) continue;
+      return V(x, y, z);
+    }
+    return null;
+  }
+
   moveTo(t, speed, dt) {
     const p = this.s.root.position, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.08) { p.y += (t.y - p.y) * Math.min(1, dt * 10); this.speed = 0; return true; }
@@ -186,6 +218,35 @@ export class Brain {
     }
     if (!this.seen) this.lostT += dt;
     this.settle = Math.min(1, this.settle + dt / 1.5);
+
+    // 수류탄을 보면 하던 일을 멈추고 반대쪽으로 전력 질주 (터질 때까지 / 충분히 멀어질 때까지)
+    this.nadeT -= dt;
+    if (this.nadeT <= 0 && !this.flee && !s.down) {
+      this.nadeT = 0.12 + Math.random() * 0.08;
+      const g = this.spotGrenade(s.head(V()));
+      if (g) {
+        this.flee = { g, target: null, t: 0 }; this.reactT = 0;
+        // "수류탄!" — 가까운 동료도 같이 피함
+        for (const o of this.w.all()) if (o !== s && o.alive && o.brain && !o.brain.flee && o.root.position.distanceTo(me) < 9) o.brain.flee = { g, target: null, t: 0 };
+      }
+    }
+    if (this.flee) {
+      const F = this.flee, g = F.g, gp = g.mesh.position;
+      F.t += dt;
+      const gone = !this.w.grenades.list.includes(g), d = Math.hypot(gp.x - me.x, gp.z - me.z);
+      if (gone || d > 10.5 || F.t > 8 || s.down) {
+        this.flee = null;
+        if (this.state !== 'combat') this.alert(eye, false);
+        else { this.mode = 'pick'; this.cover = null; }
+      } else {
+        if (!F.target) F.target = this.fleePoint(gp);
+        if (F.target) { this.run = true; if (this.moveTo(F.target, SPEED.run * 1.12, dt)) F.target = null; }
+        // 갈 데가 없으면 그 자리에 웅크림
+        this.crouch += ((F.target ? 0 : 1) - this.crouch) * Math.min(1, dt * 8);
+        this.aim += (0 - this.aim) * Math.min(1, dt * 8);
+        return;
+      }
+    }
 
     if (s.stun > 0) { this.state = this.state === 'patrol' ? 'combat' : this.state; this.mode = this.mode === 'run' ? 'run' : this.cover ? 'hide' : this.mode === 'pick' ? 'open' : this.mode; }
 

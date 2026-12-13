@@ -28,7 +28,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.21';
+export const VERSION = '0.7.22';
 const STEP = 1 / 60;
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
@@ -91,7 +91,7 @@ async function boot() {
   let gameMode = 'range';
   const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
   dummies.setupAI({
-    physics, player, camera, effects, audio, hud, flashTex: kit.vfx.textures.flash,
+    physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
     onPlayerHit(dmg, from) {
       if (player.dead || state !== 'playing') return;
       player.damage(dmg, performance.now()); player.lastCause = 'enemy';
@@ -164,7 +164,7 @@ async function boot() {
     hud.killLabel = '적 처치'; hud.scoreFn = null; hud.stealthMode = true;
     $('modeLabel').textContent = `임무 ${def.no} · ${def.title}`;
     play(pointerType);
-    if (!fromCp) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · 적 뒤에서 E: 맨손 제압 · F: 대거', 5); }, 1200);
+    if (!fromCp) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)', 5); }, 1200);
   };
   // 캠페인 맵 타이틀: 임무 선택 로비
   const lobby = CAMP ? new CampaignLobby({ missions: MISSIONS, level, load: loadCampaign, upcoming: [{ no: 2, title: '컨테이너 미로' }],
@@ -350,7 +350,7 @@ async function boot() {
           hud.hitmarker(killed, false);
         }
       }
-      for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
+      for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
       if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now()); player.lastCause = 'grenade'; }
       dummies.noise(pos, hearR() * 1.3);
       for (const r of physics.dynamic) {
@@ -409,10 +409,9 @@ async function boot() {
       cTap.t = now;
     }
     interactCd -= dt;
-    tdTarget = takedownTarget();
+    tdTarget = null;   // 맨손 제압 삭제
     const it = tdTarget ? null : nearbyInteract();
-    if (tdTarget && (input.hit('KeyE') || input.tap.has('interact'))) startTakedown(tdTarget);
-    else if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
+    if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
       if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
       else mission.interact(it);
@@ -496,7 +495,7 @@ async function boot() {
     acc += dt; let n = 0;
     while (acc >= STEP && n < 5) {
       player.fixedUpdate(STEP, { move, sprint, ads: ads && kind === 'gun' });
-      physics.world.step();
+      physics.world.step(); dummies.afterStep();
       acc -= STEP; n++;
     }
     if (n === 5) acc = 0;
@@ -507,7 +506,7 @@ async function boot() {
     placeCamera(acc / STEP, dt);
     weapons.update(dt, { fire: fire && !td, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td, crawling: player.prone && player.moving > 0.3 });
     grenades.update(dt, explode);
-    dummies.update(dt, player.position());
+    dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     waves.update(dt);
     mission.update(dt);
     effects.update(dt);

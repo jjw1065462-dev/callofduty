@@ -70,7 +70,8 @@ export function gunWear(mat, { amount = 1, bare = 0x9a9b98, key = '' } = {}) {
   return m;
 }
 
-export function makeViewmodel(L, { hd = false } = {}) {
+// wear: 1인칭 총과 같은 마모 재질만 (모양은 hd 일 때만 더 자세하게) — 적 병사 총용
+export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
   const M = {
     anod: L.get('gunMetal', { repeat: [6, 6] }),                 // 아노다이징 알루미늄
     poly: L.get('polymer', { repeat: [6, 6] }),
@@ -80,8 +81,8 @@ export function makeViewmodel(L, { hd = false } = {}) {
     black: L.flat(0x18191b, 0.42, 0.6), steel: L.flat(0x4c5054, 0.28, 0.9), port: L.flat(0x070708, 0.9),
     brass: L.flat(0xb88a3e, 0.3, 0.9),
   };
-  const tube = hd ? M.nitride : M.black; // 버퍼튜브처럼 둥근 부품은 마모 셰이더 제외 (둥근 면이 전부 모서리로 잡힘)
-  if (hd) {
+  const tube = wear ? M.nitride : M.black; // 버퍼튜브처럼 둥근 부품은 마모 셰이더 제외 (둥근 면이 전부 모서리로 잡힘)
+  if (wear) {
     M.anod = gunWear(M.anod, { amount: 0.9, bare: 0xa3a4a2, key: 'a' });
     M.fde = gunWear(M.fde, { amount: 0.85, bare: 0x85837c, key: 'f' });
     M.tan = gunWear(M.tan, { amount: 0.6, bare: 0x6a5b4c, key: 't' });

@@ -177,7 +177,7 @@ export class Weapons {
 
     // 표적 판정 (Three 레이캐스트) vs 지형 (Rapier)
     const rc = new THREE.Raycaster(origin, dir, 0, w.range);
-    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => h.object.userData.dummy.alive && h.object.userData.dummy.root.visible);
+    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });   // 쓰러진 몸도 맞음 (추가 총상)
     const wh = physics.ray(origin, dir, w.range, player.collider, PLAYER_QUERY);
     const dHit = hits[0], wDist = wh ? wh.toi : Infinity;
     let end;
@@ -187,11 +187,13 @@ export class Weapons {
       // 충격: 소총이 권총보다 세고, 머리는 조금 약하게 (몸 전체가 아니라 머리만 튀므로)
       const force = (this.current === 'rifle' ? 2.2 : 1.6) * (zone === 'head' ? 0.8 : 1);
       const info = { point: dHit.point, dir, proxy: dHit.object, force };
-      const killed = d.hit(w.damage * mul, info);
-      stats.hits++;
-      if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
-      else audio.hit(zone === 'head');
-      hud.hitmarker(killed, zone === 'head');
+      const live = d.alive, killed = d.hit(w.damage * mul, info);
+      if (live) {
+        stats.hits++;
+        if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
+        else audio.hit(zone === 'head');
+        hud.hitmarker(killed, zone === 'head');
+      }
       const n = dir.clone().negate();
       if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(dHit.point, n, 'flesh');
       end = info.surf || dHit.point;
