@@ -47,9 +47,9 @@ ITEMS = {
         R=V((270, 825, 770, 1400), Z, -Y, -X),
         T=V((1050, 875, 1670, 1405), X, Z, Y),
         U=V((1905, 875, 2525, 1385), X, -Z, -Y))),
-    'glove': dict(title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
+    'glove': dict(hand=dict(F=58, B=58, S=50), title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
         F=V((280, 100, 780, 840), X, -Y, Z),
-        B=V((1130, 100, 1650, 860), X, -Y, -Z),      # 손바닥 사진은 손등 사진과 좌우가 같은 방향 (엄지가 오른쪽)
+        B=V((1130, 100, 1650, 860), X, -Y, -Z, hull=False),   # 손바닥 사진은 손등 사진과 좌우가 같은 방향 (엄지가 오른쪽). 손가락 자세가 달라 모양엔 안 씀
         S=V((2000, 100, 2385, 855), Z, -Y, X))),     # 엄지 쪽 옆모습 (손등이 오른쪽)
     'pants': dict(title='전술 바지', height=1.04, res=0.004, p=2.5, swatch=8, views=dict(
         F=V((320, 85, 645, 725), X, -Y, Z),
@@ -103,6 +103,24 @@ def sample(img2d, off, px, py):
     v = img2d[y, x]
     return np.where(ok, v, 0) if v.dtype != bool else (v & ok)
 
+def disk(r):
+    y, x = np.mgrid[-r:r + 1, -r:r + 1]; return x * x + y * y <= r * r
+
+def hand_labels(v, r, thumb_side):
+    """손 사진 나누기: 0 바깥, 1 손바닥(굵은 몸통), 2 손가락, 3 엄지. 굵은 몸통 = 반지름 r 원으로 열기(opening)"""
+    m = v['filled']; core = ndi.binary_opening(m, structure=disk(r))
+    rest = m & ~ndi.binary_dilation(core, iterations=3)
+    lab, n = ndi.label(rest); comps = []
+    for i in range(1, n + 1):
+        cc = lab == i
+        if cc.sum() > 3000: comps.append((np.nonzero(cc)[1].mean(), cc))
+    out = np.where(m, 1, 0).astype(np.uint8)
+    if not comps: return out
+    th = max(comps, key=lambda c: c[0] * thumb_side)[1]   # 엄지 = 엄지 쪽 끝 덩어리
+    for _, cc in comps: out[cc] = 2
+    out[th] = 3
+    return out
+
 def build(key):
     cfg = ITEMS[key]
     img = np.asarray(Image.open(os.path.join(SRC, key + '.png')).convert('RGB'))
@@ -143,7 +161,7 @@ def build(key):
     occ = occ.reshape(nx, ny, nz)
     # 둥근 단면: 정면 폭 × 옆 깊이 상자 안을 초타원으로 (윤곽은 그대로, 모서리만 둥글게)
     side = next((views[k] for k in ('L', 'S', 'R') if k in views and views[k]['hull']), None)
-    if cfg['p'] and side is not None:
+    if cfg['p'] and side is not None and not cfg.get('hand'):
         Pxy = np.stack(np.meshgrid(gx, gy, indexing='ij'), -1).reshape(-1, 2)
         fo = sample(F['filled'], F['off'], *proj(F, np.c_[Pxy[:, 0], Pxy[:, 1], np.zeros(len(Pxy))])).reshape(nx, ny)
         Pzy = np.stack(np.meshgrid(gz, gy, indexing='ij'), -1).reshape(-1, 2)
@@ -158,6 +176,76 @@ def build(key):
         for j in range(ny):
             ux = runs(fo[:, j]); vz = runs(so[:, j])
             occ[:, j, :] &= (np.abs(ux)[:, None] ** pe + np.abs(vz)[None, :] ** pe) <= 1.0
+    # 손 (장갑): 사진마다 손가락 자세가 달라서 통째로 깎으면 엄지 모양이 손가락 위에 겹쳐 뜬 조각이 생김
+    #   → 엄지는 엄지끼리, 손가락·손바닥은 그것끼리만 맞춰 깎고, 손가락은 옆 사진 손등 쪽에 붙은 둥근 관으로
+    if cfg.get('hand'):
+        hc = cfg['hand']; Sv = views['S']; Bv = views['B']
+        for k, sd in (('F', 1), ('S', -1)): views[k]['hl'] = hand_labels(views[k], hc[k], sd)
+        F['dc'] = ndi.distance_transform_edt(F['hl'] != 1).astype(np.float32)   # 손바닥 몸통에서 떨어진 거리 (px)
+        Pxy = np.stack(np.meshgrid(gx, gy, indexing='ij'), -1).reshape(-1, 2); Q0 = np.c_[Pxy[:, 0], Pxy[:, 1], np.zeros(len(Pxy))]
+        fl = sample(F['hl'], F['off'], *proj(F, Q0)).reshape(nx, ny); fdc = sample(F['dc'], F['off'], *proj(F, Q0)).reshape(nx, ny) / F['s']
+        Pzy = np.stack(np.meshgrid(gz, gy, indexing='ij'), -1).reshape(-1, 2)
+        sl = sample(Sv['hl'], Sv['off'], *proj(Sv, np.c_[np.zeros(len(Pzy)), Pzy[:, 1], Pzy[:, 0]])).reshape(nz, ny)
+        dil = max(1, int(round(0.006 / res)))   # 엄지 뿌리 이음 여유
+        fth = np.stack([ndi.binary_dilation(fl[:, j] == 3, iterations=dil) & (fl[:, j] > 0) for j in range(ny)], 1)
+        sth = ndi.binary_dilation(sl == 3, iterations=dil) & (sl > 0)
+        frest = (fl > 0) & (fl != 3); srest = (sl > 0) & (sl != 3)
+        hand = np.zeros_like(occ); zi = np.arange(nz); pe = cfg['p']
+        def env(col):
+            i = np.nonzero(col)[0]; return (i[0] - 0.5, i[-1] + 0.5) if len(i) else None
+        for j in range(ny):
+            ez = env(srest[:, j])
+            if ez is not None:
+                lab, n = ndi.label(frest[:, j])
+                for i in range(1, n + 1):
+                    idx = np.nonzero(lab == i)[0]; a, b = idx[0] - 0.5, idx[-1] + 0.5; u = (np.arange(nx) - (a + b) / 2) / ((b - a) / 2)
+                    finger = (fl[idx, j] == 2).mean() > 0.5
+                    if finger:   # 손가락: 폭만큼의 둥근 관, 옆 사진 손등 쪽 끝에 맞춤 (뿌리에선 손바닥 두께로 이어짐)
+                        kb = np.clip(fdc[idx, j].mean() / 0.03, 0, 1); kb = kb * kb * (3 - 2 * kb)
+                        t = (1 - kb) * (ez[1] - ez[0]) / 2 + kb * min((ez[1] - ez[0]) / 2, 0.47 * (b - a)); zc = ez[1] - t
+                        v = (zi - zc) / t; pp = pe + (2.0 - pe) * kb
+                    else:
+                        v = (zi - (ez[0] + ez[1]) / 2) / ((ez[1] - ez[0]) / 2); pp = pe
+                    sel = np.abs(u) <= 1
+                    hand[sel, j, :] |= (np.abs(u[sel])[:, None] ** pp + np.abs(v)[None, :] ** pp) <= 1.0
+        # 엄지: 손등 사진의 가로 중심 x(y)와 옆 사진의 깊이 중심 z(y)로 3D 중심선, 축에 수직인 굵기로 둥근 관
+        tj = [j for j in range(ny) if fth[:, j].any() and sth[:, j].any()]
+        if tj:
+            fc = np.array([np.nonzero(fl[:, j] == 3)[0].mean() if (fl[:, j] == 3).any() else np.nan for j in tj])
+            fw = np.array([(fl[:, j] == 3).sum() for j in tj], float)
+            sc = np.array([np.nonzero(sl[:, j] == 3)[0].mean() if (sl[:, j] == 3).any() else np.nan for j in tj])
+            sw = np.array([(sl[:, j] == 3).sum() for j in tj], float)
+            ok = ~np.isnan(fc) & ~np.isnan(sc) & (fw > 2) & (sw > 2)
+            tj = np.array(tj)[ok]; fc, fw, sc, sw = fc[ok], fw[ok], sc[ok], sw[ok]
+            if len(tj) > 4:
+                sm = lambda a: ndi.gaussian_filter1d(a, 3, mode='nearest')
+                fc, sc, fw, sw = sm(fc), sm(sc), sm(fw), sm(sw)
+                dx = np.gradient(fc, tj); dz = np.gradient(sc, tj)
+                rx = 0.5 * fw / np.sqrt(1 + dx * dx); rz = 0.5 * sw / np.sqrt(1 + dz * dz)   # 축에 수직인 반지름 (칸)
+                r = np.minimum(rx, rz * 1.15)
+                r = np.maximum(r, 0.85 * np.percentile(r, 80))   # 손바닥 몸통에 잘려 가늘게 잡히는 뿌리 쪽 보정
+                # 뿌리 쪽(아래)으로 3cm 이어 손바닥 속까지 (사진에선 손바닥 몸통에 묻혀 안 보이는 부분)
+                # 엄지 뿌리 → 손바닥 속 (엄지두덩): 손바닥 가장자리 안쪽, 손바닥 면 쪽 한 점으로 휘어 들어감
+                ne = int(round(0.035 / res)); jt = max(0, tj[0] - ne); r0 = max(r[:6].mean(), 0.8 * r.max())
+                xs_ = np.nonzero(frest[:, jt])[0]; ez_ = env(srest[:, jt])
+                xt = (xs_.max() - 1.2 * r0) if len(xs_) else fc[0]
+                zt = (ez_[0] + 1.3 * r0) if ez_ is not None else sc[0]
+                ext_j = np.arange(jt, tj[0]); w = (ext_j - jt) / max(1, tj[0] - jt); w = w * w * (3 - 2 * w)
+                k0 = min(6, len(tj) - 1); ddx = (fc[k0] - fc[0]) / (tj[k0] - tj[0]); ddz = (sc[k0] - sc[0]) / (tj[k0] - tj[0])
+                lx = fc[0] + ddx * (ext_j - tj[0]); lz = sc[0] + ddz * (ext_j - tj[0])   # 기울기 그대로 이은 선
+                fc = np.r_[xt + (lx - xt) * w, fc]; sc = np.r_[zt + (lz - zt) * w, sc]
+                r = np.r_[r0 * (1.25 - 0.15 * w), r]; tj = np.r_[ext_j, tj]
+
+                X, Z = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')
+                for q in range(len(tj)):   # 중심선 위 공들의 합
+                    j0 = tj[q]; rr = r[q]; jr = int(np.ceil(rr))
+                    d2 = (X - fc[q]) ** 2 + (Z - sc[q]) ** 2
+                    for dj in range(-jr, jr + 1):
+                        jj = j0 + dj
+                        if 0 <= jj < ny:
+                            hand[:, jj, :] |= d2 + dj * dj <= rr * rr
+        base = occ.copy()
+        occ = ndi.binary_closing(hand, structure=np.ones((3, 3, 3)), iterations=2) & base | hand & base
     # 마주 보는 두 사진 (위·아래, 왼·오른, 앞·뒤) 둘 다에서 뚫려 보이는 곳 (조끼 몸통·겨드랑이 구멍 등): 그 방향으로 관통
     gr = [gx, gy, gz]
     for a, b, ax in (('T', 'U', 1), ('L', 'R', 0), ('F', 'B', 2)):
@@ -192,7 +280,9 @@ def build(key):
     lab, n = ndi.label(occ)   # 떨어져 나온 부스러기 제거
     if n > 1:
         sz = ndi.sum(occ, lab, range(1, n + 1)); kp = np.zeros(n + 1, bool); kp[1:] = sz > 0.01 * sz.max(); occ = kp[lab]
-    if os.environ.get('GDBG'): np.save(os.path.join(os.environ['GDBG'], 'occ_' + key + '.npy'), occ)   # 확인용
+    if os.environ.get('GDBG'):   # 확인용
+        np.save(os.path.join(os.environ['GDBG'], 'occ_' + key + '.npy'), occ)
+        if cfg.get('hand'): np.save(os.path.join(os.environ['GDBG'], 'hand_' + key + '.npy'), hand)
     # 겉면 그물
     f = ndi.gaussian_filter(occ.astype(np.float32), 0.9)
     vs, fc, _, _ = measure.marching_cubes(f, 0.5)
