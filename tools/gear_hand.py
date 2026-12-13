@@ -140,6 +140,8 @@ def hand_model(cfg, views, hand_labels, sample):
     m = measure(views, hand_labels)
     g = hc.get('glove', 0.0028)
     H = pose(load_hand(hc.get('side', 'L')), m, g)
+    hj = json.load(open(os.path.join(HERE, 'soldier_hand.json')))[hc.get('side', 'L')]
+    cfg['hand'] = dict(h=hj['h'], T0=hj['T0'], F=hj['F'], Dd=hj['Dd'], joints=[np.round(f['J'], 5).tolist() for f in H['fingers']])   # 입힐 때: 손 좌표틀 + 굽힌 손가락 관절
     # 커프 길이·굵기: 사진 비율 (손등 사진 높이 대비 커프 높이, 손바닥 폭 대비 커프 폭, 옆 사진 손바닥 두께 대비 커프 두께)
     F, S = views['F'], views['S']; lf, ls = m['labF'], m['labS']
     rowsF = np.nonzero(F['filled'].any(1))[0]; bF = rowsF.max(); HF = bF - rowsF.min()
@@ -169,6 +171,7 @@ def hand_model(cfg, views, hand_labels, sample):
     # 바닥을 y = 0 으로 옮기고 x · z 가운데로
     idx = np.nonzero(occ); c = np.array([(gx[idx[0]].min() + gx[idx[0]].max()) / 2, gy[idx[1]].min(), (gz[idx[2]].min() + gz[idx[2]].max()) / 2])
     gx, gy, gz = gx - c[0], gy - c[1], gz - c[2]
+    cfg['origin'] = [float(v) for v in c]   # 손 좌표(손목 원점) → 장갑 그물 좌표 이동량: 캐릭터에 입힐 때 씀
     ext = np.array([gx[idx[0]].max() - gx[idx[0]].min(), gy[idx[1]].max() - gy[idx[1]].min(), gz[idx[2]].max() - gz[idx[2]].min()])
     ctr = np.array([0.0, ext[1] / 2, 0.0])
     fit_views(views, occ, gx, gy, gz, ctr, sample)

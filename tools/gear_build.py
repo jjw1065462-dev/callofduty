@@ -287,6 +287,8 @@ def build(key):
     swr = [(sw[0] + 0.2 * (sw[2] - sw[0])) / pw, (sw[1] + 0.2 * (sw[3] - sw[1])) / ph, 0.6 * (sw[2] - sw[0]) / pw, 0.6 * (sw[3] - sw[1]) / ph]
     js = dict(key=key, title=cfg['title'], image=key + '.jpg', nv=len(vs), nf=len(fc), idx16=bool(len(vs) <= 65535),
               views=meta, size=[float(ext[0]), float(ext[1]), float(ext[2])], swatch=swr, swatchSize=0.06)
+    for k in ('origin', 'hand'):
+        if cfg.get(k): js[k] = cfg[k]
     json.dump(js, open(os.path.join(OUT, key + '.json'), 'w'), ensure_ascii=False)
     Image.fromarray(img).save(os.path.join(OUT, key + '.jpg'), quality=93)
 
