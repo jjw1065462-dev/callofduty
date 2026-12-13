@@ -16,51 +16,52 @@ X, Y, Z = np.eye(3)
 
 # 보기 정의: box = 사진에서 그 보기가 있는 칸 (px), right/down = 사진의 오른쪽 · 아래가 가리키는 물체 축, cam = 사진기 쪽 방향
 #   hull: 모양 깎기에 씀, tex: 텍스처 투영에 씀, open: 사진 속 검은 구멍(입구)을 이 깊이(m)만큼 파냄
-def V(box, right, down, cam, hull=True, tex=True, open=0.0, thr=None, lens=None):
-    return dict(box=box, right=right, down=down, cam=cam, hull=hull, tex=tex, open=open, thr=thr, lens=lens)
+#   above: 이 꺾은선(칸 안 px) 위쪽은 지움 — 옆 사진에 원근으로 함께 찍힌 건너편 선글라스 다리
+def V(box, right, down, cam, hull=True, tex=True, open=0.0, thr=None, lens=None, above=None):
+    return dict(box=box, right=right, down=down, cam=cam, hull=hull, tex=tex, open=open, thr=thr, lens=lens, above=above)
 
 ITEMS = {
-    'bala': dict(hollow=(0.12, 0.007), title='복면 (발라클라바)', height=0.37, res=0.0022, p=2.4, swatch=0, views=dict(
+    'bala': dict(tris=24000, hollow=(0.12, 0.007), title='복면 (발라클라바)', height=0.37, res=0.0022, p=2.4, swatch=0, views=dict(
         F=V((360, 100, 740, 720), X, -Y, Z, open=0.05),
         B=V((1170, 100, 1550, 680), -X, -Y, -Z),
         L=V((1920, 100, 2380, 720), -Z, -Y, X),
         R=V((340, 820, 800, 1440), Z, -Y, -X),
         T=V((1160, 880, 1560, 1410), X, Z, Y),
         U=V((1980, 840, 2360, 1380), X, -Z, -Y, hull=False))),   # 아래 사진은 원근이 커서 모양엔 안 씀
-    'glass': dict(title='선글라스', width=0.148, res=0.0007, p=0, swatch=1, thru='T', views=dict(
+    'glass': dict(tris=16000, title='선글라스', width=0.148, res=0.0007, p=0, swatch=1, thru='T', views=dict(
         F=V((130, 270, 850, 530), X, -Y, Z),
-        L=V((1850, 250, 2640, 530), -Z, -Y, X),
-        R=V((90, 930, 870, 1210), Z, -Y, -X),
+        L=V((1850, 250, 2640, 530), -Z, -Y, X, above=[(245, 95), (375, 110), (450, 115), (525, 128), (600, 150), (625, 160), (650, 170), (675, 180), (700, 190), (790, 215)]),   # 위쪽 다리 = 건너편 다리
+        R=V((90, 930, 870, 1210), Z, -Y, -X, above=[(0, 205), (60, 190), (85, 186), (110, 180), (135, 170), (160, 160), (185, 150), (260, 128), (335, 115), (410, 110), (540, 95)]),
         T=V((1010, 710, 1710, 1440), -X, -Z, Y, lens=80),     # 위·아래 사진에서 테 안쪽으로 비쳐 보이는 렌즈는 빈 곳
         U=V((1880, 710, 2580, 1440), X, -Z, -Y, lens=80))),
-    'shirt': dict(title='전술 셔츠', height=0.74, res=0.0035, p=2.6, swatch=3, views=dict(
+    'shirt': dict(tris=36000, title='전술 셔츠', height=0.74, res=0.0035, p=2.6, swatch=3, views=dict(
         F=V((110, 130, 910, 700), X, -Y, Z),
         B=V((965, 125, 1755, 695), -X, -Y, -Z),
         L=V((2080, 125, 2350, 690), -Z, -Y, X),
         R=V((375, 830, 640, 1380), Z, -Y, -X),
         T=V((960, 980, 1760, 1290), X, Z, Y, hull=True),
         U=V((1815, 985, 2605, 1275), X, -Z, -Y, hull=False))),
-    'vest': dict(title='돌격 조끼 (플레이트 캐리어)', height=0.52, res=0.003, p=2.2, swatch=4, views=dict(
+    'vest': dict(tris=36000, title='돌격 조끼 (플레이트 캐리어)', height=0.52, res=0.003, p=2.2, swatch=4, views=dict(
         F=V((205, 105, 815, 715), X, -Y, Z),
         B=V((1060, 110, 1660, 700), -X, -Y, -Z),
         L=V((1955, 110, 2450, 705), -Z, -Y, X),
         R=V((270, 825, 770, 1400), Z, -Y, -X),
         T=V((1050, 875, 1670, 1405), X, Z, Y),
         U=V((1905, 875, 2525, 1385), X, -Z, -Y))),
-    'glove': dict(model=dict(kind='hand', side='L', glove=0.0028), hollow=(0.045, 0.0028), title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
+    'glove': dict(tris=20000, model=dict(kind='hand', side='L', glove=0.0028), hollow=(0.045, 0.0028), title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
         F=V((280, 100, 780, 840), X, -Y, Z),
         B=V((1130, 100, 1650, 860), X, -Y, -Z, hull=False),   # 손바닥 사진은 손등 사진과 좌우가 같은 방향 (엄지가 오른쪽). 손가락 자세가 달라 모양엔 안 씀
         S=V((2000, 100, 2385, 855), Z, -Y, X))),     # 엄지 쪽 옆모습 (손등이 오른쪽)
     # 군화 (왼발): +Z = 발끝. 안쪽(내측) 옆 사진은 좌우가 뒤집혀 찍혀 있어 바깥쪽 사진과 같은 방향(발끝 오른쪽)으로 씀
     #   크기: 지금 병사 모델 군화 길이 33.5cm 에 맞춤 (높이 = 33.5 × 사진 높이/길이)
-    'boot': dict(title='전술 군화', height=0.259, res=0.0016, p=2.6, swatch=11, views=dict(
+    'boot': dict(tris=20000, title='전술 군화', height=0.259, res=0.0016, p=2.6, swatch=11, views=dict(
         F=V((230, 80, 475, 510), X, -Y, Z),
         B=V((880, 80, 1120, 510), -X, -Y, -Z),
         R=V((1360, 80, 1925, 510), Z, -Y, -X),      # 바깥쪽 (외측)
         L=V((85, 590, 645, 1020), Z, -Y, X),        # 안쪽 (내측, 뒤집힌 사진)
         T=V((715, 700, 1305, 960), -Z, X, Y, open=0.2),
         U=V((1360, 700, 1930, 960), -Z, -X, -Y))),
-    'pants': dict(title='전술 바지', height=1.04, res=0.004, p=2.5, swatch=8, views=dict(
+    'pants': dict(tris=36000, title='전술 바지', height=1.04, res=0.004, p=2.5, swatch=8, views=dict(
         F=V((320, 85, 645, 725), X, -Y, Z),
         B=V((1200, 80, 1520, 730), -X, -Y, -Z),
         L=V((2120, 85, 2350, 725), -Z, -Y, X),
@@ -72,7 +73,7 @@ SWATCH_ID = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 8: 6, 9: 7, 10: 8, 11: 9, 12: 1
 
 def lum(a): return a[..., :3].mean(-1)
 
-def view_masks(L, box, thr, lens=None):
+def view_masks(L, box, thr, lens=None, above=None):
     x0, y0, x1, y1 = box
     c = L[y0:y1, x0:x1]
     m = c < (thr or 172)
@@ -94,6 +95,13 @@ def view_masks(L, box, thr, lens=None):
         for i in range(1, ln + 1):
             cc = ll == i
             if cc.sum() > 2000 and not (cc & rim).any(): hole |= cc
+    if above:   # 꺾은선 위쪽 지움 (꺾은선이 걸친 x 범위만)
+        xs_ = np.arange(c.shape[1]); px, py = np.array(above, float).T
+        lim = np.interp(xs_, px, py); lim[(xs_ < px.min()) | (xs_ > px.max())] = -1
+        cut = np.arange(c.shape[0])[:, None] < lim[None, :]
+        filled &= ~cut; hole &= ~cut; m &= ~cut
+        lab2, n2 = ndi.label(filled)   # 잘려 떨어진 작은 조각 버림
+        if n2 > 1: a2 = ndi.sum(filled, lab2, range(1, n2 + 1)); filled = lab2 == 1 + int(np.argmax(a2)); hole &= filled; m &= filled
     dark = filled & (c < 16)   # 입구 속은 거의 검정 (L≈9~13), 검은 천은 20~35
     dark = ndi.binary_opening(dark, iterations=3)
     dark = ndi.binary_fill_holes(ndi.binary_closing(dark, iterations=6))   # 입구 안에 남는 가는 줄 메움
@@ -135,7 +143,7 @@ def build(key):
     img = np.asarray(Image.open(os.path.join(SRC, key + '.png')).convert('RGB'))
     L = lum(img.astype(np.float32))
     views = cfg['views']
-    for k, v in views.items(): v.update(view_masks(L, v['box'], v['thr'], v['lens']))
+    for k, v in views.items(): v.update(view_masks(L, v['box'], v['thr'], v['lens'], v['above']))
     if cfg.get('model'):   # 모양을 다른 모델에서 가져옴 (장갑 = 병사 손): 사진은 텍스처 투영 · 자세 재기에만
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from gear_hand import hand_model

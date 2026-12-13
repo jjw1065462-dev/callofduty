@@ -1,4 +1,5 @@
 // 인체 레이어 뷰어: 적군 병사 모델의 군복 · 근육 · 장기 · 뼈대(뼈 200개)를 켜고 끄며 돌려 봄
+// 군복 = 사진으로 만든 장비(복면·선글라스·셔츠·조끼·장갑·바지·군화)를 미리 구운 파일(assets/gear/worn)로 바로 입힘 → 처음엔 군복만, 나머지 층은 켤 때 만듦
 import * as THREE from 'three';
 import { createAssetKit } from './assets/index.js';
 import { PBRLibrary } from './assets/pbr.js';
@@ -6,6 +7,7 @@ import { loadSoldierTemplate, dressSoldier, LOOKS } from './enemies/soldierModel
 import { AnatomyRig } from './enemies/anatomy.js';
 import { buildBodyLayers } from './enemies/bodyLayers.js';
 import { LQ } from './enemies/headLayers.js';
+import { loadWorn } from './gear-worn.js';
 
 // 휴대기기(터치): 격자를 성기게 · 화면 배율 낮춤 · 그림자 지도 작게 → 빨리 뜨고 메모리 적게
 const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
@@ -68,24 +70,28 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist *= Math.e
 // ───── 모델 ─────
 const pbr = new PBRLibrary(renderer, { quality: 'high' });
 const kit = createAssetKit(renderer, { textureSize: 512, pbr });
-const state = { uniform: false, skin: false, muscle: true, organ: true, bone: true, xray: false, pose: 'idle', build: 'athletic' };
+const state = { uniform: true, skin: false, muscle: false, organ: false, bone: false, xray: false, pose: 'idle', build: 'athletic' };
 let cur = null;   // { t, root, mixer, actions, rig, layers, bind }
 const cache = {};
 
 async function loadBuild(build) {
   if (cache[build]) return cache[build];
   $('#status').textContent = '모델 만드는 중…';
-  const t = await loadSoldierTemplate(kit, pbr, { build });
+  const t = await loadSoldierTemplate(kit, pbr, { build, rifle: false });
   dressSoldier(t.scene, LOOKS[0], 0);
   const bind = []; t.scene.traverse(o => { if (o.isBone && o.name.startsWith('mixamorig')) bind.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
   const NAME = { bone: '뼈대', organ: '장기', muscle: '근육', skin: '피부' };
-  const layers = await buildBodyLayers(t, { onStep: (k) => { $('#status').textContent = `${NAME[k]} 만드는 중…`; } });
+  const layers = await buildBodyLayers(t, { onStep: (k) => { $('#status').textContent = `${NAME[k]} 만드는 중…`; }, lazy: ['skin', 'muscle', 'organ', 'bone'] });
+  $('#status').textContent = '군복 입히는 중…';
+  const worn = await loadWorn(t, build);
+  t.layerCtx.root.add(worn);
+  t.scene.getObjectByName('soldierBody').visible = false;   // 예전 절차 군복 대신 사진 장비
   t.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const mixer = new THREE.AnimationMixer(t.scene);
   const actions = { idle: mixer.clipAction(t.clips.Idle), walk: mixer.clipAction(t.clips.Walk), run: mixer.clipAction(t.clips.Run) };
   const rig = new AnatomyRig(t.scene, t.anatomy);
-  const o = { t, root: t.scene, mixer, actions, rig, layers, bind, uniform: t.scene.getObjectByName('soldierBody') };
-  console.log(`layers ${build}: ${layers.ms.toFixed(0)} ms`, layers.verts, JSON.stringify(layers.parts || {}));
+  const o = { t, root: t.scene, mixer, actions, rig, layers, bind, uniform: worn, wornSkin: worn.getObjectByName('gear_skin') };
+  console.log(`worn ${build}: ${worn.userData.ms.toFixed(0)} ms`);
   // 휴대기기는 체형 하나만 메모리에 둠
   if (touch) for (const k of Object.keys(cache)) { if (k !== build) { disposeTree(cache[k].root); delete cache[k]; } }
   return (cache[build] = o);
@@ -106,6 +112,7 @@ function applyLayers() {
   if (!cur) return;
   cur.uniform.visible = state.uniform;
   const L = cur.layers;
+  if (cur.wornSkin) cur.wornSkin.visible = !(state.skin && L.skin);   // 드러난 피부 조각: 전체 피부 층이 켜지면 숨김
   // 아직 안 만든 층을 켜면 그때 만듦
   for (const k of ['skin', 'muscle', 'organ', 'bone']) if (state[k] && !L[k]) {
     building++; const c0 = cur;

@@ -1,4 +1,5 @@
-// 장비 입혀 보기 (시험): 장비 3D 시트의 7가지(복면·선글라스·셔츠·조끼·장갑·바지·군화)를 병사 피부 모델에 입힘
+// 장비 입혀 보기 / 굽기 도구: 장비 3D 시트의 7가지(복면·선글라스·셔츠·조끼·장갑·바지·군화)를 병사 피부 모델에 입힘
+//   결과는 tools/bake_gear.js 가 이 페이지(?bake)를 열어 assets/gear/worn/<체형>.bin 으로 구워 둠 → 인체 뷰어·게임은 구운 것만 불러 씀
 //   1) 맞춤 자세: 기본 T포즈에서 팔을 셔츠 소매 각도(40°)만큼 내리고, 손가락은 장갑 모양대로 굽힘
 //   2) 장비마다 크기·위치를 몸 기준점(머리 꼭대기·눈·어깨·발 등)에 맞춤
 //   3) 몸(과 먼저 입힌 장비)을 뚫고 나온 곳은 겉으로 밀어냄 (몸 바깥 + 틈)
@@ -11,9 +12,10 @@ import { loadSoldierTemplate, dressSoldier, LOOKS } from './enemies/soldierModel
 import { AnatomyRig } from './enemies/anatomy.js';
 import { buildBodyLayers } from './enemies/bodyLayers.js';
 import { LQ } from './enemies/headLayers.js';
+import { gearMaterial, loadGearSrc, loadTex, innerLeg, INNER, normalsOf, flipIdx, openCaps } from './gear-worn.js';
 
 const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
-const qp = +new URLSearchParams(location.search).get('q');
+const QS = new URLSearchParams(location.search), qp = +QS.get('q'), BUILD = QS.get('build') || 'athletic', BAKE = QS.has('bake');
 LQ.q = qp > 0 ? qp : touch ? 1.3 : 1;
 const $ = (s) => document.querySelector(s);
 const status = (t) => { $('#status').textContent = t; };
@@ -70,64 +72,14 @@ addEventListener('resize', resize); resize();
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.dist *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
 }
 
-// ───── 장비 재질: 시트와 같은 사진 투영 + 뼈대 변형 ─────
-const VS = `#include <skinning_pars_vertex>
-attribute vec3 p0; attribute vec3 w0; attribute vec3 w1;
-varying vec3 vP; varying vec3 vWN; varying vec3 vW0; varying vec3 vW1;
-void main() {
-  vP = p0; vW0 = w0; vW1 = w1;
-  vec3 objectNormal = normal;
-  #include <skinbase_vertex>
-  #include <skinnormal_vertex>
-  vec3 transformed = position;
-  #include <skinning_vertex>
-  vWN = normalize(mat3(modelMatrix) * objectNormal);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
-}`;
-const FS = `uniform sampler2D map; uniform sampler2D pal; uniform vec4 A[6]; uniform vec4 B[6]; uniform vec4 sw; uniform float swS; uniform vec3 Ld;
-varying vec3 vP; varying vec3 vWN; varying vec3 vW0; varying vec3 vW1;
-vec3 shot(int i) { vec2 uv = vec2(dot(A[i].xyz, vP) + A[i].w, dot(B[i].xyz, vP) + B[i].w); return texture2D(map, vec2(uv.x, 1.0 - uv.y)).rgb; }
-float mr(float x) { return 1.0 - abs(1.0 - mod(x, 2.0)); }
-vec3 sws(vec2 a) { vec2 t = sw.xy + vec2(mr(a.x), mr(a.y)) * sw.zw; return texture2D(pal, vec2(t.x, 1.0 - t.y)).rgb; }
-void main() {
-  vec3 n = normalize(vWN);
-  float w[6]; w[0] = vW0.x; w[1] = vW0.y; w[2] = vW0.z; w[3] = vW1.x; w[4] = vW1.y; w[5] = vW1.z;
-  vec3 c = vec3(0.0); float ws = 0.0;
-  for (int i = 0; i < 6; i++) { float k = w[i] * w[i]; if (k > 0.0001) { c += k * shot(i); ws += k; } }
-  vec3 b = pow(abs(n), vec3(4.0)); b /= (b.x + b.y + b.z);
-  vec3 s = sws(vP.zy / swS) * b.x + sws(vP.xz / swS) * b.y + sws(vP.xy / swS) * b.z;
-  vec3 col = mix(s, c / max(ws, 1e-5), smoothstep(0.0, 0.06, ws));
-  float sh = 0.72 + 0.38 * max(dot(n, Ld), 0.0) + 0.06 * n.y;
-  gl_FragColor = vec4(col * sh, 1.0);
-}`;
-const texLoader = new THREE.TextureLoader();
-const loadTex = (u) => new Promise((ok, no) => texLoader.load(u, (t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; ok(t); }, undefined, no));
-async function loadGear(key) {
-  const meta = await (await fetch(`assets/gear/${key}.json`)).json();
-  const buf = await (await fetch(`assets/gear/${key}.bin`)).arrayBuffer();
-  const nv = meta.nv, nf = meta.nf;
-  const pos = new Float32Array(buf, 0, nv * 3).slice(), w = new Uint8Array(buf, nv * 12, nv * 6);
-  const io = nv * 12 + nv * 6, idx = meta.idx16 ? new Uint16Array(buf.slice(io, io + nf * 6)) : new Uint32Array(buf.slice(io, io + nf * 12));
-  const w0 = new Uint8Array(nv * 3), w1 = new Uint8Array(nv * 3);
-  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { w0[i * 3 + k] = w[i * 6 + k]; w1[i * 3 + k] = w[i * 6 + 3 + k]; }
-  const map = await loadTex(`assets/gear/${meta.image}`);
-  return { key, meta, pos, idx, w0, w1, map };
-}
-function gearMaterial(g, pal) {
-  const A = [], B = [];
-  for (let i = 0; i < 6; i++) { const v = g.meta.views[i]; A.push(v ? new THREE.Vector4(...v.A) : new THREE.Vector4()); B.push(v ? new THREE.Vector4(...v.B) : new THREE.Vector4()); }
-  return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: {
-    map: { value: g.map }, pal: { value: pal }, A: { value: A }, B: { value: B }, sw: { value: new THREE.Vector4(...g.meta.swatch) }, swS: { value: g.meta.swatchSize },
-    Ld: { value: V3(-0.45, 0.65, -0.6).normalize() } } });
-}
-
 // ───── 점 격자 (가까운 점 찾기) ─────
 class PGrid {
   constructor(cap, cell = 0.016) { this.c = cell; this.m = new Map(); this.P = new Float32Array(cap * 3); this.N = new Float32Array(cap * 3); this.n = 0; }
   key(ix, iy, iz) { return ((ix + 1000) * 2000 + (iy + 1000)) * 2000 + (iz + 1000); }
-  add(P, N) {
+  add(P, N, mask) {
     const c = this.c;
     for (let i = 0; i < P.length / 3; i++) {
+      if (mask && !mask[i]) continue;
       const j = this.n++; for (let k = 0; k < 3; k++) { this.P[j * 3 + k] = P[i * 3 + k]; this.N[j * 3 + k] = N[i * 3 + k]; }
       const kk = this.key(Math.floor(P[i * 3] / c), Math.floor(P[i * 3 + 1] / c), Math.floor(P[i * 3 + 2] / c));
       let a = this.m.get(kk); if (!a) this.m.set(kk, a = []); a.push(j);
@@ -148,6 +100,14 @@ class PGrid {
     }
     return best;
   }
+  any(x, y, z, r) {   // r 안에 점이 하나라도 있나
+    const c = this.c, R = Math.ceil(r / c), ix = Math.floor(x / c), iy = Math.floor(y / c), iz = Math.floor(z / c), r2 = r * r;
+    for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
+      const a = this.m.get(this.key(ix + dx, iy + dy, iz + dz)); if (!a) continue;
+      for (const j of a) { const ex = this.P[j * 3] - x, ey = this.P[j * 3 + 1] - y, ez = this.P[j * 3 + 2] - z; if (ex * ex + ey * ey + ez * ez < r2) return true; }
+    }
+    return false;
+  }
   within(x, y, z, r, f) {
     const c = this.c, R = Math.ceil(r / c), ix = Math.floor(x / c), iy = Math.floor(y / c), iz = Math.floor(z / c), r2 = r * r;
     for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
@@ -155,10 +115,6 @@ class PGrid {
       for (const j of a) { const ex = this.P[j * 3] - x, ey = this.P[j * 3 + 1] - y, ez = this.P[j * 3 + 2] - z, d = ex * ex + ey * ey + ez * ez; if (d < r2) f(j, Math.sqrt(d)); }
     }
   }
-}
-function normalsOf(P, idx) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.computeVertexNormals(); return g.attributes.normal.array;
 }
 function neighbours(nv, idx) {   // 정점 이웃 (CSR)
   const deg = new Uint32Array(nv + 1);
@@ -174,15 +130,18 @@ function neighbours(nv, idx) {   // 정점 이웃 (CSR)
 const ARM_DOWN = THREE.MathUtils.degToRad(40);   // 셔츠 소매 중심선 기울기 (어깨 → 소매 끝, 수평 아래 40°)
 const TOE_OUT = THREE.MathUtils.degToRad(8);     // 병사 발: 뒤꿈치 → 발끝이 바깥으로 8°
 const FIT = [   // 입히는 순서 = 겹치는 순서 (먼저 입은 것 위로 다음 것을 밀어냄)
-  { key: 'boot', side: 'L', s: [1, 1, 1], t: [-0.108, 0, -0.045], yaw: Math.PI + TOE_OUT, gap: 0.004 },
+  { key: 'boot', side: 'L', s: [1, 1, 1], t: [-0.108, 0, -0.045], yaw: Math.PI + TOE_OUT, gap: 0.004, relax: 3 },
   { key: 'boot', side: 'R', mirror: 0 },
-  { key: 'pants', s: [1, 1, 1], t: [0, 0.012, -0.005], gap: 0.005 },
-  { key: 'bala', s: [0.857, 0.88, 0.93], t: [0, 1.493, 0.031], gap: 0.003 },
-  { key: 'shirt', s: [0.95, 0.95, 0.95], t: [0, 0.917, 0.02], gap: 0.005 },
-  { key: 'vest', s: [1, 1, 1], t: [0, 1.054, 0.02], gap: 0.007 },
-  { key: 'glove', side: 'L', hand: true, gap: 0.0015 },
-  { key: 'glove', side: 'R', mirror: 6 },
-  { key: 'glass', s: [1, 1, 1], t: [0, 1.675, -0.029], gap: 0.003 },
+  // 선글라스: 모양 그대로, 테는 얼굴에 닿게(렌즈는 눈에서 떨어짐), 다리는 머리 옆을 따라 붙여 복면 속으로 (먼저 써야 복면이 다리를 덮음)
+  { key: 'glass', s: [0.93, 0.93, 0.93], t: [0, 1.677, -0.027], glasses: { touch: 0.0025, arm: 0.0015 } },
+  // 복면 눈구멍 안쪽 벽(사진의 검은 입구 속)은 스스로 밀지 않고 둘레를 따라만 감: 밀면 관자놀이 쪽 겉으로 검은 조각이 삐져나옴
+  { key: 'bala', s: [0.857, 0.88, 0.93], t: [0, 1.493, 0.031], gap: 0.0025, relax: 4, noPush: (x, y) => x > -0.084 && x < 0.076 && y > 0.203 && y < 0.269 },
+  // 셔츠는 바지 속으로 넣어 입음: 밖으로 빼 입으면 바지 엉덩이(주머니) 위로 밀린 밑단이 치마처럼 한 겹 더 보임
+  { key: 'shirt', s: [0.95, 0.95, 0.95], t: [0, 0.917, 0.02], gap: 0.005, open: [0.02, -1], smooth: 12, relax: 6 },
+  { key: 'pants', s: [1, 1, 1], t: [0, 0, -0.005], gap: 0.006, yMap: { crotch: 0.69, bottom: 0.035, top: 1.12 }, open: [0.02, 1.02], smooth: 12, relax: 6 },   // 사진 바지 가랑이(0.69m)를 몸 가랑이 높이로 · 허리·밑단 뚜껑 뜯음
+  { key: 'vest', s: [1, 1, 1], t: [0, 1.054, 0.02], gap: 0.007, smooth: 16, relax: 8 },
+  { key: 'glove', side: 'L', hand: true, gap: 0.0025 },
+  { key: 'glove', side: 'R', mirror: 7 },
 ];
 const NAMES = { bala: '복면', glass: '선글라스', shirt: '셔츠', vest: '조끼', glove: '장갑', pants: '바지', boot: '군화' };
 const FN = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
@@ -254,10 +213,104 @@ function skinnedWorld(sk) {
   return out;
 }
 
+// 몸 밖으로 밀기 (+ 둘레 부드럽게, 구김 펴기)
+function pushOut(W, idx, nv, f, P0) {
+  let pushed = 0;
+  const nb = neighbours(nv, idx), D = new Float32Array(nv * 3), need = new Float32Array(nv), fixed = new Uint8Array(nv), W0 = W.slice();
+  const pass = (smooth) => {
+    D.fill(0); need.fill(0); fixed.fill(0);
+    const GN = normalsOf(W.slice(), idx);
+    let n = 0;
+    for (let i = 0; i < nv; i++) {
+      const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2], j = S.col.nearest(x, y, z, 0.09); if (j < 0) continue;
+      const nx = S.col.N[j * 3], ny = S.col.N[j * 3 + 1], nz = S.col.N[j * 3 + 2];
+      const d = (x - S.col.P[j * 3]) * nx + (y - S.col.P[j * 3 + 1]) * ny + (z - S.col.P[j * 3 + 2]) * nz;
+      // 안쪽을 보는 면(눈구멍 옆벽·밑단 뚜껑·속 빈 곳 벽)은 밀지 않음: 밀면 겉으로 삐져나와 들쭉날쭉해짐. 확실히 안쪽인 면은 둘레를 따라가지도 않음
+      const dot = GN[i * 3] * nx + GN[i * 3 + 1] * ny + GN[i * 3 + 2] * nz;
+      if (dot < -0.3) { fixed[i] = 1; continue; }
+      if (dot < 0.15 || (f.noPush && f.noPush(P0[i * 3], P0[i * 3 + 1]))) continue;
+      if (d < f.gap) { const m = f.gap - d; D[i * 3] = nx * m; D[i * 3 + 1] = ny * m; D[i * 3 + 2] = nz * m; need[i] = m; n++; }
+    }
+    for (let s = 0; s < smooth; s++) {   // 밀린 곳 둘레도 부드럽게 따라가게 (밀어낸 양보다 줄지는 않게)
+      const E = D.slice();
+      for (let i = 0; i < nv; i++) {
+        if (fixed[i]) continue;
+        let ax = E[i * 3], ay = E[i * 3 + 1], az = E[i * 3 + 2], c = 1;
+        for (let k = nb.deg[i]; k < nb.deg[i + 1]; k++) { const j = nb.nb[k]; if (fixed[j]) continue; ax += E[j * 3]; ay += E[j * 3 + 1]; az += E[j * 3 + 2]; c++; }
+        ax /= c; ay /= c; az /= c;
+        if (ax * ax + ay * ay + az * az > need[i] * need[i]) { D[i * 3] = ax; D[i * 3 + 1] = ay; D[i * 3 + 2] = az; }
+      }
+    }
+    for (let i = 0; i < nv * 3; i++) W[i] += D[i];
+    return n;
+  };
+  for (let it = 0; it < 4; it++) { const n = pass(f.smooth || 8); if (it === 0) pushed = n; }
+  // 구김 펴기: 밀려 움직인 곳(과 둘레 두 겹)만 타우빈 평활 (부피는 안 줄고 잔주름만 펴짐) → 다시 한 번 밀어 틈 확보
+  if (f.relax) {
+    const mv = new Uint8Array(nv);
+    for (let i = 0; i < nv; i++) if (Math.hypot(W[i * 3] - W0[i * 3], W[i * 3 + 1] - W0[i * 3 + 1], W[i * 3 + 2] - W0[i * 3 + 2]) > 0.0004) mv[i] = 1;
+    for (let r = 0; r < 2; r++) { const m2 = mv.slice(); for (let i = 0; i < nv; i++) if (m2[i]) for (let k = nb.deg[i]; k < nb.deg[i + 1]; k++) mv[nb.nb[k]] = 1; }
+    for (let it = 0; it < f.relax * 2; it++) {
+      const lam = it % 2 ? -0.53 : 0.5, E = W.slice();
+      for (let i = 0; i < nv; i++) {
+        if (!mv[i] || nb.deg[i + 1] === nb.deg[i]) continue;
+        let ax = 0, ay = 0, az = 0, c = 0;
+        for (let k = nb.deg[i]; k < nb.deg[i + 1]; k++) { const j = nb.nb[k]; ax += E[j * 3]; ay += E[j * 3 + 1]; az += E[j * 3 + 2]; c++; }
+        W[i * 3] += lam * (ax / c - E[i * 3]); W[i * 3 + 1] += lam * (ay / c - E[i * 3 + 1]); W[i * 3 + 2] += lam * (az / c - E[i * 3 + 2]);
+      }
+    }
+    pass(4); pass(2);
+  }
+  return pushed;
+}
+
+// 선글라스: 앞테는 모양 그대로 — 얼굴(눈썹뼈·광대·코)에 닿게 놓고 (눈은 움푹해 렌즈와 떨어짐),
+//   다리는 4mm 마디마다 옆으로 옮겨 머리 옆면(피부)에 붙임 → 뒤에 쓰는 복면이 그 위를 덮어 다리가 안 보임
+function fitGlasses(g, f, W) {
+  const nv = g.meta.nv, P0 = g.pos, ZH = 0.035, FR = (i) => P0[i * 3 + 2] > ZH, o = f.glasses;
+  const skinD = (x, y, z) => { const j = S.sk.nearest(x, y, z, 0.06); if (j < 0) return 1; return (x - S.sk.P[j * 3]) * S.sk.N[j * 3] + (y - S.sk.P[j * 3 + 1]) * S.sk.N[j * 3 + 1] + (z - S.sk.P[j * 3 + 2]) * S.sk.N[j * 3 + 2]; };
+  // 1) 앞테: 얼굴 쪽으로 가장 가까운 곳(아래 3%)이 피부에서 touch 만큼 떨어지게 앞뒤(z)로
+  for (let pass = 0; pass < 3; pass++) {
+    const ds = []; for (let i = 0; i < nv; i++) if (FR(i)) ds.push(skinD(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]));
+    ds.sort((a, b) => a - b); const dz = o.touch - ds[Math.floor(ds.length * 0.03)];
+    for (let i = 0; i < nv; i++) W[i * 3 + 2] -= dz;   // -z = 얼굴 앞쪽
+  }
+  // 렌즈 ~ 눈 거리 (기록용): 렌즈 가운데 부근 정점에서 피부까지
+  const lens = []; for (let i = 0; i < nv; i++) { const ax = Math.abs(P0[i * 3]); if (FR(i) && ax > 0.025 && ax < 0.05 && P0[i * 3 + 1] > 0.015 && P0[i * 3 + 1] < 0.035) lens.push(skinD(W[i * 3], W[i * 3 + 1], W[i * 3 + 2])); }
+  lens.sort((a, b) => a - b);
+  // 2) 다리: 마디마다 머리 옆면 + arm 틈에 안쪽 면이 오게 (안·밖 모두), 경첩 쪽은 서서히
+  const BIN = 0.004, nb = Math.ceil((ZH + 0.08) / BIN), head = [];
+  for (let j = 0; j < S.sk.n; j++) { const y = S.sk.P[j * 3 + 1]; if (y > 1.55 && y < 1.85) head.push(j); }
+  const prof = {};
+  for (const side of [1, -1]) {
+    const inner = new Float32Array(nb).fill(1e9), y0 = new Float32Array(nb).fill(1e9), y1 = new Float32Array(nb).fill(-1e9), zc = new Float32Array(nb), zn = new Float32Array(nb);
+    for (let i = 0; i < nv; i++) { if (FR(i) || Math.sign(W[i * 3]) !== side) continue; const b = Math.min(nb - 1, Math.floor((ZH - P0[i * 3 + 2]) / BIN));
+      inner[b] = Math.min(inner[b], Math.abs(W[i * 3])); y0[b] = Math.min(y0[b], W[i * 3 + 1]); y1[b] = Math.max(y1[b], W[i * 3 + 1]); zc[b] += W[i * 3 + 2]; zn[b]++; }
+    const req = new Float32Array(nb);
+    let last = 0;
+    for (let b = 0; b < nb; b++) {
+      if (!zn[b]) { req[b] = last; continue; }
+      const z = zc[b] / zn[b]; let hx = -1;
+      for (const j of head) { const x = S.sk.P[j * 3]; if (Math.sign(x) !== side || Math.abs(S.sk.P[j * 3 + 2] - z) > 0.004 || S.sk.P[j * 3 + 1] < y0[b] - 0.003 || S.sk.P[j * 3 + 1] > y1[b] + 0.003) continue; hx = Math.max(hx, Math.abs(x)); }
+      req[b] = last = hx > 0 ? hx + o.arm - inner[b] : last;
+    }
+    const sm = new Float32Array(nb);   // 5마디 평균 + 경첩에서 4마디에 걸쳐 0 → 1
+    for (let b = 0; b < nb; b++) { let a = 0, c = 0; for (let k = -2; k <= 2; k++) { const q = b + k; if (q >= 0 && q < nb) { a += req[q]; c++; } } sm[b] = a / c * Math.min(1, (b + 0.5) / 4); }
+    prof[side] = sm;
+  }
+  for (let i = 0; i < nv; i++) {
+    if (FR(i)) continue; const sm = prof[Math.sign(W[i * 3]) || 1];
+    const t = (ZH - P0[i * 3 + 2]) / BIN - 0.5, b = Math.max(0, Math.min(nb - 2, Math.floor(t))), a = Math.min(1, Math.max(0, t - b));
+    W[i * 3] += Math.sign(W[i * 3]) * (t < 0 ? sm[0] * Math.max(0, t + 0.5) / 0.5 : sm[b] * (1 - a) + sm[b + 1] * a);
+  }
+  console.log(`glass: 렌즈~눈 ${(lens[Math.floor(lens.length * 0.5)] * 1000).toFixed(1)}mm (가장 가까운 곳 ${(lens[0] * 1000).toFixed(1)}mm), 다리 옆 이동 ${[1, -1].map(s => (Math.min(...prof[s]) * 1000).toFixed(1) + '~' + (Math.max(...prof[s]) * 1000).toFixed(1)).join(' / ')}mm`);
+  return Array.from({ length: nv }, (_, i) => FR(i) ? 0 : 1);   // 충돌 점에는 다리만 (복면이 다리만 덮고, 앞테는 덮지 않게)
+}
+
 // 장비 하나 입히기
 function placeItem(g, f, done) {
   const nv = g.meta.nv, P0 = g.pos, W = new Float32Array(nv * 3);
-  if (f.mirror !== undefined) {   // 오른쪽 = 왼쪽을 좌우로 뒤집음 (팔은 맞춤 자세에서 대칭)
+  if (f.mirror !== undefined) {   // 오른쪽 = 왼쪽을 좌우로 뒤집음 (맞춤 자세는 좌우 대칭)
     const src = done[f.mirror].W; for (let i = 0; i < nv; i++) { W[i * 3] = -src[i * 3]; W[i * 3 + 1] = src[i * 3 + 1]; W[i * 3 + 2] = src[i * 3 + 2]; }
   } else if (f.hand) {   // 장갑: 장비 좌표 + origin = 손 좌표 → 기본 자세 세계 → 맞춤 자세의 손 뼈 따라
     const hd = g.meta.hand, o = g.meta.origin, Hm = S.bones.mixamorigLeftHand.matrixWorld.clone().multiply(S.handBind.L.clone().invert());
@@ -265,38 +318,18 @@ function placeItem(g, f, done) {
   } else {
     const c = Math.cos(f.yaw ?? Math.PI), s = Math.sin(f.yaw ?? Math.PI);
     for (let i = 0; i < nv; i++) {
-      const x = P0[i * 3] * f.s[0], y = P0[i * 3 + 1] * f.s[1], z = P0[i * 3 + 2] * f.s[2];
+      const x = P0[i * 3] * f.s[0], z = P0[i * 3 + 2] * f.s[2];
+      let y = P0[i * 3 + 1] * f.s[1];
+      if (f.yMap) { const m = f.yMap, c1 = S.crotch - 0.01; y = y < m.crotch ? m.bottom + y / m.crotch * (c1 - m.bottom) : c1 + (y - m.crotch) / (g.meta.size[1] - m.crotch) * (m.top - c1); }
       W[i * 3] = c * x + s * z + f.t[0]; W[i * 3 + 1] = y + f.t[1]; W[i * 3 + 2] = -s * x + c * z + f.t[2];
     }
   }
-  const idx = f.mirror !== undefined ? flipIdx(g.idx) : g.idx;
-  let pushed = 0;
-  if (f.mirror === undefined) {   // 밀어내기 (오른쪽은 왼쪽 결과를 뒤집어 씀)
-    const nb = neighbours(nv, idx), D = new Float32Array(nv * 3), need = new Float32Array(nv);
-    for (let it = 0; it < 4; it++) {
-      D.fill(0); need.fill(0);
-      const GN = normalsOf(W.slice(), idx);
-      for (let i = 0; i < nv; i++) {
-        const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2], j = S.col.nearest(x, y, z, 0.09); if (j < 0) continue;
-        const nx = S.col.N[j * 3], ny = S.col.N[j * 3 + 1], nz = S.col.N[j * 3 + 2];
-        // 안쪽을 보는 면(눈구멍 옆벽·셔츠 밑단 뚜껑·속 빈 곳 벽)은 밀지 않음: 밀면 겉으로 삐져나와 들쭉날쭉해짐
-        if (GN[i * 3] * nx + GN[i * 3 + 1] * ny + GN[i * 3 + 2] * nz < 0.15) continue;
-        const d = (x - S.col.P[j * 3]) * nx + (y - S.col.P[j * 3 + 1]) * ny + (z - S.col.P[j * 3 + 2]) * nz;
-        if (d < f.gap) { const m = f.gap - d; D[i * 3] = nx * m; D[i * 3 + 1] = ny * m; D[i * 3 + 2] = nz * m; need[i] = m; if (it === 0) pushed++; }
-      }
-      // 밀린 곳 둘레도 부드럽게 따라가게 (밀어낸 양보다 줄지는 않게)
-      for (let s = 0; s < 4; s++) {
-        const E = D.slice();
-        for (let i = 0; i < nv; i++) {
-          let ax = E[i * 3], ay = E[i * 3 + 1], az = E[i * 3 + 2], n = 1;
-          for (let k = nb.deg[i]; k < nb.deg[i + 1]; k++) { const j = nb.nb[k]; ax += E[j * 3]; ay += E[j * 3 + 1]; az += E[j * 3 + 2]; n++; }
-          ax /= n; ay /= n; az /= n;
-          if (ax * ax + ay * ay + az * az > need[i] * need[i]) { D[i * 3] = ax; D[i * 3 + 1] = ay; D[i * 3 + 2] = az; }
-        }
-      }
-      for (let i = 0; i < nv * 3; i++) W[i] += D[i];
-    }
-  }
+  let idx = g.idx;
+  if (f.open) idx = openCaps(P0, idx, f.open);
+  if (f.mirror !== undefined) idx = flipIdx(idx);
+  let pushed = 0, colMask = null;
+  if (f.glasses) colMask = fitGlasses(g, f, W);
+  else if (f.mirror === undefined) pushed = pushOut(W, idx, nv, f, P0);
   // 뼈 가중치: 가까운 피부 정점들 (거리 가중)
   const sg = S.skin.geometry, SI = sg.attributes.skinIndex, SW = sg.attributes.skinWeight;
   const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), acc = new Map();
@@ -322,16 +355,88 @@ function placeItem(g, f, done) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('p0', new THREE.BufferAttribute(P0, 3));
   geo.setAttribute('w0', new THREE.BufferAttribute(g.w0, 3, true)); geo.setAttribute('w1', new THREE.BufferAttribute(g.w1, 3, true));
+  const crotch = f.yMap ? f.yMap.crotch : 0;
+  geo.setAttribute('inr', new THREE.BufferAttribute(INNER[g.key] && crotch ? innerLeg(P0, normalsOf(P0.slice(), g.idx), nv, crotch) : new Float32Array(nv), 1));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
-  const mesh = new THREE.SkinnedMesh(geo, g.mat);
+  const mesh = new THREE.SkinnedMesh(geo, f.open ? g.matDS || (g.matDS = Object.assign(g.mat.clone(), { side: THREE.DoubleSide })) : g.mat);
   mesh.name = 'gear_' + g.key + (f.side || ''); mesh.userData.key = g.key; mesh.frustumCulled = false; mesh.castShadow = true;
   S.group.add(mesh); mesh.bind(S.skin.skeleton, S.skin.bindMatrix);
   // 다음 장비가 이 위로 오게 충돌 점에 넣음
-  S.col.add(W, normalsOf(W.slice(), idx));
-  return { W, mesh, pushed };
+  let CN = normalsOf(W.slice(), idx);
+  if (colMask) {   // 선글라스 다리: 얇은 막대라 안쪽 면 법선은 머리 속을 향함 → 덮는 복면이 안으로 밀려 들어감. 다리 점은 가까운 피부 법선(바깥)으로
+    CN = CN.slice();
+    for (let i = 0; i < nv; i++) if (colMask[i]) { const j = S.sk.nearest(W[i * 3], W[i * 3 + 1], W[i * 3 + 2], 0.08); if (j >= 0) for (let k = 0; k < 3; k++) CN[i * 3 + k] = S.sk.N[j * 3 + k]; }
+  }
+  S.col.add(W, CN, colMask);
+  return { W, mesh, pushed, idx, pos, si, sw, f, key: g.key, crotch };
 }
-function flipIdx(idx) { const o = idx.slice(); for (let f = 0; f < o.length; f += 3) { const t = o[f + 1]; o[f + 1] = o[f + 2]; o[f + 2] = t; } return o; }
+
+// ───── 굽기 ─────
+// 드러나는 피부: 피부 정점에서 바깥(법선)으로 10cm 까지 1cm 반경 안에 장비(선글라스 빼고)가 하나도 없으면 보이는 곳
+function visibleSkin(SP, SN, done) {
+  const sk = S.skin, g = sk.geometry, n = g.attributes.position.count;
+  const gear = new PGrid(done.reduce((a, r) => a + r.W.length / 3, 0), 0.02);
+  for (const r of done) if (r.key !== 'glass') gear.add(r.W, r.W);
+  const vis = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let hit = false;
+    for (let t = 0.004; t < 0.1 && !hit; t += 0.008) hit = gear.any(SP[i * 3] + SN[i * 3] * t, SP[i * 3 + 1] + SN[i * 3 + 1] * t, SP[i * 3 + 2] + SN[i * 3 + 2] * t, 0.011);
+    vis[i] = hit ? 0 : 1;
+  }
+  const I = g.index.array, keepF = [];
+  for (let t = 0; t < I.length; t += 3) if (vis[I[t]] || vis[I[t + 1]] || vis[I[t + 2]]) keepF.push(t);
+  // 두 겹 넓힘 (움직일 때 소매·장갑 끝이 들려도 구멍이 안 보이게)
+  for (let r = 0; r < 2; r++) { for (const t of keepF) for (let k = 0; k < 3; k++) vis[I[t + k]] = 1; keepF.length = 0; for (let t = 0; t < I.length; t += 3) if (vis[I[t]] || vis[I[t + 1]] || vis[I[t + 2]]) keepF.push(t); }
+  // 손(손바닥·손가락 뼈가 주인 정점)은 늘 장갑 속: 굵은 체형에서 장갑 사이로 비치지 않게 빼 버림
+  const hb = sk.skeleton.bones.map(b => /Hand|Metacarpal/.test(b.name)), SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, hand = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (hb[SI.getComponent(i, k)]) w += SW.getComponent(i, k); hand[i] = w > 0.5 ? 1 : 0; }
+  { let j = 0; for (const t of keepF) if (!(hand[I[t]] && hand[I[t + 1]] && hand[I[t + 2]])) keepF[j++] = t; keepF.length = j; }
+  const remap = new Int32Array(n).fill(-1); let m = 0;
+  for (const t of keepF) for (let k = 0; k < 3; k++) if (remap[I[t + k]] < 0) remap[I[t + k]] = m++;
+  return { remap, m, keepF, I };
+}
+function q16(P, n) {   // 위치 → int16 (상자 기준)
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i * 3 + k]); hi[k] = Math.max(hi[k], P[i * 3 + k]); }
+  const sc = lo.map((l, k) => Math.max(hi[k] - l, 1e-6) / 65535), q = new Int16Array(n * 3);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) q[i * 3 + k] = Math.round((P[i * 3 + k] - lo[k]) / sc[k]) - 32768;
+  return { q, lo, sc };
+}
+function w8(sw, n) {   // 가중치 4개 → u8 (합 255)
+  const o = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { let s = 0, mk = 0; for (let k = 0; k < 4; k++) { o[i * 4 + k] = Math.round(sw[i * 4 + k] * 255); s += o[i * 4 + k]; if (sw[i * 4 + k] > sw[i * 4 + mk]) mk = k; } o[i * 4 + mk] += 255 - s; }
+  return o;
+}
+function bake(done, SP, SN) {
+  const parts = [], items = []; let off = 0;
+  const put = (arr) => { const pad = (4 - (off % 4)) % 4; if (pad) { parts.push(new Uint8Array(pad)); off += pad; } const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); parts.push(b.slice()); const o = off; off += b.byteLength; return o; };
+  for (const r of done) {
+    const nv = r.pos.length / 3, { q, lo, sc } = q16(r.pos, nv);
+    const si = new Uint8Array(nv * 4); for (let i = 0; i < nv * 4; i++) si[i] = r.si[i];
+    items.push({ key: r.key, side: r.f.side || '', flip: r.f.mirror !== undefined, open: r.f.open || null, crotch: r.crotch || 0, lo, sc, pos: put(q), si: put(si), sw: put(w8(r.sw, nv)) });
+  }
+  // 드러나는 피부 조각
+  const sk = S.skin, g = sk.geometry, v = visibleSkin(SP, SN, done), n = v.m;
+  const P = new Float32Array(n * 3), N = new Int8Array(n * 3), C = new Uint8Array(n * 3), SI = new Uint8Array(n * 4), SWf = new Float32Array(n * 4);
+  const gp = g.attributes.position, gn = g.attributes.normal, gc = g.attributes.color, gsi = g.attributes.skinIndex, gsw = g.attributes.skinWeight;
+  for (let i = 0; i < v.remap.length; i++) { const j = v.remap[i]; if (j < 0) continue;
+    P[j * 3] = gp.getX(i); P[j * 3 + 1] = gp.getY(i); P[j * 3 + 2] = gp.getZ(i);
+    N[j * 3] = Math.round(gn.getX(i) * 127); N[j * 3 + 1] = Math.round(gn.getY(i) * 127); N[j * 3 + 2] = Math.round(gn.getZ(i) * 127);
+    for (let k = 0; k < 3; k++) C[j * 3 + k] = Math.round(Math.min(1, Math.max(0, gc.getComponent(i, k))) * 255);
+    for (let k = 0; k < 4; k++) { SI[j * 4 + k] = gsi.getComponent(i, k); SWf[j * 4 + k] = gsw.getComponent(i, k); } }
+  const nf = v.keepF.length, idx = n > 65535 ? new Uint32Array(nf * 3) : new Uint16Array(nf * 3);
+  v.keepF.forEach((t, f) => { for (let k = 0; k < 3; k++) idx[f * 3 + k] = v.remap[v.I[t + k]]; });
+  const sq = q16(P, n);
+  const skin = { nv: n, nf, idx32: n > 65535, lo: sq.lo, sc: sq.sc, pos: put(sq.q), nrm: put(N), col: put(C), si: put(SI), sw: put(w8(SWf, n)), idx: put(idx) };
+  // 뼈 이름 (해부 뼈가 없는 뼈대에서는 이어진 믹사모 뼈로)
+  const bones = sk.skeleton.bones, mixa = (b) => { let o = b; while (o && !o.name.startsWith('mixamorig')) o = o.parent; return o ? o.name : 'mixamorigHips'; };
+  const bin = new Uint8Array(off); let p = 0; for (const a of parts) { bin.set(a, p); p += a.byteLength; }
+  const man = { build: BUILD, version: 1, bones: bones.map(b => b.name), boneFallback: bones.map(mixa), items, skin, crotch: S.crotch };
+  console.log(`굽기: 장비 ${items.length}개, 피부 조각 정점 ${n} / ${g.attributes.position.count} · 면 ${nf}, ${(off / 1048576).toFixed(2)} MB`);
+  let s = ''; for (let i = 0; i < bin.length; i += 0x8000) s += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
+  return { json: JSON.stringify(man), bin: btoa(s) };
+}
 
 function applyVis() {
   for (const m of gearMeshes) m.visible = !!state.on[m.userData.key];
@@ -342,7 +447,7 @@ function applyVis() {
 
 async function main() {
   status('병사 만드는 중…');
-  const t = await loadSoldierTemplate(kit, pbr, { build: 'athletic' });
+  const t = await loadSoldierTemplate(kit, pbr, { build: BUILD });
   dressSoldier(t.scene, LOOKS[0], 0);
   const bind = [], bones = {};
   t.scene.traverse(o => { if (o.isBone) { bones[o.name] = o; if (o.name.startsWith('mixamorig')) bind.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); } });
@@ -360,7 +465,7 @@ async function main() {
   status('장비 불러오는 중…');
   const pal = await loadTex('assets/gear/pal.jpg');
   const gear = {};
-  for (const k of new Set(FIT.map(f => f.key))) { gear[k] = await loadGear(k); gear[k].mat = gearMaterial(gear[k], pal); }
+  for (const k of new Set(FIT.map(f => f.key))) { gear[k] = await loadGearSrc(k); gear[k].map = await loadTex(`assets/gear/${gear[k].meta.image}`); gear[k].mat = gearMaterial(gear[k].meta, gear[k].map, pal); }
   gloveMeta = gear.glove.meta;
 
   status('맞춤 자세로 입히는 중…');
@@ -368,14 +473,20 @@ async function main() {
   const SP = skinnedWorld(S.skin), SN = normalsOf(SP.slice(), S.skin.geometry.index.array);
   S.sk = new PGrid(SP.length / 3); S.sk.add(SP, SN);
   S.col = new PGrid(SP.length / 3 + FIT.length * 32000); S.col.add(SP, SN);
+  { // 몸 가랑이 높이: 가운데 세로선(|x|<1.5cm, 앞뒤 가운데)에서 아래를 보는 가장 낮은 피부 (허벅지 안쪽이 맞닿는 곳은 옆을 봄)
+    let c = 1.2; for (let i = 0; i < SP.length / 3; i++) { const x = SP[i * 3], y = SP[i * 3 + 1], z = SP[i * 3 + 2]; if (Math.abs(x) < 0.015 && y > 0.6 && y < 1.1 && Math.abs(z) < 0.06 && SN[i * 3 + 1] < -0.5 && y < c) c = y; }
+    S.crotch = c; console.log('가랑이 높이', c.toFixed(3)); }
   const done = [], log = [];
+  const SKIP = (QS.get('skip') || '').split(',');
   for (const f of FIT) {
+    if (SKIP.includes(f.key)) { done.push(null); continue; }
     status(`입히는 중… ${NAMES[f.key]}`); await new Promise(r => setTimeout(r, 0));
     const t0 = performance.now(), r = placeItem(gear[f.key], f, done);
     done.push(r); gearMeshes.push(r.mesh);
     log.push(`${f.key}${f.side || ''}: 밀어냄 ${r.pushed} / ${gear[f.key].meta.nv} (${(performance.now() - t0).toFixed(0)} ms)`);
   }
   console.log(log.join('\n'));
+  if (BAKE) { status('굽는 중…'); window.__baked = bake(done.filter(Boolean), SP, SN); }
   applyPose(); applyVis();
   status(''); window.__ready = true;
 }
@@ -388,7 +499,7 @@ for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('cl
 let last = performance.now(), paused = false;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (S && S.gearReady !== false) {
+  if (S) {
     if (state.pose !== 'tpose' && state.pose !== 'fit' && !paused) S.mixer.update(dt);
     S.root.updateMatrixWorld(true); S.rig.update();
   }

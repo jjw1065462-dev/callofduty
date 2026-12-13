@@ -256,7 +256,8 @@ export async function loadSoldierSet(kit, pbr) {
 }
 
 // legacy: 비교 시트용 이전 모양 (헬멧·이어컵·부츠·위장 무늬 크기)
-export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy = false, build = 'athletic' } = {}) {
+// rifle: false = 소총 안 만듦 (해부도 뷰어처럼 총이 필요 없을 때 1인칭 총 모델 만들기 ~0.7초 생략)
+export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy = false, build = 'athletic', rifle: wantRifle = true } = {}) {
   const PL = variant === 'player', HD = !legacy, CR = HD ? 4.4 : 3.2;
   const VAR = HD && !PL, K = VAR ? BUILDS[build] : BUILDS.athletic;   // VAR: 병사마다 얼굴·장비·피부색을 바꿀 수 있는 모델
   const gltf = await new GLTFLoader().loadAsync(URL_GLB);
@@ -686,6 +687,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   const layerCtx = anat ? { P, K, B, anat, zc, kw, kd, hc: hc0, skeleton, root, bindMatrix: body.children[0].bindMatrix.clone() } : null;
   const ck = HD ? 'hd' : 'legacy';
   const headOff = 0.1 + (HD ? NECK_X : 0) - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
+  if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx };
   if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx };
   const vm = kit.viewmodel().rifle;
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
