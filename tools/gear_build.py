@@ -47,7 +47,7 @@ ITEMS = {
         R=V((270, 825, 770, 1400), Z, -Y, -X),
         T=V((1050, 875, 1670, 1405), X, Z, Y),
         U=V((1905, 875, 2525, 1385), X, -Z, -Y))),
-    'glove': dict(hand=dict(F=58, B=58, S=50), title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
+    'glove': dict(model=dict(kind='hand', side='L', glove=0.0028), hollow=(0.045, 0.0028), title='전술 장갑', height=0.27, res=0.0012, p=2.4, swatch=10, views=dict(
         F=V((280, 100, 780, 840), X, -Y, Z),
         B=V((1130, 100, 1650, 860), X, -Y, -Z, hull=False),   # 손바닥 사진은 손등 사진과 좌우가 같은 방향 (엄지가 오른쪽). 손가락 자세가 달라 모양엔 안 씀
         S=V((2000, 100, 2385, 855), Z, -Y, X))),     # 엄지 쪽 옆모습 (손등이 오른쪽)
@@ -127,151 +127,92 @@ def build(key):
     L = lum(img.astype(np.float32))
     views = cfg['views']
     for k, v in views.items(): v.update(view_masks(L, v['box'], v['thr'], v['lens']))
-    # 물체 크기: 정면 칸의 윤곽 상자 (x · y), 옆에서 z
-    F = views['F']; fbx0, fby0, fbx1, fby1 = F['bb']
-    sF = cfg['height'] / (fby1 - fby0) if 'height' in cfg else cfg['width'] / (fbx1 - fbx0)
-    ext = {0: (fbx1 - fbx0) * sF, 1: (fby1 - fby0) * sF, 2: None}
-    # 각 보기의 사진 → 물체 대응: px = cx + s * (p·right - rc), py = cy + s * (p·down - dc)
-    for k, v in views.items():
-        bx0, by0, bx1, by1 = v['bb']; ai = [int(np.argmax(np.abs(v['right']))), int(np.argmax(np.abs(v['down'])))]
-        wpx = [bx1 - bx0, by1 - by0]
-        known = [i for i in (0, 1) if ext[ai[i]] is not None]
-        if not known: raise RuntimeError('보기 %s: 크기 기준 축이 없음' % k)
-        pick = 1 if 1 in known and ai[1] == 1 else known[0]
-        if ai[0] == 1: pick = 0
-        s = wpx[pick] / ext[ai[pick]]
-        for i in (0, 1):
-            if ext[ai[i]] is None: ext[ai[i]] = wpx[i] / s
-        v['s'] = s; v['c'] = ((bx0 + bx1) / 2, (by0 + by1) / 2)
-    lo = np.array([-ext[0] / 2, 0.0, -ext[2] / 2]); hi = np.array([ext[0] / 2, ext[1], ext[2] / 2])
-    # 물체 좌표 중심 (각 축 0 = 가운데, y는 바닥 0)
-    ctr = np.array([0.0, ext[1] / 2, 0.0])
-    def proj(v, P):
-        r = (P - ctr) @ v['right']; d = (P - ctr) @ v['down']
-        return v['c'][0] + v['s'] * r, v['c'][1] + v['s'] * d
-    res = cfg['res']; pad = 3 * res
-    gx = np.arange(lo[0] - pad, hi[0] + pad, res); gy = np.arange(lo[1] - pad, hi[1] + pad, res); gz = np.arange(lo[2] - pad, hi[2] + pad, res)
-    nx, ny, nz = len(gx), len(gy), len(gz)
-    print(key, 'grid', nx, ny, nz, 'ext', [round(e, 3) for e in ext.values()])
-    P = np.stack(np.meshgrid(gx, gy, gz, indexing='ij'), -1).reshape(-1, 3)
-    occ = np.ones(len(P), bool)
-    for k, v in views.items():
-        if not v['hull']: continue
-        px, py = proj(v, P); occ &= sample(v['filled'], v['off'], px, py)
-    occ = occ.reshape(nx, ny, nz)
-    # 둥근 단면: 정면 폭 × 옆 깊이 상자 안을 초타원으로 (윤곽은 그대로, 모서리만 둥글게)
-    side = next((views[k] for k in ('L', 'S', 'R') if k in views and views[k]['hull']), None)
-    if cfg['p'] and side is not None and not cfg.get('hand'):
-        Pxy = np.stack(np.meshgrid(gx, gy, indexing='ij'), -1).reshape(-1, 2)
-        fo = sample(F['filled'], F['off'], *proj(F, np.c_[Pxy[:, 0], Pxy[:, 1], np.zeros(len(Pxy))])).reshape(nx, ny)
-        Pzy = np.stack(np.meshgrid(gz, gy, indexing='ij'), -1).reshape(-1, 2)
-        so = sample(side['filled'], side['off'], *proj(side, np.c_[np.zeros(len(Pzy)), Pzy[:, 1], Pzy[:, 0]])).reshape(nz, ny)
-        pe = cfg['p']
-        def runs(col):
-            u = np.full(len(col), 9.0); lab, n = ndi.label(col)
-            for i in range(1, n + 1):
-                idx = np.nonzero(lab == i)[0]; a, b = idx[0] - 0.5, idx[-1] + 0.5
-                u[idx] = (idx - (a + b) / 2) / ((b - a) / 2)
-            return u
-        for j in range(ny):
-            ux = runs(fo[:, j]); vz = runs(so[:, j])
-            occ[:, j, :] &= (np.abs(ux)[:, None] ** pe + np.abs(vz)[None, :] ** pe) <= 1.0
-    # 손 (장갑): 사진마다 손가락 자세가 달라서 통째로 깎으면 엄지 모양이 손가락 위에 겹쳐 뜬 조각이 생김
-    #   → 엄지는 엄지끼리, 손가락·손바닥은 그것끼리만 맞춰 깎고, 손가락은 옆 사진 손등 쪽에 붙은 둥근 관으로
-    if cfg.get('hand'):
-        hc = cfg['hand']; Sv = views['S']; Bv = views['B']
-        for k, sd in (('F', 1), ('S', -1)): views[k]['hl'] = hand_labels(views[k], hc[k], sd)
-        F['dc'] = ndi.distance_transform_edt(F['hl'] != 1).astype(np.float32)   # 손바닥 몸통에서 떨어진 거리 (px)
-        Pxy = np.stack(np.meshgrid(gx, gy, indexing='ij'), -1).reshape(-1, 2); Q0 = np.c_[Pxy[:, 0], Pxy[:, 1], np.zeros(len(Pxy))]
-        fl = sample(F['hl'], F['off'], *proj(F, Q0)).reshape(nx, ny); fdc = sample(F['dc'], F['off'], *proj(F, Q0)).reshape(nx, ny) / F['s']
-        Pzy = np.stack(np.meshgrid(gz, gy, indexing='ij'), -1).reshape(-1, 2)
-        sl = sample(Sv['hl'], Sv['off'], *proj(Sv, np.c_[np.zeros(len(Pzy)), Pzy[:, 1], Pzy[:, 0]])).reshape(nz, ny)
-        dil = max(1, int(round(0.006 / res)))   # 엄지 뿌리 이음 여유
-        fth = np.stack([ndi.binary_dilation(fl[:, j] == 3, iterations=dil) & (fl[:, j] > 0) for j in range(ny)], 1)
-        sth = ndi.binary_dilation(sl == 3, iterations=dil) & (sl > 0)
-        frest = (fl > 0) & (fl != 3); srest = (sl > 0) & (sl != 3)
-        hand = np.zeros_like(occ); zi = np.arange(nz); pe = cfg['p']
-        def env(col):
-            i = np.nonzero(col)[0]; return (i[0] - 0.5, i[-1] + 0.5) if len(i) else None
-        for j in range(ny):
-            ez = env(srest[:, j])
-            if ez is not None:
-                lab, n = ndi.label(frest[:, j])
+    if cfg.get('model'):   # 모양을 다른 모델에서 가져옴 (장갑 = 병사 손): 사진은 텍스처 투영 · 자세 재기에만
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from gear_hand import hand_model
+        gx, gy, gz, occ, ctr, ev = hand_model(cfg, views, hand_labels, sample)
+        nx, ny, nz = len(gx), len(gy), len(gz); res = cfg['res']; F = views['F']; gr = [gx, gy, gz]
+        ext = {0: ev[0], 1: ev[1], 2: ev[2]}
+        print(key, 'grid', nx, ny, nz, 'ext', [round(float(e), 3) for e in ev])
+        def proj(v, P):
+            r = (P - ctr) @ v['right']; d = (P - ctr) @ v['down']
+            return v['c'][0] + v['s'] * r, v['c'][1] + v['s'] * d
+    else:
+        # 물체 크기: 정면 칸의 윤곽 상자 (x · y), 옆에서 z
+        F = views['F']; fbx0, fby0, fbx1, fby1 = F['bb']
+        sF = cfg['height'] / (fby1 - fby0) if 'height' in cfg else cfg['width'] / (fbx1 - fbx0)
+        ext = {0: (fbx1 - fbx0) * sF, 1: (fby1 - fby0) * sF, 2: None}
+        # 각 보기의 사진 → 물체 대응: px = cx + s * (p·right - rc), py = cy + s * (p·down - dc)
+        for k, v in views.items():
+            bx0, by0, bx1, by1 = v['bb']; ai = [int(np.argmax(np.abs(v['right']))), int(np.argmax(np.abs(v['down'])))]
+            wpx = [bx1 - bx0, by1 - by0]
+            known = [i for i in (0, 1) if ext[ai[i]] is not None]
+            if not known: raise RuntimeError('보기 %s: 크기 기준 축이 없음' % k)
+            pick = 1 if 1 in known and ai[1] == 1 else known[0]
+            if ai[0] == 1: pick = 0
+            s = wpx[pick] / ext[ai[pick]]
+            for i in (0, 1):
+                if ext[ai[i]] is None: ext[ai[i]] = wpx[i] / s
+            v['s'] = s; v['c'] = ((bx0 + bx1) / 2, (by0 + by1) / 2)
+        lo = np.array([-ext[0] / 2, 0.0, -ext[2] / 2]); hi = np.array([ext[0] / 2, ext[1], ext[2] / 2])
+        # 물체 좌표 중심 (각 축 0 = 가운데, y는 바닥 0)
+        ctr = np.array([0.0, ext[1] / 2, 0.0])
+        def proj(v, P):
+            r = (P - ctr) @ v['right']; d = (P - ctr) @ v['down']
+            return v['c'][0] + v['s'] * r, v['c'][1] + v['s'] * d
+        res = cfg['res']; pad = 3 * res
+        gx = np.arange(lo[0] - pad, hi[0] + pad, res); gy = np.arange(lo[1] - pad, hi[1] + pad, res); gz = np.arange(lo[2] - pad, hi[2] + pad, res)
+        nx, ny, nz = len(gx), len(gy), len(gz)
+        print(key, 'grid', nx, ny, nz, 'ext', [round(e, 3) for e in ext.values()])
+        P = np.stack(np.meshgrid(gx, gy, gz, indexing='ij'), -1).reshape(-1, 3)
+        occ = np.ones(len(P), bool)
+        for k, v in views.items():
+            if not v['hull']: continue
+            px, py = proj(v, P); occ &= sample(v['filled'], v['off'], px, py)
+        occ = occ.reshape(nx, ny, nz)
+        # 둥근 단면: 정면 폭 × 옆 깊이 상자 안을 초타원으로 (윤곽은 그대로, 모서리만 둥글게)
+        side = next((views[k] for k in ('L', 'S', 'R') if k in views and views[k]['hull']), None)
+        if cfg['p'] and side is not None:
+            Pxy = np.stack(np.meshgrid(gx, gy, indexing='ij'), -1).reshape(-1, 2)
+            fo = sample(F['filled'], F['off'], *proj(F, np.c_[Pxy[:, 0], Pxy[:, 1], np.zeros(len(Pxy))])).reshape(nx, ny)
+            Pzy = np.stack(np.meshgrid(gz, gy, indexing='ij'), -1).reshape(-1, 2)
+            so = sample(side['filled'], side['off'], *proj(side, np.c_[np.zeros(len(Pzy)), Pzy[:, 1], Pzy[:, 0]])).reshape(nz, ny)
+            pe = cfg['p']
+            def runs(col):
+                u = np.full(len(col), 9.0); lab, n = ndi.label(col)
                 for i in range(1, n + 1):
-                    idx = np.nonzero(lab == i)[0]; a, b = idx[0] - 0.5, idx[-1] + 0.5; u = (np.arange(nx) - (a + b) / 2) / ((b - a) / 2)
-                    finger = (fl[idx, j] == 2).mean() > 0.5
-                    if finger:   # 손가락: 폭만큼의 둥근 관, 옆 사진 손등 쪽 끝에 맞춤 (뿌리에선 손바닥 두께로 이어짐)
-                        kb = np.clip(fdc[idx, j].mean() / 0.03, 0, 1); kb = kb * kb * (3 - 2 * kb)
-                        t = (1 - kb) * (ez[1] - ez[0]) / 2 + kb * min((ez[1] - ez[0]) / 2, 0.47 * (b - a)); zc = ez[1] - t
-                        v = (zi - zc) / t; pp = pe + (2.0 - pe) * kb
-                    else:
-                        v = (zi - (ez[0] + ez[1]) / 2) / ((ez[1] - ez[0]) / 2); pp = pe
-                    sel = np.abs(u) <= 1
-                    hand[sel, j, :] |= (np.abs(u[sel])[:, None] ** pp + np.abs(v)[None, :] ** pp) <= 1.0
-        # 엄지: 손등 사진의 가로 중심 x(y)와 옆 사진의 깊이 중심 z(y)로 3D 중심선, 축에 수직인 굵기로 둥근 관
-        tj = [j for j in range(ny) if fth[:, j].any() and sth[:, j].any()]
-        if tj:
-            fc = np.array([np.nonzero(fl[:, j] == 3)[0].mean() if (fl[:, j] == 3).any() else np.nan for j in tj])
-            fw = np.array([(fl[:, j] == 3).sum() for j in tj], float)
-            sc = np.array([np.nonzero(sl[:, j] == 3)[0].mean() if (sl[:, j] == 3).any() else np.nan for j in tj])
-            sw = np.array([(sl[:, j] == 3).sum() for j in tj], float)
-            ok = ~np.isnan(fc) & ~np.isnan(sc) & (fw > 2) & (sw > 2)
-            tj = np.array(tj)[ok]; fc, fw, sc, sw = fc[ok], fw[ok], sc[ok], sw[ok]
-            if len(tj) > 4:
-                sm = lambda a: ndi.gaussian_filter1d(a, 3, mode='nearest')
-                fc, sc, fw, sw = sm(fc), sm(sc), sm(fw), sm(sw)
-                dx = np.gradient(fc, tj); dz = np.gradient(sc, tj)
-                rx = 0.5 * fw / np.sqrt(1 + dx * dx); rz = 0.5 * sw / np.sqrt(1 + dz * dz)   # 축에 수직인 반지름 (칸)
-                r = np.minimum(rx, rz * 1.15)
-                r = np.maximum(r, 0.85 * np.percentile(r, 80))   # 손바닥 몸통에 잘려 가늘게 잡히는 뿌리 쪽 보정
-                # 뿌리 쪽(아래)으로 3cm 이어 손바닥 속까지 (사진에선 손바닥 몸통에 묻혀 안 보이는 부분)
-                # 엄지 뿌리 → 손바닥 속 (엄지두덩): 손바닥 가장자리 안쪽, 손바닥 면 쪽 한 점으로 휘어 들어감
-                ne = int(round(0.035 / res)); jt = max(0, tj[0] - ne); r0 = max(r[:6].mean(), 0.8 * r.max())
-                xs_ = np.nonzero(frest[:, jt])[0]; ez_ = env(srest[:, jt])
-                xt = (xs_.max() - 1.2 * r0) if len(xs_) else fc[0]
-                zt = (ez_[0] + 1.3 * r0) if ez_ is not None else sc[0]
-                ext_j = np.arange(jt, tj[0]); w = (ext_j - jt) / max(1, tj[0] - jt); w = w * w * (3 - 2 * w)
-                k0 = min(6, len(tj) - 1); ddx = (fc[k0] - fc[0]) / (tj[k0] - tj[0]); ddz = (sc[k0] - sc[0]) / (tj[k0] - tj[0])
-                lx = fc[0] + ddx * (ext_j - tj[0]); lz = sc[0] + ddz * (ext_j - tj[0])   # 기울기 그대로 이은 선
-                fc = np.r_[xt + (lx - xt) * w, fc]; sc = np.r_[zt + (lz - zt) * w, sc]
-                r = np.r_[r0 * (1.25 - 0.15 * w), r]; tj = np.r_[ext_j, tj]
-
-                X, Z = np.meshgrid(np.arange(nx), np.arange(nz), indexing='ij')
-                for q in range(len(tj)):   # 중심선 위 공들의 합
-                    j0 = tj[q]; rr = r[q]; jr = int(np.ceil(rr))
-                    d2 = (X - fc[q]) ** 2 + (Z - sc[q]) ** 2
-                    for dj in range(-jr, jr + 1):
-                        jj = j0 + dj
-                        if 0 <= jj < ny:
-                            hand[:, jj, :] |= d2 + dj * dj <= rr * rr
-        base = occ.copy()
-        occ = ndi.binary_closing(hand, structure=np.ones((3, 3, 3)), iterations=2) & base | hand & base
-    # 마주 보는 두 사진 (위·아래, 왼·오른, 앞·뒤) 둘 다에서 뚫려 보이는 곳 (조끼 몸통·겨드랑이 구멍 등): 그 방향으로 관통
-    gr = [gx, gy, gz]
-    for a, b, ax in (('T', 'U', 1), ('L', 'R', 0), ('F', 'B', 2)):
-        if a not in views or b not in views: continue
-        o2 = [i for i in range(3) if i != ax]
-        A2, B2 = np.meshgrid(gr[o2[0]], gr[o2[1]], indexing='ij')
-        Q = np.zeros(A2.shape + (3,)); Q[..., o2[0]] = A2; Q[..., o2[1]] = B2; Q[..., ax] = ctr[ax]; Q = Q.reshape(-1, 3)
-        hA = sample(views[a]['hole'], views[a]['off'], *proj(views[a], Q)); hB = sample(views[b]['hole'], views[b]['off'], *proj(views[b], Q))
-        th = hA if (cfg.get('thru') == a) else (hA & hB)   # 선글라스: 아래 사진엔 렌즈가 어둡게 비쳐 구멍이 안 잡힘 → 위 사진만
-        th = th.reshape(A2.shape)
-        if th.any(): occ &= np.expand_dims(~th, ax); print('  관통 구멍', a + b, int(th.sum()))
-    # 사진 속 검은 입구 (눈구멍 · 목 구멍): 사진기 쪽 첫 겉면부터 open 깊이만큼 파냄
-    for k, v in views.items():
-        if not v['open'] or not v['dark'].any(): continue
-        ax = int(np.argmax(np.abs(v['cam']))); sgn = np.sign(v['cam'][ax])
-        o = np.moveaxis(occ, ax, -1); o = o[..., ::-1] if sgn > 0 else o   # 마지막 축 = 사진기에서 멀어지는 방향
-        gr = [gx, gy, gz]; others = [i for i in range(3) if i != ax]
-        A, Bc = np.meshgrid(gr[others[0]], gr[others[1]], indexing='ij')
-        Q = np.zeros(A.shape + (3,)); Q[..., others[0]] = A; Q[..., others[1]] = Bc; Q[..., ax] = ctr[ax]
-        dk = sample(v['dark'], v['off'], *proj(v, Q.reshape(-1, 3))).reshape(A.shape)
-        first = np.where(o.any(-1), o.argmax(-1), -1)
-        nd = int(round(v['open'] / res)); kk = np.arange(o.shape[-1])
-        cut = dk[..., None] & (first[..., None] >= 0) & (kk >= first[..., None]) & (kk < first[..., None] + nd)
-        o &= ~cut
-        o = o[..., ::-1] if sgn > 0 else o
-        occ = np.moveaxis(o, -1, ax); print('  입구', k, int(dk.sum()))
+                    idx = np.nonzero(lab == i)[0]; a, b = idx[0] - 0.5, idx[-1] + 0.5
+                    u[idx] = (idx - (a + b) / 2) / ((b - a) / 2)
+                return u
+            for j in range(ny):
+                ux = runs(fo[:, j]); vz = runs(so[:, j])
+                occ[:, j, :] &= (np.abs(ux)[:, None] ** pe + np.abs(vz)[None, :] ** pe) <= 1.0
+        # 마주 보는 두 사진 (위·아래, 왼·오른, 앞·뒤) 둘 다에서 뚫려 보이는 곳 (조끼 몸통·겨드랑이 구멍 등): 그 방향으로 관통
+        gr = [gx, gy, gz]
+        for a, b, ax in (('T', 'U', 1), ('L', 'R', 0), ('F', 'B', 2)):
+            if a not in views or b not in views: continue
+            o2 = [i for i in range(3) if i != ax]
+            A2, B2 = np.meshgrid(gr[o2[0]], gr[o2[1]], indexing='ij')
+            Q = np.zeros(A2.shape + (3,)); Q[..., o2[0]] = A2; Q[..., o2[1]] = B2; Q[..., ax] = ctr[ax]; Q = Q.reshape(-1, 3)
+            hA = sample(views[a]['hole'], views[a]['off'], *proj(views[a], Q)); hB = sample(views[b]['hole'], views[b]['off'], *proj(views[b], Q))
+            th = hA if (cfg.get('thru') == a) else (hA & hB)   # 선글라스: 아래 사진엔 렌즈가 어둡게 비쳐 구멍이 안 잡힘 → 위 사진만
+            th = th.reshape(A2.shape)
+            if th.any(): occ &= np.expand_dims(~th, ax); print('  관통 구멍', a + b, int(th.sum()))
+        # 사진 속 검은 입구 (눈구멍 · 목 구멍): 사진기 쪽 첫 겉면부터 open 깊이만큼 파냄
+        for k, v in views.items():
+            if not v['open'] or not v['dark'].any(): continue
+            ax = int(np.argmax(np.abs(v['cam']))); sgn = np.sign(v['cam'][ax])
+            o = np.moveaxis(occ, ax, -1); o = o[..., ::-1] if sgn > 0 else o   # 마지막 축 = 사진기에서 멀어지는 방향
+            gr = [gx, gy, gz]; others = [i for i in range(3) if i != ax]
+            A, Bc = np.meshgrid(gr[others[0]], gr[others[1]], indexing='ij')
+            Q = np.zeros(A.shape + (3,)); Q[..., others[0]] = A; Q[..., others[1]] = Bc; Q[..., ax] = ctr[ax]
+            dk = sample(v['dark'], v['off'], *proj(v, Q.reshape(-1, 3))).reshape(A.shape)
+            first = np.where(o.any(-1), o.argmax(-1), -1)
+            nd = int(round(v['open'] / res)); kk = np.arange(o.shape[-1])
+            cut = dk[..., None] & (first[..., None] >= 0) & (kk >= first[..., None]) & (kk < first[..., None] + nd)
+            o &= ~cut
+            o = o[..., ::-1] if sgn > 0 else o
+            occ = np.moveaxis(o, -1, ax); print('  입구', k, int(dk.sum()))
     if cfg.get('hollow'):   # 목 구멍: 아래에서 깊이 d까지 안쪽을 벽 두께 w만 남기고 비움 (아래 사진은 원근이라 윤곽으로 못 씀)
         d, w = cfg['hollow']; nw = max(1, int(round(w / res)))
         ys = np.nonzero(occ.any((0, 2)))[0]; y0 = ys.min()
@@ -282,7 +223,6 @@ def build(key):
         sz = ndi.sum(occ, lab, range(1, n + 1)); kp = np.zeros(n + 1, bool); kp[1:] = sz > 0.01 * sz.max(); occ = kp[lab]
     if os.environ.get('GDBG'):   # 확인용
         np.save(os.path.join(os.environ['GDBG'], 'occ_' + key + '.npy'), occ)
-        if cfg.get('hand'): np.save(os.path.join(os.environ['GDBG'], 'hand_' + key + '.npy'), hand)
     # 겉면 그물
     f = ndi.gaussian_filter(occ.astype(np.float32), 0.9)
     vs, fc, _, _ = measure.marching_cubes(f, 0.5)
