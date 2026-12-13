@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>장비 텍스처 굽기</title>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.min.js" } }</script></head>
+<body style="background:#111;color:#ddd;font:13px sans-serif">
+<div id="status">굽는 중…</div>
+<script type="module">
+// 사진 투영 셰이더(GEAR_FS)를 UV 공간에 그려서 장비 7가지를 텍스처 한 장(아틀라스)으로 구움
+//   UV: tools/gear_uv.py (assets/gear/uv.json·bin). 결과는 window.__atlas = JPEG dataURL (tools/bake_gear_tex.js 가 저장)
+//   ?res=4096 으로 그리고 ?out=2048 로 줄임 (줄이면서 계단 없앰) · 이음매 바깥 빈칸은 가까운 색으로 채움 (밉맵에서 검은 선 방지)
+import * as THREE from 'three';
+import { GEAR_FS, gearMaterial, loadGearSrc, loadTex, innerLeg, INNER, normalsOf } from '../js/gear-worn.js';
+const QS = new URLSearchParams(location.search), R = +QS.get('res') || 4096, OUT = +QS.get('out') || 2048, base = '../assets/gear/';
+const st = (t) => { document.getElementById('status').textContent = t; };
+const VS = `attribute vec3 p0; attribute vec3 w0; attribute vec3 w1; attribute float inr; attribute vec2 aUV;
+varying vec3 vP; varying vec3 vWN; varying vec3 vW0; varying vec3 vW1; varying float vIn;
+void main() { vP = p0; vW0 = w0; vW1 = w1; vIn = inr; vWN = normal; gl_Position = vec4(aUV * 2.0 - 1.0, 0.0, 1.0); }`;
+// 조명(sh)은 빼고 바탕색만
+const FS = GEAR_FS.replace(/float sh = [^;]*;/, 'float sh = 1.0;').replace(/if \(!gl_FrontFacing\)[^;]*;/, '');
+(async () => {
+  try {
+    const [uvm, uvb, tex, worn] = await Promise.all([fetch(base + 'uv.json').then(r => r.json()), fetch(base + 'uv.bin').then(r => r.arrayBuffer()),
+      fetch(base + 'worn/tex.json').then(r => r.json()), fetch(base + 'worn/athletic.json').then(r => r.json())]);
+    const pal = await loadTex(base + 'worn/pal.jpg');
+    const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.setSize(64, 64); renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    const rt = new THREE.WebGLRenderTarget(R, R, { colorSpace: THREE.NoColorSpace, samples: 0 });
+    const scene = new THREE.Scene(), cam = new THREE.Camera();
+    for (const [key, u] of Object.entries(uvm.items)) {
+      st('굽는 중… ' + key);
+      const src = await loadGearSrc(key, base), map = await loadTex(base + 'worn/' + key + '.jpg');
+      const vmap = new Uint16Array(uvb, u.vmap, u.nv), uvq = new Uint16Array(uvb, u.uv, u.nv * 2), idx = new Uint16Array(uvb, u.idx, u.nf * 3);
+      const N0 = normalsOf(src.pos.slice(), src.idx), it = worn.items.find(i => i.key === key);
+      const inr0 = INNER[key] && it.crotch ? innerLeg(src.pos, N0, src.meta.nv, it.crotch) : null;
+      const n = u.nv, p0 = new Float32Array(n * 3), nr = new Float32Array(n * 3), w0 = new Uint8Array(n * 3), w1 = new Uint8Array(n * 3), inr = new Float32Array(n), uv = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { const o = vmap[i];
+        for (let k = 0; k < 3; k++) { p0[i * 3 + k] = src.pos[o * 3 + k]; nr[i * 3 + k] = N0[o * 3 + k]; w0[i * 3 + k] = src.w0[o * 3 + k]; w1[i * 3 + k] = src.w1[o * 3 + k]; }
+        if (inr0) inr[i] = inr0[o]; uv[i * 2] = uvq[i * 2] / 65535; uv[i * 2 + 1] = uvq[i * 2 + 1] / 65535; }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(p0, 3)); g.setAttribute('p0', new THREE.BufferAttribute(p0, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3));
+      g.setAttribute('w0', new THREE.BufferAttribute(w0, 3, true)); g.setAttribute('w1', new THREE.BufferAttribute(w1, 3, true));
+      g.setAttribute('inr', new THREE.BufferAttribute(inr, 1)); g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const ref = gearMaterial(src.meta, map, pal, tex[key]);
+      const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: ref.uniforms, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh);
+    }
+    st('그리는 중…');
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam);
+    const px = new Uint8Array(R * R * 4); renderer.readRenderTargetPixels(rt, 0, 0, R, R, px);
+    // 빈칸 채우기: 덮인 칸(알파>0)의 색을 바깥으로 몇 칸씩 번지게
+    st('이음매 채우는 중…');
+    const cov = new Uint8Array(R * R); for (let i = 0; i < R * R; i++) cov[i] = px[i * 4 + 3] > 0 ? 1 : 0;
+    const PASS = Math.ceil(16 * R / 2048);
+    for (let p = 0; p < PASS; p++) {
+      const add = [];
+      for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) { const i = y * R + x; if (cov[i]) continue;
+        let r = 0, gg = 0, b = 0, c = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= R || yy >= R) continue; const j = yy * R + xx; if (!cov[j]) continue; r += px[j * 4]; gg += px[j * 4 + 1]; b += px[j * 4 + 2]; c++; }
+        if (c) add.push(i, r / c, gg / c, b / c); }
+      for (let k = 0; k < add.length; k += 4) { const i = add[k]; px[i * 4] = add[k + 1]; px[i * 4 + 1] = add[k + 2]; px[i * 4 + 2] = add[k + 3]; px[i * 4 + 3] = 255; cov[i] = 1; }
+    }
+    // 아직 빈 곳은 평균 색
+    for (let i = 0; i < R * R; i++) if (!cov[i]) { px[i * 4] = 40; px[i * 4 + 1] = 40; px[i * 4 + 2] = 38; px[i * 4 + 3] = 255; }
+    // 텍스처 v=0 이 아래 → 그림은 위아래 뒤집어 저장 (three.js 기본 flipY 로 불러오면 맞음)
+    const cv = document.createElement('canvas'); cv.width = R; cv.height = R; const cx = cv.getContext('2d'), im = cx.createImageData(R, R);
+    for (let y = 0; y < R; y++) im.data.set(px.subarray((R - 1 - y) * R * 4, (R - y) * R * 4), y * R * 4);
+    cx.putImageData(im, 0, 0);
+    const outs = {};
+    for (const s of [OUT, OUT / 2]) { const c2 = document.createElement('canvas'); c2.width = s; c2.height = s; const x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = 'high'; x2.drawImage(cv, 0, 0, s, s); outs[s] = c2.toDataURL('image/jpeg', 0.9); }
+    window.__atlas = outs; st('끝');
+  } catch (e) { console.error(e); st('오류: ' + e.message); window.__atlas = { error: String(e.stack || e) }; }
+})();
+</script></body></html>

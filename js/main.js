@@ -28,7 +28,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.18';
+export const VERSION = '0.7.19';
 const STEP = 1 / 60;
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
@@ -63,7 +63,8 @@ async function boot() {
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
-  const soldierSet = await loadSoldierSet(kit, pbr);   // 체형 4가지 × 병사별 인종·얼굴·키·장비
+  // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
+  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: new URLSearchParams(location.search).has('uniform'), atlasSize: settings.quality === 'high' ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : [6, 20] });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });

@@ -8,6 +8,7 @@ import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
+import { setWornLod, wornLodCount } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
@@ -99,6 +100,7 @@ export class Soldier {
     this.mixer.update(idx * 0.37);
 
     this.rifle = tpl.rifle.clone(); this.body.add(this.rifle);
+    this.lod = 0; this.lodN = tpl.uniform ? wornLodCount(this.model) : 1;
 
     this.hitMeshes = [];
     this.model.traverse(o => { if (o.name === 'hit') { o.userData.dummy = this; this.hitMeshes.push(o); } });
@@ -112,8 +114,14 @@ export class Soldier {
     this.model.traverse(o => { if (o.name.startsWith('mixamorig')) this.nodes[o.name.replace('mixamorig', '')] = o; });
     this.ragdoll = null; this.rifleBody = null;
     this.wounds = []; this.wi = 0;
-    this.skins = []; this.model.traverse(o => { if (o.isSkinnedMesh && !o.userData.layer) this.skins.push(o); });
-    this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : (tpl.triIdx ??= buildTriIndex(this.skins));
+    this.skins = [];
+    if (tpl.uniform) {   // 사진 장비: 총상은 장비·드러난 피부 표면에 (숨긴 예전 군복 말고), 부위 켜고 끄기 없음
+      this.model.getObjectByName('wornGear').traverse(o => { if (o.isSkinnedMesh) this.skins.push(o); });
+      this.triIdx = tpl.triIdx ??= buildTriIndex(this.skins);
+    } else {
+      this.model.traverse(o => { if (o.isSkinnedMesh && !o.userData.layer) this.skins.push(o); });
+      this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : (tpl.triIdx ??= buildTriIndex(this.skins));
+    }
     const bones = this.skins[0].skeleton.bones;
     this.boneIdx = new Map(bones.map((b, i) => [b, i]));
     // 해부학 뼈대: 몸은 해부학 뼈 200개에 입혀져 있고 Mixamo 뼈(조종)를 따라감
@@ -457,6 +465,12 @@ export class Soldier {
   }
 
   update(dt, playerPos) {
+    if (this.lodN > 1 && playerPos) {   // 사진 장비: 거리별 면 수 단계 (가까이 원래 · n1~ 30% · n2~ 8%, 그래픽 품질별), 경계에서 깜빡이지 않게 1.5m 여유
+      const d = Math.hypot(this.root.position.x - playerPos.x, this.root.position.z - playerPos.z), cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
+      let l = d < n1 ? 0 : d < n2 ? 1 : 2;
+      if (l !== cur && Math.abs(d - (Math.max(l, cur) === 1 ? n1 : n2)) < 1.5) l = cur;
+      if (l !== cur) { this.lod = l; setWornLod(this.model, l); }
+    }
     this.growWounds(dt);
     if (this.gibs.length) this.syncGibs();
     if (!this.alive) {

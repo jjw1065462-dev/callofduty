@@ -2,6 +2,7 @@
 // 플레이트 캐리어(탄창 파우치 3), 돌격 배낭, 전투 벨트, 허벅지 권총집, 무릎 보호대, 코요테 부츠.
 // 뼈대와 애니메이션(Idle/Walk/Run)은 Vanguard(Mixamo) 스켈레톤을 그대로 쓰고,
 // 몸은 그 뼈대의 기본 자세(T포즈)에 맞춰 코드로 만든 뒤 스킨 가중치를 입힘.
+import { loadWorn } from '../gear-worn.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
@@ -249,9 +250,16 @@ export function dressSoldier(model, look, idx = 0) {
 }
 
 // 적군 병사 전부: 체형별 템플릿 + 병사별 외모 목록
-export async function loadSoldierSet(kit, pbr) {
+// uniform: 사진으로 만든 장비(구운 아틀라스·일반 재질·저면수 단계)를 입힘 (assets/gear/worn) — 예전 절차 군복은 숨김
+export async function loadSoldierSet(kit, pbr, { uniform = false, atlasSize = 2048, lodDist = [12, 30] } = {}) {
   const byBuild = {};
-  for (const b of new Set(LOOKS.map(l => l.build))) byBuild[b] = await loadSoldierTemplate(kit, pbr, { build: b });
+  for (const b of new Set(LOOKS.map(l => l.build))) {
+    const tpl = byBuild[b] = await loadSoldierTemplate(kit, pbr, { build: b });
+    if (uniform) {
+      const worn = await loadWorn(tpl, b, { lit: true, atlasSize });
+      tpl.layerCtx.root.add(worn); tpl.scene.getObjectByName('soldierBody').visible = false; tpl.uniform = true; tpl.lodDist = lodDist;
+    }
+  }
   return { byBuild, looks: LOOKS, rifle: byBuild.athletic.rifle };
 }
 

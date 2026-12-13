@@ -12,6 +12,7 @@ import { loadWorn } from './gear-worn.js';
 // 휴대기기(터치): 격자를 성기게 · 화면 배율 낮춤 · 그림자 지도 작게 → 빨리 뜨고 메모리 적게
 const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 const qp = +new URLSearchParams(location.search).get('q');
+const LIT = new URLSearchParams(location.search).has('lit');   // 구운 텍스처 + 일반 재질 (게임과 같은 방식) 비교용
 LQ.q = qp > 0 ? qp : touch ? 1.3 : 1;
 
 const $ = (s) => document.querySelector(s);
@@ -83,7 +84,7 @@ async function loadBuild(build) {
   const NAME = { bone: '뼈대', organ: '장기', muscle: '근육', skin: '피부' };
   const layers = await buildBodyLayers(t, { onStep: (k) => { $('#status').textContent = `${NAME[k]} 만드는 중…`; }, lazy: ['skin', 'muscle', 'organ', 'bone'] });
   $('#status').textContent = '군복 입히는 중…';
-  const worn = await loadWorn(t, build);
+  const worn = await loadWorn(t, build, { lit: LIT, atlasSize: touch ? 1024 : 2048 });
   t.layerCtx.root.add(worn);
   t.scene.getObjectByName('soldierBody').visible = false;   // 예전 절차 군복 대신 사진 장비
   t.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

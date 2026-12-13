@@ -24,6 +24,7 @@ export function buildTriIndex(skins, keep = null) {
       lists.get(b).push(t);
     }
     for (const [k, l] of lists) lists.set(k, Int32Array.from(l));
+    lists.idx = idx;   // 면 목록을 만든 그물 (거리별 저면수 단계로 geometry 가 바뀌어도 이것 기준)
     return lists;
   });
 }
@@ -32,7 +33,7 @@ export function buildTriIndex(skins, keep = null) {
 export function gatherSurface(skins, triIndex, bones) {
   const tris = [];
   skins.forEach((m, mi) => {
-    const lists = triIndex[mi], idx = m.geometry.index.array, cache = new Map();
+    const lists = triIndex[mi], idx = lists.idx || m.geometry.index.array, cache = new Map();
     const vert = (i) => {
       let p = cache.get(i);
       if (!p) { p = m.getVertexPosition(i, V()).applyMatrix4(m.matrixWorld); cache.set(i, p); }

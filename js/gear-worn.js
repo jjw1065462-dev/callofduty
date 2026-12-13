@@ -100,22 +100,30 @@ export function gearMaterial(meta, map, pal, tx = null) {
 // ───── 구운 파일 불러오기 ─────
 // tpl: loadSoldierTemplate 결과 (layerCtx 의 뼈대·묶음 행렬에 붙임). 돌려주는 group 을 tpl.layerCtx.root 에 붙이면 됨
 const srcCache = new Map(), texCache = new Map();
-export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial = null, onStep = null } = {}) {
+const uvCache = {}, litMats = {};
+// 저면수 단계: 단계 0(원래)·1·2 의 geometry 가 정점 버퍼를 함께 씀. 복제(SkeletonUtils.clone)해도 geometry 는 공유되므로 geometry → 단계 목록으로 찾음
+const LODS = new WeakMap();
+export function wornLodCount(root) { let n = 1; root.traverse(o => { const l = o.geometry && LODS.get(o.geometry); if (l) n = Math.max(n, l.length); }); return n; }
+export function setWornLod(root, level) {
+  root.traverse(o => { const l = o.isSkinnedMesh && LODS.get(o.geometry); if (l) o.geometry = l[Math.min(level, l.length - 1)]; });
+}
+// lit: 구운 아틀라스 + 일반 재질 (게임·조명용), atlasSize: 2048 | 1024 (폰·아이패드)
+export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial = null, onStep = null, lit = false, atlasSize = 2048 } = {}) {
   const c = tpl.layerCtx, t0 = performance.now();
   const [man, buf] = await Promise.all([fetch(`${base}worn/${build}.json`).then(r => { if (!r.ok) throw new Error('구운 장비 없음: ' + build); return r.json(); }), fetch(`${base}worn/${build}.bin`).then(r => r.arrayBuffer())]);
   const keys = [...new Set(man.items.map(it => it.key))];
-  if (!texCache.has('pal')) texCache.set('pal', loadTex(`${base}worn/pal.jpg`));
+  if (!lit && !texCache.has('pal')) texCache.set('pal', loadTex(`${base}worn/pal.jpg`));
   for (const k of keys) {
     if (!srcCache.has(k)) srcCache.set(k, loadGearSrc(k, base));
-    if (!texCache.has(k)) texCache.set(k, loadTex(`${base}worn/${k}.jpg`));
+    if (!lit && !texCache.has(k)) texCache.set(k, loadTex(`${base}worn/${k}.jpg`));
   }
-  const pal = await texCache.get('pal');
+  const pal = lit ? null : await texCache.get('pal');
   // 뼈 이름 → 이 뼈대의 번호 (없는 해부 뼈는 이어진 믹사모 뼈로)
   const bones = c.skeleton.bones, byName = new Map(bones.map((b, i) => [b.name, i]));
   const map = man.bones.map((n, i) => byName.has(n) ? byName.get(n) : byName.get(man.boneFallback[i]) ?? 0);
   const group = new THREE.Group(); group.name = 'wornGear';
   const mats = {};
-  for (const it of man.items) {
+  for (const it of lit ? [] : man.items) {
     const src = await srcCache.get(it.key), nv = src.meta.nv;
     if (!mats[it.key]) mats[it.key] = gearMaterial(src.meta, await texCache.get(it.key), pal, man.tex[it.key]);
     const q = new Int16Array(buf, it.pos, nv * 3), lo = it.lo, sc = it.sc, pos = new Float32Array(nv * 3);
@@ -136,6 +144,56 @@ export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial
     group.add(m); m.bind(c.skeleton, c.bindMatrix);
     onStep && onStep(it.key);
   }
+  if (lit) {   // 게임용: 장비 7가지를 구운 텍스처(아틀라스) 한 장 + 일반 PBR 재질로 → 조명·그림자·야간 투시경에 반응, 그리기 호출 9 → 2
+    const [uvm, uvb, atlas] = await Promise.all([uvCache.man || (uvCache.man = fetch(`${base}uv.json`).then(r => r.json())), uvCache.bin || (uvCache.bin = fetch(`${base}uv.bin`).then(r => r.arrayBuffer())),
+      texCache.get('atlas' + atlasSize) || texCache.set('atlas' + atlasSize, loadTex(`${base}worn/${atlasSize >= 2048 ? 'atlas' : 'atlas_1k'}.jpg`).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })).get('atlas' + atlasSize)]);
+    const [lodm, lodb] = await Promise.all([uvCache.lodm || (uvCache.lodm = fetch(`${base}lod.json`).then(r => r.ok ? r.json() : null).catch(() => null)),
+      uvCache.lodb || (uvCache.lodb = fetch(`${base}lod.bin`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null))]);
+    const NL = lodm && lodb ? 1 + lodm.levels.length : 1;
+    const parts = { cloth: [], glass: [] };
+    for (const it of man.items) {
+      const src = await srcCache.get(it.key), nv = src.meta.nv, u = uvm.items[it.key];
+      const q = new Int16Array(buf, it.pos, nv * 3), lo = it.lo, sc = it.sc, pos = new Float32Array(nv * 3);
+      for (let i = 0; i < nv * 3; i++) pos[i] = lo[i % 3] + (q[i] + 32768) * sc[i % 3];
+      const nrm = normalsOf(pos.slice(), it.flip ? flipIdx(src.idx) : src.idx);   // 원래 그물로 법선 → UV 이음매에서 끊기지 않음
+      const si8 = new Uint8Array(buf, it.si, nv * 4), sw8 = new Uint8Array(buf, it.sw, nv * 4);
+      const vmap = new Uint16Array(uvb, u.vmap, u.nv), uvq = new Uint16Array(uvb, u.uv, u.nv * 2), n = u.nv;
+      const P = new Float32Array(n * 3), N = new Float32Array(n * 3), P0 = new Float32Array(n * 3), UV = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Uint8Array(n * 4);
+      for (let i = 0; i < n; i++) { const o = vmap[i];
+        for (let k = 0; k < 3; k++) { P[i * 3 + k] = pos[o * 3 + k]; N[i * 3 + k] = nrm[o * 3 + k]; P0[i * 3 + k] = src.pos[o * 3 + k]; }
+        for (let k = 0; k < 4; k++) { SI[i * 4 + k] = map[si8[o * 4 + k]]; SW[i * 4 + k] = sw8[o * 4 + k]; }
+        UV[i * 2] = uvq[i * 2] / 65535; UV[i * 2 + 1] = uvq[i * 2 + 1] / 65535; }
+      const idxs = [];
+      for (let l = 0; l < NL; l++) {
+        let idx = l === 0 ? new Uint16Array(uvb, u.idx, u.nf * 3) : new Uint16Array(lodb, lodm.items[it.key][l - 1].idx, lodm.items[it.key][l - 1].n);
+        if (it.open) idx = openCaps(P0, idx, it.open); if (it.flip) idx = flipIdx(idx); idxs.push(idx);
+      }
+      parts[it.key === 'glass' ? 'glass' : 'cloth'].push({ P, N, UV, SI, SW, idxs, n });
+      onStep && onStep(it.key);
+    }
+    for (const [name, list] of Object.entries(parts)) {
+      if (!list.length) continue;
+      const nt = list.reduce((a, p) => a + p.n, 0);
+      const P = new Float32Array(nt * 3), N = new Float32Array(nt * 3), UV = new Float32Array(nt * 2), SI = new Uint16Array(nt * 4), SW = new Uint8Array(nt * 4);
+      let v = 0;
+      for (const p of list) { P.set(p.P, v * 3); N.set(p.N, v * 3); UV.set(p.UV, v * 2); SI.set(p.SI, v * 4); SW.set(p.SW, v * 4); v += p.n; }
+      const attrs = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3), uv: new THREE.BufferAttribute(UV, 2),
+        skinIndex: new THREE.BufferAttribute(SI, 4), skinWeight: new THREE.BufferAttribute(SW, 4, true) };
+      const lods = [];
+      for (let l = 0; l < NL; l++) {   // 단계마다 면 목록만 다르고 정점 버퍼는 같은 것을 씀
+        const ft = list.reduce((a, p) => a + p.idxs[l].length, 0), I = nt > 65535 ? new Uint32Array(ft) : new Uint16Array(ft);
+        let vo = 0, f = 0; for (const p of list) { const ix = p.idxs[l]; for (let k = 0; k < ix.length; k++) I[f + k] = ix[k] + vo; vo += p.n; f += ix.length; }
+        const gl = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) gl.setAttribute(k, a);
+        gl.setIndex(new THREE.BufferAttribute(I, 1)); lods.push(gl);
+      }
+      const g = lods[0]; for (const gl of lods) LODS.set(gl, lods);
+      const mat = litMats[name + atlasSize] || (litMats[name + atlasSize] = new THREE.MeshStandardMaterial(name === 'glass'
+        ? { map: atlas, roughness: 0.3, metalness: 0.15 } : { map: atlas, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
+      const m = new THREE.SkinnedMesh(g, mat);
+      m.name = 'gear_' + name; m.userData.key = name; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+      group.add(m); m.bind(c.skeleton, c.bindMatrix);
+    }
+  }
   // 옷 밖으로 드러나는 피부 (눈구멍 · 아래팔): 피부 층 전체(수십 초) 대신 이 조각만
   if (man.skin) {
     const s = man.skin, n = s.nv, q = new Int16Array(buf, s.pos, n * 3), pos = new Float32Array(n * 3);
@@ -148,6 +206,12 @@ export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buf, s.col, n * 3), 3, true));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, s.sw, n * 4), 4, true));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
+    if (lit) {   // 피부 조각도 단계별 면 목록 (체형마다 worn/<체형>.lod.bin)
+      const [lj, lb] = await Promise.all([fetch(`${base}worn/${build}.lod.json`).then(r => r.ok ? r.json() : null).catch(() => null), fetch(`${base}worn/${build}.lod.bin`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]);
+      if (lj && lb) { const lods = [g]; for (const l of lj) { const gl = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) gl.setAttribute(k, g.attributes[k]);
+        gl.setIndex(new THREE.BufferAttribute(l.idx32 ? new Uint32Array(lb, l.idx, l.n) : new Uint16Array(lb, l.idx, l.n), 1)); lods.push(gl); }
+        for (const gl of lods) LODS.set(gl, lods); }
+    }
     const m = new THREE.SkinnedMesh(g, skinMaterial || new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }));
     m.name = 'gear_skin'; m.userData.key = 'skin'; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
     group.add(m); m.bind(c.skeleton, c.bindMatrix);
