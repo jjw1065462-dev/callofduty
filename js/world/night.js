@@ -1,6 +1,7 @@
 // 밤 + 비 분위기: 하늘(구름·도시 불빛·번개), 가로등(빛·후광·빛기둥), 젖은 바닥(물웅덩이·빗방울 파문),
 // 바닥에 길게 비친 불빛, 네온 간판·불 켜진 창문, 비·물튀김, 1인칭 팔 조명(가까운 가로등 따라감)
 import * as THREE from 'three';
+import { device } from '../settings.js';
 
 export const LAMP_COLOR = 0xffb769;
 export const U = { uTime: { value: 0 }, uFlash: { value: 0 } };
@@ -183,7 +184,8 @@ export class Night {
     });
     // 실제 광원(SpotLight)은 POOL 개까지만: 가로등이 그보다 많으면(캠페인 맵) 카메라에 가까운 가로등에 광원을 옮겨 붙임
     // (광원 수가 바뀌면 셰이더를 다시 만들어야 해서 개수는 고정)
-    const POOL = 12;
+    // 터치 기기(아이패드) 보통·낮음: 6개 (픽셀마다 광원 수만큼 계산 → 보급형 GPU에서 가장 무거운 부분)
+    const POOL = device.isTouch && quality !== 'high' ? 6 : 12;
     this.dynamicPool = this.lamps.length > POOL;
     let shadows = quality === 'high' ? 4 : 0;
     this.spots = []; this.lampVis = [];
@@ -225,8 +227,10 @@ export class Night {
     if (s.castShadow) { s.shadow.camera.far = l.indoor ? 9 : 26 * hk; s.shadow.camera.updateProjectionMatrix(); }
   }
   // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
-  updatePool(cam) {
-    const d = this.lamps.map((l, i) => ({ l, i, d: l.head.distanceToSquared(cam) })).sort((a, b) => a.d - b.d);
+  updatePool(cam, fwd) {
+    // 가까운 순, 단 등 뒤 멀리 있는 가로등은 뒤로 미룬다 (광원 수가 적은 태블릿에서 화면 안쪽을 먼저 밝힌다)
+    const score = (l) => { const dx = l.head.x - cam.x, dz = l.head.z - cam.z, d2 = l.head.distanceToSquared(cam); return fwd && d2 > 144 && dx * fwd.x + dz * fwd.z < 0 ? d2 * 4 : d2; };
+    const d = this.lamps.map((l, i) => ({ l, i, d: score(l) })).sort((a, b) => a.d - b.d);
     for (let i = 0; i < this.lampVis.length; i++) { const far = this.lamps[i].head.distanceToSquared(cam) > 115 * 115; for (const o of this.lampVis[i]) o.visible = !far; }
     const near = d.slice(0, this.spots.length), shadowSpots = this.spots.filter(s => s.castShadow), plain = this.spots.filter(s => !s.castShadow);
     const want = [...near.filter(x => x.l.shadow), ...near.filter(x => !x.l.shadow)];
@@ -388,7 +392,7 @@ export class Night {
 
   update(dt, camera, { audio, vm, muzzle = 0 } = {}) {
     U.uTime.value += dt;
-    if (this.dynamicPool && (this.poolT -= dt) <= 0) { this.poolT = 0.3; this.updatePool(camera.position); }
+    if (this.dynamicPool && (this.poolT -= dt) <= 0) { this.poolT = 0.3; this.updatePool(camera.position, camera.getWorldDirection(this._fwd || (this._fwd = new THREE.Vector3()))); }
     if (this.indoor) { const inside = this.indoor(camera.position); this.rain.visible = this.splash.visible = !inside; }
     // 번개
     this.nextBolt -= dt;

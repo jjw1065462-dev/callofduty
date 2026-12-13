@@ -12,7 +12,7 @@ import { setWornLod, wornLodCount } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
-import { settings } from '../settings.js';
+import { settings, device } from '../settings.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -699,7 +699,7 @@ export class Soldiers {
   // 굳은 시체: 사라지지 않음. 너무 많으면 가장 오래된 것부터 (그래픽 품질별 개수)
   addCorpse(d, c) {
     d.root.parent.add(c.group); this.corpses.push(c);
-    const max = settings.quality === 'high' ? 24 : settings.quality === 'medium' ? 14 : 8;
+    const max = settings.quality === 'high' ? 24 : settings.quality === 'medium' ? (device.isTouch ? 10 : 14) : 6;
     while (this.corpses.length > max) disposeCorpse(this.corpses.shift());
   }
   clearCorpses() { for (const c of this.corpses) disposeCorpse(c); this.corpses = []; }

@@ -5,7 +5,8 @@ import { settings, onSettings, device, loadBest, saveBest } from './settings.js'
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
-import { buildLevel } from './world/level.js';
+import { buildLevel, makeFarCull } from './world/level.js';
+import { batchStatic } from './world/batch.js';
 import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
@@ -28,8 +29,10 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.22';
+export const VERSION = '0.7.23';
 const STEP = 1 / 60;
+const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
+function dropArray() { this.array = null; }   // onUpload 콜백: GPU에 올린 뒤 CPU 사본 버림
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -41,6 +44,10 @@ async function boot() {
   await loadStep(0.35, '그래픽 준비 중…');
 
   const canvas = $('game');
+  // GPU 문맥을 잃으면(아이패드 백그라운드·메모리 부족) 다시 불러옴: 버린 CPU 사본은 되살릴 수 없으므로
+  let ctxLost = false;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; if (document.visibilityState === 'visible') setTimeout(() => location.reload(), 300); });
+  document.addEventListener('visibilitychange', () => { if (ctxLost && document.visibilityState === 'visible') location.reload(); });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.96;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -60,6 +67,20 @@ async function boot() {
   const light = await setupLighting(scene, settings.quality, renderer);
   const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor });
   const harbor = buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP });
+  // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시
+  const bt = batchStatic(scene);
+  if (CAMP) level.farCull = makeFarCull(scene);
+  console.info(`정적 배치: 메시 ${bt.before}개 → ${bt.after}개`);
+  // 터치 기기: 움직이지 않는 배경 기하는 GPU에 올린 뒤 CPU 사본을 버림 (아이패드 메모리 절반 가까이 절약)
+  if (device.isTouch) {
+    const st = [];
+    scene.traverse(o => { if (o.isMesh && o.userData.static) { st.push([o, o.frustumCulled]); o.frustumCulled = false; for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(dropArray); } });
+    // 병사를 불러오기 전에 한 번 그려서 바로 올림 → 불러오는 동안 메모리 최고치를 낮춤 (작은 화면에. 셰이더도 이때 미리 만들어짐)
+    //   효과용 점광원 2개는 나중에 생기므로 자리만 채움 (광원 수가 다르면 셰이더를 처음 그릴 때 다시 만들어야 함)
+    const rt = new THREE.WebGLRenderTarget(4, 4), tmp = [new THREE.PointLight(0, 0), new THREE.PointLight(0, 0)];
+    scene.add(...tmp); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); rt.dispose(); scene.remove(...tmp);
+    for (const [o, f] of st) o.frustumCulled = f;
+  }
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
@@ -113,9 +134,13 @@ async function boot() {
   $('version').textContent = `v${VERSION} 베타`;
 
   // ───── 설정 적용 ─────
+  // 자동 화질 낮춤 단계 (해상도를 최저로 내려도 느릴 때): 1 = 후처리(빛 번짐·MSAA) 끔, 2 = 달빛 그림자도 끔
+  let autoTier = 0, lastQ = settings.quality;
+  const effQ = (what) => autoTier >= (what === 'post' ? 1 : 2) ? 'low' : settings.quality;
   const applySettings = () => {
     const q = settings.quality;
-    light.apply(q);
+    if (q !== lastQ) { autoTier = 0; lastQ = q; }   // 직접 화질을 바꾸면 자동 단계는 처음부터
+    light.apply(effQ('light'));
     dyn.scale = 1;
     const r = document.documentElement.style;
     r.setProperty('--bs', settings.buttonScale); r.setProperty('--bo', settings.buttonOpacity);
@@ -123,7 +148,7 @@ async function boot() {
     resize();
   };
   // 해상도: 품질별 최대치 × 자동 배율(프레임이 떨어지면 낮추고, 여유가 생기면 다시 올림)
-  const dyn = { scale: 1, acc: 0, n: 0, cool: 0 };
+  const dyn = { scale: 1, acc: 0, n: 0, cool: 0, slow: 0 };
   const basePixelRatio = () => {
     const q = settings.quality, dpr = window.devicePixelRatio || 1;
     const cap = q === 'low' ? 1 : q === 'medium' ? (device.isTouch ? 1.25 : 1.5) : 2;
@@ -135,7 +160,7 @@ async function boot() {
     renderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     weapons.vmCam.aspect = w / h; weapons.vmCam.updateProjectionMatrix();
-    post.setQuality(settings.quality, w, h);
+    post.setQuality(effQ('post'), w, h);
     night.setPixelScale(h * renderer.getPixelRatio());
   };
   addEventListener('resize', resize);
@@ -613,6 +638,15 @@ async function boot() {
     const ms = dyn.acc / dyn.n * 1000; dyn.acc = 0; dyn.n = 0;
     if (dyn.cool > 0) { dyn.cool--; return; }
     let s = dyn.scale;
+    // 해상도가 이미 최저인데도 3초 넘게 느리면 무거운 효과를 한 단계씩 끔 (보급형 아이패드)
+    if (s <= 0.6 && ms > 26 && state === 'playing') {
+      if (++dyn.slow >= 3 && autoTier < 2 && !NOAUTO) {
+        dyn.slow = 0; autoTier++; dyn.cool = 3;
+        light.apply(effQ('light')); renderer.shadowMap.needsUpdate = true; resize();
+        hud.toast?.(autoTier === 1 ? '프레임 유지를 위해 빛 번짐 효과를 껐습니다' : '프레임 유지를 위해 그림자를 껐습니다', 3);
+        return;
+      }
+    } else dyn.slow = 0;
     if (ms > 24) s = Math.max(0.6, s - (ms > 34 ? 0.15 : 0.08));
     else if (ms < 17.5 && s < 1) s = Math.min(1, s + 0.05);
     if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; dyn.pending = true; } // 크기 변경은 다음 프레임 그리기 직전에 (화면 깜빡임 방지)

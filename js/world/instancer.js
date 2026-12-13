@@ -7,6 +7,7 @@ export const mat4 = (x, y, z, ry = 0, sx = 1, sy = sx, sz = sx) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(Y, ry), new THREE.Vector3(sx, sy, sz));
 
 // 그룹 안의 메시들을 재질별로 합친 지오메트리 목록으로 (그룹 원점 기준 좌표)
+//   정점을 공유하는 인덱스 기하로 합침 (예전: 삼각형마다 정점 3개를 따로 → 메모리·정점 셰이더 2~3배)
 export function mergeByMaterial(root, swap = null) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
@@ -14,36 +15,60 @@ export function mergeByMaterial(root, swap = null) {
   root.traverse(o => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     const mat = (swap && swap.get(o.material)) || o.material;
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    const mw = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    g.applyMatrix4(mw);
-    if (mw.determinant() < 0) flipWinding(g); // 거울(음수 크기) 부품은 삼각형 방향이 뒤집혀 안 보이므로 되돌림
     if (!buckets.has(mat)) buckets.set(mat, { list: [], cast: false });
-    const b = buckets.get(mat); b.list.push(g); b.cast ||= o.castShadow;
+    const b = buckets.get(mat); b.list.push([o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]); b.cast ||= o.castShadow;
   });
   return [...buckets].map(([material, b]) => ({ material, geometry: concat(b.list), cast: b.cast }));
 }
-function flipWinding(g) {
-  for (const a of Object.values(g.attributes)) {
-    const n = a.itemSize, arr = a.array;
-    for (let t = 0; t + 2 < a.count; t += 3) for (let k = 0; k < n; k++) {
-      const i1 = (t + 1) * n + k, i2 = (t + 2) * n + k, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v;
-    }
-  }
+// 무늬 없는 단색 재질 → 같은 거칠기·금속성끼리 정점 색 재질 하나로 묶는 열쇠 (아니면 null)
+//   색만 다른 단색 부품이 재질마다 따로 그려지던 것을 한 번에 (그리기 호출 감소)
+const DEF_OBC = THREE.Material.prototype.onBeforeCompile;
+export function flatKey(m) {
+  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.vertexColors || m.transparent || m.opacity !== 1 || m.side !== THREE.FrontSide || m.flatShading || m.wireframe) return null;
+  if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.alphaMap || m.aoMap || m.lightMap || m.bumpMap || m.displacementMap || m.envMap) return null;
+  if (m.onBeforeCompile !== DEF_OBC || m.polygonOffset || m.alphaTest > 0 || !m.depthWrite) return null;
+  if (m.emissive.r + m.emissive.g + m.emissive.b > 0 || m.envMapIntensity !== 1) return null;
+  const q = (x) => (Math.round(x * 20) / 20).toFixed(2);
+  return 'vc:' + q(m.roughness) + ':' + q(m.metalness);
 }
-function concat(geos) {
-  let n = 0; for (const g of geos) n += g.attributes.position.count;
+const VC = new Map();
+export function vcMat(key) {
+  let m = VC.get(key);
+  if (!m) { const [, r, mt] = key.split(':'); m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: +r, metalness: +mt }); m.name = 'flatVC'; VC.set(key, m); }
+  return m;
+}
+// 기하 목록 → 인덱스 기하 하나. 항목: 기하 또는 [기하, 변환 행렬, 정점 색(기하에 색이 없을 때 채울 색)]
+//   (행렬식이 음수면 = 거울 부품 → 삼각형 방향을 되돌림)
+const _n3 = new THREE.Matrix3(), _v = new THREE.Vector3();
+export function concat(items) {
+  items = items.map(it => Array.isArray(it) ? it : [it, null]);
+  let nv = 0, ni = 0;
+  for (const [g] of items) { const c = g.attributes.position.count; nv += c; ni += g.index ? g.index.count : c; }
   const out = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
-    if (name === 'color' && !geos.some(g => g.attributes.color)) continue;
-    const arr = new Float32Array(n * size); let off = 0;
-    for (const g of geos) {
-      const a = g.attributes[name], c = g.attributes.position.count;
-      if (a) for (let i = 0; i < c; i++) for (let k = 0; k < size; k++) arr[(off + i) * size + k] = a.getComponent(i, k);
-      off += c;
+  const hasCol = items.some(([g, , col]) => g.attributes.color || col);
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = hasCol ? new Float32Array(nv * 3) : null;
+  const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let vo = 0, io = 0;
+  for (const [g, m, col] of items) {
+    const A = g.attributes, c = A.position.count, pa = A.position, na = A.normal, ua = A.uv, ca = A.color;
+    if (m) _n3.getNormalMatrix(m);
+    for (let i = 0; i < c; i++) {
+      _v.fromBufferAttribute(pa, i); if (m) _v.applyMatrix4(m); _v.toArray(P, (vo + i) * 3);
+      if (na) { _v.fromBufferAttribute(na, i); if (m) _v.applyMatrix3(_n3).normalize(); _v.toArray(N, (vo + i) * 3); }
+      if (ua) { U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); }
+      if (C && ca) { C[(vo + i) * 3] = ca.getX(i); C[(vo + i) * 3 + 1] = ca.getY(i); C[(vo + i) * 3 + 2] = ca.getZ(i); }
+      else if (C && col) { C[(vo + i) * 3] = col.r; C[(vo + i) * 3 + 1] = col.g; C[(vo + i) * 3 + 2] = col.b; }
     }
-    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+    const flip = m && m.determinant() < 0, ix = g.index, n = ix ? ix.count : c;
+    for (let t = 0; t + 2 < n + 0; t += 3) {
+      const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, d = ix ? ix.getX(t + 2) : t + 2;
+      I[io + t] = vo + a; I[io + t + 1] = vo + (flip ? d : b); I[io + t + 2] = vo + (flip ? b : d);
+    }
+    vo += c; io += n;
   }
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  if (C) out.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  out.setIndex(new THREE.BufferAttribute(I, 1));
   out.computeBoundingSphere();
   return out;
 }
@@ -72,11 +97,10 @@ export function flatMerged(root, { rough = 0.55, metal = 0.3 } = {}) {
   const inv = root.matrixWorld.clone().invert(), geos = [];
   root.traverse(o => {
     if (!o.isMesh || Array.isArray(o.material) || o.material.transparent) return;
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const g = o.geometry.clone();
     const c = avgColor(o.material), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push([g, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]);
   });
   const m = new THREE.Mesh(concat(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal }));
   m.castShadow = true; m.receiveShadow = true;
@@ -114,27 +138,28 @@ export class Instancer {
         p.geometry.computeBoundingSphere();
         // 아주 작은 소품은 그림자를 생략 (그림자 패스 비용 절약)
         const cast = k.shadow && p.cast && !p.material.transparent && p.geometry.boundingSphere.radius > 0.5;
-        const base = p.material.uuid + (cast ? ':s' : '');
-        if (!groups.has(base)) groups.set(base, { material: p.material, cast, items: [], verts: 0 });
+        const fk = !p.geometry.attributes.color && flatKey(p.material);   // 단색 → 정점 색 재질로 묶음
+        const base = (fk || p.material.uuid) + (cast ? ':s' : '');
+        if (!groups.has(base)) groups.set(base, { material: fk ? vcMat(fk) : p.material, cast, items: [], verts: 0 });
         const G = groups.get(base);
-        for (const m of k.list) { G.items.push([p.geometry, m]); G.verts += p.geometry.attributes.position.count; }
+        for (const m of k.list) { G.items.push([p.geometry, m, fk ? p.material.color : null]); G.verts += p.geometry.attributes.position.count; }
       }
     }
     // 칸 나누기는 무거운 재질만: 가벼운 재질은 맵 전체를 한 덩어리로 (칸×재질만큼 그리기 호출이 불어나는 것 방지)
     const out = [];
     for (const G of groups.values()) {
-      if (!this.cell || G.verts < 24000) { out.push({ material: G.material, cast: G.cast, list: G.items.map(([g, m]) => g.clone().applyMatrix4(m)) }); continue; }
+      if (!this.cell || G.verts < 24000) { out.push({ material: G.material, cast: G.cast, list: G.items }); continue; }
       const cells = new Map();
       for (const [g, m] of G.items) {
         const e = m.elements, key = Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell);
         if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push(g.clone().applyMatrix4(m));
+        cells.get(key).push([g, m]);
       }
       for (const list of cells.values()) out.push({ material: G.material, cast: G.cast, list });
     }
     for (const g of out) {
       const mesh = new THREE.Mesh(concat(g.list), g.material);
-      mesh.castShadow = g.cast; mesh.receiveShadow = true;
+      mesh.castShadow = g.cast; mesh.receiveShadow = true; mesh.userData.static = true;   // 움직이지 않는 배경 (CPU 사본을 버려도 됨)
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       this.scene.add(mesh); this.drawCalls++;
     }

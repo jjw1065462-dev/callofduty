@@ -1,5 +1,6 @@
 // 파티클, 탄흔, 예광탄, 폭발, 화면 흔들림
 import * as THREE from 'three';
+import { device } from '../settings.js';
 import { decalTexture } from '../world/textures.js';
 import { PLAYER_QUERY } from '../physics.js';
 
@@ -133,7 +134,8 @@ export class Effects {
     const splats = [bloodMaterial('splat'), new THREE.MeshStandardMaterial().copy(bloodMaterial('splat'))];
     splats[1].map = bloodTexture('splat', 5);
     this.bloods = [];
-    for (let i = 0; i < 140; i++) { const m = new THREE.Mesh(plane, splats[i % 2]); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.bloods.push(m); }
+    for (let i = 0; i < (device.isTouch ? 90 : 140); i++) { const m = new THREE.Mesh(plane, splats[i % 2]);   // 보이는 자국마다 그리기 호출 1번 → 아이패드는 적게
+      m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.bloods.push(m); }
     this.bi = 0;
     this.pools = [];
     for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(plane, bloodMaterial('pool')); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); this.pools.push({ m, t: 0, max: 1 }); }
