@@ -10,6 +10,7 @@ import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
 import { setWornLod, wornLodCount } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
+import { Gore } from './gore.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -70,6 +71,14 @@ export class Soldier {
     // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
     this.look = opts.look || null;
     if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
+    // 사진 장비: 드러난 피부(얼굴 틈·손목·목)를 이 병사 피부색으로 (구운 정점 색의 평균에 대한 비율로 곱함 → 명암은 그대로)
+    if (tpl.uniform && this.dress) {
+      const sk = this.model.getObjectByName('wornGear')?.children.find(o => o.name === 'gear_skin');
+      if (sk) {
+        const avg = tpl.skinAvg ??= (() => { const c = sk.geometry.attributes.color, a = [0, 0, 0]; if (!c) return null; for (let i = 0; i < c.count; i++) { a[0] += c.getX(i); a[1] += c.getY(i); a[2] += c.getZ(i); } return a.map(x => Math.max(1e-3, x / c.count)); })();
+        if (avg) { const t = this.dress.U.uSkin.value; sk.material = sk.material.clone(); sk.material.color.setRGB(Math.min(2.5, t.r / avg[0]), Math.min(2.5, t.g / avg[1]), Math.min(2.5, t.b / avg[2])); }
+      }
+    }
     const bone = (n) => this.model.getObjectByName('mixamorig' + n);
     this.b = {};
     for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) this.b[n] = bone(n);
@@ -134,6 +143,8 @@ export class Soldier {
     this.bodySet = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
       .flatMap(n => bone(n) ? this.deformIdx(bone(n)) : []);
 
+    // 피격 파손 (사진 장비 병사만): 군복 구멍 속 근육·뼈·장기, 해부 단면이 있는 절단
+    this.gore = tpl.uniform ? new Gore(this) : null;
     this.aimT = 0; this.pitch = 0; this.flinch = 0;
     this.reset();
   }
@@ -147,8 +158,10 @@ export class Soldier {
     // 부상 되돌리기: 잘린 팔다리, 주저앉음, 총 놓침
     for (const b of this.cutBones || []) b.scale.setScalar(1);
     for (const m of this.stumps || []) m.parent?.remove(m);
-    for (const g of this.gibs || []) { this.physics?.world.removeRigidBody(g.body); g.mesh.parent?.remove(g.mesh); }
+    for (const g of this.gibs || []) { this.physics?.world.removeRigidBody(g.body); g.mesh.parent?.remove(g.mesh); if (g.own) g.mesh.traverse(o => o.geometry?.dispose()); }
     this.cut = new Set(); this.cutBones = []; this.stumps = []; this.gibs = [];
+    this.gore?.reset(); this.segDmg = {};
+    for (const h of this.hitMeshes) h.layers.set(0);
     this.down = false; this.downK = 0; this.downSide = null; this.downPool = false; this.disarmed = false;
     this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.held = false; this.subdued = false;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
@@ -170,12 +183,13 @@ export class Soldier {
     // 살아남으면 쏜 쪽으로 교전 (한 번에 쓰러지면 소리칠 틈이 없음 → 본 동료만 의심)
     if (this.brain?.on && this.hp > 0) this.brain.shotBy(this.brain.w.camera.position);
     if (info.point && info.proxy && info.dir) { const w = this.wound(info); if (w) { info.surf = w.entry; info.exit = w.exit; } }
+    const gored = this.gore?.ready && this.physics ? this.goreHit(dmg, info, zone) : false;
     if (this.hp > 0) this.injure(zone, info);
     else if (info.blast && this.physics && (info.k || 0) > 0.55) {
-      // 아주 가까운 폭발: 팔다리가 떨어져 나감 (폭발에 가까운 쪽부터)
+      // 아주 가까운 폭발: 팔다리가 떨어져 나감 (폭발에 가까운 쪽부터, 아주 가까우면 무릎·팔꿈치 위에서 잘리기도)
       const n = (info.k > 0.8 && Math.random() < 0.6) ? 2 : Math.random() < 0.75 ? 1 : 0;
       const segs = this.nearSegs(info.blast, ['LeftLeg', 'RightLeg', 'LeftForeArm', 'RightForeArm']);
-      for (let i = 0; i < n; i++) this.sever(segs[i], info.blast);
+      for (let i = 0; i < n; i++) this.sever(gored && info.k > 0.8 && Math.random() < 0.5 ? segs[i].replace('Leg', 'UpLeg').replace('ForeArm', 'Arm').replace('UpUpLeg', 'UpLeg') : segs[i], info.blast);
     }
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false; this.held = false;
@@ -250,6 +264,9 @@ export class Soldier {
   // 팔다리 절단: 무릎/팔꿈치 아래 뼈를 0으로 줄이고, 끝에 상처를 붙이고, 떨어진 조각은 물리로 날아감
   sever(seg, from) {
     if (!seg || this.cut.has(seg) || !this.physics) return;
+    if (this.gore?.ready) return this.goreSever(seg, from);
+    seg = seg.replace('UpLeg', 'Leg').replace(/(Left|Right)Arm$/, '$1ForeArm');   // 예전 방식은 무릎·팔꿈치 아래만
+    if (this.cut.has(seg)) return;
     this.cut.add(seg);
     const bone = this.nodes[seg], parent = bone.parent, end = this.nodes[seg.endsWith('Leg') ? seg.replace('Leg', 'Foot') : seg.replace('ForeArm', 'Hand')];
     this.root.updateMatrixWorld(true);
@@ -288,6 +305,60 @@ export class Soldier {
     st.scale.set(1, 0.75, 1); st.position.copy(A).addScaledVector(axis, 0.015); st.quaternion.copy(q);
     this.root.parent.add(st); parent.attach(st); this.stumps.push(st);
     if (this.effects) { const d = axis.clone().negate(); for (let i = 0; i < 2; i++) this.effects.blood(A, away.clone().setY(0.4).normalize(), A.clone().addScaledVector(away, 0.1), 'limb'); }
+  }
+  // ── 해부 파손 ──
+  // 부위 이름 (팔다리 조각): 손·발은 아래팔·정강이로
+  segOf(bn) {
+    bn = bn.replace('mixamorig', '');
+    const m = bn.match(/^(Left|Right)(UpLeg|Leg|Foot|ToeBase|Toe_End|Arm|ForeArm|Hand.*)$/); if (!m) return null;
+    const p = m[2];
+    return m[1] + (p === 'UpLeg' ? 'UpLeg' : p === 'Arm' ? 'Arm' : p === 'ForeArm' || p.startsWith('Hand') ? 'ForeArm' : 'Leg');
+  }
+  // 피해 크기에 따라: 총알은 입구(근육 보임)·출구(근육 찢김) 구멍, 같은 부위에 쌓이면 뼈 골절 → 절단
+  //                   폭발은 가까울수록 구멍이 많고 크며 근육·뼈까지 부서짐
+  goreHit(dmg, info, zone) {
+    const G = this.gore;
+    if (info.blast) {
+      const k = info.k || 0; if (k < 0.25) return true;
+      const n = 1 + Math.floor(k * 4), names = this.nearSegs(info.blast, ['Spine1', 'Spine2', 'Hips', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']);
+      for (let i = 0; i < n; i++) {
+        const nm = names[Math.min(names.length - 1, (i + (Math.random() < 0.35 ? 1 : 0)))], r = 0.03 + 0.05 * k * Math.random();
+        G.blastHole(info.blast, this.nodes[nm], r, k > 0.45 ? r * 0.75 : 0, k > 0.7 ? r * 0.4 : 0);
+        const sg = this.segOf(nm); if (sg) this.segDmg[sg] = (this.segDmg[sg] || 0) + dmg * 0.5;
+      }
+      return true;
+    }
+    if (zone === 'head' || !info.surf || !info.proxy) return false;
+    const bone = info.proxy.parent, dir = V(info.dir.x, info.dir.y, info.dir.z).normalize(), limb = zone === 'limb';
+    const sg = limb ? this.segOf(bone.name) : null, acc = sg ? (this.segDmg[sg] = (this.segDmg[sg] || 0) + dmg) : 0;
+    const r = 0.010 + dmg * 0.00035, frac = acc >= 70;
+    G.holeAt(info.surf, dir, bone, r, frac ? r * 1.2 : 0, frac ? r * 0.9 : 0, limb ? 0.07 : 0.12);
+    if (info.exit) G.holeAt(info.exit, dir.clone().negate(), bone, r * 1.4, r * 1.1, frac ? r : 0, limb ? 0.06 : 0.1);
+    if (sg && acc >= 140 && this.physics) this.sever(sg, info.point ? V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -1) : null);
+    return true;
+  }
+  goreSever(seg, from) {
+    const res = this.gore.sever(seg); if (!res) return;
+    const d = res.d;
+    for (const s of d.drop) this.cut.add(s);
+    // 잘려 나간 쪽 판정 메시는 맞지 않게
+    const gone = new Set(); for (const s of d.drop) this.nodes[s]?.traverse(o => gone.add(o));
+    for (const h of this.hitMeshes) if (gone.has(h.parent)) h.layers.set(31);
+    for (const w of this.wounds) if (w.visible && gone.has(w.parent)) w.visible = false;   // 떨어진 쪽 총상 자국
+    const A = d.rig && this.model.getObjectByName(d.rig)?.getWorldPosition(V()) || this.root.position.clone();
+    if (res.gib) {
+      const g = res.gib.group; this.root.parent.add(g);
+      const away = g.position.clone().sub(from || this.root.position).setY(0).normalize(), q = g.quaternion;
+      const rb = this.physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(g.position.x, g.position.y, g.position.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+        .setLinvel(away.x * 4 + (Math.random() - 0.5), 2.2 + Math.random() * 1.5, away.z * 4 + (Math.random() - 0.5))
+        .setAngvel({ x: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 8), y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 14 }).setAngularDamping(0.6).setLinearDamping(0.1));
+      const rr = res.gib.r;
+      this.physics.world.createCollider(R.ColliderDesc.capsule(Math.max(0.02, res.gib.half - rr), rr).setDensity(1000).setFriction(0.9).setRestitution(0.05).setCollisionGroups(LOOSE_GROUPS), rb);
+      this.gibs.push({ mesh: g, body: rb, own: true });
+      if (this.effects) for (let i = 0; i < 2; i++) this.effects.blood(g.position, away.clone().setY(0.4).normalize(), g.position.clone().addScaledVector(away, 0.1), 'limb');
+    }
+    if (this.effects) this.effects.blood(A, V(0, 0.5, 0), A, 'limb');
+    if (this.alive) { if (seg.includes('Leg')) this.collapse(d.side); else this.disarm(V(Math.random() - 0.5, 0, Math.random() - 0.5)); }   // 살아남으면 주저앉거나 총을 놓침
   }
   // 떨어진 조각 위치 맞추기
   syncGibs() {

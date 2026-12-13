@@ -104,6 +104,8 @@ const uvCache = {}, litMats = {};
 // 저면수 단계: 단계 0(원래)·1·2 의 geometry 가 정점 버퍼를 함께 씀. 복제(SkeletonUtils.clone)해도 geometry 는 공유되므로 geometry → 단계 목록으로 찾음
 const LODS = new WeakMap();
 export function wornLodCount(root) { let n = 1; root.traverse(o => { const l = o.geometry && LODS.get(o.geometry); if (l) n = Math.max(n, l.length); }); return n; }
+export function registerLods(lods) { for (const g of lods) LODS.set(g, lods); }
+export const wornLods = (g) => LODS.get(g) || null;
 export function setWornLod(root, level) {
   root.traverse(o => { const l = o.isSkinnedMesh && LODS.get(o.geometry); if (l) o.geometry = l[Math.min(level, l.length - 1)]; });
 }
