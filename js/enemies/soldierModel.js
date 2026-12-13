@@ -8,7 +8,7 @@ import { roundBox, extrude, rod } from '../assets/geo.js';
 import { flatMerged, avgColor, mergeByMaterial } from '../world/instancer.js';
 import { makeArms } from '../assets/arms.js';
 // HD: 목을 이만큼 늘림 (머리 회전점 · 머리 모양을 함께 올림)
-const NECK_X = 0.014;
+const NECK_X = 0.028;
 import { buildAnatomy } from './anatomy.js';
 
 const URL_GLB = new URL('../../assets/models/soldier.glb', import.meta.url).href;

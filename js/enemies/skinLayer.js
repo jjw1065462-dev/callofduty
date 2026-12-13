@@ -115,35 +115,45 @@ function muscleXfer(acc, geo, skip, skip2 = null) {
   for (let i = 0; i < n; i++) { ks[i] = i >= skip[0] && i < skip[1] ? -1 : key(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); order[i] = i; }
   order.sort((a, b) => ks[a] - ks[b]);
   const start = new Map(); for (let j = 0; j < n; j++) { const k = ks[order[j]]; if (k >= 0 && (j === 0 || ks[order[j - 1]] !== k)) start.set(k, j); }
-  const P = geo.attributes.position.array, A = geo.attributes.skinIndex.array, Wt = geo.attributes.skinWeight.array, m = P.length / 3, mp = new Map(), mpS = new Map(), w = [];
-  let cnt = 0;
+  const C2 = 0.024, ks2 = new Int32Array(n), order2a = new Int32Array(n);
+  for (let i = 0; i < n; i++) { ks2[i] = ks[i] < 0 ? -1 : ((Math.floor(pos[i * 3] / C2) + 128) * 512 + (Math.floor(pos[i * 3 + 1] / C2) + 64)) * 256 + (Math.floor(pos[i * 3 + 2] / C2) + 128); order2a[i] = i; }
+  order2a.sort((a, b) => ks2[a] - ks2[b]);
+  const start2 = new Map(); for (let j = 0; j < n; j++) { const k = ks2[order2a[j]]; if (k >= 0 && (j === 0 || ks2[order2a[j - 1]] !== k)) start2.set(k, j); }
+  const P = geo.attributes.position.array, A = geo.attributes.skinIndex.array, Wt = geo.attributes.skinWeight.array, m = P.length / 3, mp = new Map(), w = [];
+  let cnt = 0, nT = 0; const aW = new Float64Array(65536), tch = new Int32Array(65536);   // 뼈 번호별 누적 (Map 대신)
   for (let v = 0; v < m; v++) {
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
     let best = -1, bd = 9; const s2 = skip2 && y > 0.07;
-    // 2.4cm 안 → 없으면 4.8cm 까지 (바깥 고리만)
-    for (let R = 2; R <= 4 && best < 0; R += 2) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
-      if (R > 2 && Math.abs(a) <= 2 && Math.abs(b) <= 2 && Math.abs(c) <= 2) continue;
-      const j0 = start.get(((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128)); if (j0 === undefined) continue;
-      const k0 = ks[order[j0]];
-      for (let j = j0; j < n && ks[order[j]] === k0; j++) { const q = order[j]; if (s2 && q >= skip2[0] && q < skip2[1]) continue; const dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q; } }
-    }
+    // 가장 가까운 피부 정점: 1.2cm 격자 R=1 → R=2 (바깥 고리) → 2.4cm 격자 R=2 (4.8cm까지)
+    const scan = (st, kk, oo, CC, R, inner) => { const qx = Math.floor(x / CC), qy = Math.floor(y / CC), qz = Math.floor(z / CC);
+      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
+        if (inner >= 0 && Math.abs(a) <= inner && Math.abs(b) <= inner && Math.abs(c) <= inner) continue;
+        const ex = a > 0 ? (qx + a) * CC - x : a < 0 ? x - (qx + a + 1) * CC : 0, ey = b > 0 ? (qy + b) * CC - y : b < 0 ? y - (qy + b + 1) * CC : 0, ez = c > 0 ? (qz + c) * CC - z : c < 0 ? z - (qz + c + 1) * CC : 0;
+        if (ex * ex + ey * ey + ez * ez >= bd) continue;   // 이 칸은 지금까지 찾은 것보다 멀다
+        const j0 = st.get(((qx + a + 128) * 512 + (qy + b + 64)) * 256 + (qz + c + 128)); if (j0 === undefined) continue;
+        const k0 = kk[oo[j0]];
+        for (let j = j0; j < n && kk[oo[j]] === k0; j++) { const q = oo[j]; if (s2 && q >= skip2[0] && q < skip2[1]) continue; const dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q; } } } };
+    scan(start, ks, order, C, 1, -1);
+    if (bd > C * C) { scan(start, ks, order, C, 2, 1); if (bd > 4 * C * C) scan(start2, ks2, order2a, C2, 2, -1); }
     if (best < 0) continue;
     const k = sm(0.07, 0.04, Math.sqrt(bd)); if (k <= 0) continue;
     // 가장 가까운 한 점 대신 둘레 피부 정점들의 가중치를 거리로 섞음 (가중치가 빨리 바뀌는 곳에서 어긋나지 않게)
     const d0 = Math.sqrt(bd), rr = d0 + 0.008, rr2 = rr * rr, RC = d0 > 0.016 ? -1 : Math.ceil(rr / C);   // 깊은 정점은 가장 가까운 한 점만
-    mpS.clear(); let ws = 0;
-    if (RC < 0) { ws = 1; for (let jj = 0; jj < 4; jj++) if (sw[best * 4 + jj] > 1e-5) mpS.set(si[best * 4 + jj], sw[best * 4 + jj]); }
+    let ws = 0; nT = 0;
+    if (RC < 0) { ws = 1; for (let jj = 0; jj < 4; jj++) { const b = si[best * 4 + jj], x2 = sw[best * 4 + jj]; if (x2 > 1e-5) { if (!aW[b]) tch[nT++] = b; aW[b] += x2; } } }
     for (let a = -RC; a <= RC; a++) for (let b = -RC; b <= RC; b++) for (let c = -RC; c <= RC; c++) {
+      const ex = a > 0 ? (cx + a) * C - x : a < 0 ? x - (cx + a + 1) * C : 0, ey = b > 0 ? (cy + b) * C - y : b < 0 ? y - (cy + b + 1) * C : 0, ez = c > 0 ? (cz + c) * C - z : c < 0 ? z - (cz + c + 1) * C : 0;
+      if (ex * ex + ey * ey + ez * ez > rr2) continue;
       const j0 = start.get(((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128)); if (j0 === undefined) continue;
       const k0 = ks[order[j0]];
       for (let j = j0; j < n && ks[order[j]] === k0; j++) { const q = order[j]; if (s2 && q >= skip2[0] && q < skip2[1]) continue; const dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz;
         if (d > rr2) continue; const g = 1 - (Math.sqrt(d) - d0) / 0.008; ws += g;
-        for (let jj = 0; jj < 4; jj++) { const x2 = sw[q * 4 + jj] * g; if (x2 > 1e-5) mpS.set(si[q * 4 + jj], (mpS.get(si[q * 4 + jj]) || 0) + x2); } }
+        for (let jj = 0; jj < 4; jj++) { const x2 = sw[q * 4 + jj] * g; if (x2 > 1e-5) { const b = si[q * 4 + jj]; if (!aW[b]) tch[nT++] = b; aW[b] += x2; } } }
     }
-    if (!ws) continue;
+    if (!ws) { for (let t = 0; t < nT; t++) aW[tch[t]] = 0; continue; }
     mp.clear();
     for (let j = 0; j < 4; j++) { const b = A[v * 4 + j], x2 = Wt[v * 4 + j] * (1 - k); if (x2 > 1e-4) mp.set(b, (mp.get(b) || 0) + x2); }
-    for (const [b, x2] of mpS) mp.set(b, (mp.get(b) || 0) + x2 / ws * k);
+    for (let t = 0; t < nT; t++) { const b = tch[t]; mp.set(b, (mp.get(b) || 0) + aW[b] / ws * k); aW[b] = 0; }
     w.length = 0; for (const e of mp) w.push(e); w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4;
     let s = 0; for (const e of w) s += e[1];
     for (let j = 0; j < 4; j++) { A[v * 4 + j] = w[j] ? w[j][0] : 0; Wt[v * 4 + j] = w[j] ? w[j][1] / s : 0; }
@@ -298,7 +308,7 @@ export function skinLayer(X, acc) {
   // 빗장뼈: 피부 바로 밑에 있어 도드라짐 (근육 부피가 끊기는 곳을 메워 가슴 위 턱이 생기지 않게)
   const CLAV = {};
   for (const s of ['L', 'R']) {
-    const pts = new THREE.CatmullRomCurve3(D[`Clavicle_${s}`].shape.map(q => q.clone())).getPoints(10);
+    const pts = new THREE.CatmullRomCurve3(D[`Clavicle_${s}`].shape.map(q => q.clone())).getPoints(28);
     const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9); for (const q of pts) { lo.min(q); hi.max(q); }
     CLAV[s] = { pts, lo: lo.subScalar(0.05), hi: hi.addScalar(0.05), b: B(`anat_Clavicle_${s}`) };
   }
@@ -314,9 +324,9 @@ export function skinLayer(X, acc) {
     const d = baseE(x, y, z);
     if (d > 0.08) return d - 0.01;
     const tk = sm(tuck0, tuck1, y);
-    const e = d - MF(x, y, z) * (1 - tk) - fat(x, y, z) + 0.016 * tk + 0.002 * sm(hc.y - 0.14, hc.y - 0.1, y);   // 목 위쪽만 살짝 가늘게
+    const e = d - MF(x, y, z) * (1 - tk) - fat(x, y, z) + 0.016 * tk + 0.002 * sm(hc.y - 0.14, hc.y - 0.1, y);
     const c = clavD(x, y, z);
-    return c < 0.06 ? smin(e, c - 0.0032, 0.022) : e;
+    return c < 0.07 ? smin(e, c - 0.0045, 0.034) : e;   // 빗장뼈: 넓게 섞어 도드라지되 날카로운 능선은 아니게
   };
   // 젖꼭지 · 배꼽 자리: 앞에서 광선으로 표면 찾기
   const front = (x, y) => { let z = zc(y) - 0.3; for (let i = 0; i < 200; i++) { const d = body0(x, y, z); if (d < 2e-4) break; z += Math.max(d * 0.85, 2e-4); } return z; };
@@ -477,7 +487,7 @@ export function skinLayer(X, acc) {
   const xb = XH + 0.032;
   // 목 위쪽(머리 그물이 덮는 곳)만 잘라내고, 어깨 위는 몸 그물이 끝까지 덮음
   const YC = hc.y - 0.142, XC = 0.088;
-  const inset = (x, y) => 0.0016 * (sm(XH - 0.032, XH + 0.032, Math.abs(x)) + sm(0.165, 0.105, y) + sm(hc.y - 0.168, YC, y) * sm(0.1, 0.084, Math.abs(x)));
+  const inset = (x, y) => 0.0016 * (sm(XH - 0.032, XH + 0.032, Math.abs(x)) + sm(0.165, 0.105, y) + sm(hc.y - 0.162, hc.y - 0.15, y) * sm(0.1, 0.084, Math.abs(x)));
   const gBody = sparseNet((x, y, z) => skinF(x, y, z) + inset(x, y), [-xb, 0.105, -0.24], [xb, hc.y - 0.04, 0.26], 0.004 * LQ.q, 2.2, (x, y) => !(y > YC && Math.abs(x) < XC));
   // 가중치는 바탕 몸 표면 쪽으로 내려간 점에서 (피부 두께만큼 바깥이라 이음매가 날카로워지지 않게) + 더 부드럽게 섞음
   const skinW = (v) => { const d = baseE(v.x, v.y, v.z), e = 0.002;
@@ -508,9 +518,12 @@ export function skinLayer(X, acc) {
   // 귀 · 눈알은 밀지 않음. 귀는 격자에는 넣음 (근육 층의 귀 연골이 귀 둘레 피부를 밀지 않게)
   if (X.coverGeos && X.coverGeos.length) tm.coverN = coverPush(acc, X.coverGeos, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], coverGap, coverMask, 24, [X.skinEar ? X.skinEar[1] : 0, R.head[1]],
     (x, y, z) => y < 0.3 || (Math.abs(x) > 0.13 && y > 1.28 && y < 1.5) || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));   // 발 · 겨드랑이 · 뒤통수 밑
+  tm.tCover = performance.now() - tt;
   if (X.boneGeo) { const PIN = new Map(); for (const sd of ['L', 'R']) { PIN.set(B(`anat_HipBone_${sd}`), (x, y, z) => y > 1.04 && z < zc(y) - 0.02 ? [0.03, 0.015] : 0); const f = S[sd].f; PIN.set(B(`anat_Ulna_${sd}`), (x, y, z) => hyp3(x - f.x, y - f.y, z - f.z) < 0.05 ? [0.045, 0.025] : 0); }
     tm.pinN = bonePin(acc, X.boneGeo, (b, x, y, z) => { const f = PIN.get(b); return f ? f(x, y, z) : false; }); }
+  tm.tPin = performance.now() - tt;
   if (X.neckGeo) tm.xferN = muscleXfer(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, X.skinEar ? X.skinEar[1] : 0], [R.footL[0], R.footR[1]]);
+  tm.tXfer = performance.now() - tt;
   // 사타구니 안쪽 근육(모음근 이는곳 · 두덩)은 골반을 더 따라가게 — 달리기에서 허벅지가 접힐 때 주름 사이로 비치지 않게
   if (X.neckGeo) { const g = X.neckGeo, P = g.attributes.position.array, A = g.attributes.skinIndex.array, Wt = g.attributes.skinWeight.array, sac = B('anat_Sacrum'), fem = [B('anat_Femur_L'), B('anat_Femur_R')];
     const GF = 0.25;
@@ -524,8 +537,9 @@ export function skinLayer(X, acc) {
     g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = true; }
   // 얼굴 앞쪽(입·눈 둘레)은 빼고 몸 전체
   if (X.neckGeo) tm.tuckN = tuckIn(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], (x, y, z) => !(y > hc.y - 0.13 && z < hc.z + 0.02), (x, y, z) => Math.abs(x) > 0.76 ? 0.012 : Math.abs(x) > 0.64 ? 0.006 : y < 0.13 && z > 0.05 ? 0.009 : Math.abs(x) > 0.09 && Math.abs(x) < 0.17 && y > 1.02 && y < 1.19 && z < -0.02 ? 0.012
+    : Math.abs(x) > 0.06 && Math.abs(x) < 0.115 && y > 0.815 && y < 0.875 && z < -0.06 ? 0.009   // 샅고랑 (걷기에서 다리를 뒤로 뻗을 때)
     : Math.abs(x) > 0.015 && Math.abs(x) < 0.09 && y > 0.84 && y < 0.94 && z < -0.03 ? 0.006   // 사타구니 안쪽(모음근)
-    : Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03 ? 0.012 : 0.0006, 0.01, (x, y, z) => y < 0.25 || Math.abs(x) > 0.76 || (Math.abs(x) > 0.09 && Math.abs(x) < 0.17 && y > 1.02 && y < 1.19 && z < -0.02) || (Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03) || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));
+    : Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03 ? 0.012 : 0.0006, 0.01, (x, y, z) => y < 0.25 || Math.abs(x) > 0.76 || (Math.abs(x) > 0.06 && Math.abs(x) < 0.115 && y > 0.815 && y < 0.875 && z < -0.06) || (Math.abs(x) > 0.09 && Math.abs(x) < 0.17 && y > 1.02 && y < 1.19 && z < -0.02) || (Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03) || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));
   tm.cover = performance.now() - tt;
   tm.all = performance.now() - t0;
   X.ms.skin = Object.fromEntries(Object.entries(tm).map(([k, v]) => [k, Math.round(v)]));
