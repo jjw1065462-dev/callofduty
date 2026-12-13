@@ -255,26 +255,30 @@ function skullD(x, y, z, filled = false) {
   return d;
 }
 // 아래턱뼈: 활 모양 몸통 (단면: 아래가 두툼한 둥근 판) + 턱뼈가지 판 (옆모습 윤곽) + 관절머리
-const MARCH = [[0, -0.083], [0.016, -0.0775], [0.027, -0.064], [0.034, -0.047], [0.04, -0.028], [0.045, -0.01], [0.048, 0.002]];
+const MARCH = [[0, -0.083], [0.016, -0.0775], [0.027, -0.064], [0.035, -0.047], [0.0445, -0.028], [0.051, -0.014], [0.0555, -0.004]];   // 턱뼈각 쪽을 넓게 (각진 남자 턱)
 const MARCH_L = MARCH.reduce((a, p, i) => (i ? a.push(a[i - 1] + Math.hypot(p[0] - MARCH[i - 1][0], p[1] - MARCH[i - 1][1])) : a.push(0), a), []);
-const RAMUS = [[0.008, -0.079], [0.005, -0.066], [0.001, -0.045], [-0.001, -0.031], [-0.008, -0.029], [-0.012, -0.036], [-0.016, -0.042], [-0.022, -0.04], [-0.029, -0.031],
-  [-0.033, -0.036], [-0.032, -0.05], [-0.028, -0.066], [-0.02, -0.077], [-0.006, -0.087], [0.004, -0.086]];   // 턱뼈각을 올려 턱선이 턱끝으로 비스듬히 내려가게
-function mandD(x, y, z) {
-  const ax = Math.abs(x);
+const RAMUS = [[0.002, -0.0785], [0.0, -0.066], [-0.002, -0.045], [-0.001, -0.031], [-0.008, -0.029], [-0.012, -0.036], [-0.016, -0.042], [-0.022, -0.04], [-0.029, -0.031],
+  [-0.033, -0.036], [-0.032, -0.05], [-0.028, -0.066], [-0.02, -0.074], [-0.01, -0.0845], [-0.002, -0.0845]];   // 턱뼈각을 올려 턱선이 턱끝으로 비스듬히 내려가게
+const CHINBACK = 0.006;
+const srelu = (v, e) => (Math.sqrt(v * v + e * e) + v) / 2;
+const jawBY = (ax) => -0.1155 + 0.73 * srelu(ax - 0.016, 0.005) + 0.2 * srelu(ax - 0.034, 0.004) + 1.6 * srelu(ax - 0.0575, 0.002);   // 아랫선: 턱끝(둥글게) → 턱뼈각까지 곧은 V → 모서리
+function mandD(x, y, zIn) {
+  const ax = Math.abs(x), z = zIn - CHINBACK * sm(-0.08, -0.106, y) * sm(0.036, 0.01, ax);   // 턱끝 아래쪽을 뒤로 (옆에서 아랫입술보다 턱끝이 덜 나오게)
   const lb = hyp3(Math.max(ax - 0.066, 0), Math.max(-0.121 - y, y + 0.012, 0), Math.max(-0.097 - z, z - 0.016, 0));
   if (lb > 0.035) return lb;   // (부드러운 합집합 k 0.012 + 표면 근처 0.02 보다 멀 때만 어림)
-  let dh = 1e9, s = 0;
+  let dh = 1e9, s = 0, xa = 0;
   for (let i = 0; i < MARCH.length - 1; i++) {
     const [ax0, az0] = MARCH[i], ex = MARCH[i + 1][0] - ax0, ez = MARCH[i + 1][1] - az0, t = clamp(((ax - ax0) * ex + (z - az0) * ez) / (ex * ex + ez * ez), 0, 1);
-    const dd = Math.hypot(ax - ax0 - ex * t, z - az0 - ez * t); if (dd < dh) { dh = dd; s = MARCH_L[i] + (MARCH_L[i + 1] - MARCH_L[i]) * t; }
+    const dd = Math.hypot(ax - ax0 - ex * t, z - az0 - ez * t); if (dd < dh) { dh = dd; s = MARCH_L[i] + (MARCH_L[i + 1] - MARCH_L[i]) * t; xa = ax0 + ex * t; }
   }
-  const u = s / MARCH_L[MARCH_L.length - 1], yb = mix(-0.114, -0.0845, sm(0, 0.85, u)), yt = mix(-0.0825, -0.0765, sm(0.55, 1, u)), rb = 0.0068, rt = 0.0042;
+  const u = s / MARCH_L[MARCH_L.length - 1], yb = jawBY(xa),   // 아랫선: 정면에서 턱끝(둥글게) → 턱뼈각까지 곧은 V
+    yt = mix(-0.0825, -0.0765, sm(0.55, 1, u)), rb = 0.0068 - 0.0012 * sm(0.2, 0.6, u), rt = 0.0042;
   const y0 = yb + rb, y1 = yt - rt, tt = clamp((y - y0) / (y1 - y0), 0, 1);
   let d = Math.hypot(dh, y - (y0 + (y1 - y0) * tt)) - mix(rb, rt, tt);
   d = smin(d, ell(x, y + 0.1075, z + 0.084, 0.013, 0.009, 0.0065), 0.008);                                            // 턱끝융기
   d = smin(d, chain(ax, y, z, ALV_LO, 0.0048), 0.004);
   if (z > -0.04 && y > -0.1) {                                                                                       // 턱뼈가지
-    const xr = 0.047 + 0.007 * sm(-0.088, -0.03, y), sd = polySD(z, y, RAMUS) + 0.0022, dx = Math.abs(ax - xr) - 0.0022;
+    const xr = 0.0545 + 0.0005 * sm(-0.088, -0.03, y), sd = polySD(z, y, RAMUS) + 0.0022, dx = Math.abs(ax - xr) - 0.0022;
     d = smin(d, Math.hypot(Math.max(sd, 0), Math.max(dx, 0)) + Math.min(Math.max(sd, dx), 0) - 0.0022, 0.007);
   }
   d = smin(d, ell(ax - 0.054, y + 0.023, z + 0.003, 0.0095, 0.0055, 0.006), 0.004);                                  // 관절머리
@@ -459,6 +463,7 @@ export function headOrgan(acc, X, kit) {
 
 // ════════════════════════ 얼굴 · 머리 근육 ════════════════════════
 const MOUTH_Y = -0.0684;
+const CHEEKFAT = 0.0055;   // 볼살 덧붙임 두께
 // 눈꺼풀 틈 (아몬드꼴): 윗눈꺼풀이 검은자 위를 조금 덮고, 아래는 검은자 밑에 닿음. 바깥 눈꼬리가 조금 높음. g: 틈을 키우는 양
 function fisD(ax, y, z, g = 0, inner = 1) {
   const ex = ax - EYE[0], yc = -0.0007 + 0.0008 * clamp(ex / 0.014, -1, 1), u = y - EYE[1] - yc;
@@ -472,24 +477,30 @@ function noseD(x, y, z) {
   n = smin(n, ell(x, y + 0.0448, z + 0.1065, 0.0068, 0.0055, 0.011), 0.006);                                        // 코기둥 · 코밑
   return n;
 }
+// 아래턱 아랫선 가쪽 (턱끝 옆 ~ 턱뼈각): 뼈 위에 넓은목근 · 얇은 피하층뿐 → 근육 · 지방을 얇게 (정면에서 턱선이 또렷한 모서리로 보이게)
+function jawW(ax, y, z) {
+  if (ax < 0.014 || z > 0.014) return 0;
+  const yb = jawBY(Math.min(ax, 0.057));
+  return sm(0.014, 0.026, ax) * sm(yb + 0.013, yb + 0.003, y) * sm(yb - 0.03, yb - 0.012, y) * sm(0.014, 0.0, z);
+}
 function mbase(x, y, z) {
   const ax = Math.abs(x);
   let d = skullD(x, y, z, true);
-  d = smin(d, mandD(x, y, z), 0.012) - 0.0042;
+  d = smin(d, mandD(x, y, z), 0.012) - 0.0042 * (1 - 0.65 * jawW(ax, y, z));
   if (bnd(ax, y, z, 0.05, 0.01, -0.018, 0.05) < d + 0.015) d = smin(d, ell(ax - 0.05, y - 0.01, z + 0.018, 0.016, 0.045, 0.05), 0.015);                    // 관자근
-  if (bnd(ax, y, z, 0.056, -0.059, -0.022, 0.05) < d + 0.01) d = smin(d, flat(ax, y, z, [0.055, -0.03, -0.033], [0.047, -0.078, -0.012], 0.0042, 0.015, 0.015, [0, 0.355, 0.935]), 0.012);  // 깨물근
+  if (bnd(ax, y, z, 0.06, -0.059, -0.022, 0.05) < d + 0.02) d = smin(d, flat(ax, y, z, [0.058, -0.03, -0.033], [0.0585, -0.08, -0.013], 0.0052, 0.015, 0.013, [0, 0.355, 0.935]), 0.022);  // 깨물근
   if (bnd(ax, y, z, 0.036, -0.056, -0.066, 0.02) < d + 0.012) d = smin(d, ell(ax - 0.035, y + 0.055, z + 0.065, 0.011, 0.016, 0.011), 0.012);             // 볼
   if (bnd(ax, y, z, 0.012, -0.07, -0.092, 0.035) < d + 0.012) {
     d = smin(d, ell(x, y + 0.05, z + 0.092, 0.019, 0.012, 0.009), 0.01);                                                                                 // 인중
     d = smin(d, chain(ax, y, z, [[0.024, -0.067, -0.083], [0.014, -0.0632, -0.0948], [0, -0.0625, -0.0988]], 0.0056), 0.006);                             // 윗입술
     d = smin(d, chain(ax, y, z, [[0.023, -0.069, -0.083], [0.012, -0.0742, -0.0928], [0, -0.0748, -0.0952]], 0.0061), 0.006);                              // 아랫입술
   }
-  if (bnd(x, y, z, 0, -0.102, -0.087, 0.019) < d + 0.012) d = smin(d, ell(x, y + 0.102, z + 0.087, 0.012, 0.012, 0.0075), 0.012);                        // 턱끝
+  if (bnd(x, y, z, 0, -0.102, -0.087 + CHINBACK, 0.019) < d + 0.012) d = smin(d, ell(x, y + 0.102, z + 0.087 - CHINBACK, 0.012, 0.012, 0.0075), 0.012);                        // 턱끝
   if (bnd(x, y, z, 0, -0.03, -0.092, 0.024) < d + 0.008) d = smin(d, ell(x, y + 0.03, z + 0.092, 0.0125, 0.0195, 0.021), 0.008);                     // 코 구멍(뼈) 메움: 코 연골 · 콧방울 밑 살 (코 옆으로 굴이 뚫리지 않게)
   if (bnd(x, y, z, 0, -0.017, -0.106, 0.03) < d + 0.006) d = smin(d, noseD(x, y, z), 0.006);
   if (bnd(x, y, z, 0, -0.098, 0.035, 0.045) < d + 0.02) d = smin(d, ell(x, y + 0.094, z + 0.024, 0.031, 0.019, 0.042), 0.016);                           // 입안 바닥 → 목 (턱 밑이 목 쪽으로 비스듬히 들어가게)
   if (bnd(x, y, z, 0, -0.101, -0.028, 0.04) < d + 0.014) d = smin(d, ell(x, y + 0.1, z + 0.024, 0.024, 0.009, 0.034), 0.012);                              // 턱밑 (두힘살근·턱목뿔근)
-  if (bnd(ax, y, z, 0.049, -0.045, -0.018, 0.04) < d + 0.014) d = smin(d, ell(ax - 0.044, y + 0.045, z + 0.018, 0.0085, 0.03, 0.026), 0.014);            // 귀밑샘 · 깨물근 자리
+  if (bnd(ax, y, z, 0.052, -0.045, -0.018, 0.04) < d + 0.014) d = smin(d, ell(ax - 0.047, y + 0.045, z + 0.018, 0.0085, 0.03, 0.026), 0.014);            // 귀밑샘 · 깨물근 자리
   if (bnd(ax, y, z, EYE[0], EYE[1], EYE[2], 0.02) < d + 0.008) {
     d = smin(d, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2]) - 0.0135, 0.008);                                                                              // 눈꺼풀
     d = smax(d, -fisD(ax, y, z, 0.0003), 0.0018);                     // 눈꺼풀 틈
@@ -685,9 +696,10 @@ function fatH(x, y, z) {
   let f = 0.0018 + 0.0006 * sm(-0.06, -0.02, y) + 0.0026 * sm(-0.02, 0.04, y + Math.max(0, z) * 0.6);
   if (z < -0.02) f += 0.0024 * Math.exp(-((ax - 0.043) ** 2) / 0.00035 - ((y + 0.022) ** 2) / 0.00035);    // 광대 위 볼 지방
   if (z < -0.04) f += 0.0018 * Math.exp(-((ax - 0.03) ** 2) / 0.0003 - ((y + 0.062) ** 2) / 0.0004);     // 입가 · 팔자 옆 살
-  if (z < 0.0) f += 0.0025 * Math.exp(-((ax - 0.047) ** 2) / 0.00035 - ((y + 0.055) ** 2) / 0.0007) * sm(0.0, -0.03, z);   // 볼살 (볼 아래가 꺼지지 않게)
-  f += 0.0022 * Math.exp(-(x * x) / 0.0005 - ((y + 0.098) ** 2) / 0.00025);
-  if (z > 0.04) f += 0.0016 * sm(0.04, 0.075, z) * Math.exp(-((y + 0.035) ** 2) / 0.0009);                    // 뒤통수 아래 (고개를 숙일 때 뒤통수근이 비치지 않게)                                   // 턱끝
+  if (z < 0.008) f += 0.0034 * Math.exp(-((ax - 0.052) ** 2) / 0.0004 - ((y + 0.06) ** 2) / 0.0006) * sm(0.008, -0.022, z);   // 볼살 (볼 아래가 꺼지지 않게)
+  f += 0.0022 * Math.exp(-(x * x) / 0.0005 - ((y + 0.098) ** 2) / 0.00025);                                  // 턱끝
+  if (z > 0.04) f += 0.0016 * sm(0.04, 0.075, z) * Math.exp(-((y + 0.035) ** 2) / 0.0009);                    // 뒤통수 아래 (고개를 숙일 때 뒤통수근이 비치지 않게)
+  f *= 1 - 0.4 * jawW(ax, y, z);                                                                             // 턱선 위는 얇게
   f = mix(0.0007, f, sm(0.0155, 0.026, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2])));                          // 눈꺼풀
   f = mix(0.0008, f, sm(0.0, 0.009, noseD(x, y, z)));                                                         // 코
   f = mix(0.0026, f, sm(0.012, 0.022, hyp3(ax / 1.5, y - MOUTH_Y, (z + 0.09) * 0.8)));                        // 입술 (도톰하게)
@@ -716,7 +728,7 @@ function headSkinCol(x, y, z, tone) {
   c.lerp(C(0xd88a78), 0.2 * Math.exp(-((ax - 0.045) ** 2) / 0.0003 - ((y + 0.035) ** 2) / 0.0004) * (z < -0.02 ? 1 : 0));   // 볼 홍조
   // 수염 자리 (면도한 그늘)
   // 짧은 수염 (턱 · 볼 아래 · 콧수염 · 구레나룻): 볼 경계선은 입꼬리 옆에서 낮고 귀 쪽으로 올라감
-  { const yC = mix(-0.058, -0.04, sm(0.03, 0.058, ax)) + 0.012 * sm(0.0, 0.02, z), cheek = sm(yC + 0.003, yC - 0.008, y) * sm(-0.14, -0.118, y) * sm(0.03, 0.005, z);
+  { const yC = mix(-0.058, -0.04, sm(0.03, 0.058, ax)) + 0.012 * sm(0.0, 0.02, z), cheek = sm(yC + 0.008, yC - 0.016, y) * sm(-0.14, -0.118, y) * sm(0.03, 0.005, z);
     const must = ax < 0.027 && z < -0.075 ? sm(-0.0455, -0.05, y) * sm(MOUTH_Y + 0.004, MOUTH_Y + 0.0075, y) * sm(0.027, 0.02, ax) : 0;
     const side = sm(0.058, 0.064, ax) * sm(0.012, 0.0, y) * sm(0.012, 0.002, z) * sm(-0.018, -0.006, z) * sm(-0.045, -0.025, y);   // 구레나룻 (귀 앞 좁게)
     const beard = Math.max(cheek, must, side * 0.8), sp = 0.65 + 0.35 * hash3(x, y, z);
@@ -764,7 +776,8 @@ export function headSkin(acc, X, o) {
     let m = v > 0.03 || (!precise && !exact[id] && v > 0.02) ? v - 0.004 : (!precise && !exact[id] && v < -0.02) ? v : skinFill(x, y, z, v - fatH(x, y, z));
     // 뒷목 (뒤통수 밑): 머리뼈 아래 오목한 곳을 목덜미 근육(승모근 · 머리널판근)이 메우므로 피부도 채움
     if (y < 0.006 && z > -0.016) m = smin(m, ell(x, y + 0.07, z - 0.05, 0.058, 0.055, 0.045), 0.012);
-    if (y < -0.02 && Math.abs(x) > 0.014) m = smin(m, ell(Math.abs(x) - 0.049, y + 0.08, z - 0.012, 0.015, 0.036, 0.021), 0.01);   // 목빗근 위끝 (귀 밑, 턱보다 좁게)
+    if (y < -0.02 && Math.abs(x) > 0.014) m = smin(m, ell(Math.abs(x) - 0.045, y + 0.08, z - 0.026, 0.013, 0.036, 0.02), 0.01);   // 목빗근 위끝 (귀 밑 뒤쪽 · 턱뼈각 뒤, 턱보다 좁게)
+    if (y < -0.07 && Math.abs(x) > 0.014) m = smin(m, ell(Math.abs(x) - 0.035, y + 0.11, z - 0.004, 0.025, 0.035, 0.028), 0.01);   // 목빗근 앞 (턱뼈각 밑 목 옆: 근육을 덮게)
     if (y < YB + 0.02) {
       const ci = Math.round(i / S4), cj = Math.round(j / S4), ck = Math.round(k / S4), cid = ci + cX * (cj + cY * ck);
       let b = coarse[cid]; if (b !== b) b = coarse[cid] = o.bodyF(lo[0] + ci * S4 * h + hc.x, lo[1] + cj * S4 * h + hc.y, lo[2] + ck * S4 * h + hc.z);
@@ -790,6 +803,39 @@ export function headSkin(acc, X, o) {
       }
     }
     if (!fixed) break;
+  }
+  // 볼살 · 옆얼굴 지방: 넓게 흐린 거리장으로 오목한 곳만 메움 (볼록한 곳 · 윤곽은 그대로) — 광대 밑 · 깨물근 앞뒤 · 입가 옆이 울퉁불퉁하지 않게
+  {
+    const mx = Math.ceil(nx / 2), my = Math.ceil(ny / 2), mz = Math.ceil(nz / 2), mxy = mx * my, Cf = new Float32Array(mxy * mz);
+    for (let k = 0; k < mz; k++) for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+      let a = 0, c = 0;
+      for (let q = 0; q < 8; q++) { const ii = 2 * i + (q & 1), jj = 2 * j + ((q >> 1) & 1), kk = 2 * k + (q >> 2); if (ii < nx && jj < ny && kk < nz) { a += sv[ii + nx * jj + sxy * kk]; c++; } }
+      Cf[i + mx * j + mxy * k] = Math.min(a / c, 0.02);
+    }
+    const H2 = 2 * h, sg = 0.011 / H2, KR = Math.ceil(2.6 * sg), KW = []; let ks = 0; for (let q = -KR; q <= KR; q++) { const w = Math.exp(-q * q / (2 * sg * sg)); KW.push(w); ks += w; }
+    for (let q = 0; q < KW.length; q++) KW[q] /= ks;
+    const line = new Float32Array(Math.max(mx, my, mz));
+    for (let rep = 0; rep < 2; rep++) for (const [n_, st, n1, s1, n2, s2] of [[mx, 1, my, mx, mz, mxy], [my, mx, mx, 1, mz, mxy], [mz, mxy, mx, 1, my, mx]]) {
+      for (let b = 0; b < n2; b++) for (let a = 0; a < n1; a++) {
+        const base = a * s1 + b * s2;
+        for (let i = 0; i < n_; i++) line[i] = Cf[base + i * st];
+        for (let i = 0; i < n_; i++) { let v = 0; for (let q = -KR; q <= KR; q++) { const j = Math.min(n_ - 1, Math.max(0, i + q)); v += line[j] * KW[q + KR]; } Cf[base + i * st] = v; }
+      }
+    }
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const id = i + nx * j + sxy * k; if (Math.abs(sv[id]) > 0.016) continue;
+      const x = lo[0] + i * h, y = lo[1] + j * h, z = lo[2] + k * h, ax = Math.abs(x);
+      if (z > 0.03 || y > 0.03 || ax < 0.018) continue;
+      let w = sm(0.018, 0.03, ax) * sm(0.024, 0.036, hyp3(ax - EYE[0], y - EYE[1], z - EYE[2])) * sm(0.012, 0.024, hyp3(ax / 1.5, y - MOUTH_Y, (z + 0.09) * 0.8))
+        * sm(jawBY(Math.min(ax, 0.057)) + 0.002, jawBY(Math.min(ax, 0.057)) + 0.014, y) * sm(0.03, 0.012, y) * sm(0.03, 0.01, z);
+      if (w <= 0) continue;
+      const fx = Math.min(mx - 1.001, (i - 0.5) / 2), fy = Math.min(my - 1.001, (j - 0.5) / 2), fz = Math.min(mz - 1.001, (k - 0.5) / 2);
+      const i0 = Math.max(0, Math.floor(fx)), j0 = Math.max(0, Math.floor(fy)), k0 = Math.max(0, Math.floor(fz)), u = Math.max(0, fx - i0), v = Math.max(0, fy - j0), t = Math.max(0, fz - k0);
+      let bv = 0; for (let q = 0; q < 8; q++) { const ox = q & 1, oy = (q >> 1) & 1, oz = q >> 2; bv += Cf[(i0 + ox) + mx * (j0 + oy) + mxy * (k0 + oz)] * (ox ? u : 1 - u) * (oy ? v : 1 - v) * (oz ? t : 1 - t); }
+      bv -= CHEEKFAT * Math.exp(-((ax - 0.05) ** 2) / 0.0007 - ((y + 0.05) ** 2) / 0.0016) * sm(0.012, -0.028, z);   // 볼살 (광대 밑 ~ 입가 옆)
+      bv -= 0.8 * CHEEKFAT * Math.exp(-((ax - 0.036) ** 2) / 0.00035 - ((y + 0.03) ** 2) / 0.0005) * sm(-0.04, -0.06, z);   // 눈 밑 앞볼 (광대 앞 지방)
+      if (bv < sv[id]) sv[id] += w * (bv - sv[id]);
+    }
   }
   // 피하 지방처럼 근육 굴곡을 고르게: 2배 성긴 격자에서 흐린 거리장을 표면 근처에만 섞음 (눈 · 입술 · 코는 그대로)
   {

@@ -790,7 +790,7 @@ function muscleLayer(X) {
     strap([k.clone().add(V(sx * 0.05, -0.06, 0.008)), L(k, ft, 0.55).add(V(sx * 0.05, 0, 0.008)), ft.clone().add(V(sx * 0.035, -0.04, 0.025))], 0.024, 0.012, shW, { tendon: [0.03, 0.38] }); // 긴종아리근
     // ── 목 ──
     { const np = (t, lat, fr) => { const r = rowAt(neck.prof, t); return neck.A.clone().addScaledVector(neck.d, t * neck.len).addScaledVector(neck.e1, sx * lat * r[0]).addScaledVector(neck.e2, fr * (fr >= 0 ? r[1] : r[2])); };
-      strap([np(1.0, 0.92, -0.42), np(0.62, 0.86, 0.3), np(0.25, 0.5, 0.85), V(sx * 0.016, 1.497, zc(1.495) - 0.11)], 0.021, 0.011,
+      strap([np(1.0, 0.84, -0.75), np(0.62, 0.8, -0.12), np(0.25, 0.5, 0.85), V(sx * 0.016, 1.497, zc(1.495) - 0.11)], 0.021, 0.011,
         (v, t) => { const kh = 1 - smooth(0.05, 0.25, t); return [[B('anat_Occipital'), kh], ...Wsp(v).map(([b, x]) => [b, x * (1 - kh)])]; }, { tendon: [0.06, 0.08], peak: 0.45 });   // 목빗근
       strap([V(sx * 0.008, D.Hyoid.head.y - 0.002, D.Hyoid.head.z - 0.004), np(0.45, 0.17, 1), np(0.0, 0.2, 1)], 0.011, 0.0035, Wsp, { tendon: [0.04, 0.04], flat: true, res: 12 });   // 목뿔아래근
       const nW = (v, t) => { const kh = smooth(0.75, 0.95, t); return [[B('anat_Occipital'), kh], ...Wsp(v).map(([bb, x]) => [bb, x * (1 - kh)])]; };
