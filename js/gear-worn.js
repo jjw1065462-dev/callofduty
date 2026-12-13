@@ -34,6 +34,7 @@ void main() {
   vec3 col = mix(s, c / max(ws, 1e-5), smoothstep(0.0, 0.06, ws));
   if (vIn > 0.001) { vec3 q = sw2s(vP.zy / sw2S) * b.x + sw2s(vP.xz / sw2S) * b.y + sw2s(vP.xy / sw2S) * b.z; col = mix(col, q, vIn); }
   float sh = 0.72 + 0.38 * max(dot(n, Ld), 0.0) + 0.06 * n.y;
+  if (!gl_FrontFacing) sh *= 0.42;   // 옷 안쪽 면 (밑단 속·접힌 곳)은 그늘 → 접힌 곳이 찢어진 밝은 조각처럼 안 보임
   gl_FragColor = vec4(col * sh * bright, 1.0);
 }`;
 

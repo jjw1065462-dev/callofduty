@@ -252,12 +252,29 @@ def build(key):
     if len(fc) > target:
         vs, fc = fsimp.simplify(vs.astype(np.float32), fc.astype(np.int32), 1 - target / len(fc))
     vs = vs.astype(np.float64); fc = fc.astype(np.int64)
+    # 줄인 그물의 톱니(뾰족 삼각형)를 부피 그대로 고르게 (Taubin): 입혔을 때 그늘이 지그재그로 구겨져 보이던 것
+    nm = cfg.get('msmooth', 6)
+    if nm:
+        import scipy.sparse as sp
+        ii = np.r_[fc[:, 0], fc[:, 1], fc[:, 2], fc[:, 1], fc[:, 2], fc[:, 0]]; jj = np.r_[fc[:, 1], fc[:, 2], fc[:, 0], fc[:, 0], fc[:, 1], fc[:, 2]]
+        Adj = sp.coo_matrix((np.ones(len(ii)), (ii, jj)), shape=(len(vs), len(vs))).tocsr(); Adj.data[:] = 1
+        dg = np.asarray(Adj.sum(1)).ravel(); dg[dg == 0] = 1
+        for it in range(nm * 2):
+            lam = 0.5 if it % 2 == 0 else -0.53
+            vs = vs + lam * ((Adj @ vs) / dg[:, None] - vs)
     # 정점 법선
     fn = np.cross(vs[fc[:, 1]] - vs[fc[:, 0]], vs[fc[:, 2]] - vs[fc[:, 0]])
     nrm = np.zeros_like(vs)
     for i in range(3): np.add.at(nrm, fc[:, i], fn)
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
     # 보기마다 가중치: 보임(깊이) × 겉면이 사진기를 향하는 정도 × 윤곽 가장자리에서 떨어진 정도
+    # 가중치용 법선은 흐린 부피장의 기울기로: 줄인 그물의 톱니 삼각형 법선이 들쭉날쭉해 보기 선택이 지그재그로 바뀌던 것 방지
+    if cfg.get('fieldn', True):
+        fb = ndi.gaussian_filter(occ.astype(np.float32), 2.0); gd = np.gradient(fb)
+        ci = [np.interp(vs[:, i], [gx, gy, gz][i], np.arange(len([gx, gy, gz][i]))) for i in range(3)]
+        gn = -np.stack([ndi.map_coordinates(gd[i], ci, order=1) for i in range(3)], 1)
+        ln = np.linalg.norm(gn, axis=1, keepdims=True); ok = ln[:, 0] > 1e-4
+        nrm = np.where(ok[:, None], gn / (ln + 1e-12), nrm)
     tv = [k for k in views if views[k]['tex']]
     Wt = np.zeros((len(vs), 6), np.float32); meta = []
     for vi, k in enumerate(tv):
@@ -288,6 +305,14 @@ def build(key):
     print('  정점', len(vs), '면', len(fc), '사진 가중치 없는 정점', int((Wt.sum(1) < 0.05).sum()))
     # 저장
     pos = vs.astype(np.float32); idx = fc.astype(np.uint32 if len(vs) > 65535 else np.uint16)
+    # 사진 가중치를 면 이웃끼리 몇 번 고르게: 보기가 바뀌는 경계(가려짐·윤곽 칸 단위)가 톱니처럼 끊겨 옷이 찢긴 듯 보이던 것 → 부드럽게 섞임
+    ns = cfg.get('wsmooth', 3)
+    if ns:
+        import scipy.sparse as sp
+        F_ = fc.astype(np.int64); ii = np.r_[F_[:, 0], F_[:, 1], F_[:, 2], F_[:, 1], F_[:, 2], F_[:, 0]]; jj = np.r_[F_[:, 1], F_[:, 2], F_[:, 0], F_[:, 0], F_[:, 1], F_[:, 2]]
+        Adj = sp.coo_matrix((np.ones(len(ii)), (ii, jj)), shape=(len(vs), len(vs))).tocsr(); Adj.data[:] = 1
+        dg = np.asarray(Adj.sum(1)).ravel(); dg[dg == 0] = 1
+        for _ in range(ns): Wt = 0.5 * Wt + 0.5 * (Adj @ Wt) / dg[:, None]
     w8 = np.clip(Wt * 255, 0, 255).astype(np.uint8)
     with open(os.path.join(OUT, key + '.bin'), 'wb') as fo:
         fo.write(pos.tobytes()); fo.write(w8.tobytes()); fo.write(idx.tobytes())
