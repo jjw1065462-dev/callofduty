@@ -323,7 +323,15 @@ export class Soldier {
       const n = 1 + Math.floor(k * 4), names = this.nearSegs(info.blast, ['Spine1', 'Spine2', 'Hips', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']);
       for (let i = 0; i < n; i++) {
         const nm = names[Math.min(names.length - 1, (i + (Math.random() < 0.35 ? 1 : 0)))], r = 0.03 + 0.05 * k * Math.random();
-        G.blastHole(info.blast, this.nodes[nm], r, k > 0.45 ? r * 0.75 : 0, k > 0.7 ? r * 0.4 : 0);
+        const torso = !this.segOf(nm);
+        let h;
+        if (torso && k > 0.4) {
+          // 몸통 근접 폭발: 겉(군복·근육·갈비뼈)이 넓게 날아가 장기가 드러남, 근육은 가장자리에 띠로 남아 둘레가 붉게
+          const R0 = Math.min(0.17, 0.05 + 0.11 * k * (0.6 + 0.4 * Math.random()));
+          h = G.blastHole(info.blast, this.nodes[nm], R0, R0 * 0.82, k > 0.6 ? R0 * 0.62 : 0, 0.26);
+        } else if (torso) h = G.blastHole(info.blast, this.nodes[nm], r * 1.2, r * 0.9, 0, 0.2);
+        else h = G.blastHole(info.blast, this.nodes[nm], r, k > 0.45 ? r * 0.75 : 0, k > 0.7 ? r * 0.4 : 0);
+        if (h && this.effects) { this.effects.blood(h.p, h.n, h.p.clone().addScaledVector(h.n, 0.15), torso ? 'body' : 'limb'); if (torso && k > 0.4) this.effects.chunks(h.p, h.n, 8 + (k * 10 | 0)); }   // 날아가는 살점·옷 조각·피
         const sg = this.segOf(nm); if (sg) this.segDmg[sg] = (this.segDmg[sg] || 0) + dmg * 0.5;
       }
       return true;
@@ -331,9 +339,17 @@ export class Soldier {
     if (zone === 'head' || !info.surf || !info.proxy) return false;
     const bone = info.proxy.parent, dir = V(info.dir.x, info.dir.y, info.dir.z).normalize(), limb = zone === 'limb';
     const sg = limb ? this.segOf(bone.name) : null, acc = sg ? (this.segDmg[sg] = (this.segDmg[sg] || 0) + dmg) : 0;
+    if (!limb) {
+      // 몸통: 배·가슴 근육이 뚫려 속 장기가 보임, 피해가 크거나 쌓이면 갈비뼈도 부서짐 · 구멍은 몸속 24cm 까지
+      const key = bone.name.includes('Hips') ? 'Belly' : 'Chest', tacc = this.segDmg[key] = (this.segDmg[key] || 0) + dmg;
+      const r = (0.012 + dmg * 0.0004) * (1 + Math.min(1, tacc / 150) * 0.6), ribs = key === 'Chest' && (dmg >= 30 || tacc >= 50);
+      G.holeAt(info.surf, dir, bone, r, r * 1.3, ribs ? r * 1.1 : 0, 0.24);
+      if (info.exit) G.holeAt(info.exit, dir.clone().negate(), bone, r * 1.5, r * 1.9, ribs ? r * 1.4 : 0, 0.2);
+      return true;
+    }
     const r = 0.010 + dmg * 0.00035, frac = acc >= 70;
-    G.holeAt(info.surf, dir, bone, r, frac ? r * 1.2 : 0, frac ? r * 0.9 : 0, limb ? 0.07 : 0.12);
-    if (info.exit) G.holeAt(info.exit, dir.clone().negate(), bone, r * 1.4, r * 1.1, frac ? r : 0, limb ? 0.06 : 0.1);
+    G.holeAt(info.surf, dir, bone, r, frac ? r * 1.2 : 0, frac ? r * 0.9 : 0, 0.07);
+    if (info.exit) G.holeAt(info.exit, dir.clone().negate(), bone, r * 1.4, r * 1.1, frac ? r : 0, 0.06);
     if (sg && acc >= 140 && this.physics) this.sever(sg, info.point ? V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -1) : null);
     return true;
   }

@@ -211,6 +211,15 @@ export class Effects {
       if (g) this.bloodDecal(g.point, g.normal, 0.07 + Math.random() * (i ? 0.08 : 0.16));
     }
   }
+  // 폭발에 날아가는 살점·옷 조각 (바깥 방향 dir)
+  chunks(p, dir, n = 10) {
+    const R = () => Math.random() - 0.5;
+    for (let i = 0; i < n; i++) {
+      const s = 2 + Math.random() * 4, cloth = Math.random() < 0.3, sz = 0.02 + Math.random() * 0.035;
+      this.emit(p, { vel: [dir.x * s + R() * 2.5, dir.y * s + 1 + Math.random() * 2, dir.z * s + R() * 2.5], life: 0.6 + Math.random() * 0.5, size: [sz, sz * 0.8], color: cloth ? 0x3b3a2c : (Math.random() < 0.5 ? 0x4a0605 : 0x6e1410), opacity: 1, gravity: 9.8, drag: 0.4 });
+    }
+    for (let i = 0; i < 3; i++) this.emit(p, { vel: [dir.x * 1.5 + R(), dir.y * 1.5 + R(), dir.z * 1.5 + R()], life: 0.35, size: [0.08, 0.45], color: 0x500504, opacity: 0.85, drag: 5, gravity: 2 });
+  }
   bloodDecal(point, normal, size) {
     const d = this.bloods[this.bi]; this.bi = (this.bi + 1) % this.bloods.length;
     const n = new THREE.Vector3(normal.x, normal.y, normal.z);

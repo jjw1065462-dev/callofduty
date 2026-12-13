@@ -19,7 +19,7 @@ uniform vec4 uCC[${MAXC}]; uniform vec4 uCD[${MAXC}]; uniform vec3 uCE[${MAXC}];
 float gh(float n) { return fract(sin(n) * 43758.5453); }
 float gn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float n = dot(i, vec3(1.0, 57.0, 113.0));
   return mix(mix(mix(gh(n), gh(n + 1.0), f.x), mix(gh(n + 57.0), gh(n + 58.0), f.x), f.y), mix(mix(gh(n + 113.0), gh(n + 114.0), f.x), mix(gh(n + 170.0), gh(n + 171.0), f.x), f.y), f.z); }
-float gnz(int i) { return 0.72 + 0.56 * gn(vBindP * 70.0 + float(i) * 7.3); }
+float gnz(int i) { return 0.72 + 0.56 * gn(vBindP * clamp(1.5 / uHA[i].w, 9.0, 75.0) + float(i) * 7.3); }   // 큰 구멍은 크게 찢김 (자잘한 점 구멍 없이)
 // 구멍 축(입구 → 안쪽 깊이 uHB.z)까지 거리: 옷 바로 밑이 아닌 몸속 근육·뼈까지 닿게
 float gax(int i) { vec3 q = vBindP - uHA[i].xyz; float t = clamp(dot(q, uHD[i].xyz), 0.0, uHB[i].z); return length(q - uHD[i].xyz * t); }
 float gsd(vec3 p, vec3 a, vec3 b) { vec3 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0); return length(p - a - ab * t); }
@@ -46,12 +46,14 @@ function clothMat(base, U, gib = false) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = vsBind(gib)(sh.vertexShader);
     sh.fragmentShader = 'varying vec3 vBindP;\n' + GLSL + sh.fragmentShader.replace('void main() {', `void main() {
-  float gSoak = 0.0;
+  float gSoak = 0.0, gIn = 0.0;
   ${gib ? `float cs = gcut(0, vBindP); if (cs < 0.0) discard; gSoak = 1.0 - smoothstep(0.0, 0.07, cs);` : `
   for (int i = 0; i < ${MAXC}; i++) { if (i >= uCN) break; float cs = gcut(i, vBindP); if (cs > 0.0) discard; if (cs > -1.0) gSoak = max(gSoak, 1.0 - smoothstep(0.0, 0.07, -cs)); }
-  for (int i = 0; i < ${MAXH}; i++) { if (i >= uHN) break; float d = length(vBindP - uHA[i].xyz), r = uHA[i].w * gnz(i);
-    if (d < r) discard; gSoak = max(gSoak, 1.0 - smoothstep(r, r * 1.9 + 0.006, d)); }`}
-`).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.012, 0.008), gSoak * 0.9);');
+  for (int i = 0; i < ${MAXH}; i++) { if (i >= uHN) break; vec3 q = vBindP - uHA[i].xyz; float tt = clamp(dot(q, uHD[i].xyz), 0.0, min(uHB[i].z, 0.07));
+    float d = length(q - uHD[i].xyz * tt), r = uHA[i].w * gnz(i);   // 조끼 밑 셔츠처럼 겹친 옷도 함께 뚫림
+    if (d < r) discard; gSoak = max(gSoak, 1.0 - smoothstep(r, r * 1.55 + 0.012, d));
+    if (!gl_FrontFacing && length(q) < uHA[i].w * 3.0 + 0.14) gIn = 1.0; }   // 구멍으로 들여다보이는 몸 안쪽(옷 안감)은 붉은 살로 채움`}
+`).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.012, 0.008), gSoak * 0.9);\n  if (gIn > 0.5) diffuseColor.rgb = vec3(0.2, 0.018, 0.012) * (0.7 + 0.6 * gn(vBindP * 60.0));');
   };
   m.customProgramCacheKey = () => 'goreCloth' + gib;
   return m;
@@ -68,7 +70,8 @@ function anatMat(mode, U = null, gib = false) {
     if (d < uHA[i].w * nz * 1.6 + 0.008) inC = true; if (d < uHB[i].x * nz) inM = true; if (d < uHB[i].y * nz) inB = true; }
   if (!inC) discard;
   if (vL > 0.5 && vL < 1.5 && inM) discard;
-  if (vL < 0.5 && inB) discard;`
+  if (vL < 0.5 && inB) discard;
+  float gBl = gn(vBindP * 45.0);`
       : mode === 'cut' ? `float t = dot(vBindP - uCC[0].xyz, uCD[0].xyz) * uCD[0].w;
   if (t > (vL < 0.5 ? 0.01 + 0.018 * gn(vBindP * 90.0) : 0.0)) discard;` : '';
     sh.fragmentShader = 'varying float vL; varying vec3 vBindP;\n' + (U ? GLSL : '') + sh.fragmentShader.replace('void main() {', 'void main() {\n' + main)
@@ -76,6 +79,7 @@ function anatMat(mode, U = null, gib = false) {
   diffuseColor.rgb = pow(diffuseColor.rgb, vec3(2.2));            // 해부 색은 화면 색(sRGB)으로 구워져 있음
   { vec3 q = vBindP * 55.0; float nz = fract(sin(dot(floor(q), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
     diffuseColor.rgb *= 0.78 + 0.34 * nz; }                         // 얼룩 (피·결)
+  ${mode === 'hole' ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.018, 0.012), vL < 0.5 ? 0.3 + 0.45 * gBl : 0.25 * gBl);   // 드러난 뼈·살은 피범벅' : ''}
   if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.5, 0.25, 0.22);  // 근육·뼈 속: 어두운 살`);
   };
   m.customProgramCacheKey = () => 'goreAnat' + mode + gib;
@@ -315,7 +319,7 @@ export class Gore {
     this.addHole(p.clone().applyMatrix4(M), dir.clone().transformDirection(M), r, rm, rb, depth);
   }
   // 폭발 파편 구멍: 그 부위에서 폭발 쪽을 보는 옷 표면 점 하나 (체형마다 저면수 옷 정점을 표본으로 한 번 모아 둠)
-  blastHole(center, bone, r, rm, rb) {
+  blastHole(center, bone, r, rm, rb, depth = 0.1) {
     const M = bone && this.toBindM(bone); if (!M) return;
     const S = this.samples(), J = this.kit.J, nm = bone.name.replace('mixamorig', ''), ch = { UpLeg: 'Leg', Leg: 'Foot', Arm: 'ForeArm', ForeArm: 'Hand', Spine1: 'Spine2', Spine2: 'Neck' };
     const sub = Object.keys(ch).find(k => nm.endsWith(k)), j0 = J[nm]; if (!j0) return;
@@ -329,7 +333,10 @@ export class Gore {
     }
     if (!cand.length) return;
     const i = cand[(Math.random() * cand.length) | 0];
-    this.addHole(V(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), V(-N[i * 3], -N[i * 3 + 1], -N[i * 3 + 2]), r, rm, rb, 0.1);
+    const c = V(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), n = V(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
+    this.addHole(c, n.clone().negate(), r, rm, rb, depth);
+    const Mi = M.clone().invert();   // 월드 위치·바깥 방향 (피 뿜기용)
+    return { p: c.applyMatrix4(Mi), n: n.transformDirection(Mi) };
   }
   samples() {
     const tpl = this.s.tpl; if (tpl.goreSamples) return tpl.goreSamples;
@@ -341,7 +348,7 @@ export class Gore {
   addHole(c, dir, r, rm = 0, rb = 0, depth = 0.1) {
     if (!this.ready || !c) return;
     const h = this.holes.find(h => h.c.distanceTo(c) < Math.max(h.r, r) * 0.8);
-    if (h) { h.r = Math.min(0.14, Math.max(h.r * 1.12, r)); h.rm = Math.max(h.rm, rm); h.rb = Math.max(h.rb, rb); h.depth = Math.max(h.depth, depth); }
+    if (h) { h.r = Math.min(0.2, Math.max(h.r * 1.12, r)); h.rm = Math.max(h.rm, rm); h.rb = Math.max(h.rb, rb); h.depth = Math.max(h.depth, depth); }
     else {
       if (this.holes.length >= MAXH) this.holes.shift();
       this.holes.push({ c: c.clone(), d: dir.clone().normalize(), r, rm, rb, depth });
