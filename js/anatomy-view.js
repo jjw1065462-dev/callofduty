@@ -92,6 +92,16 @@ async function loadBuild(build) {
 }
 function disposeTree(root) { root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) m.dispose(); }); }
 let building = 0;
+// 피부가 불투명하게 켜져 있을 때 속 층(근육·뼈·장기)의 깊이를 몇 mm 뒤로 밀어, 피부 바로 밑에서 스치는 곳이 비치지 않게 함
+const DEPTH_BIAS = { value: 0 };
+function biasDepth(mesh) {
+  if (!mesh || mesh.userData.biased) return; mesh.userData.biased = true;
+  const m = mesh.material, prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uDepthBias = DEPTH_BIAS;
+    sh.vertexShader = 'uniform float uDepthBias;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 pb = projectionMatrix * vec4(mvPosition.xyz * (1.0 + uDepthBias / max(length(mvPosition.xyz), 1e-3)), 1.0); gl_Position.z = pb.z / pb.w * gl_Position.w; }`); };
+  m.customProgramCacheKey = () => 'depthBias'; m.needsUpdate = true;
+}
 function applyLayers() {
   if (!cur) return;
   cur.uniform.visible = state.uniform;
@@ -106,6 +116,8 @@ function applyLayers() {
   see(L.muscle, state.xray && (state.organ || state.bone), 0.28);
   see(L.skin, state.xray && (state.muscle || state.organ || state.bone), 0.3);
   if (L.skin) L.skin.renderOrder = L.skin.material.transparent ? 3 : 0;
+  for (const k of ['muscle', 'organ', 'bone']) biasDepth(L[k]);
+  DEPTH_BIAS.value = L.skin && state.skin && !L.skin.material.transparent ? 0.01 : 0;
   for (const b of document.querySelectorAll('[data-layer]')) b.classList.toggle('on', !!state[b.dataset.layer]);
   for (const b of document.querySelectorAll('[data-pose]')) b.classList.toggle('on', b.dataset.pose === state.pose);
   for (const b of document.querySelectorAll('[data-build]')) b.classList.toggle('on', b.dataset.build === state.build);

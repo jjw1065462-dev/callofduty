@@ -722,9 +722,11 @@ function muscleLayer(X) {
     const o = S[s], { a, f, h, dA, u, k, ft } = o, X_ = (x, y, z) => V(sx * x, y, z), an = (b) => `anat_${b}_${s}`;
     const L = (A, Bp, t) => A.clone().lerp(Bp, t);
     // ── 몸통 앞 ──
-    sheet([X_(0.03, 1.29, FZ(1.29)), X_(0.014, 1.33, FZ(1.33)), X_(0.014, 1.4, FZ(1.4)), X_(0.016, 1.468, FZ(1.47)), X_(0.06, 1.49, FZ(1.49)), X_(0.11, 1.495, FZ(1.5))],
+    sheet([X_(0.034, 1.278, FZ(1.28)), X_(0.014, 1.33, FZ(1.33)), X_(0.014, 1.4, FZ(1.4)), X_(0.016, 1.468, FZ(1.47)), X_(0.06, 1.49, FZ(1.49)), X_(0.11, 1.495, FZ(1.5))],
       [a.clone().addScaledVector(dA, 0.065).add(V(0, -0.024, -0.034)), a.clone().addScaledVector(dA, 0.09).add(V(0, -0.006, -0.04)), a.clone().addScaledVector(dA, 0.105).add(V(0, 0.012, -0.036))],
-      0.018, tor(0.55, 0.95, armW(o)), { ten: (uu, v) => smooth(0.88, 0.95, v), bulge: (uu, v) => 1 - 0.3 * smooth(0.75, 1, v) });                               // 대흉근
+      0.027, tor(0.55, 0.95, armW(o)), { ten: (uu, v) => smooth(0.88, 0.95, v),
+        // 운동한 가슴: 아래 · 안쪽(복장뼈 갈래) 덩어리를 두껍게, 아래 테두리는 또렷하게
+        bulge: (uu, v) => (1 - 0.3 * smooth(0.75, 1, v)) * (1 + 0.75 * Math.exp(-(((uu - 0.24) / 0.24) ** 2) - (((v - 0.4) / 0.4) ** 2))) });   // 대흉근
     sheet([X_(0.008, 0.975, FZ(0.975)), X_(0.042, 0.98, FZ(0.98))], [X_(0.012, 1.315, FZ(1.31)), X_(0.078, 1.305, FZ(1.3))], 0.012, Wsp,
       { nu: 8, nv: 32, segs: 0, ten: (uu, v) => (Math.abs(v - 0.47) < 0.012 || Math.abs(v - 0.65) < 0.011 || Math.abs(v - 0.82) < 0.011) ? 1 : 0,
         bulge: (uu, v) => v < 0.47 ? 0.9 : 0.75 + 0.35 * Math.sin(((v - 0.47) / 0.175 % 1) * Math.PI) });                                                         // 복직근
@@ -849,7 +851,7 @@ export async function buildBodyLayers(tpl, { onStep = null, lazy = ['skin'] } = 
     skin: () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.15, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffc4a8) }),
   };
   const make = { bone: () => boneLayer(X), organ: () => organLayer(X), muscle: () => muscleLayer(X),
-    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); X.coverGeos = [out.muscle, out.bone].filter(Boolean).map(m => m.geometry); X.neckGeo = out.muscle ? out.muscle.geometry : null; const r = skinLayer(X, a); X.coverGeos = null; X.neckGeo = null; X.faceGrid = null; out.skinRanges = X.skinRanges; return r; } };
+    skin: () => { const a = new Acc(); a.fallback = B('anat_Sacrum'); X.coverGeos = [out.muscle, out.bone].filter(Boolean).map(m => m.geometry); X.neckGeo = out.muscle ? out.muscle.geometry : null; X.boneGeo = out.bone ? out.bone.geometry : null; const r = skinLayer(X, a); X.coverGeos = null; X.neckGeo = null; X.boneGeo = null; X.faceGrid = null; out.skinRanges = X.skinRanges; return r; } };
   const group = new THREE.Group(); group.name = 'anatLayers'; c.root.add(group);
   const out = { group, ms: 0, verts: {}, parts: X.ms, bone: null, organ: null, muscle: null, skin: null };
   const pending = {};

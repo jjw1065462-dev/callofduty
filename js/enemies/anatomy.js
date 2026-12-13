@@ -123,7 +123,7 @@ function layout(P, { K, hc, zc, neckX = 0 }) {
       { shape: [sc, V(lerp(sc.x, acro.x, 0.45), lerp(sc.y, acro.y, 0.5) + 0.006, sc.z - 0.012), acro] });
     const back = (y) => colZ(y) + 0.045;
     const glen = V(a.x - x * 0.012, a.y - 0.005, a.z + 0.03), sup = V(x * 0.075, a.y + 0.02, back(a.y) - 0.015), inf = V(x * 0.085, a.y - 0.17, back(a.y - 0.17) - 0.012);
-    add('Scapula_' + s, `어깨뼈 (견갑골, ${kn})`, 'arm', 'Clavicle_' + s, glen, inf, [[S + 'Shoulder', 0.65], [S + 'Arm', 0.35]],
+    add('Scapula_' + s, `어깨뼈 (견갑골, ${kn})`, 'arm', 'Clavicle_' + s, glen, inf, [[S + 'Shoulder', 0.85], [S + 'Arm', 0.15]],   // 팔을 흔들 때 어깨뼈는 조금만 따라 돎
       { shape: [glen, acro, sup, inf, glen] });
     add('Humerus_' + s, `위팔뼈 (상완골, ${kn})`, 'arm', 'Scapula_' + s, a, f, [[S + 'Arm', 1]]);
     const al = h.clone().sub(f).normalize();

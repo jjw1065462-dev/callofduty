@@ -72,8 +72,42 @@ function bulkField(S, lo, hi, g) {
 
 // 피부(acc 전체)를 덮을 메시들(covers: BufferGeometry, 묶음 자세) 바깥으로: 각 덮을 점 → 가장 가까운 피부 정점, 법선 방향 깊이가 틈보다 얕으면 그만큼 필요
 //   필요량을 메시 위에서 퍼뜨리고 부드럽게(필요량 아래로는 안 내려감) → 법선 방향으로 밂. skip: 밀지 않는 정점 범위 (눈알)
+// 피부 바로 밑 뼈 돌기(엉덩뼈 앞 · 팔꿈치)는 그 뼈를 따라 움직이게: 다리를 들거나 팔을 굽혀도 뼈가 피부를 뚫지 않게
+function bonePin(acc, geo, pick) {
+  const bp = geo.attributes.position.array, bi = geo.attributes.skinIndex.array, m = bp.length / 3, H = new Map(), RR = new Map(); let R = 0;
+  // 칸 크기 = 가장 큰 반경 (이웃 1칸만 보면 됨)
+  for (let v = 0; v < m; v++) { const r = pick(bi[v * 4], bp[v * 3], bp[v * 3 + 1], bp[v * 3 + 2]); if (r) { RR.set(v, r); R = Math.max(R, r[0]); } }
+  if (!RR.size) return 0;
+  const C = R, key = (x, y, z) => ((Math.floor(x / C) + 128) * 512 + (Math.floor(y / C) + 64)) * 256 + (Math.floor(z / C) + 128);
+  const seen = new Set();   // 4mm 칸마다 한 점만 (뼈 정점이 촘촘해 느려지지 않게)
+  for (const v of RR.keys()) { const x = bp[v * 3], y = bp[v * 3 + 1], z = bp[v * 3 + 2], vk = Math.floor(x / 0.004) + ',' + Math.floor(y / 0.004) + ',' + Math.floor(z / 0.004); if (seen.has(vk)) continue; seen.add(vk);
+    const k = key(x, y, z); let L = H.get(k); if (!L) H.set(k, L = []); L.push(v); }
+  if (!H.size) return 0;
+  const mp = new Map(), w = []; let cnt = 0; const RC = 1;
+  for (const q of acc.parts) {
+    const P = q.pos, si = q.si, sw = q.sw, n = P.length / 3;
+    for (let i = 0; i < n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
+      let best = -1, bd = R * R, bk = 0;
+      for (let a = -RC; a <= RC; a++) for (let b = -RC; b <= RC; b++) for (let c = -RC; c <= RC; c++) {
+        const L = H.get(((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128)); if (!L) continue;
+        for (const v of L) { const dx = bp[v * 3] - x, dy = bp[v * 3 + 1] - y, dz = bp[v * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz, r = RR.get(v), kk = d < r[0] * r[0] ? sm(r[0], r[1], Math.sqrt(d)) : 0; if (kk > bk) { bk = kk; best = v; } }
+      }
+      if (best < 0) continue;
+      const k = bk; if (k <= 0) continue;
+      mp.clear();
+      for (let j = 0; j < 4; j++) { const b = si[i * 4 + j], x2 = sw[i * 4 + j] * (1 - k); if (x2 > 1e-4) mp.set(b, (mp.get(b) || 0) + x2); }
+      const bb = bi[best * 4]; mp.set(bb, (mp.get(bb) || 0) + k);
+      w.length = 0; for (const e of mp) w.push(e); w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4;
+      let s = 0; for (const e of w) s += e[1];
+      for (let j = 0; j < 4; j++) { si[i * 4 + j] = w[j] ? w[j][0] : 0; sw[i * 4 + j] = w[j] ? w[j][1] / s : 0; }
+      cnt++;
+    }
+  }
+  return cnt;
+}
 // 피부 가까이 있는 근육의 뼈 가중치를 바로 위 피부와 같게 맞춤 (자세를 바꿔도 근육이 피부를 뚫고 나오지 않게)
-function muscleXfer(acc, geo, skip) {
+function muscleXfer(acc, geo, skip, skip2 = null) {
   const n = acc.n, pos = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   { let o = 0, o4 = 0; for (const q of acc.parts) { pos.set(q.pos, o); si.set(q.si, o4); sw.set(q.sw, o4); o += q.pos.length; o4 += q.si.length; } }
   const C = 0.012, key = (x, y, z) => ((Math.floor(x / C) + 128) * 512 + (Math.floor(y / C) + 64)) * 256 + (Math.floor(z / C) + 128);
@@ -81,23 +115,35 @@ function muscleXfer(acc, geo, skip) {
   for (let i = 0; i < n; i++) { ks[i] = i >= skip[0] && i < skip[1] ? -1 : key(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); order[i] = i; }
   order.sort((a, b) => ks[a] - ks[b]);
   const start = new Map(); for (let j = 0; j < n; j++) { const k = ks[order[j]]; if (k >= 0 && (j === 0 || ks[order[j - 1]] !== k)) start.set(k, j); }
-  const P = geo.attributes.position.array, A = geo.attributes.skinIndex.array, Wt = geo.attributes.skinWeight.array, m = P.length / 3, mp = new Map(), w = [];
+  const P = geo.attributes.position.array, A = geo.attributes.skinIndex.array, Wt = geo.attributes.skinWeight.array, m = P.length / 3, mp = new Map(), mpS = new Map(), w = [];
   let cnt = 0;
   for (let v = 0; v < m; v++) {
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], cx = Math.floor(x / C), cy = Math.floor(y / C), cz = Math.floor(z / C);
-    let best = -1, bd = 9;
+    let best = -1, bd = 9; const s2 = skip2 && y > 0.07;
     // 2.4cm 안 → 없으면 4.8cm 까지 (바깥 고리만)
     for (let R = 2; R <= 4 && best < 0; R += 2) for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
       if (R > 2 && Math.abs(a) <= 2 && Math.abs(b) <= 2 && Math.abs(c) <= 2) continue;
       const j0 = start.get(((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128)); if (j0 === undefined) continue;
       const k0 = ks[order[j0]];
-      for (let j = j0; j < n && ks[order[j]] === k0; j++) { const q = order[j], dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q; } }
+      for (let j = j0; j < n && ks[order[j]] === k0; j++) { const q = order[j]; if (s2 && q >= skip2[0] && q < skip2[1]) continue; const dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q; } }
     }
     if (best < 0) continue;
-    const k = sm(0.05, 0.02, Math.sqrt(bd)); if (k <= 0) continue;
+    const k = sm(0.07, 0.04, Math.sqrt(bd)); if (k <= 0) continue;
+    // 가장 가까운 한 점 대신 둘레 피부 정점들의 가중치를 거리로 섞음 (가중치가 빨리 바뀌는 곳에서 어긋나지 않게)
+    const d0 = Math.sqrt(bd), rr = d0 + 0.008, rr2 = rr * rr, RC = d0 > 0.016 ? -1 : Math.ceil(rr / C);   // 깊은 정점은 가장 가까운 한 점만
+    mpS.clear(); let ws = 0;
+    if (RC < 0) { ws = 1; for (let jj = 0; jj < 4; jj++) if (sw[best * 4 + jj] > 1e-5) mpS.set(si[best * 4 + jj], sw[best * 4 + jj]); }
+    for (let a = -RC; a <= RC; a++) for (let b = -RC; b <= RC; b++) for (let c = -RC; c <= RC; c++) {
+      const j0 = start.get(((cx + a + 128) * 512 + (cy + b + 64)) * 256 + (cz + c + 128)); if (j0 === undefined) continue;
+      const k0 = ks[order[j0]];
+      for (let j = j0; j < n && ks[order[j]] === k0; j++) { const q = order[j]; if (s2 && q >= skip2[0] && q < skip2[1]) continue; const dx = pos[q * 3] - x, dy = pos[q * 3 + 1] - y, dz = pos[q * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz;
+        if (d > rr2) continue; const g = 1 - (Math.sqrt(d) - d0) / 0.008; ws += g;
+        for (let jj = 0; jj < 4; jj++) { const x2 = sw[q * 4 + jj] * g; if (x2 > 1e-5) mpS.set(si[q * 4 + jj], (mpS.get(si[q * 4 + jj]) || 0) + x2); } }
+    }
+    if (!ws) continue;
     mp.clear();
     for (let j = 0; j < 4; j++) { const b = A[v * 4 + j], x2 = Wt[v * 4 + j] * (1 - k); if (x2 > 1e-4) mp.set(b, (mp.get(b) || 0) + x2); }
-    for (let j = 0; j < 4; j++) { const b = si[best * 4 + j], x2 = sw[best * 4 + j] * k; if (x2 > 1e-4) mp.set(b, (mp.get(b) || 0) + x2); }
+    for (const [b, x2] of mpS) mp.set(b, (mp.get(b) || 0) + x2 / ws * k);
     w.length = 0; for (const e of mp) w.push(e); w.sort((a, b) => b[1] - a[1]); if (w.length > 4) w.length = 4;
     let s = 0; for (const e of w) s += e[1];
     for (let j = 0; j < 4; j++) { A[v * 4 + j] = w[j] ? w[j][0] : 0; Wt[v * 4 + j] = w[j] ? w[j][1] / s : 0; }
@@ -127,7 +173,7 @@ function tuckIn(acc, geo, skip, zone, gap = 0.0006, maxT = 0.01, farF = null) {
     }
     if (best < 0) continue;
     const nx = nor[best * 3], ny = nor[best * 3 + 1], nz = nor[best * 3 + 2];
-    const t = (x - pos[best * 3]) * nx + (y - pos[best * 3 + 1]) * ny + (z - pos[best * 3 + 2]) * nz + gap;
+    const t = (x - pos[best * 3]) * nx + (y - pos[best * 3 + 1]) * ny + (z - pos[best * 3 + 2]) * nz + (typeof gap === 'function' ? gap(x, y, z) : gap);
     if (t <= 0 || t > mT) continue;
     P[v * 3] -= nx * t; P[v * 3 + 1] -= ny * t; P[v * 3 + 2] -= nz * t; cnt++;
   }
@@ -352,6 +398,7 @@ export function skinLayer(X, acc) {
     d = smin(d, capR(a, b, c, V(0, 0, 0.15), V(0.004, 0, 0.07), 0.032, 0.034), 0.03);           // 발목
     d = smin(d, hyp3(a + 0.004, b + 0.026, c - 0.112) - 0.011, 0.012);                           // 안쪽 복사뼈
     d = smin(d, hyp3(a + 0.012, b - 0.03, c - 0.1) - 0.0105, 0.012);                             // 가쪽 복사뼈
+    if (c > 0.03) d = smin(d, Fo.o.sh.sd(x, y, z) - 0.0025, 0.02);   // 정강이 바탕 (발목 뒤 깊은 근육 끝을 덮음)
     if (Fo.fb) { let dB = 1e9; for (const [p0, p1, r0, r1] of Fo.fb) dB = Math.min(dB, capR(x, y, z, p0, p1, r0, r1)); d = smin(d, dB, 0.014); }
     let dT = 1e9;
     for (const t of Fo.toes) for (let j = 0; j < t.J.length - 1; j++) dT = Math.min(dT, capR(x, y, z, t.J[j], t.J[j + 1], j ? t.r1 : t.r0, t.r1));
@@ -461,9 +508,24 @@ export function skinLayer(X, acc) {
   // 귀 · 눈알은 밀지 않음. 귀는 격자에는 넣음 (근육 층의 귀 연골이 귀 둘레 피부를 밀지 않게)
   if (X.coverGeos && X.coverGeos.length) tm.coverN = coverPush(acc, X.coverGeos, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], coverGap, coverMask, 24, [X.skinEar ? X.skinEar[1] : 0, R.head[1]],
     (x, y, z) => y < 0.3 || (Math.abs(x) > 0.13 && y > 1.28 && y < 1.5) || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));   // 발 · 겨드랑이 · 뒤통수 밑
-  if (X.neckGeo) tm.xferN = muscleXfer(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, X.skinEar ? X.skinEar[1] : 0]);
+  if (X.boneGeo) { const PIN = new Map(); for (const sd of ['L', 'R']) { PIN.set(B(`anat_HipBone_${sd}`), (x, y, z) => y > 1.04 && z < zc(y) - 0.02 ? [0.03, 0.015] : 0); const f = S[sd].f; PIN.set(B(`anat_Ulna_${sd}`), (x, y, z) => hyp3(x - f.x, y - f.y, z - f.z) < 0.05 ? [0.045, 0.025] : 0); }
+    tm.pinN = bonePin(acc, X.boneGeo, (b, x, y, z) => { const f = PIN.get(b); return f ? f(x, y, z) : false; }); }
+  if (X.neckGeo) tm.xferN = muscleXfer(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, X.skinEar ? X.skinEar[1] : 0], [R.footL[0], R.footR[1]]);
+  // 사타구니 안쪽 근육(모음근 이는곳 · 두덩)은 골반을 더 따라가게 — 달리기에서 허벅지가 접힐 때 주름 사이로 비치지 않게
+  if (X.neckGeo) { const g = X.neckGeo, P = g.attributes.position.array, A = g.attributes.skinIndex.array, Wt = g.attributes.skinWeight.array, sac = B('anat_Sacrum'), fem = [B('anat_Femur_L'), B('anat_Femur_R')];
+    const GF = 0.25;
+    for (let v = 0; v < P.length / 3; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (!(Math.abs(x) < 0.1 && y > 0.8 && y < 0.96 && z < -0.02)) continue;
+      const f = GF * sm(0.1, 0.07, Math.abs(x)) * sm(0.015, 0.032, Math.abs(x)) * sm(0.8, 0.83, y) * sm(0.96, 0.93, y); let mv = 0, js = -1;
+      for (let j = 0; j < 4; j++) { if (fem.includes(A[v * 4 + j])) { const d = Wt[v * 4 + j] * f; Wt[v * 4 + j] -= d; mv += d; } if (A[v * 4 + j] === sac) js = j; }
+      if (!mv) continue;
+      if (js < 0) { let lo = 0; for (let j = 1; j < 4; j++) if (Wt[v * 4 + j] < Wt[v * 4 + lo]) lo = j; mv += Wt[v * 4 + lo]; A[v * 4 + lo] = sac; Wt[v * 4 + lo] = 0; js = lo;
+        let s2 = 0; for (let j = 0; j < 4; j++) if (j !== js) s2 += Wt[v * 4 + j]; mv = 1 - s2; Wt[v * 4 + js] = mv; }
+      else Wt[v * 4 + js] += mv; }
+    g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = true; }
   // 얼굴 앞쪽(입·눈 둘레)은 빼고 몸 전체
-  if (X.neckGeo) tm.tuckN = tuckIn(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], (x, y, z) => !(y > hc.y - 0.13 && z < hc.z + 0.02), 0.0006, 0.01, (x, y, z) => y < 0.25 || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));
+  if (X.neckGeo) tm.tuckN = tuckIn(acc, X.neckGeo, [X.skinEar ? X.skinEar[0] : 0, R.head[1]], (x, y, z) => !(y > hc.y - 0.13 && z < hc.z + 0.02), (x, y, z) => Math.abs(x) > 0.76 ? 0.012 : Math.abs(x) > 0.64 ? 0.006 : y < 0.13 && z > 0.05 ? 0.009 : Math.abs(x) > 0.09 && Math.abs(x) < 0.17 && y > 1.02 && y < 1.19 && z < -0.02 ? 0.012
+    : Math.abs(x) > 0.015 && Math.abs(x) < 0.09 && y > 0.84 && y < 0.94 && z < -0.03 ? 0.006   // 사타구니 안쪽(모음근)
+    : Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03 ? 0.012 : 0.0006, 0.01, (x, y, z) => y < 0.25 || Math.abs(x) > 0.76 || (Math.abs(x) > 0.09 && Math.abs(x) < 0.17 && y > 1.02 && y < 1.19 && z < -0.02) || (Math.abs(x) > 0.15 && Math.abs(x) < 0.23 && y > 1.36 && y < 1.44 && z > 0.03) || (z > hc.z + 0.03 && y > hc.y - 0.12 && y < hc.y - 0.01));
   tm.cover = performance.now() - tt;
   tm.all = performance.now() - t0;
   X.ms.skin = Object.fromEntries(Object.entries(tm).map(([k, v]) => [k, Math.round(v)]));
