@@ -51,6 +51,15 @@ ITEMS = {
         F=V((280, 100, 780, 840), X, -Y, Z),
         B=V((1130, 100, 1650, 860), X, -Y, -Z, hull=False),   # 손바닥 사진은 손등 사진과 좌우가 같은 방향 (엄지가 오른쪽). 손가락 자세가 달라 모양엔 안 씀
         S=V((2000, 100, 2385, 855), Z, -Y, X))),     # 엄지 쪽 옆모습 (손등이 오른쪽)
+    # 군화 (왼발): +Z = 발끝. 안쪽(내측) 옆 사진은 좌우가 뒤집혀 찍혀 있어 바깥쪽 사진과 같은 방향(발끝 오른쪽)으로 씀
+    #   크기: 지금 병사 모델 군화 길이 33.5cm 에 맞춤 (높이 = 33.5 × 사진 높이/길이)
+    'boot': dict(title='전술 군화', height=0.259, res=0.0016, p=2.6, swatch=11, views=dict(
+        F=V((230, 80, 475, 510), X, -Y, Z),
+        B=V((880, 80, 1120, 510), -X, -Y, -Z),
+        R=V((1360, 80, 1925, 510), Z, -Y, -X),      # 바깥쪽 (외측)
+        L=V((85, 590, 645, 1020), Z, -Y, X),        # 안쪽 (내측, 뒤집힌 사진)
+        T=V((715, 700, 1305, 960), -Z, X, Y, open=0.2),
+        U=V((1360, 700, 1930, 960), -Z, -X, -Y))),
     'pants': dict(title='전술 바지', height=1.04, res=0.004, p=2.5, swatch=8, views=dict(
         F=V((320, 85, 645, 725), X, -Y, Z),
         B=V((1200, 80, 1520, 730), -X, -Y, -Z),
@@ -77,7 +86,7 @@ def view_masks(L, box, thr, lens=None):
     hole = filled & ~m
     hl, hn = ndi.label(hole)
     if hn:
-        ha = ndi.sum(hole, hl, range(1, hn + 1)); k2 = np.zeros(hn + 1, bool); k2[1:] = ha > 600; hole = k2[hl]
+        ha = ndi.sum(hole, hl, range(1, hn + 1)); hm = ndi.median(c, hl, range(1, hn + 1)); k2 = np.zeros(hn + 1, bool); k2[1:] = (ha > 600) | (np.asarray(hm) > 215); hole = k2[hl]   # 작은 구멍도 배경색이면 뚫린 곳 (빛 반사는 아님)
     if lens:   # 테 안쪽의 밝은 렌즈 면 (바깥 윤곽에 닿지 않는 덩어리) = 구멍
         lm = ndi.binary_opening(filled & (c > lens), iterations=2)
         rim = filled & ~ndi.binary_erosion(filled, iterations=5)
@@ -93,7 +102,7 @@ def view_masks(L, box, thr, lens=None):
         da = ndi.sum(dark, dl, range(1, dn + 1)); k3 = np.zeros(dn + 1, bool); k3[1 + int(np.argmax(da))] = da.max() > 1500; dark = k3[dl]   # 가장 큰 입구 하나만
     ys, xs = np.nonzero(filled)
     bb = (xs.min() + x0, ys.min() + y0, xs.max() + 1 + x0, ys.max() + 1 + y0)
-    inner = ndi.distance_transform_edt(m)   # 윤곽에서 안쪽으로 떨어진 거리 (px): 가장자리의 배경색이 묻지 않게
+    inner = ndi.distance_transform_edt(filled & ~hole)   # 윤곽에서 안쪽으로 떨어진 거리 (px): 가장자리의 배경색이 묻지 않게 (반짝이는 작은 빛 반사는 안쪽으로 침)
     return dict(filled=filled, hole=hole, dark=dark, raw=m, inner=inner, bb=bb, off=(x0, y0))
 
 def sample(img2d, off, px, py):
@@ -210,6 +219,9 @@ def build(key):
             first = np.where(o.any(-1), o.argmax(-1), -1)
             nd = int(round(v['open'] / res)); kk = np.arange(o.shape[-1])
             cut = dk[..., None] & (first[..., None] >= 0) & (kk >= first[..., None]) & (kk < first[..., None] + nd)
+            nw = max(1, int(round(0.004 / res)))   # 벽은 최소 4mm 남김 (사진 입구가 원근으로 넓게 보여 옆벽을 뚫지 않게)
+            for q in (np.nonzero(cut.any(tuple(range(cut.ndim - 1))))[0] if ax == 1 else []):   # 위·아래로 파는 입구(군화 목)만: 앞 사진 눈구멍은 그대로
+                cut[..., q] &= ndi.binary_erosion(o[..., q], iterations=nw)
             o &= ~cut
             o = o[..., ::-1] if sgn > 0 else o
             occ = np.moveaxis(o, -1, ax); print('  입구', k, int(dk.sum()))
@@ -258,6 +270,8 @@ def build(key):
         edge = np.clip((inner - 3) / 9, 0, 1)
         facing = np.clip(nrm @ v['cam'], 0, 1) ** 2
         Wt[:, vi] = vis * edge * facing
+        if os.environ.get('GPROBE'):
+            q = np.array(json.loads(os.environ['GPROBE'])); ii = np.argmin(((vs - q) ** 2).sum(1)); print('   probe', k, np.round(vs[ii], 3), 'vis %.2f edge %.2f facing %.2f inner %.1f dep %.4f' % (vis[ii], edge[ii], facing[ii], inner[ii], dep[ii]), 'n', np.round(nrm[ii], 2))
         W_, H_ = img.shape[1], img.shape[0]
         # 셰이더: uv = (A·p + a, B·p + b) / (그림 크기)
         A = v['s'] * v['right'] / W_; a = (v['c'][0] - v['s'] * (ctr @ v['right'])) / W_

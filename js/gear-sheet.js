@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const $ = (s, r = document) => r.querySelector(s);
-const ITEMS = ['bala', 'glass', 'shirt', 'vest', 'glove', 'pants'];
+const ITEMS = ['bala', 'glass', 'shirt', 'vest', 'glove', 'pants', 'boot'];
 const VIEWNAME = { F: '정면', B: '뒷면', L: '왼쪽', R: '오른쪽', S: '옆', T: '위', U: '아래' };
 const VCOL = [[1, .35, .3], [.3, .8, 1], [.4, 1, .4], [1, .85, .2], [.85, .4, 1], [1, .6, .2]];
 const PALNAMES = ['01 복면 니트', '02 프레임 폴리머', '03 편광 렌즈', '04 립스탑 셔츠 원단', '05 1000D 코듀라 (조끼)', '06 나일론 몰리 웨빙',
