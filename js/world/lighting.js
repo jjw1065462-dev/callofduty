@@ -54,6 +54,7 @@ export async function setupLighting(scene, quality, renderer) {
   const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
 
   const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(HDR);   // 반정밀도: iOS 는 32비트 실수 텍스처를 부드럽게 거르지 못함(검게 나옴)
+  window.__diag?.add('단계', '도시: 하늘 HDR 받음');
   const d = hdr.image.data, h2f = THREE.DataUtils.toHalfFloat, f2h = THREE.DataUtils.fromHalfFloat;
   for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = h2f(f2h(d[i + k]) * ENV_K);
   hdr.needsUpdate = true;
@@ -61,6 +62,7 @@ export async function setupLighting(scene, quality, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(hdr).texture;
   pmrem.dispose(); hdr.dispose();
+  window.__diag?.add('단계', '도시: 환경광 완료');
   scene.environment = env;
 
   // 하늘 돔 (카메라를 따라다님, 항상 가장 먼 곳에 그려짐)

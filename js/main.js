@@ -29,7 +29,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.24';
+export const VERSION = '0.7.25';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
@@ -37,7 +37,8 @@ function dropArray() { this.array = null; }   // onUpload 콜백: GPU에 올린 
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-const loadStep = async (p, text) => { $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
+const mark = (s) => window.__diag?.add('단계', s);
+const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
 async function boot() {
   await loadStep(0.1, '물리 엔진 준비 중…');
@@ -64,33 +65,33 @@ async function boot() {
   const pbr = new PBRLibrary(renderer, { quality: settings.quality });
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   await loadStep(0.7, '도시 짓는 중…');
+  mark('도시: 지형');
   const level = buildLevel(scene, physics, M, kit, { campaign: CAMP });
+  mark('도시: 조명');
   const light = await setupLighting(scene, settings.quality, renderer);
+  mark('도시: 밤');
   const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor });
+  mark('도시: 항구');
   const harbor = buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP });
   // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시
+  mark('도시: 배치');
   const bt = batchStatic(scene);
   if (CAMP) level.farCull = makeFarCull(scene);
   console.info(`정적 배치: 메시 ${bt.before}개 → ${bt.after}개`);
   // 터치 기기: 움직이지 않는 배경 기하는 GPU에 올린 뒤 CPU 사본을 버림 (아이패드 메모리 절반 가까이 절약)
-  if (device.isTouch) {
-    const st = [];
-    scene.traverse(o => { if (o.isMesh && o.userData.static) { st.push([o, o.frustumCulled]); o.frustumCulled = false; for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(dropArray); } });
-    // 병사를 불러오기 전에 한 번 그려서 바로 올림 → 불러오는 동안 메모리 최고치를 낮춤 (작은 화면에. 셰이더도 이때 미리 만들어짐)
-    //   효과용 점광원 2개는 나중에 생기므로 자리만 채움 (광원 수가 다르면 셰이더를 처음 그릴 때 다시 만들어야 함)
-    const rt = new THREE.WebGLRenderTarget(4, 4), tmp = [new THREE.PointLight(0, 0), new THREE.PointLight(0, 0)];
-    scene.add(...tmp); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); rt.dispose(); scene.remove(...tmp);
-    for (const [o, f] of st) o.frustumCulled = f;
-  }
+  //   (예전엔 여기서 한 번 미리 그렸지만, 아이패드에서 셰이더 100여 개를 한꺼번에 만들다 멈춰서 뺌 → 첫 화면 때 올라감)
+  if (device.isTouch) scene.traverse(o => { if (o.isMesh && o.userData.static) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(dropArray); });
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
+  mark('병사 모델');
   const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : [6, 20] });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
+  mark('대원 모델');
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
   const OP = { x: 1.2, z: 35 };
   const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
@@ -108,6 +109,7 @@ async function boot() {
   const weapons = new Weapons(kit, ctx);
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
+  mark('후처리');
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
   // ───── 교전 모드: 적 AI ─────
   let gameMode = 'range';
@@ -628,6 +630,7 @@ async function boot() {
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     post.update(dt);
     post.render(state !== 'title' && state !== 'intro');
+    if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
     input.endFrame();
     adaptResolution(dt);
   }

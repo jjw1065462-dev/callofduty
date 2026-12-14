@@ -30,7 +30,7 @@
     var v = window.__cfVersion || '?';
     box.innerHTML = '<b style="color:#fff">문제 진단 (이 화면을 캡처해서 보내 주세요)</b>\n' +
       esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
-      log.map(function (l) { return esc(l); }).join('\n') +
+      '<span id="cfDiagBeat" style="color:#9fd"></span>\n' + log.slice().reverse().map(function (l) { return esc(l); }).join('\n') +
       '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">닫기</button>';
     document.getElementById('cfDiagClose').onclick = function () { box.style.display = 'none'; };
     document.getElementById('cfDiagLow').onclick = function () { setLow(); location.reload(); };
@@ -65,5 +65,7 @@
     // 첫 화면이 정상으로 그려지면 손실 횟수 초기화 (몇 분 뒤)
     ok: function () { setTimeout(function () { try { sessionStorage.removeItem(LKEY); } catch (e) {} }, 120000); },
   };
+  // 살아 있는지: 1초마다 경과 시간·그린 프레임 수 갱신 (숫자가 멈추면 그 단계에서 멈춘 것)
+  setInterval(function () { var b = document.getElementById('cfDiagBeat'); if (b) b.textContent = '경과 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초 · 그린 프레임 ' + (window.__cfFrames || 0) + ' · ' + (document.getElementById('loadText') || {}).textContent; }, 1000);
   if (DEBUG) show();
 })();
