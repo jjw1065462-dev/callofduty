@@ -1,0 +1,69 @@
+// 기기 진단: 오류·그래픽 문맥 손실을 화면에 보여 줌 (아이패드처럼 콘솔을 볼 수 없는 기기용)
+// 일반 스크립트로 가장 먼저 실행 → 모듈 불러오기 실패까지 잡음. ?debug 면 항상 표시
+(function () {
+  var log = [], box = null, shown = false, DEBUG = /[?&]debug\b/.test(location.search);
+  var t0 = Date.now(), SKEY = 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+  var gpuInfo = null;
+  function gpu() {
+    if (gpuInfo) return gpuInfo;
+    return gpuInfo = gpu0();
+  }
+  function gpu0() {
+    try {
+      var c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return 'WebGL 없음';
+      var d = gl.getExtension('WEBGL_debug_renderer_info'), r = d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      var s = (gl instanceof (window.WebGL2RenderingContext || Object) ? 'WebGL2' : 'WebGL1') + ' · ' + r + ' · 텍스처 ' + gl.getParameter(gl.MAX_TEXTURE_SIZE) +
+        ' · float선형 ' + (gl.getExtension('OES_texture_float_linear') ? 'O' : 'X');
+      var l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
+      return s;
+    } catch (e) { return 'GPU 정보 실패: ' + e.message; }
+  }
+  function quality() { try { return (JSON.parse(localStorage.getItem(SKEY) || '{}').quality) || '기본'; } catch (e) { return '?'; } }
+  function render() {
+    if (!box) {
+      box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:99999;max-height:60vh;overflow:auto;background:rgba(20,8,8,.94);color:#fdd;border:1px solid #c55;border-radius:6px;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text';
+      (document.body || document.documentElement).appendChild(box);
+    }
+    var v = window.__cfVersion || '?';
+    box.innerHTML = '<b style="color:#fff">문제 진단 (이 화면을 캡처해서 보내 주세요)</b>\n' +
+      esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
+      log.map(function (l) { return esc(l); }).join('\n') +
+      '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">닫기</button>';
+    document.getElementById('cfDiagClose').onclick = function () { box.style.display = 'none'; };
+    document.getElementById('cfDiagLow').onclick = function () { setLow(); location.reload(); };
+  }
+  function setLow() { try { var s = JSON.parse(localStorage.getItem(SKEY) || '{}'); s.quality = 'low'; localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) {} }
+  function add(kind, msg) {
+    var t = ((Date.now() - t0) / 1000).toFixed(1);
+    log.push('[' + t + 's] ' + kind + ': ' + String(msg).slice(0, 400));
+    if (log.length > 30) log.shift();
+    if (shown || DEBUG) render();
+  }
+  function show() { shown = true; if (document.body) render(); else addEventListener('DOMContentLoaded', render); }
+  addEventListener('error', function (e) {
+    if (e.target && e.target !== window && (e.target.src || e.target.href)) { add('불러오기 실패', e.target.src || e.target.href); show(); return; }
+    add('오류', (e.message || e.error) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')); show();
+  }, true);
+  addEventListener('unhandledrejection', function (e) { var r = e.reason; add('오류(비동기)', r && (r.stack || r.message) || r); show(); });
+  var ce = console.error, cw = console.warn;
+  console.error = function () { var m = Array.prototype.join.call(arguments, ' '); add('콘솔 오류', m); if (/WebGL|Shader|THREE|program/i.test(m)) show(); return ce.apply(console, arguments); };
+  console.warn = function () { var m = Array.prototype.join.call(arguments, ' '); if (/WebGL|Shader|THREE/i.test(m) && !/no image data/.test(m)) add('경고', m); return cw.apply(console, arguments); };
+  window.__diag = {
+    add: add, show: show,
+    // 그래픽 문맥 손실(대개 GPU 메모리 부족): 처음 한 번은 낮은 화질로 자동 재시작, 또 잃으면 진단 화면
+    lost: function () {
+      add('그래픽 문맥 손실', '로드 후 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초');
+      var n = 0; try { n = +sessionStorage.getItem(LKEY) || 0; sessionStorage.setItem(LKEY, n + 1); } catch (e) {}
+      if (n === 0 && document.visibilityState === 'visible') {
+        if (quality() !== 'low') setLow();
+        setTimeout(function () { location.reload(); }, 300);
+      } else show();
+    },
+    // 첫 화면이 정상으로 그려지면 손실 횟수 초기화 (몇 분 뒤)
+    ok: function () { setTimeout(function () { try { sessionStorage.removeItem(LKEY); } catch (e) {} }, 120000); },
+  };
+  if (DEBUG) show();
+})();

@@ -29,7 +29,8 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.23';
+export const VERSION = '0.7.24';
+window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
 function dropArray() { this.array = null; }   // onUpload 콜백: GPU에 올린 뒤 CPU 사본 버림
@@ -46,7 +47,7 @@ async function boot() {
   const canvas = $('game');
   // GPU 문맥을 잃으면(아이패드 백그라운드·메모리 부족) 다시 불러옴: 버린 CPU 사본은 되살릴 수 없으므로
   let ctxLost = false;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; if (document.visibilityState === 'visible') setTimeout(() => location.reload(), 300); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; if (window.__diag) window.__diag.lost(); else if (document.visibilityState === 'visible') setTimeout(() => location.reload(), 300); });
   document.addEventListener('visibilitychange', () => { if (ctxLost && document.visibilityState === 'visible') location.reload(); });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.96;
@@ -654,6 +655,7 @@ async function boot() {
 
   await loadStep(1, '완료');
   $('loading').hidden = true;
+  window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   const firstCamp = CAMP && !(() => { try { return localStorage.getItem(INTRO_KEY); } catch (e) { return '1'; } })() && !Object.keys(loadCampaign()).length;
   if (firstCamp) runIntro(true); else menu.show('title');
@@ -663,6 +665,6 @@ async function boot() {
 }
 
 boot().catch(err => {
-  console.error(err);
+  console.error(err); window.__diag?.add('불러오기 중단', err && (err.stack || err.message) || err); window.__diag?.show();
   $('loadText').textContent = '불러오기 실패: ' + (err && err.message || err) + ' (Safari 16.4 이상 / 최신 크롬이 필요합니다)';
 });

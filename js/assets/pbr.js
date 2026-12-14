@@ -1,6 +1,7 @@
 // 실사 PBR 텍스처 세트 (Poly Haven, CC0) 로더
 // assets/tex/<이름>/{diff,nor,arm}.jpg   arm = R: AO, G: 거칠기, B: 금속성
 import * as THREE from 'three';
+import { device } from '../settings.js';
 
 const BASE = new URL('../../assets/tex/', import.meta.url).href;
 
@@ -9,13 +10,22 @@ export class PBRLibrary {
     this.loader = new THREE.TextureLoader();
     this.aniso = Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy());
     this.quality = quality;
+    // 터치 기기(높음 제외): 1024 사진 텍스처를 512로 줄여 올림 → GPU 메모리 1/4 (보급형 아이패드)
+    this.maxSize = device.isTouch && quality !== 'high' ? 512 : quality === 'low' ? 512 : 0;
     this.tex = new Map(); this.mats = new Map();
     this.pending = [];
   }
   texture(name, kind, srgb) {
     const key = name + '/' + kind;
     if (!this.tex.has(key)) {
-      const t = this.loader.load(BASE + key + '.jpg');
+      const max = this.maxSize;
+      const t = this.loader.load(BASE + key + '.jpg', max ? (t) => {
+        const im = t.image; if (!im || Math.max(im.width, im.height) <= max) return;
+        const k = max / Math.max(im.width, im.height), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        t.image = c; t.needsUpdate = true;
+      } : undefined);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       this.tex.set(key, t);

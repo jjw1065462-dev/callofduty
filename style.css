@@ -227,13 +227,13 @@ body.touchUI #objective { top: calc(52px + var(--sat)); }
 #title.camp::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(7,9,11,.92) 0%, rgba(7,9,11,.82) 42%, rgba(7,9,11,.25) 72%, rgba(7,9,11,0) 100%),
               linear-gradient(0deg, rgba(7,9,11,.7), transparent 30%); }
-#campLobby { position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; height: 100%; width: min(1000px, 100%);
+#campLobby { position: absolute; left: 0; top: 0; bottom: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; width: min(1000px, 100%); box-sizing: border-box; overflow: hidden;
   padding: max(20px, var(--sat)) 24px max(16px, var(--sab)) max(28px, var(--sal)); animation: clIn .5s ease-out both; }
 @keyframes clIn { from { opacity: 0; transform: translateX(-14px); } }
 .clHead { display: flex; align-items: baseline; gap: 16px; }
 .clHead .logo { font-size: clamp(26px, 3.4vw, 38px); }
 .clSub { color: var(--accent); font-weight: 700; letter-spacing: .18em; font-size: 12px; text-transform: uppercase; padding: 3px 8px; border: 1px solid rgba(240,180,41,.45); border-radius: 3px; }
-.clBody { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; }
+.clBody { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; overflow: hidden; }
 .clKicker { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--hud-dim); margin-bottom: 8px; }
 .clList { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
 .clCard { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 12px 12px 12px 14px;
@@ -252,7 +252,7 @@ body.touchUI #objective { top: calc(52px + var(--sat)); }
 .chip.live { background: rgba(61,220,132,.16); color: #7ef0b0; }
 .clMed { width: 30px; } .clMed svg { width: 30px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .clLock svg { width: 18px; color: var(--hud-dim); }
-.clBrief { display: flex; flex-direction: column; min-height: 0; padding: 0; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px;
+.clBrief { display: flex; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; padding: 0; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px;
   border-top: 2px solid var(--accent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .clScroll { flex: 1; overflow: auto; min-height: 0; padding: 16px 18px 6px; }
 .clTitle { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); letter-spacing: .02em; }

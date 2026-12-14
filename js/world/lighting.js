@@ -53,9 +53,9 @@ export async function setupLighting(scene, quality, renderer) {
   scene.background = fogCol;
   const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
 
-  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(HDR);
-  const d = hdr.image.data;
-  for (let i = 0; i < d.length; i += 4) { d[i] *= ENV_K; d[i + 1] *= ENV_K; d[i + 2] *= ENV_K; }
+  const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(HDR);   // 반정밀도: iOS 는 32비트 실수 텍스처를 부드럽게 거르지 못함(검게 나옴)
+  const d = hdr.image.data, h2f = THREE.DataUtils.toHalfFloat, f2h = THREE.DataUtils.fromHalfFloat;
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = h2f(f2h(d[i + k]) * ENV_K);
   hdr.needsUpdate = true;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
