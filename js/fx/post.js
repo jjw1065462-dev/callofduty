@@ -7,7 +7,14 @@ import { RenderPass } from '../../lib/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../../lib/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../lib/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
+import { LITE } from '../settings.js';
 
+// 빛 번짐 입력에서 NaN·무한대 제거: 한 픽셀이라도 NaN 이면 흐림을 타고 화면 전체가 검게 됨 (아이패드 GPU)
+function cleanBloom(b) {
+  const m = b.materialHighPassFilter;
+  m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel = (texel.r == texel.r && texel.g == texel.g && texel.b == texel.b && max(max(texel.r, texel.g), texel.b) < 65000.0) ? clamp(texel, 0.0, 512.0) : vec4(0.0);');
+  m.needsUpdate = true; return b;
+}
 // 톤매핑 + sRGB 변환 + 색보정(대비·채도·비네트)을 전체 화면 패스 한 번에 (모바일 성능)
 class GradeOutputPass extends OutputPass {
   constructor() {
@@ -19,6 +26,7 @@ class GradeOutputPass extends OutputPass {
         uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect, grain, ca; uniform vec3 tint;
         float nvh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+        gl_FragColor = (gl_FragColor.r == gl_FragColor.r && gl_FragColor.g == gl_FragColor.g && gl_FragColor.b == gl_FragColor.b && max(max(gl_FragColor.r, gl_FragColor.g), gl_FragColor.b) < 65000.0) ? clamp(gl_FragColor, 0.0, 512.0) : vec4(0.0, 0.0, 0.0, 1.0);   // NaN·무한대 제거 (아이패드 GPU)
         if (ca > 0.0) { // 렌즈 색수차: 화면 가장자리에서만 빨강/파랑이 살짝 어긋남
           vec2 cd = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * ca;
           gl_FragColor.r = texture2D(tDiffuse, vUv - cd).r; gl_FragColor.b = texture2D(tDiffuse, vUv + cd).b;
@@ -106,9 +114,9 @@ export class Post {
     }
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
     // 빛 번짐: 높음은 크게, 보통은 약하게 (가로등·네온·총구 불꽃 주변 번짐)
-    if (mode === 'high') c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.78));
-    else if (mode === 'medium') { // 보통: 절반 해상도로 흐려서 가볍게
-      const b = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.42, 0.5, 0.85), ss = b.setSize.bind(b);
+    if (mode === 'high') c.addPass(cleanBloom(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.78)));
+    else if (mode === 'medium' && !LITE) { // 보통: 절반 해상도로 흐려서 가볍게 (아이패드판은 빛 번짐 없음 — 가로등 후광은 스프라이트로 남음)
+      const b = cleanBloom(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.42, 0.5, 0.85)), ss = b.setSize.bind(b);
       b.setSize = (W, H) => ss(Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))); c.addPass(b);
     }
     this.grade = new GradeOutputPass(); c.addPass(this.grade);

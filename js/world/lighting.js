@@ -80,7 +80,7 @@ export async function setupLighting(scene, quality, renderer) {
         float dense = smoothstep(0.35, 0.8, cl);
         col *= mix(1.0, 0.5 + cl * 0.95, smoothstep(0.0, 0.12, h));
         col += uGlow * 1.6 * dense * exp(-h * 3.5);                          // 도시 불빛이 구름 밑면에 비침
-        float md = max(dot(d, normalize(uMoon)), 0.0);                       // 구름 뒤 달무리
+        float md = clamp(dot(d, normalize(uMoon)), 0.0, 1.0);                       // 구름 뒤 달무리
         col += vec3(0.32, 0.38, 0.5) * (0.05 * pow(md, 8.0) + 0.12 * pow(md, 90.0)) * (1.25 - dense);
         col += vec3(0.5, 0.56, 0.72) * uFlash * (0.25 + cl * cl * 1.6) * smoothstep(0.0, 0.25, h);
         gl_FragColor = vec4(col, 1.0);

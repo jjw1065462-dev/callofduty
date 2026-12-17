@@ -31,7 +31,7 @@
     pill.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     document.body.appendChild(pill);
   }
-  function pillText() { if (pill) pill.textContent = (errs ? '⚠ 문제 ' + errs + '건' : '진단') + (fps ? ' · ' + fps + 'fps' : '') + (open ? ' ▾' : ' ▸'); }
+  function pillText() { if (pill) pill.textContent = (errs ? '⚠ 문제 ' + errs + '건' : '진단') + (fps ? ' · ' + fps + 'fps · ' + (window.__cfJs || 0).toFixed(0) + 'ms · 해상도 ' + (window.__cfScale || '') : '') + (open ? ' ▾' : ' ▸'); }
   function render() {
     ensurePill(); pillText();
     if (!open) { if (box) box.style.display = 'none'; return; }

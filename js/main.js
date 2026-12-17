@@ -29,9 +29,10 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.27';
+export const VERSION = '0.7.28';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
+const FLOOR = LITE ? 0.5 : 0.6;   // 자동 해상도 최저 배율 (아이패드판은 더 내려감)
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
 function dropArray() { this.array = null; }   // onUpload 콜백: GPU에 올린 뒤 CPU 사본 버림
 const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
@@ -160,6 +161,7 @@ async function boot() {
   const resize = () => {
     const w = innerWidth, h = innerHeight;
     renderer.setPixelRatio(Math.max(0.5, basePixelRatio() * dyn.scale));
+    window.__cfScale = renderer.getPixelRatio().toFixed(2);
     renderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     weapons.vmCam.aspect = w / h; weapons.vmCam.updateProjectionMatrix();
@@ -626,7 +628,7 @@ async function boot() {
   // ───── 메인 루프 ─────
   let last = performance.now();
   function frame(now) {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); const fT0 = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
@@ -645,6 +647,7 @@ async function boot() {
     post.update(dt);
     post.render(state !== 'title' && state !== 'intro');
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
+    window.__cfJs = (window.__cfJs || 0) * 0.9 + (performance.now() - fT0) * 0.1;   // 진단: 프레임 처리 시간(JS·그리기 명령)
     input.endFrame();
     adaptResolution(dt);
   }
@@ -657,7 +660,7 @@ async function boot() {
     if (dyn.cool > 0) { dyn.cool--; return; }
     let s = dyn.scale;
     // 해상도가 이미 최저인데도 3초 넘게 느리면 무거운 효과를 한 단계씩 끔 (보급형 아이패드)
-    if (s <= 0.6 && ms > 26 && state === 'playing') {
+    if (s <= FLOOR && ms > 26 && state === 'playing') {
       if (++dyn.slow >= 3 && autoTier < 2 && !NOAUTO) {
         dyn.slow = 0; autoTier++; dyn.cool = 3;
         light.apply(effQ('light')); renderer.shadowMap.needsUpdate = true; resize();
@@ -665,7 +668,7 @@ async function boot() {
         return;
       }
     } else dyn.slow = 0;
-    if (ms > 24) s = Math.max(0.6, s - (ms > 34 ? 0.15 : 0.08));
+    if (ms > 24) s = Math.max(FLOOR, s - (ms > 34 ? 0.15 : 0.08));
     else if (ms < 17.5 && s < 1) s = Math.min(1, s + 0.05);
     if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; dyn.pending = true; } // 크기 변경은 다음 프레임 그리기 직전에 (화면 깜빡임 방지)
   }

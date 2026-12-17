@@ -177,7 +177,7 @@ export class Night {
         void main() {
           float f = abs(dot(normalize(vN), normalize(vV)));
           float rain = 0.55 + 0.9 * smoothstep(0.55, 0.9, vnoise(vec2(vA.x * 26.0, vA.y * 3.0 + uTime * 22.0)));
-          float a = pow(f, 2.2) * pow(vY, 1.6) * 0.07 * rain;
+          float a = pow(clamp(f, 0.0, 1.0), 2.2) * pow(clamp(vY, 0.0, 1.0), 1.6) * 0.07 * rain;   // 음수 거듭제곱 = NaN (아이패드 GPU) → 빛 번짐이 화면 전체를 검게 만듦
           gl_FragColor = vec4(uCol, a);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -286,7 +286,7 @@ export class Night {
         ${NOISE_GLSL}
         void main() {
           float x = (vUv.x - 0.5) * 2.0, y = vUv.y;
-          float a = exp(-x * x * 5.0) * pow(sin(3.14159 * y), 1.4);
+          float a = exp(-x * x * 5.0) * pow(max(sin(3.14159 * clamp(y, 0.0, 1.0)), 0.0), 1.4);
           float wet = vWP.y < -1.0 ? 1.0 : puddleMask(vWP.xz);
           a *= 0.25 + 0.75 * wet;
           a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));
