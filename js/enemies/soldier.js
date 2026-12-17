@@ -12,7 +12,7 @@ import { setWornLod, wornLodCount } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
-import { settings, device } from '../settings.js';
+import { settings, device, LITE } from '../settings.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -146,7 +146,7 @@ export class Soldier {
       .flatMap(n => bone(n) ? this.deformIdx(bone(n)) : []);
 
     // 피격 파손 (사진 장비 병사만): 군복 구멍 속 근육·뼈·장기, 해부 단면이 있는 절단
-    this.gore = tpl.uniform ? new Gore(this) : null;
+    this.gore = tpl.uniform && !LITE ? new Gore(this) : null;   // 아이패드판: 없음 (래그돌·출혈만)
     this.aimT = 0; this.pitch = 0; this.flinch = 0;
     this.reset();
   }
@@ -285,6 +285,7 @@ export class Soldier {
   }
   // 팔다리 절단: 무릎/팔꿈치 아래 뼈를 0으로 줄이고, 끝에 상처를 붙이고, 떨어진 조각은 물리로 날아감
   sever(seg, from) {
+    if (LITE) return;   // 아이패드판: 절단 없음
     if (!seg || this.cut.has(seg) || !this.physics) return;
     const lower = seg.replace('UpLeg', 'Leg').replace(/(Left|Right)Arm$/, '$1ForeArm');
     if (lower !== seg && this.cut.has(lower)) return;   // 아래쪽이 이미 떨어져 나감 → 같은 조각이 두 번 생기지 않게

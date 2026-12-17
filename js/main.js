@@ -1,7 +1,7 @@
 // CITY FRONT — 진입점, 게임 루프
 import * as THREE from 'three';
 import { initPhysics, Physics, PLAYER_QUERY } from './physics.js';
-import { settings, onSettings, device, loadBest, saveBest } from './settings.js';
+import { settings, onSettings, device, loadBest, saveBest, LITE, sessionLow } from './settings.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
@@ -29,7 +29,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.25';
+export const VERSION = '0.7.26';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
@@ -86,7 +86,7 @@ async function boot() {
   const player = new Player(physics, level.spawn);
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
   mark('병사 모델');
-  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : [6, 20] });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
+  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : [6, 20], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
@@ -134,7 +134,7 @@ async function boot() {
   let missionDef = null;
   // ───── 웨이브 서바이벌 ─────
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
-  $('version').textContent = `v${VERSION} 베타`;
+  $('version').textContent = `v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
 
   // ───── 설정 적용 ─────
   // 자동 화질 낮춤 단계 (해상도를 최저로 내려도 느릴 때): 1 = 후처리(빛 번짐·MSAA) 끔, 2 = 달빛 그림자도 끔
@@ -314,11 +314,17 @@ async function boot() {
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest();
   };
+  // 전체화면: 지원하지 않는 브라우저(아이패드 Chrome 등)는 '홈 화면에 추가' 안내
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const fsHelp = () => { if (state === 'playing') pause(); menu.open('fsHelp'); };
   const fullscreen = () => {
-    const el = document.documentElement;
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) { fsHelp(); return; }
+    try { const p = req.call(el); p?.catch?.(fsHelp); } catch (e) { fsHelp(); }
   };
+  const fsLabels = () => { for (const b of document.querySelectorAll('.fsLabel')) b.textContent = isFull() ? '전체화면 끄기' : '전체화면'; };
+  document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }
     else start('wave', pt);
@@ -328,6 +334,9 @@ async function boot() {
     resultRetry: (pt) => startMission(missionDef, null, pt) });
   // 터치는 click 이 늦거나 안 오는 경우가 있어 누르는 즉시 일시정지
   $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
+  $('fullBtn').addEventListener('pointerdown', e => e.stopPropagation());
+  $('fullBtn').addEventListener('click', e => { e.stopPropagation(); fullscreen(); });
+  $('btnFullP').addEventListener('click', () => fullscreen());
   // 무기 칸 탭으로 무기 바꾸기 (아이패드)
   $('slots').addEventListener('pointerdown', e => { const d = e.target.closest('[data-slot]'); if (d && state === 'playing') { e.preventDefault(); weapons.selectSlot(+d.dataset.slot); } });
 

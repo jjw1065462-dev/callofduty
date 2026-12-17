@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#16181a">
 <title>CITY FRONT</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <script src="js/diag.js"></script>
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js", "rapier": "./lib/rapier.es.js" } }
@@ -64,6 +66,7 @@
   <div id="radio"></div>
   <div id="waypoint" hidden><i></i><span id="wpDist"></span></div>
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
+  <button id="fullBtn" aria-label="전체화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zM15 4h5v5h-2V6h-3zM18 15h2v5h-5v-2h3zM4 15h2v3h3v2H4z"/></svg></button>
 </div>
 
 <div id="clickHint" hidden>화면을 클릭하면 조작이 시작됩니다</div>
@@ -113,7 +116,7 @@
     <div class="row gap">
       <button class="btn" data-open="settings">설정</button>
       <button class="btn" data-open="help">조작법</button>
-      <button class="btn" id="btnFull">전체화면</button>
+      <button class="btn fsLabel" id="btnFull">전체화면</button>
     </div>
     <div class="best" id="bestLine"></div>
   </div>
@@ -126,7 +129,7 @@
     <footer class="clFoot">
       <button class="btn" data-open="settings">설정</button>
       <button class="btn" data-open="help">조작법</button>
-      <button class="btn" id="clFull">전체화면</button>
+      <button class="btn fsLabel" id="clFull">전체화면</button>
       <button class="btn" id="clIntro">인트로 다시 보기</button>
       <button class="btn ghost" id="clOther">다른 모드 (교전 · 사격장 · 웨이브) ›</button>
     </footer>
@@ -140,8 +143,20 @@
       <button class="btn primary" id="btnResume">계속하기</button>
       <button class="btn" data-open="settings">설정</button>
       <button class="btn" data-open="help">조작법</button>
+      <button class="btn fsLabel" id="btnFullP">전체화면</button>
       <button class="btn" id="btnQuit">타이틀로</button>
     </div>
+  </div>
+</div>
+
+<div id="fsHelp" class="screen dim" hidden>
+  <div class="panel">
+    <h2>전체화면</h2>
+    <p class="fsText">이 브라우저는 웹페이지 전체화면을 지원하지 않아요.<br><br>
+    <b>아이패드:</b> Safari 또는 Chrome의 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b>를 누르고,
+    홈 화면에 생긴 <b>CITY FRONT</b> 아이콘으로 실행하면 주소창 없이 화면 전체로 열려요.<br>
+    (아이패드판 페이지에서 추가하면 아이패드판으로 열려요)</p>
+    <div class="col gap"><button class="btn primary" data-close>닫기</button></div>
   </div>
 </div>
 

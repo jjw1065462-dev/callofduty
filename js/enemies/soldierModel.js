@@ -252,7 +252,7 @@ export function dressSoldier(model, look, idx = 0) {
 
 // 적군 병사 전부: 체형별 템플릿 + 병사별 외모 목록
 // uniform: 사진으로 만든 장비(구운 아틀라스·일반 재질·저면수 단계)를 입힘 (assets/gear/worn) — 예전 절차 군복은 숨김
-export async function loadSoldierSet(kit, pbr, { uniform = false, atlasSize = 2048, lodDist = [12, 30] } = {}) {
+export async function loadSoldierSet(kit, pbr, { uniform = false, atlasSize = 2048, lodDist = [12, 30], gore = true } = {}) {
   const byBuild = {};
   const wearing = [];
   for (const b of new Set(LOOKS.map(l => l.build))) {
@@ -264,7 +264,7 @@ export async function loadSoldierSet(kit, pbr, { uniform = false, atlasSize = 20
   }
   await Promise.all(wearing);
   // 피격 파손용 해부 층(근육·뼈·장기)은 게임이 시작된 뒤 뒤에서 불러옴 (다 오기 전 피격은 예전처럼)
-  const goreReady = uniform ? (async () => { for (const [b, tpl] of Object.entries(byBuild)) await loadGoreKit(tpl, b).catch(e => console.warn('gore kit', b, e)); })() : null;
+  const goreReady = uniform && gore ? (async () => { for (const [b, tpl] of Object.entries(byBuild)) await loadGoreKit(tpl, b).catch(e => console.warn('gore kit', b, e)); })() : null;
   return { byBuild, looks: LOOKS, rifle: byBuild.athletic.rifle, goreReady };
 }
 

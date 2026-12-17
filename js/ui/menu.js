@@ -63,7 +63,7 @@ export class Menu {
     onSettings(() => this.refresh());
   }
 
-  show(id) { for (const s of ['title', 'pause', 'settings', 'help', 'dead', 'result']) $(s).hidden = s !== id; this.current = id; }
+  show(id) { for (const s of ['title', 'pause', 'settings', 'help', 'dead', 'result', 'fsHelp']) $(s).hidden = s !== id; this.current = id; }
   hideAll() { this.show(null); this.stack = []; }
   open(id) { if (this.current) this.stack.push(this.current); this.show(id); }
   back() { this.show(this.stack.pop() || null); }

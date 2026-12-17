@@ -2,7 +2,8 @@
 // 일반 스크립트로 가장 먼저 실행 → 모듈 불러오기 실패까지 잡음. ?debug 면 항상 표시
 (function () {
   var log = [], box = null, shown = false, DEBUG = /[?&]debug\b/.test(location.search);
-  var t0 = Date.now(), SKEY = 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
+  var LITE = /(^|\/)ipad(\.html)?$/i.test(location.pathname) || /[?&]lite\b/.test(location.search);
+  var t0 = Date.now(), SKEY = LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
   var gpuInfo = null;
   function gpu() {
@@ -29,12 +30,13 @@
     }
     var v = window.__cfVersion || '?';
     box.innerHTML = '<b style="color:#fff">문제 진단 (이 화면을 캡처해서 보내 주세요)</b>\n' +
-      esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
+      esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + (LITE ? ' · 아이패드판' : '') + (sessionForce() ? ' (이번만 낮음)' : '') + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
       '<span id="cfDiagBeat" style="color:#9fd"></span>\n' + log.slice().reverse().map(function (l) { return esc(l); }).join('\n') +
       '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">닫기</button>';
     document.getElementById('cfDiagClose').onclick = function () { box.style.display = 'none'; };
     document.getElementById('cfDiagLow').onclick = function () { setLow(); location.reload(); };
   }
+  function sessionForce() { try { return sessionStorage.getItem('cityfront.forceLow') === '1'; } catch (e) { return false; } }
   function setLow() { try { var s = JSON.parse(localStorage.getItem(SKEY) || '{}'); s.quality = 'low'; localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) {} }
   function add(kind, msg) {
     var t = ((Date.now() - t0) / 1000).toFixed(1);
@@ -58,7 +60,7 @@
       add('그래픽 문맥 손실', '로드 후 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초');
       var n = 0; try { n = +sessionStorage.getItem(LKEY) || 0; sessionStorage.setItem(LKEY, n + 1); } catch (e) {}
       if (n === 0 && document.visibilityState === 'visible') {
-        if (quality() !== 'low') setLow();
+        try { sessionStorage.setItem('cityfront.forceLow', '1'); } catch (e) {}
         setTimeout(function () { location.reload(); }, 300);
       } else show();
     },

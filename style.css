@@ -112,6 +112,10 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 #pauseBtn { position: absolute; left: 50%; top: calc(8px + var(--sat)); transform: translateX(-50%); width: 48px; height: 40px; border-radius: 6px; touch-action: none; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); pointer-events: auto; display: none; }
 #pauseBtn svg { width: 18px; height: 18px; fill: #fff; }
 body.touchUI #pauseBtn { display: block; }
+#fullBtn { position: absolute; left: calc(50% + 32px); top: calc(8px + var(--sat)); width: 40px; height: 40px; border-radius: 6px; touch-action: manipulation; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.35); pointer-events: auto; display: none; }
+#fullBtn svg { width: 18px; height: 18px; fill: #fff; }
+body.touchUI #fullBtn { display: block; }
+.fsText { font-size: 14px; line-height: 1.7; max-width: 460px; color: rgba(242,242,238,.88); }
 body.touchUI #fps { top: calc(46px + var(--sat)); }
 
 /* ───────── 터치 ───────── */
