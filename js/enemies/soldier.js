@@ -142,8 +142,8 @@ export class Soldier {
     // 조종 뼈 하나 → 그 뼈가 움직이는 몸 뼈들 (총상: 맞은 부위의 실제 표면을 찾을 때)
     this.deformIdx = (b) => [b, ...((tpl.anatomy?.deformOf[b.name.replace('mixamorig', '')]) || []).map(n => byName.get(n))]
       .map(x => this.boneIdx.get(x)).filter(i => i !== undefined);
-    this.bodySet = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
-      .flatMap(n => bone(n) ? this.deformIdx(bone(n)) : []);
+    this.bodySet = [...new Set(['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg']
+      .flatMap(n => bone(n) ? this.deformIdx(bone(n)) : []))];   // 겹치는 뼈 한 번만 (전엔 같은 면을 두 번 계산)
 
     // 피격 파손 (사진 장비 병사만): 군복 구멍 속 근육·뼈·장기, 해부 단면이 있는 절단
     this.gore = tpl.uniform && !LITE ? new Gore(this) : null;   // 아이패드판: 없음 (래그돌·출혈만)
@@ -429,6 +429,13 @@ export class Soldier {
     this.b.Spine.rotateX(0.14 * k); this.b.Spine.updateMatrixWorld(true);
   }
 
+  // 총상 계산용 면 중심·격자를 미리 만들어 둠 (같은 체형끼리 공유 → 로딩 중 한 번)
+  prewarmWounds() {
+    if (!this.triIdx) return;
+    this.model.updateMatrixWorld(true);
+    const all = [...new Set(this.triIdx.flatMap(e => [...(e.base || e).keys()]))];
+    gatherSurface(this.skins, this.triIdx, all, { warm: true });
+  }
   // 총상: 실제 몸 표면에서 들어간 곳/나간 곳을 찾아 표면을 감싸는 자국을 맞은 뼈에 붙임
   wound(info) {
     const proxy = info.proxy, bone = proxy.parent, zone = proxy.userData.zone;
@@ -439,22 +446,27 @@ export class Soldier {
       set = [bone];
       if (bone.parent?.isBone) set.push(bone.parent);
       for (const c of bone.children) if (c.isBone) set.push(c);
-      set = set.flatMap(b => this.deformIdx(b));
+      set = [...new Set(set.flatMap(b => this.deformIdx(b)))];
     }
     this.model.updateMatrixWorld(true);
-    const tris = gatherSurface(this.skins, this.triIdx, set);
-    const ent = raySurface(tris, V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -0.3), dir, 1.1);
+    // 1) 총알 줄 바로 옆 면만 (가는 원기둥) → 들어간 곳·나간 곳 찾기
+    const o = V(info.point.x, info.point.y, info.point.z).addScaledVector(dir, -0.3);
+    const line = gatherSurface(this.skins, this.triIdx, set, { o, d: dir, r: 0.06, len: 1.1 });
+    const ent = raySurface(line, o, dir, 1.1);
     if (!ent) return null;
     const head = zone === 'head', limb = zone === 'limb';
-    this.placeWound(tris, ent, bone, false, head ? 0.075 : limb ? 0.085 : 0.11);
     // 관통: 같은 부위 반대편 표면 (몸통은 배낭·장비에 막힐 수 있음)
-    const out = raySurface(tris, ent.point.clone().addScaledVector(dir, 0.02), dir, head ? 0.3 : limb ? 0.2 : 0.45, true);
+    const out = raySurface(line, ent.point.clone().addScaledVector(dir, 0.02), dir, head ? 0.3 : limb ? 0.2 : 0.45, true);
+    // 2) 자국은 맞은 점 둘레 면만 모아서 감쌈
+    this.placeWound(set, ent, bone, false, head ? 0.075 : limb ? 0.085 : 0.11);
     let exit = null;
-    if (out && out.point.distanceTo(ent.point) > 0.05) { exit = out.point; this.placeWound(tris, out, bone, true, head ? 0.12 : limb ? 0.12 : 0.16); }
+    if (out && out.point.distanceTo(ent.point) > 0.05) { exit = out.point; this.placeWound(set, out, bone, true, head ? 0.12 : limb ? 0.12 : 0.16); }
     return { entry: ent.point, exit };
   }
-  placeWound(tris, hit, bone, exit, size) {
-    const geo = projectDecal(tris, hit.point, hit.normal, size * (0.85 + Math.random() * 0.3), (Math.random() - 0.5) * 0.5);
+  placeWound(set, hit, bone, exit, size) {
+    size *= 0.85 + Math.random() * 0.3;
+    const tris = gatherSurface(this.skins, this.triIdx, set, { o: hit.point, d: hit.normal, r: size * 0.7 + 0.015, len: 0 });   // 자국 무늬(가운데·아래 흘러내림)가 닿는 범위
+    const geo = projectDecal(tris, hit.point, hit.normal, size, (Math.random() - 0.5) * 0.5);
     if (!geo) return;
     let m = this.wounds[this.wi];
     if (!m) { m = new THREE.Mesh(geo, growMaterial(bloodMaterial('entry0'))); m.renderOrder = 2; m.receiveShadow = true; this.wounds[this.wi] = m; }

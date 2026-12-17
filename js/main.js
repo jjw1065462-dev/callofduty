@@ -16,7 +16,8 @@ import { Soldiers, Soldier } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
-import { Effects } from './fx/effects.js';
+import { Effects, bloodMaterial } from './fx/effects.js';
+import { growMaterial } from './fx/wounds.js';
 import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
@@ -29,7 +30,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.28';
+export const VERSION = '0.7.29';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = LITE ? 0.5 : 0.6;   // 자동 해상도 최저 배율 (아이패드판은 더 내려감)
@@ -39,6 +40,12 @@ const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   /
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 const mark = (s) => window.__diag?.add('단계', s);
+// 그림·텍스처 파일 내려받기 추적 (THREE 기본 로더 전부) → 다 받은 뒤에만 게임 시작
+const netLoads = { n: 0, done: 0, wait: [] };
+THREE.DefaultLoadingManager.onStart = (u, l, t) => { netLoads.n = t; netLoads.done = l; };
+THREE.DefaultLoadingManager.onProgress = (u, l, t) => { netLoads.n = t; netLoads.done = l; };
+THREE.DefaultLoadingManager.onLoad = () => { netLoads.done = netLoads.n; netLoads.wait.splice(0).forEach(f => f()); };
+const loadsIdle = () => netLoads.done >= netLoads.n ? Promise.resolve() : new Promise(r => netLoads.wait.push(r));
 const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
 async function boot() {
@@ -99,6 +106,8 @@ async function boot() {
   operator.ring.visible = false; operator.hitMeshes.length = 0;
   const effects = new Effects(scene, kit.vfx.textures);
   effects.physics = physics;
+  // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
+  { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), growMaterial(bloodMaterial('entry0'))); w.visible = false; w.receiveShadow = true; scene.add(w); }
   for (const d of dummies.list) d.effects = effects;
   const audio = new Audio();
   const grenades = new Grenades(scene, physics, effects, audio);
@@ -289,7 +298,7 @@ async function boot() {
     play(pointerType);
   };
   const play = (pointerType) => {
-    audio.init();
+    audio.init(); tryFull();   // 시작·계속하기 버튼(탭) 때마다 전체화면 유지
     menu.hideAll(); $('hud').hidden = false;
     state = 'playing'; input.active = true; operator.root.visible = false;
     if (pointerType === 'mouse') lockPointer();
@@ -321,10 +330,21 @@ async function boot() {
   const fsHelp = () => { if (state === 'playing') pause(); menu.open('fsHelp'); };
   const fullscreen = () => {
     const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    if (isFull()) { fsOptOut = true; (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) { fsHelp(); return; }
     try { const p = req.call(el); p?.catch?.(fsHelp); } catch (e) { fsHelp(); }
   };
+  // 조용히 전체화면 시도 (사용자 탭 안에서만 허용됨, 실패해도 안내창은 띄우지 않음)
+  let fsOptOut = false;   // 직접 전체화면을 끄면 이번 접속 동안은 다시 켜지 않음
+  const tryFull = () => {
+    if (!settings.autoFull || fsOptOut || isFull() || standalone) return;
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return;
+    try { const p = req.call(el, { navigationUI: 'hide' }); p?.catch?.(() => {}); } catch (e) {}
+  };
+  // 처음 화면을 누르는 순간 전체화면으로 (브라우저는 탭·클릭 없이 전체화면을 허용하지 않음)
+  { const first = (e) => { if (e.target.closest?.('.fsLabel, #fullBtn')) return; for (const ev of ['click', 'touchend']) document.removeEventListener(ev, first, true); tryFull(); };
+    for (const ev of ['click', 'touchend']) document.addEventListener(ev, first, true); }
   const fsLabels = () => { for (const b of document.querySelectorAll('.fsLabel')) b.textContent = isFull() ? '전체화면 끄기' : '전체화면'; };
   // 아이패드 브라우저(홈 화면 앱이 아닐 때): 타이틀에 '홈 화면에 추가' 안내 (닫으면 다시 안 보임)
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
@@ -673,6 +693,17 @@ async function boot() {
     if (s !== dyn.scale) { dyn.scale = s; dyn.cool = 1; dyn.pending = true; } // 크기 변경은 다음 프레임 그리기 직전에 (화면 깜빡임 방지)
   }
 
+  // ── 모든 준비를 끝낸 뒤에만 시작 (게임 중 멈칫·튕김 방지) ──
+  // 1) 남은 텍스처 파일 다 받기 (멈춘 파일이 있어도 25초 뒤엔 진행)
+  await loadStep(0.9, '텍스처 받는 중…');
+  await Promise.race([Promise.all([loadsIdle(), ...pbr.pending, soldierSet.goreReady || null]), new Promise(r => setTimeout(r, 25000))]);
+  // 2) 셰이더 미리 만들기: 장면·총·효과의 모든 재질을 조금씩 나눠 컴파일 (한 번에 하면 아이패드가 멈춤)
+  await warmUp(renderer, camera, post.composer?.renderTarget1 || null, [[scene, scene, false], [weapons.vmScene, weapons.vmScene, true]], (k) => {
+    $('loadFill').style.width = (0.9 + k * 0.1) * 100 + '%'; $('loadText').textContent = '그래픽 준비 중… ' + Math.round(k * 100) + '%';
+  });
+  mark('셰이더 준비 끝');
+  for (const d of dummies.list) { try { d.prewarmWounds?.(); } catch (e) { console.warn(e); } }   // 첫 총상 계산 준비
+  mark('총상 준비 끝');
   await loadStep(1, '완료');
   $('loading').hidden = true;
   window.__diag?.ok();
@@ -682,6 +713,28 @@ async function boot() {
   requestAnimationFrame(frame);
   window.__game = { runIntro, endIntro, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
+}
+
+// 재질을 묶음별로 컴파일 + 텍스처 GPU 업로드. 묶음마다 한 프레임 쉬어 화면이 멈추지 않게
+async function warmUp(renderer, camera, target, pairs, progress) {
+  const jobs = [], seenTex = new Set();
+  // 텍스처는 보이는 물체(+ 총)만 미리 올림: 숨은 옷 변형 등까지 올리면 아이패드 메모리만 더 씀
+  const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+  for (const [root, lights, allTex] of pairs) { const list = []; root.traverse(o => { if (o.material) list.push(o); }); for (let i = 0; i < list.length; i += 24) jobs.push([list.slice(i, i + 24), lights, allTex]); }
+  const texOf = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && !seenTex.has(v) && v.image && !v.isRenderTargetTexture) { seenTex.add(v); renderer.initTexture(v); } } };
+  const total = jobs.reduce((a, j) => a + j[0].length, 0); let done = 0;
+  for (const [part, lights, allTex] of jobs) {
+    const fake = { traverse(cb) { part.forEach(cb); }, traverseVisible() {} };
+    try {
+      renderer.setRenderTarget(target);   // 실제처럼 후처리 버퍼에 그릴 때의 셰이더 변형으로 만들어야 재사용됨
+      const p = renderer.compileAsync(fake, camera, lights);
+      renderer.setRenderTarget(null);
+      await p;
+      for (const o of part) if (allTex || shown(o)) for (const m of Array.isArray(o.material) ? o.material : [o.material]) texOf(m);
+    } catch (e) { console.warn('warmUp', e); }
+    done += part.length; progress(done / total);
+    await nextFrame();
+  }
 }
 
 boot().catch(err => {

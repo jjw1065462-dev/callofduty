@@ -98,7 +98,7 @@ export class PBRLibrary {
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) t.needsUpdate = true;
     };
     const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
-    Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {});
+    this.pending.push(Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {}));
     xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
     xm.fillStyle = '#8a857c'; xm.fillRect(0, 0, W, H); xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(0, 0, W, H);
     if (gate) {

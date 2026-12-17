@@ -8,9 +8,12 @@ const ua = navigator.userAgent;
 const isIOS = /iP(ad|hone|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 export const device = { isIOS, isTouch };
+// 손가락이 주 입력인 기기 (아이패드·휴대폰): 처음부터 터치 조작
+const touchFirst = isTouch && (isIOS || LITE || matchMedia('(hover: none)').matches);
 
 export const defaults = {
-  controlMode: 'auto',        // auto | keyboard | hybrid | touch
+  controlMode: touchFirst ? 'touch' : 'auto',        // auto | keyboard | hybrid | touch
+  autoFull: true,             // 게임을 시작할 때 전체화면으로
   keyTurnSpeed: 1,
   touchSens: 1,
   mouseSens: 1,
@@ -32,6 +35,8 @@ export const defaults = {
 if (LITE) defaults.quality = 'medium';
 export const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 저장소 사용 불가 */ }
+// v0.7.29: 터치 기기는 예전에 저장된 '자동'도 한 번 터치 전용으로 바꿈 (그 뒤 직접 바꾼 값은 유지)
+if (!settings.v29) { if (touchFirst && settings.controlMode === 'auto') settings.controlMode = 'touch'; settings.autoFull = true; settings.v29 = 1; }
 // 그래픽 문맥을 잃고 다시 시작한 경우: 이번 접속만 '낮음' (저장된 화질은 그대로)
 const forceLow = (() => { try { return sessionStorage.getItem('cityfront.forceLow') === '1'; } catch (e) { return false; } })();
 const savedQ = settings.quality;

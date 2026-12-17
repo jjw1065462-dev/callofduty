@@ -7,33 +7,77 @@ const _ray = new THREE.Ray(), _a = V(), _b = V(), _c = V(), _n = V(), _hit = V()
 
 // 삼각형을 "가장 크게 묶인 뼈"별로 나눠 둠 (템플릿당 한 번)
 // keep(geometry, 정점번호): 이 병사에게 보이는 부위인지 (꺼진 부위 — 예: 안 멘 배낭 — 에는 총상을 붙이지 않음)
+// 같은 그물(geometry)을 쓰는 병사끼리 면 목록·중심·격자를 공유 (병사마다 새로 만들면 첫 피격 때 수십 ms 멈칫)
+// keep 이 있으면 병사별로 "보이는 면" 표시(mask)만 따로 둠
+const _shared = new WeakMap();
 export function buildTriIndex(skins, keep = null) {
   return skins.map((m) => {
-    const g = m.geometry, idx = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-    const main = new Int32Array(si.count);
-    for (let v = 0; v < si.count; v++) {
-      let best = 0, bw = -1;
-      for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > bw) { bw = w; best = si.getComponent(v, k); } }
-      main[v] = best;
+    const g = m.geometry;
+    let lists = _shared.get(g);
+    if (!lists) {
+      const idx = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+      const main = new Int32Array(si.count);
+      for (let v = 0; v < si.count; v++) {
+        let best = 0, bw = -1;
+        for (let k = 0; k < 4; k++) { const w = sw.getComponent(v, k); if (w > bw) { bw = w; best = si.getComponent(v, k); } }
+        main[v] = best;
+      }
+      lists = new Map();
+      for (let t = 0; t < idx.length; t += 3) {
+        const b = main[idx[t]];
+        if (!lists.has(b)) lists.set(b, []);
+        lists.get(b).push(t);
+      }
+      for (const [k, l] of lists) lists.set(k, Int32Array.from(l));
+      lists.idx = idx;   // 면 목록을 만든 그물 (거리별 저면수 단계로 geometry 가 바뀌어도 이것 기준)
+      _shared.set(g, lists);
     }
-    const lists = new Map();
-    for (let t = 0; t < idx.length; t += 3) {
-      if (keep && !keep(g, idx[t])) continue;
-      const b = main[idx[t]];
-      if (!lists.has(b)) lists.set(b, []);
-      lists.get(b).push(t);
-    }
-    for (const [k, l] of lists) lists.set(k, Int32Array.from(l));
-    lists.idx = idx;   // 면 목록을 만든 그물 (거리별 저면수 단계로 geometry 가 바뀌어도 이것 기준)
-    return lists;
+    if (!keep) return lists;
+    const idx = lists.idx, mask = new Uint8Array(idx.length / 3);
+    for (let t = 0; t < idx.length; t += 3) mask[t / 3] = keep(g, idx[t]) ? 1 : 0;
+    return { base: lists, mask };
   });
 }
 
 // 뼈 묶음에 속한 삼각형들의 현재(애니메이션·래그돌 적용) 월드 좌표를 모음
-export function gatherSurface(skins, triIndex, bones) {
+// near = { o, d, r, len }: 광선(o→d, 길이 len) 에서 r 안쪽 삼각형만 — 먼저 각 삼각형 중심을 "주 뼈 하나"로만 옮겨 걸러낸 뒤,
+//   남은 것만 정확히 스킨 계산 (몸 전체 수만 개 정점을 매번 스킨하던 것이 총 맞을 때 끊김의 원인이었음)
+const _M = new THREE.Matrix4(), _Mi = new THREE.Matrix4(), _cp = V(), _rel = V(), _ob = V(), _eb = V(), _db = V();
+function centroids(m, lists, b) {
+  const C = lists.cent ??= new Map();
+  let a = C.get(b); if (a) return a;
+  const l = lists.get(b), idx = lists.idx || m.geometry.index.array, P = m.geometry.attributes.position;
+  a = new Float32Array(l.length * 3);
+  for (let j = 0; j < l.length; j++) {
+    const t = l[j];
+    for (let k = 0; k < 3; k++) { const v = idx[t + k]; a[j * 3] += P.getX(v) / 3; a[j * 3 + 1] += P.getY(v) / 3; a[j * 3 + 2] += P.getZ(v) / 3; }
+  }
+  // 묶음 전체를 감싸는 구 (중심 x,y,z, 반지름) → 광선에서 먼 뼈 묶음은 통째로 건너뜀
+  let cx = 0, cy = 0, cz = 0, rr = 0; const n = l.length || 1;
+  for (let j = 0; j < l.length; j++) { cx += a[j * 3] / n; cy += a[j * 3 + 1] / n; cz += a[j * 3 + 2] / n; }
+  for (let j = 0; j < l.length; j++) rr = Math.max(rr, (a[j * 3] - cx) ** 2 + (a[j * 3 + 1] - cy) ** 2 + (a[j * 3 + 2] - cz) ** 2);
+  a.sph = [cx, cy, cz, Math.sqrt(rr)];
+  C.set(b, a); return a;
+}
+const KEY = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+// 묶음 좌표의 삼각형 중심을 정육면체 칸으로 나눔 (칸 크기는 처음 쓸 때 정함)
+function gridOf(c, need) {
+  if (c.grid && c.cell >= need) return c.grid;   // 병사마다 체격(뼈 크기)이 달라도 넉넉한 칸이면 다시 만들지 않음
+  const cell = Math.max(need * 1.3, c.cell || 0);
+  const g = new Map();
+  for (let j = 0; j < c.length / 3; j++) {
+    const k = KEY(Math.floor(c[j * 3] / cell), Math.floor(c[j * 3 + 1] / cell), Math.floor(c[j * 3 + 2] / cell));
+    let a = g.get(k); if (!a) g.set(k, a = []); a.push(j);
+  }
+  c.grid = g; c.cell = cell; return g;
+}
+const _seen = new Set();
+export function gatherSurface(skins, triIndex, bones, near = null) {
   const tris = [];
   skins.forEach((m, mi) => {
-    const lists = triIndex[mi], idx = lists.idx || m.geometry.index.array, cache = new Map();
+    const ent = triIndex[mi], lists = ent.base || ent, mask = ent.mask, idx = lists.idx || m.geometry.index.array, cache = new Map();
+    const sk = m.skeleton;
+    const push = (t) => { if (!mask || mask[t / 3]) tris.push(vert(idx[t]), vert(idx[t + 1]), vert(idx[t + 2])); };
     const vert = (i) => {
       let p = cache.get(i);
       if (!p) { p = m.getVertexPosition(i, V()).applyMatrix4(m.matrixWorld); cache.set(i, p); }
@@ -41,7 +85,41 @@ export function gatherSurface(skins, triIndex, bones) {
     };
     for (const b of bones) {
       const l = lists.get(b); if (!l) continue;
-      for (const t of l) tris.push(vert(idx[t]), vert(idx[t + 1]), vert(idx[t + 2]));
+      if (!near || !sk?.bones[b]) { for (const t of l) push(t); continue; }
+      // 대략 위치: 월드 ← (메시) ← 묶음 역 ← 뼈 월드 × 뼈 역 ← 묶음
+      _M.multiplyMatrices(m.matrixWorld, m.bindMatrixInverse).multiply(sk.bones[b].matrixWorld).multiply(sk.boneInverses[b]).multiply(m.bindMatrix);
+      const c = centroids(m, lists, b), e = _M.elements;
+      if (near.warm) { gridOf(c, 0.25 * Math.hypot(e[0], e[1], e[2])); continue; }   // 미리 만들기만
+      { const [x, y, z, rad] = c.sph, sc = Math.hypot(e[0], e[1], e[2]), R = near.r + rad * sc;
+        _cp.set(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+        _rel.subVectors(_cp, near.o); const along = _rel.dot(near.d);
+        if (along < -R || along > near.len + R || _rel.lengthSq() - along * along > R * R) continue; }
+      // 광선을 묶음 좌표로 옮겨, 그 줄을 따라 지나는 칸(앞뒤·옆 1칸)의 삼각형만 검사
+      _Mi.copy(_M).invert();
+      _ob.copy(near.o).applyMatrix4(_Mi); _eb.copy(near.o).add(near.d).applyMatrix4(_Mi);
+      const k = _ob.distanceTo(_eb); if (k < 1e-9) continue;   // 월드 1m → 묶음 좌표 길이
+      _db.subVectors(_eb, _ob).divideScalar(k);
+      const lenb = near.len * k, rb = near.r * k, rb2 = rb * rb;   // len 0 이면 점 둘레 구
+      const grid = gridOf(c, Math.max(2 * rb, 1e-4));
+      // 칸이 넉넉하면 듬성듬성 걸어도 됨: 표본점 ±1칸 안에 줄에서 rb 이내 점이 모두 들어오도록 보폭 = 2(칸 − rb)
+      const cl = c.cell, st = Math.max(2 * (cl - rb), rb * 0.5), steps = Math.ceil(lenb / st);
+      _seen.clear();
+      for (let s = 0; s <= steps; s++) {
+        const u = Math.min(lenb, s * st);
+        const ix = Math.floor((_ob.x + _db.x * u) / cl), iy = Math.floor((_ob.y + _db.y * u) / cl), iz = Math.floor((_ob.z + _db.z * u) / cl);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+          const key = KEY(ix + dx, iy + dy, iz + dz);
+          if (_seen.has(key)) continue; _seen.add(key);
+          const js = grid.get(key); if (!js) continue;
+          for (const j of js) {
+            const rx = c[j * 3] - _ob.x, ry = c[j * 3 + 1] - _ob.y, rz = c[j * 3 + 2] - _ob.z;
+            const along = rx * _db.x + ry * _db.y + rz * _db.z;
+            if (along < -rb || along > lenb + rb) continue;
+            if (rx * rx + ry * ry + rz * rz - along * along > rb2) continue;
+            push(l[j]);
+          }
+        }
+      }
     }
   });
   return tris;
@@ -98,7 +176,11 @@ export function projectDecal(tris, point, normal, size, spin = 0) {
     const ln = _n.length(); if (ln < 1e-10) continue;
     if (_n.dot(z) / ln < 0.25) continue;
     _a.copy(A).sub(point); if (_a.lengthSq() > size * size * 4) { _b.copy(B).sub(point); if (_b.lengthSq() > size * size * 4) { _c.copy(C).sub(point); if (_c.lengthSq() > size * size * 4) continue; } }
-    let poly = [local(A), local(B), local(C)];
+    const la = local(A), lb = local(B), lc = local(C);
+    if ((la.x > 0.5 && lb.x > 0.5 && lc.x > 0.5) || (la.x < -0.5 && lb.x < -0.5 && lc.x < -0.5) ||
+        (la.y > 0.5 && lb.y > 0.5 && lc.y > 0.5) || (la.y < -0.5 && lb.y < -0.5 && lc.y < -0.5) ||
+        (la.z > 0.5 && lb.z > 0.5 && lc.z > 0.5) || (la.z < -0.5 && lb.z < -0.5 && lc.z < -0.5)) continue;   // 상자 밖 면은 자르기 전에 버림
+    let poly = [la, lb, lc];
     for (let ax = 0; ax < 3 && poly.length; ax++) { poly = clip(poly, ax, 1); if (poly.length) poly = clip(poly, ax, -1); }
     for (let k = 1; k + 1 < poly.length; k++) { out(poly[0]); out(poly[k]); out(poly[k + 1]); }
   }
