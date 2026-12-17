@@ -39,14 +39,30 @@ function tame(b, { gate = 0.16, refT = 0.35, peak = 0.6 } = {}) {
 export class Audio {
   constructor() {
     this.ctx = null; this.buf = {}; this.voices = [];
-    // 파일은 미리 받아 둠 (해독은 소리 장치가 생긴 뒤)
-    this.raw = Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k, fetch(SFX + f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
+    // 아이패드: 무음 모드여도 게임 소리가 나게 (지원하는 사파리만)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    // 소리 장치는 로딩 때 바로 만들고(처음엔 '일시정지' 상태) 파일도 다 받아 해독해 둠 → ready
+    //   예전엔 첫 탭 뒤에야 해독을 시작해서, 처음 접속(캐시 없음)엔 한동안 총소리가 안 났음
+    this.setup();
+    const raw = Object.entries(FILES).map(([k, f]) => fetch(SFX + f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+      .then(ab => ab && this.ctx && new Promise((res, rej) => { const p = this.ctx.decodeAudioData(ab, res, rej); p?.catch?.(rej); }))
+      .then(b => { if (b) this.buf[k] = /Reload$/.test(k) ? tame(b) : b; }).catch(() => {}));
+    this.ready = Promise.all(raw);
   }
-  decodeAll() {
-    for (const [k, p] of Object.entries(this.raw)) {
-      p.then(ab => ab && new Promise((res, rej) => this.ctx.decodeAudioData(ab.slice(0), res, rej)))
-        .then(b => { if (b) this.buf[k] = /Reload$/.test(k) ? tame(b) : b; }).catch(() => {});
-    }
+  setup() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = settings.volume;
+      const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;
+      this.master.connect(comp); comp.connect(this.ctx.destination);
+      const len = this.ctx.sampleRate * 2;
+      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      onSettings((k) => { if ((k === 'volume' || k === '*') && this.master) this.master.gain.value = settings.volume; });
+      this.rainLoop();
+    } catch (e) { this.ctx = null; }
   }
   // 녹음 파일 재생. 끝에 짧게 줄여서 뚝 끊기는 소리 방지
   play(name, { vol = 1, rate = 1, delay = 0, off = 0, len = null, hp = 0, lp = 0, pan = 0 } = {}) {
@@ -64,22 +80,14 @@ export class Audio {
     s.start(t, off, len ?? undefined);
     return { s, g, t };
   }
+  // 소리 켜기: 브라우저는 사용자의 탭·클릭·키 입력 안에서만 소리를 허용 → 입력마다 불러도 됨 (이미 켜져 있으면 바로 끝)
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain(); this.master.gain.value = settings.volume;
-      const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6;
-      this.master.connect(comp); comp.connect(this.ctx.destination);
-      const len = this.ctx.sampleRate * 2;
-      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      onSettings((k) => { if ((k === 'volume' || k === '*') && this.master) this.master.gain.value = settings.volume; });
-      this.decodeAll();
-      this.rainLoop();
-    } catch (e) { this.ctx = null; }
+    if (!this.ctx) { this.setup(); if (!this.ctx) return; }
+    const c = this.ctx;
+    if (c.state === 'running') return;
+    try { c.resume()?.catch?.(() => {}); } catch (e) {}
+    // iOS: 입력 안에서 아주 짧은 무음을 한 번 재생해야 확실히 풀림
+    try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {}
   }
   get ok() { return this.ctx && this.ctx.state === 'running'; }
 

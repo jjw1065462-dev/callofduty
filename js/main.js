@@ -30,7 +30,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.29';
+export const VERSION = '0.7.30';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = LITE ? 0.5 : 0.6;   // 자동 해상도 최저 배율 (아이패드판은 더 내려감)
@@ -276,8 +276,8 @@ async function boot() {
   };
   addEventListener('pointerdown', skipIntro); addEventListener('keydown', skipIntro);
   // 소리는 첫 입력 때 켬 (브라우저 정책)
-  const unlockAudio = () => { audio.init(); removeEventListener('pointerdown', unlockAudio, true); removeEventListener('keydown', unlockAudio, true); };
-  addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
+  //   (아이패드는 pointerdown 만으로는 안 풀리는 경우가 있어 손 뗄 때·클릭 때도 시도. 백그라운드 뒤 다시 멈춰도 다음 탭에 다시 켬)
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => audio.init(), true);
   const missionDone = (res, best, prev) => {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -695,8 +695,9 @@ async function boot() {
 
   // ── 모든 준비를 끝낸 뒤에만 시작 (게임 중 멈칫·튕김 방지) ──
   // 1) 남은 텍스처 파일 다 받기 (멈춘 파일이 있어도 25초 뒤엔 진행)
-  await loadStep(0.9, '텍스처 받는 중…');
-  await Promise.race([Promise.all([loadsIdle(), ...pbr.pending, soldierSet.goreReady || null]), new Promise(r => setTimeout(r, 25000))]);
+  await loadStep(0.9, '텍스처·소리 받는 중…');
+  await Promise.race([Promise.all([loadsIdle(), ...pbr.pending, soldierSet.goreReady || null, audio.ready]), new Promise(r => setTimeout(r, 25000))]);
+  mark('소리 ' + Object.keys(audio.buf).length + '개 준비');
   // 2) 셰이더 미리 만들기: 장면·총·효과의 모든 재질을 조금씩 나눠 컴파일 (한 번에 하면 아이패드가 멈춤)
   await warmUp(renderer, camera, post.composer?.renderTarget1 || null, [[scene, scene, false], [weapons.vmScene, weapons.vmScene, true]], (k) => {
     $('loadFill').style.width = (0.9 + k * 0.1) * 100 + '%'; $('loadText').textContent = '그래픽 준비 중… ' + Math.round(k * 100) + '%';
