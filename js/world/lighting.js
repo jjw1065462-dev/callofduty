@@ -1,6 +1,7 @@
 // 밤 + 비: 구름 낀 하늘(도시 불빛이 비친 낮은 구름), 짙은 안개, 약한 달빛 그림자, 번개
 // 반사/주변광은 실사 야경 HDRI(Poly Haven CC0)를 아주 어둡게 줄여서 씀 → 젖은 바닥·유리·총에 도시 불빛이 은은히 비침
 import * as THREE from 'three';
+import { LITE } from '../settings.js';
 import { RGBELoader } from '../../lib/jsm/loaders/RGBELoader.js';
 import { U, NOISE_GLSL } from './night.js';
 
@@ -101,7 +102,7 @@ export async function setupLighting(scene, quality, renderer) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 
   const apply = (q) => {
-    sun.castShadow = q !== 'low';
+    sun.castShadow = q !== 'low' && !(LITE && q !== 'high');   // 아이패드판 보통: 달빛 그림자 없음 (4프레임마다 장면을 한 번 더 그리던 끊김 제거)
     const size = q === 'high' ? 4096 : 2048;
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size);

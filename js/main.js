@@ -29,7 +29,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.26';
+export const VERSION = '0.7.27';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
@@ -154,7 +154,7 @@ async function boot() {
   const dyn = { scale: 1, acc: 0, n: 0, cool: 0, slow: 0 };
   const basePixelRatio = () => {
     const q = settings.quality, dpr = window.devicePixelRatio || 1;
-    const cap = q === 'low' ? 1 : q === 'medium' ? (device.isTouch ? 1.25 : 1.5) : 2;
+    const cap = q === 'low' ? 1 : q === 'medium' ? (LITE ? 1 : device.isTouch ? 1.25 : 1.5) : 2;   // 아이패드판 보통: 화면 픽셀 1배 (1.25배보다 픽셀 36% 적음)
     return Math.min(dpr, cap);
   };
   const resize = () => {
@@ -324,6 +324,11 @@ async function boot() {
     try { const p = req.call(el); p?.catch?.(fsHelp); } catch (e) { fsHelp(); }
   };
   const fsLabels = () => { for (const b of document.querySelectorAll('.fsLabel')) b.textContent = isFull() ? '전체화면 끄기' : '전체화면'; };
+  // 아이패드 브라우저(홈 화면 앱이 아닐 때): 타이틀에 '홈 화면에 추가' 안내 (닫으면 다시 안 보임)
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const a2hsOff = (() => { try { return localStorage.getItem('cityfront.a2hs.off') === '1'; } catch (e) { return false; } })();
+  if (device.isIOS && !standalone && !a2hsOff) $('a2hs').hidden = false;
+  $('a2hsX').addEventListener('click', () => { $('a2hs').hidden = true; try { localStorage.setItem('cityfront.a2hs.off', '1'); } catch (e) {} });
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }

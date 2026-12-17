@@ -1,7 +1,7 @@
 // 기기 진단: 오류·그래픽 문맥 손실을 화면에 보여 줌 (아이패드처럼 콘솔을 볼 수 없는 기기용)
 // 일반 스크립트로 가장 먼저 실행 → 모듈 불러오기 실패까지 잡음. ?debug 면 항상 표시
 (function () {
-  var log = [], box = null, shown = false, DEBUG = /[?&]debug\b/.test(location.search);
+  var log = [], box = null, pill = null, open = false, errs = 0, fps = 0, lastF = 0, shown = false, DEBUG = /[?&]debug\b/.test(location.search);
   var LITE = /(^|\/)ipad(\.html)?$/i.test(location.pathname) || /[?&]lite\b/.test(location.search);
   var t0 = Date.now(), SKEY = LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
@@ -22,18 +22,31 @@
     } catch (e) { return 'GPU 정보 실패: ' + e.message; }
   }
   function quality() { try { return (JSON.parse(localStorage.getItem(SKEY) || '{}').quality) || '기본'; } catch (e) { return '?'; } }
+  // 평소엔 왼쪽 아래 작은 배지만 (화면을 가리지 않게), 누르면 펼침
+  function ensurePill() {
+    if (pill || !document.body) return;
+    pill = document.createElement('button');
+    pill.style.cssText = 'position:fixed;left:max(6px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));z-index:99999;font:11px/1 ui-monospace,Menlo,monospace;color:#fff;background:rgba(120,20,20,.75);border:1px solid rgba(255,140,140,.6);border-radius:12px;padding:5px 9px;pointer-events:auto';
+    pill.onclick = function (e) { e.stopPropagation(); open = !open; render(); };
+    pill.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    document.body.appendChild(pill);
+  }
+  function pillText() { if (pill) pill.textContent = (errs ? '⚠ 문제 ' + errs + '건' : '진단') + (fps ? ' · ' + fps + 'fps' : '') + (open ? ' ▾' : ' ▸'); }
   function render() {
+    ensurePill(); pillText();
+    if (!open) { if (box) box.style.display = 'none'; return; }
     if (!box) {
       box = document.createElement('div');
       box.style.cssText = 'position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:99999;max-height:60vh;overflow:auto;background:rgba(20,8,8,.94);color:#fdd;border:1px solid #c55;border-radius:6px;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text';
       (document.body || document.documentElement).appendChild(box);
     }
+    box.style.display = 'block';
     var v = window.__cfVersion || '?';
     box.innerHTML = '<b style="color:#fff">문제 진단 (이 화면을 캡처해서 보내 주세요)</b>\n' +
       esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + (LITE ? ' · 아이패드판' : '') + (sessionForce() ? ' (이번만 낮음)' : '') + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
       '<span id="cfDiagBeat" style="color:#9fd"></span>\n' + log.slice().reverse().map(function (l) { return esc(l); }).join('\n') +
-      '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">닫기</button>';
-    document.getElementById('cfDiagClose').onclick = function () { box.style.display = 'none'; };
+      '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">접기</button>';
+    document.getElementById('cfDiagClose').onclick = function () { open = false; render(); };
     document.getElementById('cfDiagLow').onclick = function () { setLow(); location.reload(); };
   }
   function sessionForce() { try { return sessionStorage.getItem('cityfront.forceLow') === '1'; } catch (e) { return false; } }
@@ -44,7 +57,7 @@
     if (log.length > 30) log.shift();
     if (shown || DEBUG) render();
   }
-  function show() { shown = true; if (document.body) render(); else addEventListener('DOMContentLoaded', render); }
+  function show() { shown = true; errs++; if (document.body) render(); else addEventListener('DOMContentLoaded', render); }
   addEventListener('error', function (e) {
     if (e.target && e.target !== window && (e.target.src || e.target.href)) { add('불러오기 실패', e.target.src || e.target.href); show(); return; }
     add('오류', (e.message || e.error) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')); show();
@@ -62,12 +75,12 @@
       if (n === 0 && document.visibilityState === 'visible') {
         try { sessionStorage.setItem('cityfront.forceLow', '1'); } catch (e) {}
         setTimeout(function () { location.reload(); }, 300);
-      } else show();
+      } else { open = true; show(); }
     },
     // 첫 화면이 정상으로 그려지면 손실 횟수 초기화 (몇 분 뒤)
     ok: function () { setTimeout(function () { try { sessionStorage.removeItem(LKEY); } catch (e) {} }, 120000); },
   };
   // 살아 있는지: 1초마다 경과 시간·그린 프레임 수 갱신 (숫자가 멈추면 그 단계에서 멈춘 것)
-  setInterval(function () { var b = document.getElementById('cfDiagBeat'); if (b) b.textContent = '경과 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초 · 그린 프레임 ' + (window.__cfFrames || 0) + ' · ' + (document.getElementById('loadText') || {}).textContent; }, 1000);
-  if (DEBUG) show();
+  setInterval(function () { var f = window.__cfFrames || 0; fps = f - lastF; lastF = f; if (shown || DEBUG) pillText(); var b = document.getElementById('cfDiagBeat'); if (b) b.textContent = '경과 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초 · 그린 프레임 ' + (window.__cfFrames || 0) + ' · ' + (document.getElementById('loadText') || {}).textContent; }, 1000);
+  if (DEBUG) { open = true; if (document.body) render(); else addEventListener('DOMContentLoaded', render); }
 })();

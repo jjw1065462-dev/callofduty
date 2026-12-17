@@ -700,7 +700,7 @@ export class Soldiers {
   // 굳은 시체: 사라지지 않음. 너무 많으면 가장 오래된 것부터 (그래픽 품질별 개수)
   addCorpse(d, c) {
     d.root.parent.add(c.group); this.corpses.push(c);
-    const max = settings.quality === 'high' ? 24 : settings.quality === 'medium' ? (device.isTouch ? 10 : 14) : 6;
+    const max = LITE ? 6 : settings.quality === 'high' ? 24 : settings.quality === 'medium' ? (device.isTouch ? 10 : 14) : 6;
     while (this.corpses.length > max) disposeCorpse(this.corpses.shift());
   }
   clearCorpses() { for (const c of this.corpses) disposeCorpse(c); this.corpses = []; }

@@ -1,7 +1,7 @@
 // 밤 + 비 분위기: 하늘(구름·도시 불빛·번개), 가로등(빛·후광·빛기둥), 젖은 바닥(물웅덩이·빗방울 파문),
 // 바닥에 길게 비친 불빛, 네온 간판·불 켜진 창문, 비·물튀김, 1인칭 팔 조명(가까운 가로등 따라감)
 import * as THREE from 'three';
-import { device } from '../settings.js';
+import { device, LITE } from '../settings.js';
 
 export const LAMP_COLOR = 0xffb769;
 export const U = { uTime: { value: 0 }, uFlash: { value: 0 } };
@@ -185,7 +185,7 @@ export class Night {
     // 실제 광원(SpotLight)은 POOL 개까지만: 가로등이 그보다 많으면(캠페인 맵) 카메라에 가까운 가로등에 광원을 옮겨 붙임
     // (광원 수가 바뀌면 셰이더를 다시 만들어야 해서 개수는 고정)
     // 터치 기기(아이패드) 보통·낮음: 6개 (픽셀마다 광원 수만큼 계산 → 보급형 GPU에서 가장 무거운 부분)
-    const POOL = device.isTouch && quality !== 'high' ? 6 : 12;
+    const POOL = LITE && quality !== 'high' ? 4 : device.isTouch && quality !== 'high' ? 6 : 12;   // 아이패드판: 4개
     this.dynamicPool = this.lamps.length > POOL;
     let shadows = quality === 'high' ? 4 : 0;
     this.spots = []; this.lampVis = [];
