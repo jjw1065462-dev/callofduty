@@ -1,3 +1,4 @@
+import { shipPlan } from '../world/ship.js';
 // 캠페인 화면: 임무 선택 로비(목록 + 브리핑 + 작전 지도)와 임무 결과 보고 화면
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -44,8 +45,16 @@ export function missionPlan(def) {
 }
 
 // ───── 작전 지도: 위가 남쪽(출발할 때 보는 방향, 미니맵과 같은 방향) ─────
-const MAP = { x0: -150, x1: 150, z0: -50, z1: 130, s: 2 };
-function drawTacMap(cv, level, def) {
+//   맵마다 보이는 범위·구역 이름. 지금 불러온 맵이 아닌 임무는 정적 평면(plan)만 그림
+const VIEWS = {
+  campaign: { x0: -150, x1: 150, z0: -50, z1: 130,
+    labels: [['시내', -50, 87], ['정문', 24, 46], ['컨테이너 야적장', 0, 0], ['항만운영사무소', -81, 45], ['서부 화물창고', -129, 48], ['저장 탱크', 125, 10], ['제4부두 창고', 76, 46], ['바다', 0, -44]] },
+  ship: { x0: -52, x1: 52, z0: -62, z1: 0.4, plan: shipPlan,
+    labels: [['화물선 SEA WRAITH', 0, -60], ['선교', -38.7, -59.8], ['2번 화물칸', -4, -48.2], ['부두', 0, -12], ['현문 계단', -19, -33]] },
+};
+function drawTacMap(cv, level, def, here) {
+  const id = def.map || 'campaign', V = VIEWS[id] || VIEWS.campaign, MAP = { ...V, s: 600 / (V.x1 - V.x0) };
+  const geo = id === here ? level : V.plan ? V.plan() : { roads: [], footprints: [] };
   const W = (MAP.x1 - MAP.x0) * MAP.s, H = (MAP.z1 - MAP.z0) * MAP.s, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
   const c = cv.getContext('2d');
@@ -65,9 +74,9 @@ function drawTacMap(cv, level, def) {
   for (let z = -20; z <= MAP.z1; z += 20) { c.beginPath(); c.moveTo(0, Y(z)); c.lineTo(W, Y(z)); c.stroke(); }
   // 도로
   c.fillStyle = '#252b32';
-  for (const r of level.roads) c.fillRect(X(r.x - r.w / 2), Y(r.z - r.d / 2), r.w * MAP.s, r.d * MAP.s);
+  for (const r of geo.roads) c.fillRect(X(r.x - r.w / 2), Y(r.z - r.d / 2), r.w * MAP.s, r.d * MAP.s);
   // 건물·컨테이너·소품 (밝기를 눌러 지도처럼)
-  for (const f of level.footprints) {
+  for (const f of geo.footprints) {
     if (f.w * f.d < 1.2) continue;
     c.save(); c.translate(X(f.x), Y(f.z)); c.rotate(-f.rot);
     c.globalAlpha = f.w * f.d > 300 ? 0.9 : 0.55; c.fillStyle = f.c; c.fillRect(-f.w / 2 * MAP.s, -f.d / 2 * MAP.s, f.w * MAP.s, f.d * MAP.s);
@@ -77,7 +86,7 @@ function drawTacMap(cv, level, def) {
   c.fillStyle = 'rgba(10,13,16,.38)'; c.fillRect(0, 0, W, H);   // 전체를 조금 어둡게 해서 경로가 잘 보이게
   // 구역 이름
   c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(220,228,236,.5)';
-  for (const [t, x, z] of [['시내', -50, 87], ['정문', 24, 46], ['컨테이너 야적장', 0, 0], ['항만운영사무소', -81, 45], ['서부 화물창고', -129, 48], ['저장 탱크', 125, 10], ['제4부두 창고', 76, 46], ['바다', 0, -44]])
+  for (const [t, x, z] of MAP.labels)
     c.fillText(t, X(x), Y(z));
   // 경로
   const plan = missionPlan(def), pts = [[def.start[0], def.start[2]], ...plan.filter(p => p.p).map(p => p.p)];
@@ -102,9 +111,9 @@ function drawTacMap(cv, level, def) {
 
 // ───── 로비 ─────
 export class CampaignLobby {
-  constructor({ missions, level, load, onStart, onOther, onFull, upcoming = [] }) {
-    Object.assign(this, { missions, level, load, onStart, onOther, upcoming });
-    this.sel = missions[0]?.id;
+  constructor({ missions, level, here = 'campaign', load, onStart, onOther, onFull, upcoming = [], sel = null }) {
+    Object.assign(this, { missions, level, here, load, onStart, onOther, upcoming });
+    this.sel = missions.some(m => m.id === sel) ? sel : missions[0]?.id;
     $('clOther').addEventListener('click', onOther);
     $('clFull').addEventListener('click', onFull);
   }
@@ -150,7 +159,7 @@ export class CampaignLobby {
         ${sv.cp != null ? `<button class="btn" id="clCont">이어하기 · ${sv.cp + 1}단계 체크포인트</button>` : ''}
         <button class="btn primary big" id="clGo">${sv.cp != null ? '처음부터 시작' : '작전 시작'}</button>
       </div>`;
-    drawTacMap($('clMap'), this.level, m);
+    drawTacMap($('clMap'), this.level, m, this.here);
     const wire = (id, fn) => { const b = $(id); if (!b) return; b.addEventListener('pointerdown', e => { b.pt = e.pointerType; }); b.addEventListener('click', () => fn(b.pt)); };
     wire('clGo', pt => this.onStart(m, null, pt));
     wire('clCont', pt => this.onStart(m, sv.cp, pt));

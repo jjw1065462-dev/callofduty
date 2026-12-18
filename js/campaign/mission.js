@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
 
+// 도착 판정 [x, z, 반경, 최저 높이?, 최고 높이?] — 높이는 층이 여럿인 곳(배 갑판·화물칸)에서만
+const inReach = (p, [x, z, r, y0 = -1e9, y1 = 1e9]) => Math.hypot(p.x - x, p.z - z) < r && p.y > y0 && p.y < y1;
 const SAVE_KEY = 'cityfront.campaign.v1';
 const $ = id => document.getElementById(id);
 export function loadCampaign() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { return {}; } }
@@ -113,7 +115,7 @@ export class Mission {
     h.alive = h.alive.filter(d => d.alive);
     h.spawnT -= dt;
     if (spec && h.left > 0 && h.alive.length < spec.maxAlive && h.spawnT <= 0) {
-      const p = this.pickSpot(spec.from), d = p && this.take();
+      const p = this.pickSpot(spec.from, spec.minD), d = p && this.take();
       if (d && p) {
         const eye = this.c.camera.position;
         this.c.soldiers.spawn(d, p, Math.atan2(-(eye.x - p.x), -(eye.z - p.z)), { hp: spec.hp, boost: spec.boost || 1, eye });
@@ -122,10 +124,11 @@ export class Mission {
       h.spawnT = (spec.gap || 3) * (0.7 + Math.random() * 0.6);
     }
   }
-  pickSpot(from) {
+  pickSpot(from, minD = 16) {
     const { camera, physics, player } = this.c, eye = camera.position;
     const busy = this.c.soldiers.list.filter(d => d.alive).map(d => d.root.position);
-    const cand = from.map(([x, z]) => new THREE.Vector3(x, 0, z)).filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > 16 && !busy.some(b => b.distanceTo(p) < 2))
+    const cand = from.map(q => q.length > 2 ? new THREE.Vector3(q[0], q[1], q[2]) : new THREE.Vector3(q[0], 0, q[1]))   // [x, z] 또는 층이 있는 [x, y, z]
+      .filter(p => Math.hypot(p.x - eye.x, p.z - eye.z) > minD && !busy.some(b => Math.hypot(b.x - p.x, b.z - p.z) < 2 && Math.abs(b.y - p.y) < 3))
       .map(p => {
         const head = p.clone(); head.y += 1.5; const d = eye.clone().sub(head), len = d.length(); d.divideScalar(len);
         const hidden = !!physics.ray(head, d, Math.max(0, len - 0.3), player.collider, PLAYER_QUERY);
@@ -184,8 +187,7 @@ export class Mission {
     // 단계 중 트리거
     (s.triggers || []).forEach((tr, k) => {
       if (this.fired.has(k)) return;
-      const [x, z, r] = tr.reach;
-      if (Math.hypot(p.x - x, p.z - z) > r) return;
+      if (!inReach(p, tr.reach)) return;
       this.fired.add(k);
       for (const g of tr.spawn || []) this.spawnGroup(g);
       for (const r2 of tr.radio || []) this.radio(...r2);
@@ -195,7 +197,7 @@ export class Mission {
       const left = this.groupLeft(u.kill);
       this.c.hud.waveBanner(left ? `남은 적 ${left}` : null);
       done = left === 0 && this.stepT > 0.5;
-    } else if (u.reach) done = Math.hypot(p.x - u.reach[0], p.z - u.reach[1]) < u.reach[2];
+    } else if (u.reach) done = inReach(p, u.reach);
     else if (u.delay) done = this.stepT > u.delay;
     else if (u.hold) {
       const h = this.hold, spec = u.hold.spawn;

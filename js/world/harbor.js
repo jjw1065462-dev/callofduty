@@ -41,7 +41,7 @@ export function beam(a, b, t = 0.8, t2 = t) {
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
 
 // cranes: 크레인 중심 x 목록. physics 가 있으면 플레이 범위 안 다리·바퀴틀에 충돌
-export function buildHarbor(scene, L, night, { cranes = [], physics = null, bound = 47, containerT = null, yard = true } = {}) {
+export function buildHarbor(scene, L, night, { cranes = [], physics = null, bound = 47, containerT = null, yard = true, ship = true, gap = null } = {}) {
   const lights = [], blink = [];
   const glow = glowTexture();
   const sprite = (x, y, z, col, s) => {
@@ -65,7 +65,9 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   for (const z of RAIL) rails.push(box(300, 0.05, 0.16, 0, 0.025, z), box(300, 0.01, 0.9, 0, 0.005, z));
   scene.add(new THREE.Mesh(mergeGeometries(fenders), new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.8 })));
   scene.add(new THREE.Mesh(mergeGeometries(rails), metal(0x3a3d40, 0.35)));
-  if (physics) physics.addStaticBox(0, 2, QUAY_Z - 0.3, bound + 13, 2.5, 0.3); // 바다로 못 떨어지게
+  // 바다로 못 떨어지게 (gap: 현문 계단 자리만 비움)
+  if (physics && !gap) physics.addStaticBox(0, 2, QUAY_Z - 0.3, bound + 13, 2.5, 0.3);
+  else if (physics) { const L0 = -(bound + 13), R0 = bound + 13; physics.addStaticBox((L0 + gap[0]) / 2, 2, QUAY_Z - 0.3, (gap[0] - L0) / 2, 2.5, 0.3); physics.addStaticBox((gap[1] + R0) / 2, 2, QUAY_Z - 0.3, (R0 - gap[1]) / 2, 2.5, 0.3); }
 
   // ───── 컨테이너 (배 위 + 맵 밖 양옆 야적장): 하나의 InstancedMesh ─────
   let cMat = PM ? PM.containerWhite() : null;
@@ -78,7 +80,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
     const h = 1 + Math.floor(r() * 4.5);
     for (let k = 0; k < h; k++) list.push([side * x, k * 2.6, z, 0]);
   }
-  for (let x = -44; x <= 40; x += 6.4) for (const z of [-6.3, -3.8, -1.3, 1.2, 3.7, 6.2]) {
+  if (ship) for (let x = -44; x <= 40; x += 6.4) for (const z of [-6.3, -3.8, -1.3, 1.2, 3.7, 6.2]) {
     const h = 2 + Math.floor(r() * 4);
     for (let k = 0; k < h; k++) list.push([x, DECK + k * 2.6, SHIP_Z + z, 0]);
   }
@@ -163,6 +165,7 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
     const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = true; m.receiveShadow = true; scene.add(m);
   }
 
+  if (ship) {
   // ───── 화물선 ─────
   const hullShape = new THREE.Shape([[-62, -9], [44, -9], [60, -2], [63, 0], [60, 2], [44, 9], [-62, 9], [-65, 5.5], [-65, -5.5]].map(([x, y]) => new THREE.Vector2(x, y)));
   const hull = (y0, y1, color) => {
@@ -260,6 +263,8 @@ export function buildHarbor(scene, L, night, { cranes = [], physics = null, boun
   const ropes = [];
   for (const [bx, sx] of [[-44, -50], [-28, -36], [20, 28], [36, 44]]) ropes.push(beam([bx, 0.4, QUAY_Z + 0.9], [sx, DECK + 0.6, SHIP_Z + 8.7], 0.06));
   scene.add(new THREE.Mesh(mergeGeometries(ropes), new THREE.MeshStandardMaterial({ color: 0x8f7a52, roughness: 0.95 })));
+
+  }
 
   // 먼 바다 건너편 불빛
   const far = [];

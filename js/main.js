@@ -10,6 +10,7 @@ import { batchStatic } from './world/batch.js';
 import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
+import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
 import { Soldiers, Soldier } from './enemies/soldier.js';
@@ -30,13 +31,16 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.31';
+export const VERSION = '0.7.32';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = LITE ? 0.5 : 0.6;   // 자동 해상도 최저 배율 (아이패드판은 더 내려감)
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
 function dropArray() { this.array = null; }   // onUpload 콜백: GPU에 올린 뒤 CPU 사본 버림
-const CAMP = new URLSearchParams(location.search).get('map') === 'campaign';   // 캠페인 맵 (넓은 항구)
+const MAPID = new URLSearchParams(location.search).get('map');
+const CAMP = MAPID === 'campaign';   // 캠페인 맵 (넓은 항구)
+const SHIPMAP = MAPID === 'ship';    // 임무 2 화물선 맵 (기본 항구 + 올라갈 수 있는 화물선)
+const CAMPUI = CAMP || SHIPMAP;      // 캠페인 로비·임무 진행을 쓰는 맵
 const $ = id => document.getElementById(id);
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 const mark = (s) => window.__diag?.add('단계', s);
@@ -74,13 +78,13 @@ async function boot() {
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
-  const level = buildLevel(scene, physics, M, kit, { campaign: CAMP });
+  const level = buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
   const light = await setupLighting(scene, settings.quality, renderer);
   mark('도시: 밤');
   const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor });
   mark('도시: 항구');
-  const harbor = buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP });
+  const harbor = buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP, ship: !SHIPMAP, gap: SHIPMAP ? SHIP.quayGap : null });
   // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시
   mark('도시: 배치');
   const bt = batchStatic(scene);
@@ -138,7 +142,7 @@ async function boot() {
   ctx.onShot = (pos, quiet) => quiet ? dummies.noise(pos, 7, 'quiet') : dummies.noise(pos, hearR());
   ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
   hud.onAlarm = (full) => audio.detect(full);
-  if (CAMP) dummies.setCampaign();
+  if (CAMPUI) dummies.setCampaign();
   // ───── 캠페인 임무 ─────
   const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, onComplete: (res, best, prev) => missionDone(res, best, prev) });
   let missionDef = null;
@@ -206,14 +210,17 @@ async function boot() {
     if (!fromCp) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)', 5); }, 1200);
   };
   // 캠페인 맵 타이틀: 임무 선택 로비
-  const lobby = CAMP ? new CampaignLobby({ missions: MISSIONS, level, load: loadCampaign, upcoming: [{ no: 2, title: '컨테이너 미로' }],
-    onStart: (m, cp, pt) => startMission(m, cp, pt), onOther: () => { location.href = location.pathname; }, onFull: () => fullscreen() }) : null;
+  // 다른 맵의 임무를 고르면 그 맵으로 다시 불러옴 (go: 로비에서 그 임무를 골라 둠)
+  const goMap = (m) => { const q = new URLSearchParams(location.search); q.set('map', m.map || 'campaign'); q.set('go', m.id); location.href = location.pathname + '?' + q; };
+  const lobby = CAMPUI ? new CampaignLobby({ missions: MISSIONS, level, here: MAPID, load: loadCampaign, upcoming: [{ no: 3, title: '다음 작전' }], sel: new URLSearchParams(location.search).get('go'),
+    onStart: (m, cp, pt) => (m.map || 'campaign') === MAPID ? startMission(m, cp, pt) : goMap(m), onOther: () => { location.href = location.pathname; }, onFull: () => fullscreen() }) : null;
   const buildCampMenu = () => lobby?.render();
-  if (CAMP) {
+  if (CAMPUI) {
     document.querySelector('#title .titlePanel').hidden = true; $('title').classList.add('camp');
     $('campLobby').hidden = false;
     buildCampMenu();
     $('clIntro').addEventListener('click', () => runIntro(false));
+    $('clIntro').hidden = !CAMP;   // 인트로는 넓은 항구 맵 장면
   }
 
   // ───── 캠페인 인트로: 항구 위를 나는 카메라 + 자막 → 처음이면 바로 임무 1 시작 ─────
@@ -321,7 +328,7 @@ async function boot() {
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
     player.spawn = level.spawn; player.respawn(); weapons.refill();
-    if (CAMP) { dummies.setCampaign(); buildCampMenu(); } else dummies.setAI(false);
+    if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else dummies.setAI(false);
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest();
   };

@@ -9,6 +9,7 @@ import { makePortMaterials } from '../assets/portMaterials.js';
 import { makeWet, litWindowMats, shopGlassMat } from './night.js';
 import { QUAY_Z } from './harbor.js';
 import { buildCampaignZones, CAMPAIGN } from './campaignMap.js';
+import { buildShip, SHIP } from './ship.js';
 
 const BOUND = 47;           // 플레이 가능 범위 ±47m
 const ROAD = 7;             // 도로 반폭
@@ -16,7 +17,7 @@ const CURB = 0.15;          // 인도 높이
 const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
 export function buildLevel(scene, physics, M, kit, opts = {}) {
-  const C = !!opts.campaign;   // 캠페인 맵: 이 항구를 가운데 두고 북쪽 시가지 · 서쪽 야적장/사무소 · 동쪽 안벽으로 넓힘
+  const C = !!opts.campaign, SH = !C && !!opts.ship;   // SH: 임무 2 화물선 맵 (기본 항구 + 안벽에 붙은 올라갈 수 있는 화물선)   // 캠페인 맵: 이 항구를 가운데 두고 북쪽 시가지 · 서쪽 야적장/사무소 · 동쪽 안벽으로 넓힘
   const k = new Kit(scene, physics, M);
   const L = kit.lib, P = kit.props, BK = kit.building, Port = kit.port;
   const PM = L.pbr ? makePortMaterials(L.pbr) : null;
@@ -398,7 +399,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   if (!C) for (const b of bg) facadeBlock(...b);
 
   // ───── 경계 (보이지 않는 벽) ─────
-  if (!C) for (const s of [-1, 1]) { physics.addStaticBox(s * (BOUND + 0.5), 15, 0, 0.5, 15, 60); physics.addStaticBox(0, 15, s * (BOUND + 0.5), 60, 15, 0.5); }
+  if (!C) for (const s of [-1, 1]) { physics.addStaticBox(s * (BOUND + 0.5), 15, SH ? -6 : 0, 0.5, 15, SH ? 66 : 60); if (!SH || s > 0) physics.addStaticBox(0, 15, s * (BOUND + 0.5), 60, 15, 0.5); }
 
   // ───── 컨테이너 야적장 ─────
   const CT = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, grey: 0x8a8f94, white: 0xd8d4cc, maroon: 0x7a3d32, navy: 0x2f5f8a };
@@ -549,6 +550,8 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   let camp = null;
   if (C) camp = buildCampaignZones({ scene, physics, k, inst, L, P, BK, Port, PM, WM, W, flat, paint, boxT, prop, pp, building, fence, facadeBlock, container, stack,
     jersey, sandbags, car, crate, dynamic, R, lamps, interactables, roadFoot, signs, drainpipe, rand, whites, yellows, stripes, lineMat, CURB, FH, GROUND, cTop });
+  const baseGround = (x, z) => z < QUAY_Z ? -1.6 : (x < -24 && z > 25 ? CURB : 0);
+  if (SH) camp = buildShip({ scene, physics, L, PM, container, crate, car, lamps, interactables, k, baseGround });
   const drawCalls = inst.build();
   // 비에 젖은 바닥 (아스팔트·보도블록은 물웅덩이까지, 연석·옥상은 젖기만)
   makeWet(WM.asphalt.mat, { puddles: 1, dark: 0.55, rough: 0.45 });
@@ -556,7 +559,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   makeWet(WM.curb.mat, { puddles: 0, dark: 0.65, rough: 0.55 });
   makeWet(WM.roof.mat, { puddles: 0.6, dark: 0.6, rough: 0.6 });
   const farCull = C ? makeFarCull(scene) : null;
-  const ground = camp ? camp.ground : (x, z) => z < QUAY_Z ? -1.6 : (x < -24 && z > 25 ? CURB : 0);
+  const ground = camp ? camp.ground : baseGround;
   return {
     spawn: camp ? camp.spawn : { x: 0, y: 0, z: 40, yaw: 0 }, instancedDrawCalls: drawCalls, campaign: camp, farCull,
     footprints: k.footprints, roads: roadFoot, interactables, dynamic: dyn, bound: C ? CAMPAIGN.bound : BOUND, lamps, signs, ground,
