@@ -74,12 +74,34 @@
       var n = 0; try { n = +sessionStorage.getItem(LKEY) || 0; sessionStorage.setItem(LKEY, n + 1); } catch (e) {}
       if (n === 0 && document.visibilityState === 'visible') {
         try { sessionStorage.setItem('cityfront.forceLow', '1'); } catch (e) {}
+        why = '그래픽 문맥 손실 → 낮은 화질로 자동 재시작';
         setTimeout(function () { location.reload(); }, 300);
       } else { open = true; show(); }
     },
     // 첫 화면이 정상으로 그려지면 손실 횟수 초기화 (몇 분 뒤)
     ok: function () { setTimeout(function () { try { sessionStorage.removeItem(LKEY); } catch (e) {} }, 120000); },
   };
+  // 비정상 종료 기록: 2초마다 지금 상태를 저장하고, 정상적으로 떠날 때(새로고침·닫기)만 '정상' 표시
+  //   → 다음 접속 때 '정상' 표시가 없으면 브라우저가 탭을 강제로 닫은 것(대개 메모리 부족)
+  var RKEY = 'cityfront.lastRun', why = '';
+  function snap(clean) {
+    try {
+      var g = window.__game, pm = performance.memory;
+      localStorage.setItem(RKEY, JSON.stringify({ v: window.__cfVersion || '?', at: Date.now(), up: Math.round((Date.now() - t0) / 1000), clean: clean ? 1 : 0, why: why,
+        st: g ? g.state : ((document.getElementById('loadText') || {}).textContent || '로딩'), fps: fps, sc: window.__cfScale || '', q: quality(),
+        heap: pm ? Math.round(pm.usedJSHeapSize / 1e6) : 0, errs: errs, lite: LITE ? 1 : 0 }));
+    } catch (e) {}
+  }
+  try {
+    var prev = JSON.parse(localStorage.getItem(RKEY) || 'null');
+    if (prev && !prev.clean && Date.now() - prev.at < 30 * 60000) {
+      add('지난 실행이 갑자기 끝남', 'v' + prev.v + ' · 접속 ' + prev.up + '초 뒤 · 상태 ' + prev.st + ' · ' + prev.fps + 'fps · 해상도 ' + prev.sc + ' · 화질 ' + prev.q + (prev.heap ? ' · JS ' + prev.heap + 'MB' : '') + ' (브라우저가 탭을 닫음 → 대개 메모리 부족)');
+      show();
+    } else if (prev && prev.why) add('지난 실행', prev.why + ' · 접속 ' + prev.up + '초 뒤 · 상태 ' + prev.st);
+  } catch (e) {}
+  setInterval(function () { snap(false); }, 2000);
+  addEventListener('pagehide', function () { snap(true); });
+  addEventListener('beforeunload', function () { snap(true); });
   // 살아 있는지: 1초마다 경과 시간·그린 프레임 수 갱신 (숫자가 멈추면 그 단계에서 멈춘 것)
   setInterval(function () { var f = window.__cfFrames || 0; fps = f - lastF; lastF = f; if (shown || DEBUG) pillText(); var b = document.getElementById('cfDiagBeat'); if (b) b.textContent = '경과 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초 · 그린 프레임 ' + (window.__cfFrames || 0) + ' · ' + (document.getElementById('loadText') || {}).textContent; }, 1000);
   if (DEBUG) { open = true; if (document.body) render(); else addEventListener('DOMContentLoaded', render); }

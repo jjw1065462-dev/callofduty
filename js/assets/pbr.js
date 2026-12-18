@@ -14,18 +14,30 @@ export class PBRLibrary {
     this.maxSize = device.isTouch && quality !== 'high' ? 512 : quality === 'low' ? 512 : 0;
     this.tex = new Map(); this.mats = new Map();
     this.pending = [];
+    // 터치 기기: GPU에 올린 뒤 CPU 쪽 그림 사본을 버림 (사진·캔버스 수십 장 = 수십 MB, 아이패드 메모리 부족 → 탭 튕김)
+    this.release = device.isTouch;
+  }
+  // 올라간 직후 한 번: 그림을 1×1 로 바꿔 메모리 해제 (다시 올릴 일 없음: 그래픽 문맥을 잃으면 페이지를 새로 불러옴)
+  dropAfterUpload(t, canvas = false) {
+    if (!this.release) return;
+    t.onUpdate = () => {
+      t.onUpdate = null;
+      if (canvas) { t.image.width = t.image.height = 1; return; }
+      const c = document.createElement('canvas'); c.width = c.height = 1; t.image = c;
+    };
   }
   texture(name, kind, srgb) {
     const key = name + '/' + kind;
     if (!this.tex.has(key)) {
       const max = this.maxSize;
-      const t = this.loader.load(BASE + key + '.jpg', max ? (t) => {
-        const im = t.image; if (!im || Math.max(im.width, im.height) <= max) return;
+      const t = this.loader.load(BASE + key + '.jpg', (t) => {
+        this.dropAfterUpload(t);
+        const im = t.image; if (!max || !im || Math.max(im.width, im.height) <= max) return;
         const k = max / Math.max(im.width, im.height), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         t.image = c; t.needsUpdate = true;
-      } : undefined);
+      });
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       this.tex.set(key, t);
@@ -54,7 +66,9 @@ export class PBRLibrary {
     const key = 'facade:' + set + ':' + seed + ':' + tint + ':' + gate;
     if (this.mats.has(key)) return this.mats.get(key);
     const W = 1024, H = 546, px = W / 12;
-    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+    // 터치 기기(높음 제외): 절반 해상도 캔버스에 같은 좌표로 그림 (벽면 20장 → GPU 약 45MB 절약)
+    const S = this.maxSize ? 0.5 : 1;
+    const mk = () => { const c = document.createElement('canvas'); c.width = W * S; c.height = Math.round(H * S); const x = c.getContext('2d'); x.scale(S, S); return [c, x]; };
     const [cm, xm] = mk(), [cn, xn] = mk(), [cr, xr] = mk(), [ce, xe] = mk();
     const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     // 밤: 불 켜진 창문은 스스로 빛남 (emissiveMap)
@@ -95,7 +109,7 @@ export class PBRLibrary {
         xr.fillStyle = broken || curtain ? '#9a9a9a' : '#1c1c1c'; xr.fillRect(x, y, ww, h);
         xr.fillStyle = '#8a8a8a'; xr.fillRect(x + ww / 2 - 2, y, 4, h);
       }
-      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) t.needsUpdate = true;
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) { t.needsUpdate = true; this.dropAfterUpload(t, true); }
     };
     const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
     this.pending.push(Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {}));

@@ -30,7 +30,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.30';
+export const VERSION = '0.7.31';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = LITE ? 0.5 : 0.6;   // 자동 해상도 최저 배율 (아이패드판은 더 내려감)

@@ -79,7 +79,7 @@ export function avgColor(m) {
   if (avgCache.has(m)) return avgCache.get(m);
   const c = m.color ? m.color.clone() : new THREE.Color(1, 1, 1);
   const img = m.map && m.map.image;
-  if (img && (img.width || img.naturalWidth)) {
+  if (img && (img.width || img.naturalWidth) > 1) {   // 1×1 = 이미 GPU로 올리고 버린 그림
     try {
       const cv = document.createElement('canvas'); cv.width = cv.height = 16;
       const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, 16, 16);

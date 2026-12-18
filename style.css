@@ -225,7 +225,7 @@ body.touchUI #killfeed { top: calc(130px + var(--sat)); }
 #waypoint span { font-size: 12px; font-weight: 700; color: var(--accent); text-shadow: 0 1px 2px #000; font-variant-numeric: tabular-nums; }
 #waypoint.edge i { opacity: .75; }
 body.touchUI #radio { bottom: calc(46% + var(--sab)); font-size: 14px; }
-body.touchUI #objective { top: calc(52px + var(--sat)); }
+body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: 체력·방탄 줄 아래로 (겹침 수정) */
 .btn.ghost { background: transparent; border-color: transparent; color: var(--hud-dim); }
 .btn.ghost:hover { color: var(--hud); }
 
