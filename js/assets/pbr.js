@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { device } from '../settings.js';
 
 const BASE = new URL('../../assets/tex/', import.meta.url).href;
+// 화면을 가장 넓게 차지하는 재질(부두 바닥·컨테이너·칠한 철판·선체): 터치 기기에서도 원본 1024 그대로 (v0.7.33)
+const HERO = new Set(['hangar_concrete_floor', 'container_paint', 'steel_paint', 'rusty_painted_metal']);
 
 export class PBRLibrary {
   constructor(renderer, { anisotropy = 8, quality = 'medium' } = {}) {
@@ -29,7 +31,7 @@ export class PBRLibrary {
   texture(name, kind, srgb) {
     const key = name + '/' + kind;
     if (!this.tex.has(key)) {
-      const max = this.maxSize;
+      const max = this.maxSize && !HERO.has(name) ? this.maxSize : 0;   // 화면을 넓게 차지하는 재질은 줄이지 않음
       const t = this.loader.load(BASE + key + '.jpg', (t) => {
         this.dropAfterUpload(t);
         const im = t.image; if (!max || !im || Math.max(im.width, im.height) <= max) return;

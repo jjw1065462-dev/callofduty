@@ -6,8 +6,8 @@ import { RGBELoader } from '../../lib/jsm/loaders/RGBELoader.js';
 import { U, NOISE_GLSL } from './night.js';
 
 const HDR = new URL('../../assets/hdri/night_1k.hdr', import.meta.url).href;
-const ENV_K = 0.1;            // 야경 HDRI 밝기 배율
-const MOON = 0.3, HEMI = 0.38;
+const ENV_K = 0.24;           // 야경 HDRI 밝기 배율 (v0.7.33: 0.1 → 물체 윤곽·재질이 보이게)
+const MOON = 0.62, HEMI = 0.9;   // 달빛·하늘빛 (v0.7.33: 0.3·0.38 → 어두운 곳도 형태가 읽히게)
 
 // 높이 안개: 바닥 가까이는 짙고 위로 갈수록 옅어짐 (크레인 꼭대기·먼 건물 실루엣이 살아남고 바닥엔 습한 안개)
 // 모든 재질의 안개 계산을 바꿈 (FogExp2 의 fogDensity·fogColor 를 그대로 씀)
@@ -49,8 +49,8 @@ export async function setupLighting(scene, quality, renderer) {
   // 하늘: 빛 공해로 밑이 주황·갈색으로 밝은 흐린 밤하늘 (크레인·건물 실루엣이 하늘에 비쳐 보임)
   // 안개: 하늘 지평선보다 어둡게 → 먼 물체가 하늘보다 어두운 실루엣으로 남음
   const hor = new THREE.Color(0x1d2430), glow = new THREE.Color(0x3a2615);
-  const fogCol = new THREE.Color(0x181b22);
-  scene.fog = new THREE.FogExp2(fogCol, 0.019);
+  const fogCol = new THREE.Color(0x222733);
+  scene.fog = new THREE.FogExp2(fogCol, 0.0135);
   scene.background = fogCol;
   const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
 
@@ -92,9 +92,9 @@ export async function setupLighting(scene, quality, renderer) {
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0x42546c, 0x17140f, HEMI);
+  const hemi = new THREE.HemisphereLight(0x5b6f8e, 0x2a241b, HEMI);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0x9db6dc, MOON); // 달빛 (번개 칠 때 번쩍)
+  const sun = new THREE.DirectionalLight(0xa9c0e4, MOON); // 달빛 (번개 칠 때 번쩍)
   sun.position.copy(sunDir).multiplyScalar(80);
   scene.add(sun); scene.add(sun.target);
   const sc = sun.shadow.camera;

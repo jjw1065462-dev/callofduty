@@ -7,7 +7,6 @@ import { RenderPass } from '../../lib/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../../lib/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../lib/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
-import { LITE } from '../settings.js';
 
 // 빛 번짐 입력에서 NaN·무한대 제거: 한 픽셀이라도 NaN 이면 흐림을 타고 화면 전체가 검게 됨 (아이패드 GPU)
 function cleanBloom(b) {
@@ -115,8 +114,8 @@ export class Post {
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
     // 빛 번짐: 높음은 크게, 보통은 약하게 (가로등·네온·총구 불꽃 주변 번짐)
     if (mode === 'high') c.addPass(cleanBloom(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.78)));
-    else if (mode === 'medium' && !LITE) { // 보통: 절반 해상도로 흐려서 가볍게 (아이패드판은 빛 번짐 없음 — 가로등 후광은 스프라이트로 남음)
-      const b = cleanBloom(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.42, 0.5, 0.85)), ss = b.setSize.bind(b);
+    else if (mode === 'medium') { // 보통: 절반 해상도로 흐려서 가볍게 (v0.7.33: 아이패드판도 켬, 느리면 자동 단계에서 꺼짐)
+      const b = cleanBloom(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.32, 0.5, 0.88)), ss = b.setSize.bind(b);
       b.setSize = (W, H) => ss(Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))); c.addPass(b);
     }
     this.grade = new GradeOutputPass(); c.addPass(this.grade);

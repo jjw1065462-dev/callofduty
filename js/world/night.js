@@ -220,7 +220,7 @@ export class Night {
     if (s.userData.lamp === l) return;
     s.userData.lamp = l;
     const pw = l.power || 1, hk = (l.h || 7.6) / 7.6;
-    s.color.set(l.color || LAMP_COLOR); s.intensity = 55 * pw;
+    s.color.set(l.color || LAMP_COLOR); s.intensity = 48 * pw;
     s.distance = l.indoor ? 8 : 30 * hk; s.angle = l.indoor ? 1.3 : (l.angle || 1.12);
     s.position.copy(l.head).y -= 0.1;
     s.target.position.set(l.head.x, 0, l.head.z); s.target.updateMatrixWorld();

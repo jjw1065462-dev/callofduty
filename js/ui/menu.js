@@ -25,7 +25,7 @@ const SCHEMA = [
     { k: 'buttonOpacity', label: '버튼 투명도', type: 'range', min: 0.2, max: 1, step: 0.05 },
   ] },
   { group: '화면', items: [
-    { k: 'quality', label: '그래픽 품질', type: 'select', options: [['low', '낮음 (그림자 끔)'], ['medium', '중간'], ['high', '높음']], note: '부드러운 가장자리(안티에일리어싱)는 새로고침 후 적용됩니다.' },
+    { k: 'quality', label: '그래픽 품질', type: 'select', options: [['low', '낮음 (그림자 끔)'], ['medium', '중간'], ['high', '높음']], note: '부드러운 가장자리(안티에일리어싱)는 새로고침 후 적용됩니다. 아이패드가 버벅이거나 튕기면 낮음으로 바꾸세요.' },
     { k: 'autoFull', label: '자동 전체화면', type: 'toggle', note: '게임을 시작할 때 전체화면으로 바꿉니다. 아이패드 크롬처럼 지원하지 않는 브라우저는 홈 화면에 추가해 실행하세요.' },
     { k: 'fov', label: '시야각', type: 'range', min: 65, max: 95, step: 1 },
     { k: 'crosshair', label: '조준점 모양', type: 'select', options: [['0', '십자'], ['1', '십자 + 점'], ['2', '원 + 점'], ['3', 'T자'], ['4', 'X자']] },

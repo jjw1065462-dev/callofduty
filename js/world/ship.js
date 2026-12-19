@@ -62,7 +62,7 @@ export function buildShip(api) {
   const ps = (c, rust = 0.35, tri = 1.2) => PM ? PM.paintedSteel(c, rust, tri) : L.flat(c, 0.6, 0.3);
   const M = {
     bottom: PM ? PM.hull(0xd0a8a0) : L.flat(0x5a1d16, 0.7, 0.2),
-    side: ps(0x1e262e, 0.2, 0.25),
+    side: ps(0x3a4754, 0.28, 0.35),
     deck: ps(0x6b3c2d, 0.55, 1.0),
     coaming: ps(0x4c5a64, 0.4, 1.0),
     white: ps(0xd8d4c8, 0.22, 0.8),
@@ -337,6 +337,17 @@ export function buildShip(api) {
   for (const [qx, sx] of [[-36, -40], [-30, -35], [26, 29], [34, 37]]) rod(M.rope, [qx, 0.4, -35.4], [sx, D + 0.7, -39.6], 0.05);
   // 탈출 차량 (부두 동쪽)
   car(27, 0, -27.5, Math.PI / 2, 'carGrey');
+
+  // 배 이름: 뱃머리 양옆 + 선미 (흰 페인트 글씨)
+  {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 192;
+    const g = cv.getContext('2d'); g.fillStyle = '#ebe6da'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 132px "Arial Black", Arial, sans-serif'; g.fillText('SEA WRAITH', 512, 100);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const nm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const name = (x, z, ry, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.1875), nm); m.position.set(x, D - 1.5, z); m.rotation.y = ry; m.renderOrder = 1; scene.add(m); };
+    name(22, -39.47, 0, 10); name(22, -57.53, Math.PI, 10); name(-45.03, ZC, -Math.PI / 2, 8);
+  }
 
   // 하나로 합치기 (재질마다 그리기 1번)
   for (const [mat, list] of geos) {
