@@ -30,8 +30,10 @@ import { Waves } from './modes/waves.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
+import { Comms, ObjectiveHud } from './campaign/comms.js';
+import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.7.36';
+export const VERSION = '0.8.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -115,7 +117,7 @@ async function boot() {
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
   mark('대원 모델');
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
-  const OP = { x: 1.2, z: 35 };
+  const OP = level.campaign?.bt ? { x: level.campaign.bt.BT.rib.x + 3.4, z: -33.4 } : { x: 1.2, z: 35 };   // 캠페인 맵: 서쪽 외곽 부두, 계류된 고무보트 옆
   const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
   operator.ring.visible = false; operator.hitMeshes.length = 0;
   const effects = new Effects(scene, kit.vfx.textures);
@@ -154,7 +156,12 @@ async function boot() {
   hud.onAlarm = (full) => audio.detect(full);
   if (CAMPUI) dummies.setCampaign();
   // ───── 캠페인 임무 ─────
-  const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, onComplete: (res, best, prev) => missionDone(res, best, prev) });
+  const comms = new Comms(audio), objective = new ObjectiveHud(audio);
+  comms.compass.hidden = true;
+  const BTS = level.campaign?.bt || null;   // 블랙 타이드 세트 (캠페인 맵)
+  const fx = makeFx();
+  const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, comms, objective, fx,
+    onComplete: (res, best, prev) => missionDone(res, best, prev), onFail: (why) => missionFail(why) });
   let missionDef = null;
   // ───── 웨이브 서바이벌 ─────
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
@@ -210,94 +217,144 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
   const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타' };
-  const startMission = (def, fromCp, pointerType) => {
-    if (intro) { intro = null; $('intro').hidden = true; }
+  const startMission = (def, fromCp, pointerType, opts = {}) => {
     waves.stop(); gameMode = 'campaign'; missionDef = def;
-    mission.start(def, fromCp);
+    campUi(true);
+    mission.start(def, fromCp, opts.fromStep ?? null);
     hud.killLabel = '적 처치'; hud.scoreFn = null; hud.stealthMode = true;
-    $('modeLabel').textContent = `임무 ${def.no} · ${def.title}`;
+    $('modeLabel').textContent = def.title;
+    if (opts.intro) return;   // 인트로 컷신이 이어서 조작을 넘겨줌
     play(pointerType);
-    if (!fromCp) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)', 5); }, 1200);
+    if (!fromCp && !opts.fromStep) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)', 5); }, 1200);
   };
   // 캠페인 맵 타이틀: 임무 선택 로비
   // 다른 맵의 임무를 고르면 그 맵으로 다시 불러옴 (go: 로비에서 그 임무를 골라 둠)
   const goMap = (m) => { const q = new URLSearchParams(location.search); q.set('map', m.map || 'campaign'); q.set('go', m.id); location.href = location.pathname + '?' + q; };
   const lobby = CAMPUI ? new CampaignLobby({ missions: MISSIONS, level, here: MAPID, load: loadCampaign, upcoming: [{ no: 3, title: '다음 작전' }], sel: new URLSearchParams(location.search).get('go'),
-    onStart: (m, cp, pt) => (m.map || 'campaign') === MAPID ? startMission(m, cp, pt) : goMap(m), onOther: () => { location.href = location.pathname; }, onFull: () => fullscreen() }) : null;
+    onStart: (m, cp, pt, act) => (m.map || 'campaign') !== MAPID ? goMap(m) : m.id === 'bt' && cp == null && !act && cine ? runIntro(pt) : startMission(m, cp, pt, { fromStep: act || null }),
+    onOther: () => { location.href = location.pathname; }, onSelect: () => lobbyPanel?.() }) : null;
   const buildCampMenu = () => lobby?.render();
-  if (CAMPUI) {
-    document.querySelector('#title .titlePanel').hidden = true; $('title').classList.add('camp');
-    $('campLobby').hidden = false;
-    buildCampMenu();
-    $('clIntro').addEventListener('click', () => runIntro(false));
-    $('clIntro').hidden = !CAMP;   // 인트로는 넓은 항구 맵 장면
-  }
+  let lobbyPanel = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
+  if (CAMPUI) buildCampMenu();
 
-  // ───── 캠페인 인트로: 항구 위를 나는 카메라 + 자막 → 처음이면 바로 임무 1 시작 ─────
-  const INTRO_KEY = 'cityfront.intro.v1';
-  const SHOTS = [
-    { d: 5.6, p0: [96, 5, -70], p1: [80, 8, -62], l0: [20, 9, -36], l1: [6, 8, -26], small: '제3부두 · 02:40', text: '비 · 짙은 안개 · 항만 전역 통신 두절' },
-    { d: 5.6, p0: [-28, 23, -16], p1: [-56, 16, 0], l0: [-80, 3, 24], l1: [-86, 3, 26], small: 'PORT 3 · OPERATIONS OFFICE', text: '불법 무장조직 BLACK TIDE가 밤사이 항만을 장악했다' },
-    { d: 5.6, p0: [3.5, 5.4, 134], p1: [0.6, 2.4, 115], l0: [0, 2.2, 92], l1: [0, 1.6, 86], small: 'CALLSIGN · RED HAWK', text: '단독 침투 — 화물 기록을 확보하고 빠져나와라' },
-  ];
-  const CARD_T = 3.2;
+  // ───── 블랙 타이드 인트로 컷신 (INTRO_CUTSCENE → GAMEPLAY): intro.js ─────
+  //   임무를 먼저 시작해 두고(병력 배치 · 플레이어는 엄폐물 옆), 컷신이 끝나면 그 자리에서 바로 조작
+  const INTRO_KEY = 'cityfront.intro.bt1';
+  let lastPointer = null;
+  addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; }, true);
+  const setHud = (m) => { const h = $('hud'); h.hidden = false; h.classList.toggle('cine', m === 'cine'); if (m === 'boot') h.classList.add('boot'); };
+  const cine = BTS ? new BlackTideIntro({ scene, camera, player, weapons, audio, comms, mission, bt: BTS, operator, setHud, onEnd: () => endIntro() }) : null;
   let intro = null;
-  const easeIO = t => t * t * (3 - 2 * t);
-  function runIntro(thenMission) {
+  function runIntro(pointerType) {
+    if (!cine) return startMission(MISSIONS[0], null, pointerType);
     try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) {}
-    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false;
-    $('intro').hidden = false; $('introCard').classList.remove('on'); $('introCap').classList.remove('on');
-    state = 'intro'; input.active = false;
-    intro = { t: 0, shot: -1, then: thenMission, total: SHOTS.reduce((a, s) => a + s.d, 0) + CARD_T };
-    camera.fov = 55; camera.updateProjectionMatrix();
+    audio.init(); tryFull();
+    menu.hideAll(); $('clickHint').hidden = true;
+    startMission(MISSIONS[0], null, pointerType, { intro: true });
+    state = 'intro'; input.active = false; intro = true;
+    if (pointerType === 'mouse') lockPointer();
+    cine.start();
   }
   function endIntro() {
-    if (!intro) return;
-    const then = intro.then; intro = null;
-    $('intro').hidden = true;
-    if (then) startMission(MISSIONS[0], null, input.locked ? 'mouse' : lastPointer);
-    else { state = 'title'; operator.root.visible = true; menu.show('title'); buildCampMenu(); }
+    intro = null;
+    $('hud').classList.remove('cine');
+    play(document.pointerLockElement ? 'mouse' : null);
   }
-  function introCamera(dt) {
-    const I = intro; I.t += dt;
-    let t = I.t, i = 0;
-    while (i < SHOTS.length && t > SHOTS[i].d) { t -= SHOTS[i].d; i++; }
-    const fade = $('introFade');
-    if (i < SHOTS.length) {
-      const S = SHOTS[i], k = easeIO(t / S.d);
-      if (I.shot !== i) { I.shot = i; $('introSmall').textContent = S.small; $('introText').textContent = S.text; $('introCap').classList.remove('on'); }
-      if (t > 0.7 && t < S.d - 0.5) $('introCap').classList.add('on'); else $('introCap').classList.remove('on');
-      const L = (a, b) => a + (b - a) * k;
-      camera.position.set(L(S.p0[0], S.p1[0]), L(S.p0[1], S.p1[1]), L(S.p0[2], S.p1[2]));
-      camera.lookAt(L(S.l0[0], S.l1[0]), L(S.l0[1], S.l1[1]), L(S.l0[2], S.l1[2]));
-      fade.style.opacity = Math.max(0, 1 - t / 0.6, (t - (S.d - 0.5)) / 0.5).toFixed(3);
-    } else {
-      // 마지막: 작전 이름 카드 (마지막 장면 위에서 천천히 어두워짐)
-      if (I.shot !== 99) { I.shot = 99; $('introCap').classList.remove('on'); $('introCard').classList.add('on'); }
-      fade.style.opacity = Math.min(1, 0.55 + t / CARD_T * 0.45).toFixed(3);
-      if (t > CARD_T) endIntro();
-    }
-    camera.updateMatrixWorld();
-    light.sky.position.copy(camera.position);
-    dummies.update(dt, camera.position);
-    physics.world.step(); physics.sync();
+  // 컷신 중: 입력 잠금, 세계(병사·물리)는 계속 돌아감. 적은 플레이어를 못 봄 (player.cine)
+  function cineFrame(dt) {
+    input.consumeLook();
+    cine.update(dt);
+    acc += dt; let n = 0;
+    while (acc >= STEP && n < 5) { player.fixedUpdate(STEP, { move: { x: 0, y: 0 }, sprint: false, ads: false }); physics.world.step(); dummies.afterStep(); acc -= STEP; n++; }
+    if (n === 5) acc = 0;
+    physics.sync();
+    if (cine.fp) weapons.update(dt, { fire: false, ads: false, sprinting: false, autoFire: false });
+    dummies.update(dt, player.position(), acc / STEP);
+    comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.target() });
+    objective.update(dt, camera.position);
+    if ($('hud').classList.contains('boot')) hud.update(dt, { player, weapons, stats, prompt: null, aim, yaw: player.yaw, dummies, eye: camera.position });
     effects.update(dt);
+    light.sky.position.copy(camera.position);
   }
-  // 건너뛰기: 아무 키 / 클릭 / 탭
-  let lastPointer = null;
-  const skipIntro = (e) => {
-    if (e.pointerType) lastPointer = e.pointerType;
-    if (state !== 'intro' || !intro) return;
-    if (e.type === 'keydown' && e.repeat) return;
-    if (intro.shot === 99) endIntro(); else intro.t = intro.total - CARD_T + 0.01;
+  // 임무 실패 (제한 시간 등): 전사 화면과 같은 창으로 체크포인트 재시작
+  const missionFail = (why) => {
+    if (state !== 'playing') return;
+    $('deadTitle').textContent = '임무 실패';
+    $('deadText').textContent = `${why} 마지막 체크포인트에서 다시 시작할 수 있습니다.`;
+    $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = '체크포인트에서 다시';
+    if (document.pointerLockElement) document.exitPointerLock();
+    comms.stopTimer(); fx.env({ alarm: comms.alarm });
+    state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
   };
-  addEventListener('pointerdown', skipIntro); addEventListener('keydown', skipIntro);
+  // 캠페인 전용 HUD (나침반 · 무전 · 목표 자리)
+  function campUi(on) {
+    document.body.classList.toggle('camp', on); comms.compass.hidden = !on;
+    if (!on) { comms.clearRadio(); comms.stopTimer(); comms.setAlarm(false); objective.reset(); }
+  }
+  // 임무 연출 (missions.js 의 fx 이름 → 여기). 체크포인트 재시작 땐 env 로 상태를 맞춤
+  function makeFx() {
+    const S = { lift: null, bomb: -1, launch: false, under: false };
+    const baseSun = light.sun.intensity, baseHemi = light.hemi.intensity;
+    const tmpV = new THREE.Vector3();
+    const F = {
+      env(e = {}) {
+        S.lift = null; S.bomb = -1; S.launch = false; S.under = !!e.under;
+        audio.siren?.(!!e.alarm);
+        if (!S.under) { light.sun.intensity = baseSun; light.hemi.intensity = baseHemi; }
+        if (!BTS) return;
+        BTS.setAlarm(!!e.alarm); BTS.gates(false); BTS.openHatch(false); if (BTS.exfilGlow) BTS.exfilGlow.visible = false;
+        BTS.setScreen('CHARON-7 · STANDBY', 'SILO 02 · LAUNCH CONTROL', false);
+      },
+      alarmOn() { mission.alertAll(80); audio.siren?.(true); },
+      liftDown() { S.lift = { t: 0, dy: BTS.BT.UG }; player.locked = 4.2; },
+      liftUp() { S.lift = { t: 0, dy: -BTS.BT.UG }; player.locked = 4.2; },
+      launchSeq() { S.launch = true; BTS?.openHatch(true); audio.siren?.(true); },
+      launchAbort() { S.launch = false; BTS?.openHatch(false); BTS?.setScreen('LAUNCH ABORTED', 'CHARON-7 · SAFE', false); },
+      bombard() { S.bomb = 1.5; },
+      exfilGlow() { if (BTS) BTS.exfilGlow.visible = true; },
+      update(dt) {
+        if (S.under) { light.sun.intensity = 0; light.hemi.intensity = baseHemi * 0.3; }
+        const L = S.lift;
+        if (L && BTS) {
+          L.t += dt;
+          if (L.t < 0.6) { const p = player.position(), c = BTS.BT.lift, k = Math.min(1, dt * 7); player.teleport((c.x - p.x) * k, 0, (c.z - p.z) * k); }
+          if (!L.closed && L.t > 0.5) { L.closed = true; BTS.gates(true); audio.lift?.(3.2); }
+          if (L.t > 0.7 && L.t < 3.5) effects.shake = Math.max(effects.shake, 0.06);
+          if (L.t > 0.6 && L.t < 2.4) { let d = 0 - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 3); }   // 문(남쪽)을 보게
+          if (!L.moved && L.t > 1.9) {
+            L.moved = true; player.teleport(0, L.dy, 0); S.under = L.dy < 0;
+            if (!S.under) { light.sun.intensity = baseSun; light.hemi.intensity = baseHemi; }
+          }
+          if (L.t > 3.9) { BTS.gates(false); S.lift = null; audio.pickup?.(); }
+        }
+        if (S.launch && BTS && comms.timer) {
+          const left = Math.max(0, Math.ceil(comms.timer.left));
+          BTS.setScreen(`T-${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, 'CHARON-7 · LAUNCH SEQUENCE', true);
+        }
+        // 탈출 중 해상 폭격: 플레이어 주변 15~45m 에 포탄 (피해 없음, 화면 흔들림)
+        if (S.bomb >= 0 && !S.under) {
+          S.bomb -= dt;
+          if (S.bomb <= 0) {
+            const p = player.position(), a = Math.random() * Math.PI * 2, r = 15 + Math.random() * 30;
+            const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+            tmpV.set(x, z < -36.5 ? -1.6 : 0.05, z);
+            const d = tmpV.distanceTo(camera.position);
+            effects.explosion(tmpV.clone(), false); audio.explosion(d, false);
+            effects.shake = Math.max(effects.shake, Math.max(0.15, 1 - d / 40));
+            S.bomb = 0.8 + Math.random() * 1.6;
+          }
+        }
+      },
+    };
+    return F;
+  }
   // 소리는 첫 입력 때 켬 (브라우저 정책)
   //   (아이패드는 pointerdown 만으로는 안 풀리는 경우가 있어 손 뗄 때·클릭 때도 시도. 백그라운드 뒤 다시 멈춰도 다음 탭에 다시 켬)
   for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => audio.init(), true);
   const missionDone = (res, best, prev) => {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
+    fx.env({}); comms.clearRadio();
     menu.show('result');
     showResult(missionDef, res, prev);
   };
@@ -306,7 +363,7 @@ async function boot() {
       player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     }
     if (gameMode === 'campaign') { mission.stop(); player.spawn = level.spawn; }
-    gameMode = mode; hud.stealthMode = false;
+    gameMode = mode; hud.stealthMode = false; campUi(false);
     if (mode === 'wave') waves.start();
     else { waves.stop(); dummies.setAI(mode === 'combat'); }
     hud.killLabel = mode === 'range' ? '표적 처치' : '적 처치';
@@ -334,8 +391,9 @@ async function boot() {
     $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
   };
   const quit = () => {
-    saveRecord(); waves.stop(); mission.stop(); if (nvOn) setNV(false, false);
+    saveRecord(); waves.stop(); mission.stop(); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
+    operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
     if (document.pointerLockElement) document.exitPointerLock();
     player.spawn = level.spawn; player.respawn(); weapons.refill();
     if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else dummies.setAI(false);
@@ -360,7 +418,7 @@ async function boot() {
     try { const p = req.call(el, { navigationUI: 'hide' }); p?.catch?.(() => {}); } catch (e) {}
   };
   // 처음 화면을 누르는 순간 전체화면으로 (브라우저는 탭·클릭 없이 전체화면을 허용하지 않음)
-  { const first = (e) => { if (e.target.closest?.('.fsLabel, #fullBtn')) return; for (const ev of ['click', 'touchend']) document.removeEventListener(ev, first, true); tryFull(); };
+  { const first = (e) => { if (e.target.closest?.('.fsLabel, #fullBtn, #btnFull')) return; for (const ev of ['click', 'touchend']) document.removeEventListener(ev, first, true); tryFull(); };
     for (const ev of ['click', 'touchend']) document.addEventListener(ev, first, true); }
   const fsLabels = () => { for (const b of document.querySelectorAll('.fsLabel')) b.textContent = isFull() ? '전체화면 끄기' : '전체화면'; };
   // 아이패드 브라우저(홈 화면 앱이 아닐 때): 타이틀에 '홈 화면에 추가' 안내 (닫으면 다시 안 보임)
@@ -402,8 +460,46 @@ async function boot() {
     if (w) parts.push(`웨이브 ${w.wave} · ${w.score}점`);
     if (b) parts.push(`처치 ${b.kills} · 명중률 ${b.acc}%`);
     $('bestLine').textContent = parts.length ? `이 기기 최고 기록: ${parts.join(' / ')}` : '';
+    // 프로필 카드 (이 기기 기록)
+    const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
+    $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv">W</i><div><b>TF09_WRAITH</b><span>OPERATOR · TASK FORCE 09</span></div></div>
+      <div class="pfBar"><span style="width:${Math.round(done / MISSIONS.length * 100)}%"></span></div>
+      <dl><dt>캠페인</dt><dd>${done} / ${MISSIONS.length} 작전 완료</dd><dt>교전 최고</dt><dd>${b ? `처치 ${b.kills} · 명중률 ${b.acc}%` : '—'}</dd><dt>웨이브 최고</dt><dd>${w ? `${w.wave} 웨이브 · ${w.score}점` : '—'}</dd></dl>`;
   };
   showBest();
+
+  // ───── 로비 (모든 맵 공통): 왼쪽 메뉴 · 오른쪽 위 프로필 · 아래 'PRESS SPACE' ─────
+  //   CAMPAIGN: 캠페인 맵이면 작전 목록 + 브리핑, 기본 맵이면 캠페인 맵 불러오기 안내
+  //   OPERATIONS: 기본 맵이면 교전 · 사격장 · 웨이브, 캠페인 맵이면 기본 맵 불러오기
+  $('campLobby').classList.toggle('campHere', CAMPUI);
+  $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
+  let panel = null, opSel = 'combat';
+  const OPS = ['combat', 'range', 'wave'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌' };
+  const setPanel = (id) => {
+    panel = id;
+    for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
+    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr';
+    for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
+    const m = lobby?.current();
+    $('clCur').textContent = id === 'ops' ? (CAMPUI ? '기본 항구 맵을 불러옵니다' : `SELECTED MODE: ${OPN[opSel]}`)
+      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : 'TASK FORCE 09 · 대원 정보';
+    $('clStart').hidden = id === 'opr';
+  };
+  lobbyPanel = () => setPanel(panel);
+  for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => setPanel(b.dataset.panel));
+  for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
+  const lobbyGo = (pt) => {
+    if (panel === 'camp') { if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
+    else if (panel === 'ops') { if (CAMPUI) location.href = location.pathname; else start(opSel, pt); }
+  };
+  $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
+  $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
+  addEventListener('keydown', (e) => {
+    if (state !== 'title' || menu.current !== 'title' || e.repeat) return;
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
+    else if (panel === 'ops' && !CAMPUI && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : 2)) % 3]; setPanel(panel); }
+  });
+  setPanel(CAMPUI ? 'camp' : 'ops');
 
   // ───── 폭발 처리 ─────
   function los(from, to) {
@@ -590,6 +686,7 @@ async function boot() {
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     waves.update(dt);
     mission.update(dt);
+    if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
     weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
@@ -671,7 +768,7 @@ async function boot() {
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
     else if (state === 'title') titleCamera(dt);
-    else if (state === 'intro') introCamera(dt);
+    else if (state === 'intro') cineFrame(dt);
     else {
       input.consumeLook();
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
@@ -681,8 +778,9 @@ async function boot() {
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
     if (CAMP) { light.follow(camera.position); level.farCull(camera.position, dt); }
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
+    BTS?.update(dt, camera);
     post.update(dt);
-    post.render(state !== 'title' && state !== 'intro');
+    post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp));
     if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
     window.__cfJs = (window.__cfJs || 0) * 0.9 + (performance.now() - fT0) * 0.1;   // 진단: 프레임 처리 시간(JS·그리기 명령)
@@ -745,10 +843,9 @@ async function boot() {
   $('loading').hidden = true;
   window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
-  const firstCamp = CAMP && !(() => { try { return localStorage.getItem(INTRO_KEY); } catch (e) { return '1'; } })() && !Object.keys(loadCampaign()).length;
-  if (firstCamp) runIntro(true); else menu.show('title');
+  menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { runIntro, endIntro, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

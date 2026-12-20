@@ -181,7 +181,33 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     const lhSlap = placeHand(lh, V(-0.036, -0.012, -0.07), V(-1, 0.1, 0), V(0, 0.5, -1), { curl: [[12, 14, 8], [10, 12, 8], [12, 14, 8], [16, 16, 10]], spread: 4, thumb: [44, 6, 8] });
     lh.blend(lhRest, lhRest, 0);
     for (const a of [rh, lh]) { a.update(); g.add(a.group); }
-    const snaps = { rest: lhRest, mag: lhMag, slap: lhSlap };
+    // 손목 단말기 확인 자세 (블랙 타이드 인트로 끝): 왼손을 얼굴 앞으로 들어 손등·손목 화면이 보이게
+    const lhWrist = placeHand(lh, V(-0.17, 0.165, 0.03), V(0.05, 0.6, 1), V(1, 0.08, -0.3), { curl: [[18, 22, 12], [22, 26, 14], [26, 30, 16], [30, 32, 18]], spread: 3, thumb: [30, 10, 14] });
+    lh.blend(lhRest, lhRest, 0);
+    const snaps = { rest: lhRest, mag: lhMag, slap: lhSlap, wrist: lhWrist };
+    // 손목 단말기 (왼쪽 손목 위 작은 화면): 평소엔 어둡게, 확인할 때 켜짐
+    const wdev = new THREE.Group(); wdev.position.set(0, 0.03, 0.095); lh.hand.add(wdev);
+    add(wdev, roundBox(0.042, 0.012, 0.05, 0.004), L.flat(0x15181b, 0.6, 0.2), 0, 0, 0);
+    const wScrM = new THREE.MeshBasicMaterial({ color: 0x0b1a12 });
+    add(wdev, new THREE.PlaneGeometry(0.032, 0.038), wScrM, 0, 0.0065, 0, -Math.PI / 2, 0, 0, false);
+    for (const s of [-1, 1]) add(wdev, roundBox(0.012, 0.008, 0.07, 0.003), L.flat(0x222528, 0.9), s * 0.026, -0.006, 0);
+    const E0 = lh.elbow.clone(), EW = [-0.44, -0.16, 0.24];
+    const wristHand = track([
+      { t: 0, h: 'rest', eb: [E0.x, E0.y, E0.z] },
+      { t: 0.5, h: 'wrist', ho: [0, -0.02, 0.02], eb: EW, e: 'out' },
+      { t: 0.62, ho: [0, 0, 0] },
+      { t: 0.95, ho: [0.004, -0.008, 0], e: 'in' },        // 손목을 살짝 털어 화면을 켬
+      { t: 1.08, ho: [0, 0, 0] },
+      { t: 1.85, ho: [0.006, 0.004, -0.01] },
+      { t: 2.35, h: 'rest', ho: [0, 0, 0], eb: [E0.x, E0.y, E0.z], e: 'smooth' },
+    ], { eb: [E0.x, E0.y, E0.z] });
+    const wristGun = track([
+      { t: 0 },
+      { t: 0.45, gp: [0.035, -0.07, 0.03], gr: [-0.22, 0.2, 0.16], e: 'out' },
+      { t: 1.9, gp: [0.03, -0.065, 0.025], gr: [-0.2, 0.18, 0.14] },
+      { t: 2.4, gp: [0, 0, 0], gr: [0, 0, 0] },
+    ]);
+    let wIdle = true;
     // 효과음과 맞춘 시각: 탄창 빠짐 E1 = 0.2D, 새 탄창 삽입 E2 = 0.69D (+0.1초에 끝까지 꽂힘), 노리쇠 멈치 E3 = E2 + 0.36초
     const AX = [0, -0.985, 0.17]; // 탄창이 빠지는 방향
     let cache = { D: -1 }, idle = false;
@@ -233,6 +259,20 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         if (t > c.E1 - 0.05 && t < c.E2 + 0.1) follow(mag, lh.hand, lhMag); else reset(mag);
         const gs = c.gun(t), j = jolts(t, c.J);
         return { p: add3(val(gs, 'gp'), j.p), r: add3(val(gs, 'gr'), j.r) };
+      },
+      // t: 손목 확인 시작 후 경과(초, 0 ~ 2.4). t < 0 이면 원래 자세
+      wrist(t) {
+        if (t < 0 || t > 2.4) {
+          if (!wIdle) { lh.elbow.copy(E0); lh.blend(lhRest, lhRest, 0); lh.update(); wScrM.color.setHex(0x0b1a12); wIdle = true; }
+          return null;
+        }
+        wIdle = false;
+        const s = wristHand(t), eb = val(s, 'eb');
+        lh.elbow.set(eb[0], eb[1], eb[2]);
+        applyHand(lh, snaps, s);
+        wScrM.color.setHex(t > 0.95 && t < 2.1 ? ((t * 6) % 1 < 0.85 ? 0x39ff8a : 0x1a8a4a) : 0x0b1a12);
+        const gs = wristGun(t);
+        return { p: val(gs, 'gp'), r: val(gs, 'gr') };
       },
     };
     const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, -0.72); g.add(muzzle);

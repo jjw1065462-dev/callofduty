@@ -102,6 +102,7 @@ export class Weapons {
       if (this.tdT >= 1.3) { this.tdT = -1; h.root.visible = false; this.hidden = false; this.raise = 0; }
     }
 
+    if (this.wristT >= 0) { this.wristT += dt; if (this.wristT > 2.5) this.wristT = -1; }
     // ─ 무기 교체 애니메이션 ─
     if (this.switchTo) {
       this.switchT += dt;
@@ -392,13 +393,18 @@ export class Weapons {
       const o = m.anim.throw(this.cookT, this.throwSince, this.cur.count > 0);
       if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
     }
+    // 손목 단말기 확인 (인트로): wristT 초
+    if (m.anim?.wrist) {
+      const o = m.anim.wrist(this.wristT ?? -1);
+      if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
+    }
     if (m.anim?.stab) {
       const o = m.anim.stab(this.stabT);
       if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
     }
     if (m.slide) m.slide.position.z = m.slide.userData.base.z + (slideZ ?? (this.cur.mag === 0 ? 0.03 : this.kick * 0.03));
     // 교체
-    const down = 1 - this.raise;
+    const down = Math.max(1 - this.raise, this.cineDown || 0);   // cineDown: 컷신에서 총을 내림 (0 ~ 1)
     p.y -= down * 0.3; rot.x -= down * 0.7;
     m.root.position.copy(p); m.root.rotation.copy(rot);
     m.root.visible = !this.hidden;

@@ -208,7 +208,7 @@ export class Brain {
       this.vis = VIS[st] * (P.sprinting ? 1.25 : 1) * (P.moving > 0.5 || st === 0 ? 1 : 0.8);
       const alerted = this.state === 'combat' || this.hunt;
       const range = alerted ? D.view * 1.5 : D.view * (0.55 + 0.45 * Math.min(1, this.vis));
-      if (dist < range && !P.dead) {
+      if (dist < range && !P.dead && !P.cine) {   // cine: 컷신 중엔 못 봄
         const fwd = V(-Math.sin(s.root.rotation.y), 0, -Math.cos(s.root.rotation.y));
         const facing = toP.clone().normalize().dot(fwd);
         const inView = alerted || facing > (this.state === 'patrol' ? 0.4 : 0.1) || dist < NEAR[st];

@@ -338,4 +338,80 @@ export class Audio {
     else this.tone({ f0: 520, f1: 600, dec: 0.16, peak: 0.08, type: 'triangle' });
   }
   swap() { if (this.ok) this.click(0, 1400); }
+
+  // ───── 캠페인 연출음 (블랙 타이드) — 전부 합성음 ─────
+  // 무전 시작: 짧은 잡음(스쿼크) + 딸깍 (적 무전은 더 거칠고 낮게)
+  squawk(hostile = false) {
+    if (!this.ok) return;
+    this.noiseHit({ f0: hostile ? 1700 : 2900, f1: hostile ? 600 : 1300, type: 'bandpass', q: 0.9, peak: 0.3, dec: 0.2 });
+    this.noiseHit({ f0: 4200, f1: 3000, type: 'bandpass', q: 3, peak: 0.12, dec: 0.05, delay: 0.16 });
+    this.click(0.2, 2200);
+  }
+  // 무전 끝: 삐-
+  radioEnd() { if (this.ok) { this.tone({ f0: 1320, f1: 1320, dec: 0.16, peak: 0.07, type: 'sine' }); this.noiseHit({ f0: 3000, f1: 2000, type: 'bandpass', q: 2, peak: 0.06, dec: 0.06, delay: 0.15 }); } }
+  // 목표 갱신: 완료 = 낮은 두 음, 새 목표 = 올라가는 전자음
+  objDone() { if (this.ok) { this.tone({ f0: 660, f1: 660, dec: 0.1, peak: 0.08, type: 'square' }); this.tone({ f0: 440, f1: 440, dec: 0.16, peak: 0.08, type: 'square', delay: 0.11 }); } }
+  objNew() { if (this.ok) for (const [f, d] of [[880, 0], [1175, 0.07], [1568, 0.14]]) this.tone({ f0: f, f1: f, dec: 0.07, peak: 0.06, type: 'triangle', delay: d }); }
+  hudBlip(i = 0) { if (this.ok) { this.tone({ f0: 1400 + i * 120, f1: 1900 + i * 120, dec: 0.05, peak: 0.05, type: 'square' }); this.noiseHit({ f0: 6000, f1: 4000, type: 'highpass', peak: 0.05, dec: 0.04 }); } }
+  timerBeep(urgent) { if (this.ok) this.tone({ f0: urgent ? 1760 : 1320, f1: urgent ? 1760 : 1320, dec: 0.09, peak: 0.1, type: 'square' }); }
+  actHit() { if (this.ok) { this.tone({ f0: 70, f1: 32, dec: 1.4, peak: 0.5 }); this.noiseHit({ f0: 500, f1: 60, peak: 0.3, dec: 1.2 }); } }
+  // 노리쇠 당김: 철컥(뒤) - 철컹(앞)
+  boltRack(delay = 0) { if (!this.ok) return; this.noiseHit({ f0: 3200, f1: 1600, type: 'bandpass', q: 2.5, peak: 0.45, dec: 0.07, delay }); this.click(delay + 0.02, 1900); this.noiseHit({ f0: 2600, f1: 900, type: 'bandpass', q: 2, peak: 0.55, dec: 0.1, delay: delay + 0.24 }); this.tone({ f0: 240, f1: 120, dec: 0.08, peak: 0.25, delay: delay + 0.24 }); }
+  // 단말기 터치
+  wristTap() { if (this.ok) { this.click(0, 3000); this.tone({ f0: 2100, f1: 2100, dec: 0.06, peak: 0.06, type: 'sine', delay: 0.03 }); } }
+  // 사다리 손잡이 (금속 쨍)
+  rung(k = 1) { if (this.ok) this.ping(1500 + Math.random() * 400, { dec: 0.12, peak: 0.05 * k }); }
+  // 고무보트 엔진: 계속 도는 낮은 웅웅 (throttle 0~1). 꺼지면 천천히 줄어듦
+  engine(throttle) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.eng && throttle > 0 && this.ok) {
+      const g = c.createGain(); g.gain.value = 0.0001;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = 2;
+      const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 52;
+      const o2 = c.createOscillator(); o2.type = 'square'; o2.frequency.value = 78;
+      const n = c.createBufferSource(); n.buffer = this.noise; n.loop = true;
+      const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.8;
+      const ng = c.createGain(); ng.gain.value = 0.35;
+      o1.connect(lp); o2.connect(lp); n.connect(nf); nf.connect(ng); ng.connect(g); lp.connect(g); g.connect(this.master);
+      o1.start(); o2.start(); n.start();
+      this.eng = { g, lp, o1, o2, n };
+    }
+    const e = this.eng; if (!e) return;
+    const t = c.currentTime, k = Math.max(0, Math.min(1, throttle));
+    e.g.gain.setTargetAtTime(k > 0 ? 0.03 + 0.16 * k : 0.0001, t, 0.25);
+    e.o1.frequency.setTargetAtTime(38 + 30 * k, t, 0.3); e.o2.frequency.setTargetAtTime(57 + 45 * k, t, 0.3);
+    e.lp.frequency.setTargetAtTime(220 + 700 * k, t, 0.3);
+    if (k <= 0) { clearTimeout(this.engOff); this.engOff = setTimeout(() => { if (this.eng === e) { try { e.o1.stop(); e.o2.stop(); e.n.stop(); } catch (x) {} this.eng = null; } }, 2500); }
+    else clearTimeout(this.engOff);
+  }
+  // 경보 사이렌 (오르내리는 음). on=false 면 멈춤
+  siren(on) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (on && !this.sir && this.ok) {
+      const o = c.createOscillator(); o.type = 'sawtooth';
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.35; const lg = c.createGain(); lg.gain.value = 190;
+      lfo.connect(lg); lg.connect(o.frequency); o.frequency.value = 560;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.9;
+      const g = c.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(0.06, c.currentTime, 0.4);
+      const dl = c.createDelay(1); dl.delayTime.value = 0.45; const fb = c.createGain(); fb.gain.value = 0.4;
+      o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(dl); dl.connect(fb); fb.connect(this.master);
+      o.start(); lfo.start(); this.sir = { o, lfo, g };
+    } else if (!on && this.sir) {
+      const s = this.sir; this.sir = null; s.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.5);
+      setTimeout(() => { try { s.o.stop(); s.lfo.stop(); } catch (e) {} }, 2500);
+    }
+  }
+  // 화물 승강기: 덜컹 + 모터 웅
+  lift(dur = 3) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime;
+    this.noiseHit({ f0: 700, f1: 90, peak: 0.6, dec: 0.35 }); this.tone({ f0: 80, f1: 40, dec: 0.3, peak: 0.4 });
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 46;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.5); g.gain.setValueAtTime(0.14, t + dur - 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.1);
+    this.noiseHit({ f0: 600, f1: 80, peak: 0.55, dec: 0.4, delay: dur - 0.1 }); this.tone({ f0: 70, f1: 35, dec: 0.3, peak: 0.4, delay: dur - 0.1 });
+  }
 }

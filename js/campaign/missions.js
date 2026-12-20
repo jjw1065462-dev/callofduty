@@ -1,9 +1,48 @@
 // 캠페인 임무 정의 (좌표는 캠페인 맵 기준: x 동쪽, z 북쪽, 남쪽 끝이 안벽)
 // 병사 yaw: 0 = 남쪽을 봄, π = 북쪽, π/2 = 서쪽, -π/2 = 동쪽
 const N = Math.PI, W = Math.PI / 2, E = -Math.PI / 2, F = 0.12;   // F: 사무소 바닥 높이
+import { BT } from '../world/blackTide.js';
 const D = 5.4, B = D + 5.6, H = -0.6;   // 임무 2 화물선: 갑판 · 선교 · 2번 화물칸 바닥 높이 (ship.js 의 SHIP 과 같음)
 
 export const MISSIONS = [
+  // ── 프롤로그: 블랙 타이드 인트로(35초 컷신, intro.js) → 엄폐물 옆에서 조작 시작 → 제1 관제탑 앞까지 ──
+  //   캠페인 본편(3막)은 아직 시나리오 구상 단계 — 보관 브랜치 wip/black-tide-campaign 에 초안
+  {
+    id: 'bt', no: 0, map: 'campaign', title: '블랙 타이드 · 프롤로그', en: 'OPERATION BLACK TIDE', sub: '포트 발틱 상륙 · 제1 관제탑 접근',
+    place: '포트 발틱 · 북해', time: '02:40 상륙', weather: '비 · 짙은 해무',
+    force: '카론 PMC 경계병 약 10명', loadout: '소음기 돌격소총 · 소음 권총 · 대거 · 수류탄 2 · 섬광탄 1',
+    brief: '무장 용병 조직 카론 PMC가 북해의 산업 항구 포트 발틱을 점거했다. 놈들의 재밍 때문에 위성 시야가 막혀 있다. 태스크포스 09의 WRAITH는 고무보트로 서쪽 외곽 부두에 상륙해, 보초를 피해 컨테이너 사이로 제1 관제탑까지 접근한다. (작전 시작 시 35초 인트로 — Space / Esc 길게 눌러 건너뛰기)',
+    start: [BT.cover.x, 0, BT.cover.z, BT.cover.yaw],
+    groups: {
+      sentries: [   // 인트로에서 보이는 정면 보초 2명
+        { p: [-114.5, 0, -22.6], yaw: E + 0.3 },
+        { p: [-111.6, 0, -21.4], yaw: W + 0.3 },
+      ],
+      quayW: [{ p: [-104, 0, -31], patrol: [1, 0, 6] }],
+      mazeW: [
+        { p: [-125, 0, -11.3], yaw: 0 },
+        { p: [-96.5, 0, -2], patrol: [0, 1, 4] },
+        { p: [-88, 0, -21.5], yaw: N },
+      ],
+      towerOut: [
+        { p: [-77.4, 0, 14.7], yaw: 0 },
+        { p: [-85.4, 0, 15.3], yaw: 0.2 },
+        { p: [-58.5, 0, 29.5], yaw: 0.4 },
+      ],
+    },
+    steps: [
+      {
+        spawn: ['sentries', 'quayW', 'mazeW', 'towerOut'],
+        obj: '제1 관제탑 침투', marker: [BT.tower.x, BT.tower.H + 4, BT.tower.z],
+        until: { reach: [-75, 10, 8] },
+        triggers: [
+          { after: 9, radio: [['OVERLORD', '보초 둘이 정면에 붙어 있다. 소음기를 써. 시체는 컨테이너 그늘에 남겨.']] },
+          { reach: [-100, -12, 14], radio: [['CHARON ACTUAL', '서쪽 구역 이상 없음. 다음 교대는 0300.']] },
+        ],
+        done: [['OVERLORD', '관제탑 도착 확인. 다음 지시를 기다려라, 레이스.']],
+      },
+    ],
+  },
   {
     id: 'm1', no: 1, map: 'campaign', title: '검은 밀물', sub: '항만운영사무소 서버의 화물 기록 확보',
     place: '제3부두 · 항만운영사무소', time: '02:40 작전 개시', weather: '비 · 짙은 안개',

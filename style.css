@@ -232,15 +232,78 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 /* ───────── 캠페인 로비 ───────── */
 #title.camp { place-items: stretch; padding: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #title.camp::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(7,9,11,.92) 0%, rgba(7,9,11,.82) 42%, rgba(7,9,11,.25) 72%, rgba(7,9,11,0) 100%),
-              linear-gradient(0deg, rgba(7,9,11,.7), transparent 30%); }
-#campLobby { position: absolute; left: 0; top: 0; bottom: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; width: min(1000px, 100%); box-sizing: border-box; overflow: hidden;
-  padding: max(20px, var(--sat)) 24px max(16px, var(--sab)) max(28px, var(--sal)); animation: clIn .5s ease-out both; }
+  background: linear-gradient(90deg, rgba(7,9,11,.94) 0%, rgba(7,9,11,.84) 38%, rgba(7,9,11,.3) 66%, rgba(7,9,11,.05) 100%),
+              linear-gradient(0deg, rgba(7,9,11,.78), transparent 34%), linear-gradient(180deg, rgba(7,9,11,.55), transparent 22%); }
+/* 로비: 왼쪽 위 작전 이름 · 왼쪽 메뉴 + 가운데 패널 · 오른쪽 위 프로필 · 아래 PRESS SPACE */
+#campLobby { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; box-sizing: border-box; overflow: hidden;
+  padding: max(20px, var(--sat)) max(24px, var(--sar)) max(14px, var(--sab)) max(28px, var(--sal)); animation: clIn .5s ease-out both; }
 @keyframes clIn { from { opacity: 0; transform: translateX(-14px); } }
-.clHead { display: flex; align-items: baseline; gap: 16px; }
-.clHead .logo { font-size: clamp(26px, 3.4vw, 38px); }
-.clSub { color: var(--accent); font-weight: 700; letter-spacing: .18em; font-size: 12px; text-transform: uppercase; padding: 3px 8px; border: 1px solid rgba(240,180,41,.45); border-radius: 3px; }
-.clBody { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; overflow: hidden; }
+.clHead { display: flex; align-items: flex-start; gap: 16px; }
+.btLogo { display: flex; flex-direction: column; line-height: 1; }
+.btLogo small { font: 800 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .42em; color: var(--accent); margin-bottom: 8px; }
+.btLogo b { font-size: clamp(28px, 4vw, 50px); font-weight: 900; letter-spacing: .06em; line-height: .95; text-shadow: 0 3px 18px rgba(0,0,0,.6); }
+.btLogo span { margin-top: 10px; font: 700 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .22em; color: var(--hud-dim); }
+.clProfile { position: absolute; right: max(24px, var(--sar)); top: max(20px, var(--sat)); width: 270px; padding: 12px 14px; box-sizing: border-box; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; border-top: 2px solid var(--accent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 12px; }
+.pfTop { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.pfAv { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 4px; background: linear-gradient(135deg, #2a3a2a, #11160f); border: 1px solid rgba(240,180,41,.5); color: var(--accent); font: 900 18px/1 ui-monospace, monospace; font-style: normal; }
+.pfTop b { display: block; font: 800 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .06em; }
+.pfTop span { color: var(--hud-dim); font-size: 10px; letter-spacing: .14em; }
+.pfBar { height: 4px; background: rgba(255,255,255,.1); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+.pfBar span { display: block; height: 100%; background: var(--accent); }
+.clProfile dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+.clProfile dt { color: var(--hud-dim); } .clProfile dd { margin: 0; text-align: right; font-weight: 700; }
+.clBody { display: grid; grid-template-columns: 210px minmax(0, 760px); grid-template-rows: minmax(0, 1fr); gap: 20px; min-height: 0; overflow: hidden; }
+.clMenu { display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 0; }
+.clM { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 12px 9px 16px; background: transparent; border: 0; border-radius: 4px; color: var(--hud); text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.clM b { font-size: 19px; font-weight: 900; letter-spacing: .12em; }
+.clM span { font-size: 11px; color: var(--hud-dim); letter-spacing: .04em; }
+.clM:hover:not(:disabled) { background: rgba(255,255,255,.06); }
+.clM.sel { background: linear-gradient(90deg, rgba(240,180,41,.2), rgba(240,180,41,0)); }
+.clM.sel b { color: var(--accent); }
+.clM.sel::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--accent); border-radius: 2px; }
+.clM:disabled { opacity: .38; cursor: default; }
+.clPanel { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; animation: clIn .3s ease-out both; }
+.clPanel[hidden] { display: none; }
+#pCamp .clList { flex-direction: row; flex: none; overflow-x: auto; overflow-y: hidden; }
+#pCamp .clCard { flex: 1 1 0; min-width: 150px; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 4px 10px; padding: 10px 10px 10px 12px; align-items: start; }
+#pCamp .clCard .clNo { font-size: 20px; grid-row: 1 / 3; }
+#pCamp .clCard .clTxt { min-width: 0; }
+#pCamp .clCard .clTxt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pCamp .clCard .clTxt small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pCamp .clCard .clLock { display: none; }
+#pCamp .clCard .clMed { position: absolute; right: 8px; top: 8px; width: 20px; } #pCamp .clCard .clMed svg { width: 20px; }
+#campLobby:not(.campHere) #pCamp .clList, #campLobby:not(.campHere) #pCamp .clBrief, #campLobby.campHere .clPromo { display: none; }
+.clPromo { padding: 20px 22px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 8px; max-width: 560px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.clPromo h2 { margin: 0 0 10px; font-size: clamp(22px, 2.6vw, 30px); letter-spacing: .06em; }
+.clPromo p { margin: 0 0 10px; line-height: 1.6; color: rgba(242,242,238,.86); font-size: 14px; }
+.clPromo ul { margin: 0 0 16px; padding-left: 18px; color: var(--hud-dim); font-size: 13px; line-height: 1.7; }
+.opsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
+#campLobby.campHere .opsGrid, #campLobby:not(.campHere) .opsOther { display: none; }
+.opsOther { padding: 18px 20px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
+.opsOther p { margin: 0 0 12px; color: rgba(242,242,238,.86); }
+.opCard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px 16px 14px; min-height: 120px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; color: var(--hud); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.opCard i { font: 800 13px/1 ui-monospace, Menlo, monospace; font-style: normal; color: rgba(255,255,255,.3); letter-spacing: .1em; }
+.opCard b { font-size: 20px; letter-spacing: .04em; }
+.opCard span { font-size: 12.5px; color: var(--hud-dim); line-height: 1.5; }
+.opCard:hover:not(:disabled), .opCard.sel { border-color: rgba(240,180,41,.7); background: linear-gradient(160deg, rgba(240,180,41,.16), rgba(12,14,17,.75) 60%); }
+.opCard.sel i { color: var(--accent); }
+.opCard:disabled { opacity: .4; cursor: default; }
+#pOps .best { font-size: 12px; color: var(--hud-dim); }
+.oprGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
+.oprCard { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; height: clamp(150px, 30vh, 260px); padding: 12px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(12,14,17,.85)), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 8px, transparent 8px 16px); opacity: .55; }
+.oprCard.on { opacity: 1; border-color: rgba(240,180,41,.7); background: linear-gradient(180deg, rgba(240,180,41,.08), rgba(12,14,17,.85)); }
+.oprCard i { font: 800 11px/1 ui-monospace, monospace; font-style: normal; letter-spacing: .2em; color: var(--accent); }
+.oprCard b { font-size: 18px; letter-spacing: .08em; } .oprCard span { font-size: 11.5px; color: var(--hud-dim); }
+/* 아래 PRESS SPACE: 누르거나 탭해도 시작 */
+.clStart { justify-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 14px 8px 0; background: none; border: 0; color: var(--hud); cursor: pointer; text-align: left; }
+.clStart b { font: 900 clamp(16px, 1.9vw, 22px)/1 system-ui, sans-serif; letter-spacing: .2em; animation: pressPulse 2.2s ease-in-out infinite; }
+.clStart kbd { display: inline-block; padding: 2px 8px; margin: 0 4px; border: 1.5px solid var(--accent); border-radius: 4px; color: var(--accent); font: inherit; letter-spacing: .1em; }
+.clStart small { font: 700 11px/1.3 ui-monospace, Menlo, monospace; letter-spacing: .16em; color: var(--hud-dim); }
+.clStart:hover b { color: var(--accent); }
+.clStart .tOnly { display: none; }
+@media (hover: none) { .clStart .kbOnly { display: none; } .clStart .tOnly { display: inline; } }
+@keyframes pressPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 .clKicker { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--hud-dim); margin-bottom: 8px; }
 .clList { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
 .clCard { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 12px 12px 12px 14px;
@@ -282,17 +345,18 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 .miniMed.gold { background: #e3b23c; } .miniMed.silver { background: #c6ccd2; } .miniMed.bronze { background: #c27a40; }
 .clActs { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line); background: rgba(8,10,12,.55); border-radius: 0 0 8px 8px; }
 .btn.big { padding: 12px 28px; font-size: 16px; letter-spacing: .04em; }
-.clFoot { display: flex; gap: 8px; flex-wrap: wrap; }
-@media (max-width: 820px), (max-height: 560px) {
-  #campLobby { gap: 8px; padding-top: max(10px, var(--sat)); }
-  .clHead .logo { font-size: 22px; }
-  .clBody { grid-template-columns: minmax(170px, 210px) minmax(0, 1fr); gap: 10px; }
+@media (max-width: 980px), (max-height: 600px) {
+  #campLobby { gap: 8px; padding-top: max(12px, var(--sat)); }
+  .clBody { grid-template-columns: 150px minmax(0, 1fr); gap: 12px; }
+  .clM { padding: 6px 10px 6px 12px; } .clM b { font-size: 15px; } .clM span { display: none; }
+  .clProfile { width: 220px; padding: 8px 10px; } .clProfile dl { display: none; } .pfBar { margin: 0; }
   .clCols { grid-template-columns: 1fr; }
   .clNo { font-size: 20px; }
   .clTxt small { display: none; }
+  .opCard { min-height: 90px; padding: 12px; }
 }
-@media (max-height: 560px) { .clFoot .btn { min-height: 34px; padding: 5px 12px; } .clActs { padding: 8px 12px; } .clActs .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; } .clScroll { padding: 10px 12px 4px; } }
-@media (max-width: 600px) { .clBody { grid-template-columns: 1fr; overflow: auto; } .clList { overflow: visible; } }
+@media (max-height: 560px) { .clActs { padding: 8px 12px; } .clActs .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; } .clScroll { padding: 10px 12px 4px; } .btLogo b { font-size: 26px; } .btLogo span { display: none; } }
+@media (max-width: 680px) { .clProfile { display: none; } .clBody { grid-template-columns: 1fr; overflow: auto; } .clMenu { flex-direction: row; flex-wrap: wrap; } .opsGrid, .oprGrid { grid-template-columns: 1fr 1fr; } }
 
 /* ───────── 임무 결과 보고 ───────── */
 #result.screen.dim { background: radial-gradient(ellipse at 30% 40%, rgba(30,24,10,.7), rgba(6,7,9,.92) 70%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -383,4 +447,77 @@ body.touchUI #stealth { top: calc(96px + var(--sat)); }
 #introCard b { display: block; font-size: clamp(28px, 5vw, 56px); letter-spacing: .14em; font-weight: 900; }
 #introCard span { display: block; margin-top: 12px; font-size: 15px; letter-spacing: .2em; color: var(--accent); font-weight: 700; }
 #intro .skip { position: absolute; right: 24px; bottom: calc(11vh - 30px); font-size: 12px; color: rgba(255,255,255,.55); letter-spacing: .08em; z-index: 2; }
-#title.camp #a2hs { left: auto; right: max(16px, var(--sar)); top: max(14px, var(--sat)); bottom: auto; transform: none; width: min(430px, 42%); }
+#title.camp #a2hs { left: auto; right: max(16px, var(--sar)); top: auto; bottom: max(14px, var(--sab)); transform: none; width: min(430px, 42%); }
+
+/* ───────── 블랙 타이드 캠페인 연출 (v0.8.0) ───────── */
+/* 무전 창: 왼쪽 위 (목표 아래), 반투명 군용 다크 패널 + 파형 + 타자 자막. 적 무전은 붉게 */
+#comms { position: absolute; left: calc(16px + var(--sal)); top: calc(132px + var(--sat)); width: min(430px, 36vw); padding: 8px 12px 10px; box-sizing: border-box;
+  background: linear-gradient(100deg, rgba(14,20,24,.86), rgba(14,20,24,.62)); border: 1px solid rgba(140,190,210,.28); border-left: 3px solid #7fd0ff; border-radius: 3px;
+  opacity: 0; transform: translateX(-14px); transition: opacity .25s, transform .3s; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+#comms.on { opacity: 1; transform: none; }
+#comms .cmHead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+#comms .cmWave { display: flex; align-items: center; gap: 2px; height: 16px; }
+#comms .cmWave i { width: 3px; height: 16px; background: #7fd0ff; border-radius: 1px; transform: scaleY(.15); transition: transform .06s linear; }
+#comms .cmWho { font: 800 13px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: #7fd0ff; }
+#comms .cmTag { margin-left: auto; font-size: 10px; letter-spacing: .16em; color: rgba(200,220,230,.55); font-weight: 700; }
+#comms .cmText { font-size: 15px; line-height: 1.45; color: #eef3f5; text-shadow: 0 1px 2px #000; min-height: 1.45em; }
+#comms .cmText.typing::after { content: '▌'; color: #7fd0ff; animation: blink .5s steps(1) infinite; }
+#comms.hostile { border-left-color: #ff5a4a; border-color: rgba(255,110,90,.35); background: linear-gradient(100deg, rgba(36,10,10,.88), rgba(30,10,10,.6)); }
+#comms.hostile .cmWho, #comms.hostile .cmText.typing::after { color: #ff7a6a; }
+#comms.hostile .cmWave i { background: #ff5a4a; }
+#comms.hostile .cmText { font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+@keyframes blink { 50% { opacity: 0; } }
+/* 작전 목표: 새 목표 타자 입력, 이전 목표는 붉은·흰 취소선이 그어지며 사라짐 */
+#objective .objLine { display: flex; align-items: baseline; gap: 10px; }
+#objText { font-weight: 700; font-size: 15px; }
+#objDist { font: 700 12px/1 ui-monospace, Menlo, monospace; color: var(--accent); white-space: nowrap; }
+#objective .objOld { position: relative; height: 0; }
+.objStrike { position: absolute; left: 0; top: 2px; font-weight: 700; font-size: 15px; color: rgba(255,255,255,.75); white-space: nowrap; }
+.objStrike::after { content: ''; position: absolute; left: 0; top: 52%; height: 2px; width: 0; background: linear-gradient(90deg, #ff4a3a, #fff); box-shadow: 0 0 6px rgba(255,80,60,.8); transition: width .45s ease-out; }
+.objStrike.go::after { width: 100%; }
+.objStrike.go { animation: strikeOut 1.4s forwards; }
+@keyframes strikeOut { 0%, 45% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+/* 나침반 · 제한 시간 */
+#compass { position: absolute; left: 50%; top: calc(6px + var(--sat)); width: min(420px, 46vw); height: 32px; transform: translateX(-50%); pointer-events: none; }
+body.touchUI #compass { top: calc(52px + var(--sat)); }
+#mTimer { position: absolute; left: 50%; top: calc(44px + var(--sat)); transform: translateX(-50%); text-align: center; pointer-events: none; padding: 3px 16px 5px; border-radius: 4px; background: rgba(20,6,6,.6); border: 1px solid rgba(255,90,70,.45); }
+#mTimer small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #ff8a7a; }
+#mTimer b { font: 800 28px/1 ui-monospace, Menlo, monospace; color: #fff; letter-spacing: .06em; }
+#mTimer.urgent b { color: #ff5a4a; animation: blink .9s steps(1) infinite; }
+body.touchUI #mTimer { top: calc(90px + var(--sat)); }
+body.camp #waveBanner { top: calc(100px + var(--sat)); }
+body.camp #stealth { top: calc(132px + var(--sat)); }
+body.camp #killfeed { left: auto; right: calc(16px + var(--sar)); top: calc(190px + var(--sat)); align-items: flex-end; }
+body.camp #topLeft #score { display: none; }
+/* 막 제목 */
+#actCard { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; z-index: 25; pointer-events: none; opacity: 0; white-space: nowrap; text-shadow: 0 2px 12px #000; }
+#actCard.on { animation: actIn 4.2s ease-out forwards; }
+#actCard small { display: block; font: 800 13px/1 ui-monospace, Menlo, monospace; letter-spacing: .5em; color: var(--accent); margin-bottom: 10px; }
+#actCard b { display: block; font-size: clamp(30px, 5vw, 58px); font-weight: 900; letter-spacing: .1em; }
+#actCard span { display: block; margin-top: 8px; font-size: 13px; letter-spacing: .5em; color: rgba(255,255,255,.6); font-weight: 700; }
+@keyframes actIn { 0% { opacity: 0; letter-spacing: .3em; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* 경보: 화면 가장자리 붉은 맥동 */
+#alarmTint { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 18vmin rgba(255,20,10,.55); }
+#alarmTint.on { animation: alarmPulse 1.6s ease-in-out infinite; }
+@keyframes alarmPulse { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
+/* 전술 HUD 부팅: boot 동안 숨겼다가 scan 이 붙는 순서대로 가장자리부터 훑듯이 나타남 */
+#hud.boot #minimapWrap, #hud.boot #compass, #hud.boot #vitals, #hud.boot #weaponBox, #hud.boot #slots, #hud.boot #objective, #hud.boot #waypoint, #hud.boot #crosshair,
+#hud.boot #topLeft, #hud.boot #version, #hud.boot #killfeed { opacity: 0; }
+#hud.boot .scan { opacity: 1 !important; animation: scanIn .7s ease-out; }
+#hud.boot #crosshair.scan { animation: none; }
+@keyframes scanIn { 0% { clip-path: inset(0 100% 0 0); filter: brightness(3) hue-rotate(-20deg); opacity: .2; } 35% { opacity: 1; } 60% { clip-path: inset(0 0 0 0); filter: brightness(1.8); } 70% { opacity: .55; } 80% { opacity: 1; filter: none; } 100% { clip-path: inset(0 0 0 0); } }
+/* 컷신: 시네마 띠 + 건너뛰기 안내 (Space / Esc 길게) */
+#cine { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+#cine .lb { position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: height 1.2s ease-in-out; }
+#cine .lb.top { top: 0; } #cine .lb.bot { bottom: 0; }
+#cine.open .lb { height: 0; }
+#cine .cSkip { position: absolute; right: 22px; bottom: calc(9vh + 12px); display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,.7); letter-spacing: .06em; text-shadow: 0 1px 3px #000; pointer-events: auto; cursor: pointer; padding: 6px 10px; border-radius: 4px; background: rgba(0,0,0,.35); }
+#cine .cSkip i { width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--k, 0) * 360deg), rgba(255,255,255,.18) 0); }
+#cine .cCap { position: absolute; left: 6vw; bottom: calc(9vh + 18px); opacity: 0; transition: opacity .6s; text-shadow: 0 2px 6px #000; }
+#cine .cCap.on { opacity: 1; }
+#cine .cCap small { display: block; font: 800 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .3em; color: var(--accent); margin-bottom: 6px; }
+#cine .cCap span { font-size: clamp(15px, 1.8vw, 20px); font-weight: 700; }
+#cine .cFade { position: absolute; inset: 0; background: #000; opacity: 0; }
+#nvgFx { position: fixed; inset: 0; z-index: 19; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(80,255,120,.0) 40%, rgba(0,20,0,.85) 75%); mix-blend-mode: multiply; }
+/* 컷신 중 HUD: 무전 창만 (나머지는 부팅 때 차례로) */
+#hud.cine > *:not(#comms):not(#alarmTint) { visibility: hidden !important; }

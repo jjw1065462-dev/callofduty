@@ -102,38 +102,56 @@
   <div id="loadText">불러오는 중…</div>
 </div>
 
-<div id="title" class="screen" hidden>
-  <div class="panel titlePanel">
-    <div class="logo">CITY FRONT</div>
-    <div class="sub">시가전 FPS · 베타</div>
-    <div class="modes">
-      <button class="mode primary" id="btnCombat"><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
-      <button class="mode" id="btnPlay"><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
-      <button class="mode" id="btnWave"><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
-      <button class="mode" disabled><b>봇 팀 데스매치</b><span>준비 중</span></button>
-      <button class="mode" id="btnCampaign"><b>캠페인</b><span>넓어진 항구 · 임무 1 '검은 밀물' (캠페인 맵을 불러옵니다)</span></button>
-    </div>
-    <div class="row gap">
-      <button class="btn" data-open="settings">설정</button>
-      <button class="btn" data-open="help">조작법</button>
-      <button class="btn fsLabel" id="btnFull">전체화면</button>
-    </div>
-    <div class="best" id="bestLine"></div>
-  </div>
+<div id="title" class="screen camp" hidden>
   <div id="a2hs" hidden><b>주소창·탭 줄 없이 화면 전체로:</b> 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> → 홈 화면의 CITY FRONT 아이콘으로 실행 <button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
-  <div id="campLobby" hidden>
-    <header class="clHead"><div class="logo">CITY FRONT</div><div class="clSub">캠페인 · 베타</div></header>
+  <div id="campLobby">
+    <header class="clHead">
+      <div class="btLogo"><small>CITY FRONT</small><b>OPERATION<br>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // 베타</span></div>
+    </header>
+    <aside class="clProfile" id="clProfile"></aside>
     <div class="clBody">
-      <nav class="clList" id="clList"></nav>
-      <section class="clBrief" id="clBrief"></section>
+      <nav class="clMenu" id="clMenu">
+        <button class="clM" data-panel="camp"><b>CAMPAIGN</b><span>캠페인</span></button>
+        <button class="clM" disabled><b>MULTIPLAYER</b><span>준비 중</span></button>
+        <button class="clM" data-panel="ops"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브</span></button>
+        <button class="clM" data-panel="opr"><b>OPERATORS</b><span>대원</span></button>
+        <button class="clM" data-open="settings"><b>OPTIONS</b><span>설정</span></button>
+        <button class="clM" data-open="help"><b>CONTROLS</b><span>조작법</span></button>
+        <button class="clM" id="btnFull"><b>FULLSCREEN</b><span class="fsLabel">전체화면</span></button>
+      </nav>
+      <section class="clPanel" id="pCamp">
+        <div class="clList" id="clList"></div>
+        <section class="clBrief" id="clBrief"></section>
+        <div class="clPromo">
+          <div class="clKicker">CAMPAIGN · 캠페인</div>
+          <h2>OPERATION BLACK TIDE</h2>
+          <p>북해의 산업 항구 포트 발틱. 무장 용병 조직 카론 PMC가 항구를 점거했다. 태스크포스 09의 단독 침투 요원 WRAITH가 되어 고무보트로 상륙한다.</p>
+          <ul><li>프롤로그 · 35초 상륙 인트로 → 제1 관제탑 접근</li><li>임무 1 · 검은 밀물 (항만운영사무소)</li><li>임무 2 · 유령 화물선</li></ul>
+          <button class="btn primary big" id="btnCampaign">캠페인 맵 불러오기</button>
+        </div>
+      </section>
+      <section class="clPanel" id="pOps" hidden>
+        <div class="clKicker">OPERATIONS · 단독 훈련 · 교전</div>
+        <div class="opsGrid">
+          <button class="opCard" id="btnCombat" data-mode="combat"><i>01</i><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
+          <button class="opCard" id="btnPlay" data-mode="range"><i>02</i><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
+          <button class="opCard" id="btnWave" data-mode="wave"><i>03</i><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
+          <button class="opCard" disabled><i>04</i><b>봇 팀 데스매치</b><span>준비 중</span></button>
+        </div>
+        <div class="opsOther"><p>교전 · 사격장 · 웨이브는 기본 항구 맵에서 진행합니다.</p><button class="btn primary big" id="clOther">기본 맵 불러오기</button></div>
+        <div class="best" id="bestLine"></div>
+      </section>
+      <section class="clPanel" id="pOpr" hidden>
+        <div class="clKicker">OPERATORS · TASK FORCE 09</div>
+        <div class="oprGrid">
+          <div class="oprCard on"><i>TF09</i><b>WRAITH</b><span>단독 침투 요원 · 현재 출격</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 02</b><span>3D 모델 준비 중</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 03</b><span>3D 모델 준비 중</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 04</b><span>3D 모델 준비 중</span></div>
+        </div>
+      </section>
     </div>
-    <footer class="clFoot">
-      <button class="btn" data-open="settings">설정</button>
-      <button class="btn" data-open="help">조작법</button>
-      <button class="btn fsLabel" id="clFull">전체화면</button>
-      <button class="btn" id="clIntro">인트로 다시 보기</button>
-      <button class="btn ghost" id="clOther">다른 모드 (교전 · 사격장 · 웨이브) ›</button>
-    </footer>
+    <button class="clStart" id="clStart"><b><span class="kbOnly">PRESS <kbd>SPACE</kbd> TO START</span><span class="tOnly">탭하여 시작</span></b><small id="clCur"></small></button>
   </div>
 </div>
 

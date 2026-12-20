@@ -111,22 +111,24 @@ function drawTacMap(cv, level, def, here) {
 
 // ───── 로비 ─────
 export class CampaignLobby {
-  constructor({ missions, level, here = 'campaign', load, onStart, onOther, onFull, upcoming = [], sel = null }) {
-    Object.assign(this, { missions, level, here, load, onStart, onOther, upcoming });
+  constructor({ missions, level, here = 'campaign', load, onStart, onOther, onSelect, upcoming = [], sel = null }) {
+    Object.assign(this, { missions, level, here, load, onStart, onOther, onSelect, upcoming });
     this.sel = missions.some(m => m.id === sel) ? sel : missions[0]?.id;
     $('clOther').addEventListener('click', onOther);
-    $('clFull').addEventListener('click', onFull);
   }
+  current() { return this.missions.find(x => x.id === this.sel) || null; }
+  // 로비 아래 '시작' (Space): 고른 작전을 처음부터
+  go(pt) { const m = this.current(); if (m) this.onStart(m, null, pt); }
   render() {
     const save = this.load(), list = $('clList');
-    list.innerHTML = '<div class="clKicker">작전 목록</div>';
+    list.innerHTML = '';
     for (const m of this.missions) {
       const sv = save[m.id] || {}, b = document.createElement('button');
       b.className = 'clCard' + (m.id === this.sel ? ' sel' : '');
       const status = sv.cp != null ? `<span class="chip live">진행 중 · ${sv.cp + 1}단계</span>` : sv.best ? `<span class="chip">최고 ${fmtTime(sv.best.time)}</span>` : '<span class="chip new">새 작전</span>';
       b.innerHTML = `<span class="clNo">${String(m.no).padStart(2, '0')}</span><span class="clTxt"><b>${esc(m.title)}</b><small>${esc(m.place || m.sub)}</small>${status}</span>
         <span class="clMed">${sv.best ? medalSVG(sv.best.medal) : ''}</span>`;
-      b.addEventListener('click', () => { this.sel = m.id; this.render(); });
+      b.addEventListener('click', () => { this.sel = m.id; this.render(); this.onSelect?.(); });
       list.append(b);
     }
     for (const u of this.upcoming) {

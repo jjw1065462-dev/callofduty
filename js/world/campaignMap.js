@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mat4, Instancer } from './instancer.js';
 import { add } from '../assets/geo.js';
 import { QUAY_Z, WATER_Y } from './harbor.js';
+import { buildBlackTide, BT } from './blackTide.js';
 
 export const CAMPAIGN = { bound: 150, zMax: 126 };
 export const OFFICE = { x0: -96, x1: -66, z0: 16, z1: 36, H: 3.6, CEIL: 3.4 };
@@ -158,7 +159,7 @@ export function buildCampaignZones(api) {
   whites.push([-89.7, 13.3, 11, 0.12], [-72.2, 13.3, 11, 0.12]);
   car(-94.05, 0, 10.9, 0.02, 'carWhite'); car(-88.65, 0, 10.7, -0.04, 'carBlue'); car(-75.15, 0, 10.9, Math.PI + 0.03, 'carGrey'); car(-69.75, 0, 11, 0, 'carRed');
   sandbags(-77.3, 0, 13.6, 2.4, 1.0, 0.3); sandbags(-85.6, 0, 14.2, 2.4, 1.0, -0.25);
-  prop('dumpster', P.dumpster, -63.5, 0, 31, Math.PI / 2, { map: '#3d5e3a' });
+  prop('dumpster', P.dumpster, -63.5, 0, 27.4, Math.PI / 2, { map: '#3d5e3a' });
   streetLight(-64.6, 6.5, Math.PI, false, 0, 0.85); streetLight(-97.4, 6.5, 0, false, 0, 0.85);   // 좁게 비춤 (사무소 안으로 새지 않게)
   ammo(-62.8, 0, 22, -Math.PI / 2);
   // 서쪽 창고 (사무소 서쪽)
@@ -166,11 +167,13 @@ export function buildCampaignZones(api) {
   pp('palletStack', () => Port.palletStack(7), -108, 22, 0.2); pp('palletStack5', () => Port.palletStack(5), -108.2, 24.2, -0.1);
   pp('fork:0', () => Port.forklift(false), -104, 30, -1.2, '#d9a521');
   // 컨테이너 미로: 두 줄씩 짝지은 열 2개, 세로 통로가 군데군데
+  // (블랙 타이드: 인트로 마지막에 숨은 자리에서 관제탑이 보이도록 시선이 지나는 칸은 1단으로)
+  const LOW = [[-115.4, -17], [-115.4, -14.4], [-109, -17], [-109, -14.4], [-102.6, -14.4], [-102.6, -8.4]];
   const maze = (x0, x1, rows, seedSkip) => {
     let i = 0;
     for (let x = x0; x <= x1; x += 6.4, i++) {
       if (i % 4 === seedSkip) continue;
-      for (const z of rows) { const h = rnd() < 0.15 ? 0 : 1 + Math.floor(rnd() * 3); if (h) stack(x, z, 0, h); }
+      for (const z of rows) { let h = rnd() < 0.15 ? 0 : 1 + Math.floor(rnd() * 3); if (LOW.some(([a, b]) => Math.abs(a - x) < 0.5 && Math.abs(b - z) < 0.5)) h = Math.min(h, 1); if (h) stack(x, z, 0, h); }
     }
   };
   maze(-141, -56, [-17, -14.4, -8.4, -5.8], 3);
@@ -185,8 +188,7 @@ export function buildCampaignZones(api) {
   for (const [x, z] of [[-90, -1], [-89, -0.2], [-122, -2]]) cone(x, z);
   barrel(-100, -3, true); barrel(-99.2, -3.6, false); barrel(-126, -20);
   mast(-118, 8, true); mast(-100, -11); mast(-64, -11); mast(-130, -26);
-  // 탈출 지점: 안벽 서쪽 끝 계단 사다리 + 대기 중인 고속단정
-  boat(-137, QUAY_Z - 3.2);
+  // (안벽 서쪽 끝 사다리 + 고무보트는 blackTide.js — 인트로에서 움직임)
 
   // ═════ 동쪽: 창고 2동 · 유류 탱크 · 컨테이너 블록 ═════
   shed(56, 96, 18, 44, 10, 'S', '제4부두 창고');
@@ -215,9 +217,11 @@ export function buildCampaignZones(api) {
   // 비가 들이치지 않는 실내 (카메라가 안에 있으면 비를 끔)
   const indoor = (p) => roofs.some(r => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < r.y);
   // 병사 풀: 맵 구석에 숨겨 둔 채 시작, 임무가 꺼내 씀
+  const bt = buildBlackTide({ ...api, Z, bake });
+  roofs.push(...bt.roofs);
   const pool = Array.from({ length: 24 }, (_, i) => ({ p: [-140 + (i % 8) * 1.5, 0, 40 + Math.floor(i / 8) * 1.5], yaw: 0 }));
   for (const I of Object.values(Z)) I.build();
-  return { spawn: { x: 0, y: 0, z: 118, yaw: 0 }, pool, ground, indoor, roofs, office: OFFICE };
+  return { spawn: { x: 0, y: 0, z: 118, yaw: 0 }, pool, ground, indoor, roofs, office: OFFICE, bt };
 
   // ───────────── 건물/구조물 ─────────────
   // 큰 창고: 골함석 벽, 셔터 2개(side 면), 높은 띠창, 간판
