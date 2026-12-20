@@ -8,11 +8,26 @@ import { UnrealBloomPass } from '../../lib/jsm/postprocessing/UnrealBloomPass.js
 import { OutputPass } from '../../lib/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
 
+// NaN·무한대 판정: 'x == x' 비교는 모바일 GPU 컴파일러가 빠른 계산 최적화로 지워 버릴 수 있어서 비트(지수부가 모두 1)로 봄 (v0.7.36)
+const CLEAN = `bool cfBad(vec4 c) { uvec4 u = floatBitsToUint(c) & 0x7f800000u; return any(equal(u, uvec4(0x7f800000u))) || max(max(c.r, c.g), c.b) > 65000.0; }
+vec4 cfClean(vec4 c, vec4 bad) { return cfBad(c) ? bad : clamp(c, 0.0, 512.0); }
+`;
+// 마지막 색보정 패스는 원시 셰이더(GLSL 1.0)라 비트 변환이 없음 → 비교로 (화면 전체로 번지는 건 위의 빛 번짐 쪽에서 막힘)
+const CLEAN1 = `bool cfBad(vec4 c) { return !(c.r == c.r && c.g == c.g && c.b == c.b) || max(max(c.r, c.g), c.b) > 65000.0; }
+vec4 cfClean(vec4 c, vec4 bad) { return cfBad(c) ? bad : clamp(c, 0.0, 512.0); }
+`;
 // 빛 번짐 입력에서 NaN·무한대 제거: 한 픽셀이라도 NaN 이면 흐림을 타고 화면 전체가 검게 됨 (아이패드 GPU)
 function cleanBloom(b) {
   const m = b.materialHighPassFilter;
-  m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel = (texel.r == texel.r && texel.g == texel.g && texel.b == texel.b && max(max(texel.r, texel.g), texel.b) < 65000.0) ? clamp(texel, 0.0, 512.0) : vec4(0.0);');
-  m.needsUpdate = true; return b;
+  m.fragmentShader = CLEAN + m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = cfClean(texture2D( tDiffuse, vUv ), vec4(0.0));');
+  m.needsUpdate = true;
+  // 합치는 단계(흐린 단계 5개를 더함)도 한 번 더 걸러서 남은 NaN 이 화면 전체로 번지지 않게
+  const cm = b.compositeMaterial;
+  if (cm && /gl_FragColor = /.test(cm.fragmentShader)) {
+    cm.fragmentShader = CLEAN + cm.fragmentShader.replace(/(\n\s*}\s*)$/, '\n  gl_FragColor = cfClean(gl_FragColor, vec4(0.0));$1');
+    cm.needsUpdate = true;
+  }
+  return b;
 }
 // 톤매핑 + sRGB 변환 + 색보정(대비·채도·비네트)을 전체 화면 패스 한 번에 (모바일 성능)
 class GradeOutputPass extends OutputPass {
@@ -22,10 +37,11 @@ class GradeOutputPass extends OutputPass {
       nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 }, grain: { value: 0.022 }, ca: { value: 0 } });
     this.material.fragmentShader = this.material.fragmentShader
       .replace('varying vec2 vUv;', `varying vec2 vUv;
+        ${CLEAN1}
         uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect, grain, ca; uniform vec3 tint;
         float nvh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
-        gl_FragColor = (gl_FragColor.r == gl_FragColor.r && gl_FragColor.g == gl_FragColor.g && gl_FragColor.b == gl_FragColor.b && max(max(gl_FragColor.r, gl_FragColor.g), gl_FragColor.b) < 65000.0) ? clamp(gl_FragColor, 0.0, 512.0) : vec4(0.0, 0.0, 0.0, 1.0);   // NaN·무한대 제거 (아이패드 GPU)
+        gl_FragColor = cfClean(gl_FragColor, vec4(0.0, 0.0, 0.0, 1.0));   // NaN·무한대 제거 (아이패드 GPU)
         if (ca > 0.0) { // 렌즈 색수차: 화면 가장자리에서만 빨강/파랑이 살짝 어긋남
           vec2 cd = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * ca;
           gl_FragColor.r = texture2D(tDiffuse, vUv - cd).r; gl_FragColor.b = texture2D(tDiffuse, vUv + cd).b;
@@ -118,7 +134,8 @@ export class Post {
       const b = cleanBloom(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.32, 0.5, 0.88)), ss = b.setSize.bind(b);
       b.setSize = (W, H) => ss(Math.max(2, Math.round(W / 2)), Math.max(2, Math.round(H / 2))); c.addPass(b);
     }
-    this.grade = new GradeOutputPass(); c.addPass(this.grade);
+    // 마지막 패스는 화면에 그리므로 버퍼를 바꿀 필요 없음 → 장면은 늘 첫 버퍼(MSAA)에 그려지고 둘째 버퍼는 (보통 화질에선) 아예 안 만들어짐: GPU 약 40MB 절약 (v0.7.36)
+    this.grade = new GradeOutputPass(); this.grade.needsSwap = false; c.addPass(this.grade);
     this.grade.uniforms.ca.value = mode === 'high' ? 0.012 : 0;
     this.grade.uniforms.grain.value = mode === 'lite' ? 0 : 0.022;
     this.composer = c;
@@ -138,6 +155,39 @@ export class Post {
     }
     this.vmPass.enabled = showVm;
     this.composer.render();
+  }
+  // 검은 화면 감시: 4초마다 화면 다섯 곳을 비동기로 읽음 (WebGL2 픽셀 버퍼 + 동기화 객체 → 그리기를 기다리며 멈추지 않음).
+  //   다섯 곳이 두 번 연속 완전한 검정이면 onBlack('black'), 그래픽 문맥이 조용히 사라졌으면 onBlack('lost')
+  watch(now, onBlack) {
+    const gl = this.renderer.getContext();
+    if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return;
+    if (gl.isContextLost()) { onBlack('lost'); return; }
+    const W = this.watchS || (this.watchS = { t: now, pbo: gl.createBuffer(), fence: null, n: 0, sized: false });
+    if (W.fence) {
+      const st = gl.clientWaitSync(W.fence, 0, 0);
+      if (st === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(W.fence); W.fence = null;
+      if (st === gl.WAIT_FAILED) return;
+      const px = new Uint8Array(20);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, W.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      // 읽기가 빗나간 경우(불투명도 0) 는 판단하지 않음. 그린 화면은 불투명도 255 → 그런데 색이 다섯 곳 모두 0 이면 검은 화면
+      let valid = false, black = true;
+      for (let i = 0; i < 5; i++) { if (px[i * 4 + 3] === 255) valid = true; if (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] > 0) black = false; }
+      if (!valid) return;
+      W.n = black ? W.n + 1 : 0;
+      if (W.n >= 2) { W.n = 0; onBlack('black'); }
+      return;
+    }
+    if (now - W.t < 4000) return;
+    W.t = now;
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, prev = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, W.pbo);
+    if (!W.sized) { gl.bufferData(gl.PIXEL_PACK_BUFFER, 20, gl.STREAM_READ); W.sized = true; }
+    [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]].forEach(([x, y], i) => gl.readPixels(Math.floor(w * x), Math.floor(h * y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, i * 4));
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, prev);
+    W.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
   dispose() { if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer = null; this.ao = null; this.grade = null; } }
 }

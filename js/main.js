@@ -31,7 +31,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.35';
+export const VERSION = '0.7.36';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -92,7 +92,17 @@ async function boot() {
   console.info(`정적 배치: 메시 ${bt.before}개 → ${bt.after}개`);
   // 터치 기기: 움직이지 않는 배경 기하는 GPU에 올린 뒤 CPU 사본을 버림 (아이패드 메모리 절반 가까이 절약)
   //   (예전엔 여기서 한 번 미리 그렸지만, 아이패드에서 셰이더 100여 개를 한꺼번에 만들다 멈춰서 뺌 → 첫 화면 때 올라감)
-  if (device.isTouch) scene.traverse(o => { if (o.isMesh && o.userData.static) for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) a?.onUpload(dropArray); });
+  //   v0.7.36: 묶인 정적 메시만이 아니라 지금 장면의 모든 배경 메시(배·항구·밤 조명·소품)로 넓힘 — 병사·총·효과는 아직 없음.
+  //   실행 중에 정점을 고치는 기하(동적 사용)·keepCpu 표시는 제외
+  if (device.isTouch) scene.traverse(o => {
+    if (!o.isMesh || o.isSkinnedMesh || o.userData.keepCpu || !o.geometry) return;
+    const at = [...Object.values(o.geometry.attributes), o.geometry.index].filter(Boolean);
+    if (at.some(a => a.usage !== THREE.StaticDrawUsage || a.isInterleavedBufferAttribute)) return;
+    const g = o.geometry;   // 화면 밖 거르기·그림자에 쓰는 경계는 배열을 버리기 전에 미리 계산
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
+    if (o.isInstancedMesh) { o.computeBoundingSphere(); o.computeBoundingBox(); }
+    for (const a of at) a.onUpload(dropArray);
+  });
   await loadStep(0.85, '병력 배치 중…');
 
   const player = new Player(physics, level.spawn);
@@ -673,10 +683,21 @@ async function boot() {
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     post.update(dt);
     post.render(state !== 'title' && state !== 'intro');
+    if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
     window.__cfJs = (window.__cfJs || 0) * 0.9 + (performance.now() - fT0) * 0.1;   // 진단: 프레임 처리 시간(JS·그리기 명령)
     input.endFrame();
     adaptResolution(dt);
+  }
+  // 게임 중 화면이 통째로 까매짐(게임은 계속 돌아감): 1번째 = 후처리 버퍼를 새로 만듦, 2번째 = 후처리(빛 번짐) 끔, 3번째 = 새로 불러옴
+  let blackN = 0;
+  function onBlack(why) {
+    if (why === 'lost') { if (window.__diag) window.__diag.lost(); else location.reload(); return; }
+    blackN++;
+    window.__diag?.add('검은 화면 감지', `${blackN}번째 · 해상도 ${window.__cfScale} · 화질 ${settings.quality}${autoTier ? ' · 자동 단계 ' + autoTier : ''}`);
+    if (blackN === 1) { post.dispose(); post.mode = null; resize(); }
+    else if (blackN === 2) { autoTier = Math.max(autoTier, 1); post.dispose(); post.mode = null; resize(); hud.toast?.('화면 오류로 빛 번짐 효과를 껐습니다', 3); }
+    else location.reload();
   }
   // 1초 평균 프레임 시간으로 해상도 배율 조절 (0.6 ~ 1)
   function adaptResolution(dt) {
@@ -713,12 +734,13 @@ async function boot() {
   await Promise.race([Promise.all([loadsIdle(), ...pbr.pending, soldierSet.goreReady || null, audio.ready]), new Promise(r => setTimeout(r, 25000))]);
   mark('소리 ' + Object.keys(audio.buf).length + '개 준비');
   // 2) 셰이더 미리 만들기: 장면·총·효과의 모든 재질을 조금씩 나눠 컴파일 (한 번에 하면 아이패드가 멈춤)
-  await warmUp(renderer, camera, post.composer?.renderTarget1 || null, [[scene, scene, false], [weapons.vmScene, weapons.vmScene, true]], (k) => {
+  await warmUp(renderer, camera, post.composer?.readBuffer || null, [[scene, scene, false], [weapons.vmScene, weapons.vmScene, true]], (k) => {
     $('loadFill').style.width = (0.9 + k * 0.1) * 100 + '%'; $('loadText').textContent = '그래픽 준비 중… ' + Math.round(k * 100) + '%';
   });
   mark('셰이더 준비 끝');
   for (const d of dummies.list) { try { d.prewarmWounds?.(); } catch (e) { console.warn(e); } }   // 첫 총상 계산 준비
   mark('총상 준비 끝');
+  if (device.isTouch) mark('텍스처 CPU 사본 버림 ' + releaseTexCpu(renderer, [scene, weapons.vmScene]));
   await loadStep(1, '완료');
   $('loading').hidden = true;
   window.__diag?.ok();
@@ -728,6 +750,26 @@ async function boot() {
   requestAnimationFrame(frame);
   window.__game = { runIntro, endIntro, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
+}
+
+// 터치 기기: GPU에 올라간 텍스처의 CPU 사본(사진·캔버스)을 1×1 로 바꿔 메모리 해제. 아직 안 올라간 것은 올라가는 즉시.
+//   (재질마다 복제한 텍스처가 올라가서 PBR 원본에 건 해제 훅이 불리지 않던 것 → 아이패드에서 약 110MB가 남아 있었음, v0.7.36)
+//   그래픽 문맥을 잃으면 페이지를 새로 불러오므로 다시 올릴 일 없음
+function releaseTexCpu(renderer, roots) {
+  const one = document.createElement('canvas'); one.width = one.height = 1;
+  const drop = (t) => { const d = t.source.data; if (d && (d.width || 0) * (d.height || 0) > 4 && !d.data) t.source.data = one; };
+  const seen = new Set(); let n = 0;
+  for (const root of roots) root.traverse(o => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) for (const k in m) {
+      const t = m[k];
+      if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isDataTexture || t.isCubeTexture || t.isVideoTexture || t.userData?.keepCpu) continue;
+      seen.add(t);
+      if (renderer.properties.get(t).__webglTexture) { drop(t); n++; }
+      else { const prev = t.onUpdate; t.onUpdate = (x) => { t.onUpdate = prev; prev?.(x); drop(t); }; }
+    }
+  });
+  return n;
 }
 
 // 재질을 묶음별로 컴파일 + 텍스처 GPU 업로드. 묶음마다 한 프레임 쉬어 화면이 멈추지 않게
