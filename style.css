@@ -278,7 +278,7 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 .clPromo p { margin: 0 0 10px; line-height: 1.6; color: rgba(242,242,238,.86); font-size: 14px; }
 .clPromo ul { margin: 0 0 16px; padding-left: 18px; color: var(--hud-dim); font-size: 13px; line-height: 1.7; }
 .opsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
-#campLobby.campHere .opsGrid, #campLobby:not(.campHere) .opsOther { display: none; }
+#campLobby .opsOther { display: none; }
 .opsOther { padding: 18px 20px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
 .opsOther p { margin: 0 0 12px; color: rgba(242,242,238,.86); }
 .opCard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px 16px 14px; min-height: 120px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; color: var(--hud); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -521,3 +521,78 @@ body.camp #topLeft #score { display: none; }
 #nvgFx { position: fixed; inset: 0; z-index: 19; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(80,255,120,.0) 40%, rgba(0,20,0,.85) 75%); mix-blend-mode: multiply; }
 /* 컷신 중 HUD: 무전 창만 (나머지는 부팅 때 차례로) */
 #hud.cine > *:not(#comms):not(#alarmTint) { visibility: hidden !important; }
+
+/* ── 조준경 화면 (지정사수소총 · 저격소총) ── */
+#scopeOv { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(min(42vw, 44vh) - 2px), rgba(0,0,0,.92) min(42vw, 44vh), #000 calc(min(42vw, 44vh) + 30px)); }
+#scopeOv::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(min(42vw, 44vh) * 2); height: calc(min(42vw, 44vh) * 2); transform: translate(-50%, -50%); border-radius: 50%;
+  box-shadow: inset 0 0 60px 18px rgba(0,0,0,.55), inset 0 0 6px 2px rgba(0,0,0,.8); background: radial-gradient(circle at 38% 34%, rgba(160,200,255,.05), transparent 45%); }
+#scopeOv .ret { position: absolute; left: 50%; top: 50%; width: calc(min(42vw, 44vh) * 2); height: calc(min(42vw, 44vh) * 2); transform: translate(-50%, -50%); display: none; overflow: visible; }
+#scopeOv.sniper .sn, #scopeOv.dmr .dm { display: block; }
+#scopeOv .ret path { stroke: #050505; stroke-width: 1.6; fill: none; }
+#scopeOv .ret path.thin { stroke-width: .5; }
+#scopeOv .ret .dots circle { fill: #050505; }
+#scopeOv .dm path { stroke: #0b0b0b; stroke-width: 1.4; }
+#scopeOv .dm path.chev { stroke: #ff3a22; stroke-width: 1.6; filter: drop-shadow(0 0 2px rgba(255,60,30,.9)); }
+#scopeOv .breath { position: absolute; left: 50%; bottom: calc(50% - min(42vw, 44vh) - 2px); transform: translate(-50%, 100%); display: none; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; }
+#scopeOv.sniper .breath { display: flex; }
+#scopeOv .breath i { display: block; width: 120px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #9fd0ff calc(var(--br, 1) * 100%), rgba(255,255,255,.15) 0); }
+#scopeOv .breath span { font: 600 11px/1 system-ui, sans-serif; letter-spacing: .08em; color: rgba(255,255,255,.55); }
+@media (hover: none) { #scopeOv .breath { display: none !important; } }
+
+/* ── 로비: 장비(주무기) ── */
+.gearGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gearCard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 14px 14px 12px; min-height: 104px;
+  background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px; color: #fff; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: border-color .15s, background .15s; }
+.gearCard:hover { background: rgba(255,255,255,.07); }
+.gearCard i { font: 800 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: var(--hud-dim); font-style: normal; }
+.gearCard b { font-size: 18px; }
+.gearCard span { font-size: 12px; color: var(--hud-dim); }
+.gearCard em { font-size: 12px; font-style: normal; color: #cfd6de; margin-top: 4px; }
+.gearCard.sel { border-color: rgba(240,180,41,.75); background: linear-gradient(160deg, rgba(240,180,41,.16), rgba(12,14,17,.72) 60%); }
+.gearCard.sel i { color: var(--accent); }
+.gearCard.sel::after { content: '장착'; position: absolute; right: 12px; top: 12px; font-size: 11px; font-weight: 800; color: #111; background: var(--accent); padding: 2px 7px; border-radius: 4px; }
+.gearFixed { margin-top: 10px; font-size: 12px; color: var(--hud-dim); padding: 10px 12px; background: rgba(12,14,17,.6); border: 1px solid var(--line); border-radius: 6px; }
+.gearFixed b { color: #fff; margin-right: 6px; }
+@media (max-height: 600px) { .gearCard { min-height: 0; padding: 9px 11px; } .gearCard em { display: none; } }
+
+/* ───── 강습 작전 (PvE) ───── */
+#pveBox { position: absolute; left: calc(16px + var(--sal)); top: calc(214px + var(--sat)); min-width: 210px; max-width: min(320px, 38vw); padding: 7px 10px 8px; background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,0)); border-left: 3px solid #5dd2ff; pointer-events: none; }
+#pveBox .pvHead { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 11px; letter-spacing: .12em; }
+#pveBox .pvHead b { color: #5dd2ff; font-weight: 800; }
+#pveBox .pvHead span { color: #e8ecef; letter-spacing: .05em; font-size: 12px; }
+#pvObjs { list-style: none; margin: 5px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+#pvObjs li { color: var(--hud-dim); padding-left: 16px; position: relative; }
+#pvObjs li::before { content: ''; position: absolute; left: 0; top: 4px; width: 8px; height: 8px; border: 1.5px solid currentColor; transform: rotate(45deg); }
+#pvObjs li.cur { color: #fff; font-weight: 700; }
+#pvObjs li.cur::before { border-color: var(--accent); background: rgba(240,180,41,.4); }
+#pvObjs li.done { color: #7fdc9a; text-decoration: line-through; opacity: .75; }
+#pvObjs li.done::before { background: #7fdc9a; border-color: #7fdc9a; }
+#pvObjs li.wait { opacity: .45; }
+#pvObjs em { font-style: normal; color: var(--accent); font-variant-numeric: tabular-nums; }
+#pvCalls { position: absolute; left: 50%; bottom: calc(14px + var(--sab)); transform: translateX(-50%); display: flex; gap: 5px; align-items: flex-end; pointer-events: auto; }
+#pvCalls .pvCall { position: relative; overflow: hidden; width: 74px; padding: 4px 6px 5px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.42); border-radius: 4px; font-size: 11px; text-align: center; color: var(--hud); transition: transform .12s, border-color .12s; }
+#pvCalls .pvCall i { display: block; font-style: normal; font-weight: 800; font-size: 12px; color: var(--accent); }
+#pvCalls .pvCall b { font-weight: 600; white-space: nowrap; }
+#pvCalls .pvCall s { position: absolute; left: 0; bottom: 0; height: 100%; width: 0; background: rgba(0,0,0,.55); text-decoration: none; pointer-events: none; }
+#pvCalls .pvCall.cd { color: var(--hud-dim); }
+#pvCalls .pvCall.sel { border-color: #ffd040; background: rgba(255,208,64,.25); }
+#pvCalls.open .pvCall { border-color: rgba(93,210,255,.8); transform: translateY(-6px); background: rgba(10,40,60,.7); }
+#pvCalls .pvHint { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); white-space: nowrap; font-size: 11px; color: var(--hud-dim); text-shadow: 0 1px 2px #000; }
+body.pvMenu #pvCalls .pvHint { color: #ffd040; font-weight: 700; }
+body.pvMenu #crosshair { filter: drop-shadow(0 0 3px #ffd040); }
+#pvMarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pvMk { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; will-change: transform; }
+.pvMk i { order: 3; width: 12px; height: 12px; border: 2px solid var(--accent); transform: rotate(45deg); background: rgba(240,180,41,.25); box-shadow: 0 0 6px rgba(0,0,0,.6); }
+.pvMk b { font-size: 11px; font-weight: 800; color: var(--accent); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.pvMk span { order: 2; font-size: 11px; font-weight: 700; color: #e8ecef; text-shadow: 0 1px 2px #000; font-variant-numeric: tabular-nums; }
+.pvMk.edge { opacity: .7; }
+.pvMk.hot i, .pvMk.hot b { border-color: #ff5a4a; color: #ff5a4a; animation: blink .5s steps(1) infinite; }
+.pvMk.hold i { border-color: #5dd2ff; } .pvMk.hold b { color: #5dd2ff; }
+.pvMk.ex i { border-color: #7fdc9a; background: rgba(127,220,154,.3); } .pvMk.ex b { color: #7fdc9a; }
+.pvMk.sup i { border-color: #47a8ff; } .pvMk.sup b { color: #47a8ff; }
+body.pve body.pvMenu body.touchUI #pvCalls { bottom: calc(10px + var(--sab)); }
+body.touchUI #pvCalls .pvCall { width: calc(64px * var(--bs)); padding: 6px 4px; }
+body.touchUI #pveBox { top: calc(212px + var(--sat)); }
+#dead:not(.red) .panel h2 { color: #7fdc9a; }
+.opCard em.new { font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: .08em; color: #14110a; background: #5dd2ff; padding: 1px 6px; border-radius: 3px; vertical-align: 2px; margin-left: 4px; }

@@ -5,6 +5,7 @@ import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox, extrude, lathe, add } from './geo.js';
 import { makeArms, HAND_POSES, lerpPose } from './arms.js';
 import { track, val, jolts, applyHand, follow, reset, placeHand, add3 } from './vmAnim.js';
+import { buildGuns, dmrScope } from './viewmodelGuns.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -92,8 +93,10 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
   const A = makeArms(L);
 
   // ───────── 소총 ─────────
-  function rifle() {
-    const g = new THREE.Group(); g.name = 'rifle';
+  // dmr: 지정사수소총 (7.62mm) — 긴 총열덮개·총열 + 제퇴기, 곧은 20발 탄창, 4배율 조준경
+  function rifle(dmr = false) {
+    const g = new THREE.Group(); g.name = dmr ? 'dmr' : 'rifle';
+    const HG = dmr ? -0.6 : -0.52, NS = dmr ? 6 + 2 : 6;
     const { anod, poly, tan, fde, black, steel, port } = M;
     // 하부 리시버 + 탄창 삽입구(넓게) + 방아쇠울 + 손잡이
     side(g, [[-0.14, -0.034], [0.112, -0.034], [0.13, -0.018], [0.132, 0.03], [-0.14, 0.03]], 0.056, anod);
@@ -122,27 +125,44 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(g, roundBox(0.03, 0.012, 0.29, 0.002), black, 0, 0.082, -0.005);
     for (let i = 0; i < 27; i++) add(g, tooth, black, 0, 0.0915, -0.145 + i * 0.0105);
     // 팔각 핸드가드 + M-LOK 홈
-    prism(g, octagon(0.064, 0.068, 0.016), -0.15, -0.52, fde, 0.004).position.y = 0.04;
-    add(g, roundBox(0.03, 0.012, 0.36, 0.002), black, 0, 0.08, -0.335);
-    for (let i = 0; i < 33; i++) add(g, tooth, black, 0, 0.0895, -0.5 + i * 0.0105);
+    prism(g, octagon(0.064, 0.068, 0.016), -0.15, HG, dmr ? black : fde, 0.004).position.y = 0.04;
+    add(g, roundBox(0.03, 0.012, -HG - 0.16, 0.002), black, 0, 0.08, (HG - 0.15) / 2);
+    for (let i = 0; i < (dmr ? 41 : 33); i++) add(g, tooth, black, 0, 0.0895, HG + 0.02 + i * 0.0105);
     const slot = roundBox(0.004, 0.011, 0.032, 0.002);
-    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+    for (const sx of [-1, 1]) for (let i = 0; i < NS; i++) {
       add(g, slot, port, sx * 0.0315, 0.04, -0.2 - i * 0.05);
       add(g, slot, port, sx * 0.025, 0.012, -0.2 - i * 0.05, 0, 0, sx * 45 * DEG);
     }
-    add(g, roundBox(0.04, 0.008, 0.36, 0.003), fde, 0, 0.006, -0.335);
-    // 총열 + 가스블록 + 소염기(새장형)
+    add(g, roundBox(0.04, 0.008, -HG - 0.16, 0.003), dmr ? black : fde, 0, 0.006, (HG - 0.15) / 2);
+    // 총열 + 가스블록 + 소염기(새장형) / 지정사수: 굵고 긴 총열 + 제퇴기
+    if (dmr) {
+      add(g, new THREE.CylinderGeometry(0.0125, 0.0125, 0.22, 18), steel, 0, 0.04, -0.7, Math.PI / 2);
+      add(g, roundBox(0.032, 0.03, 0.06, 0.006), black, 0, 0.04, -0.835);
+      for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) add(g, roundBox(0.004, 0.018, 0.009, 0.002), port, sx * 0.016, 0.04, -0.818 - i * 0.015);
+      add(g, new THREE.CircleGeometry(0.007, 14), port, 0, 0.04, -0.8655, Math.PI, 0, 0, false);
+    } else {
     add(g, new THREE.CylinderGeometry(0.0105, 0.0105, 0.18, 18), steel, 0, 0.04, -0.6, Math.PI / 2);
     add(g, lathe([[0.0165, 0], [0.0165, 0.052], [0.014, 0.058], [0.008, 0.058], [0.008, 0]], 20), black, 0, 0.04, -0.66, -Math.PI / 2);
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI - Math.PI / 2 + 0.3; add(g, roundBox(0.007, 0.005, 0.032, 0.0015), port, Math.sin(a) * 0.016, 0.04 + Math.cos(a) * 0.016, -0.69, 0, 0, -a); }
+    }
     // 탄창 (곡선, 리브)
     const magPts = [];
+    if (dmr) {   // 7.62mm 20발: 거의 곧고 두툼함
+      for (let i = 0; i <= 6; i++) { const t = i / 6; magPts.push([-0.126 + t * 0.03, -0.06 - t * 0.15]); }
+      for (let i = 6; i >= 0; i--) { const t = i / 6; magPts.push([-0.03 + t * 0.034, -0.06 - t * 0.145]); }
+    } else {
     for (let i = 0; i <= 10; i++) { const t = i / 10; magPts.push([-0.123 + t * 0.042 - t * t * 0.02, -0.06 - t * 0.19]); }
     for (let i = 10; i >= 0; i--) { const t = i / 10; magPts.push([-0.04 + t * 0.06 - t * t * 0.012, -0.06 - t * 0.18]); }
+    }
     const mag = new THREE.Group(); g.add(mag);
-    side(mag, magPts, 0.03, tan, { bevel: 0.004 });
+    side(mag, magPts, dmr ? 0.034 : 0.03, dmr ? M.poly : tan, { bevel: 0.004 });
+    if (dmr) {
+      for (let i = 0; i < 4; i++) { const t = 0.2 + i * 0.18; add(mag, roundBox(0.036, 0.004, 0.09, 0.0015), M.poly, 0, -0.06 - t * 0.148, -0.078 + t * 0.032, -0.2); }
+      add(mag, roundBox(0.04, 0.012, 0.1, 0.005), M.black, 0, -0.212, -0.06, -0.2);
+    } else {
     for (let i = 0; i < 5; i++) { const t = 0.25 + i * 0.13; add(mag, roundBox(0.032, 0.004, 0.07, 0.0015), tan, 0, -0.06 - t * 0.185, -0.08 + t * 0.045, -0.2 * t); }
     add(mag, roundBox(0.036, 0.012, 0.078, 0.005), M.poly, 0, -0.247, -0.035, -0.18);       // 바닥판
+    }
     // 개머리판 + 버퍼튜브
     add(g, new THREE.CylinderGeometry(0.0155, 0.0155, 0.17, 18), tube, 0, 0.034, 0.21, Math.PI / 2);
     add(g, new THREE.CylinderGeometry(0.019, 0.019, 0.01, 8), black, 0, 0.034, 0.135, Math.PI / 2);
@@ -150,7 +170,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(g, roundBox(0.048, 0.16, 0.022, 0.008), L.flat(0x111111, 0.95), 0, -0.012, 0.372, -0.04);
     add(g, new THREE.TorusGeometry(0.008, 0.002, 6, 12), steel, 0.025, 0.02, 0.29, 0, Math.PI / 2);
     // 홀로그래픽 사이트 (창 중심 = 총 기준 y 0.128)
-    const sight = new THREE.Group(); sight.position.set(0, 0.095, -0.03); g.add(sight);
+    const sight = new THREE.Group(); sight.position.set(0, 0.095, -0.03); if (!dmr) g.add(sight);
     add(sight, roundBox(0.036, 0.008, 0.088, 0.003), black, 0, 0.004, 0);                    // 마운트
     add(sight, roundBox(0.012, 0.012, 0.026, 0.004), black, 0.022, 0.004, 0.016);            // 고정 노브
     add(sight, new THREE.CylinderGeometry(0.0065, 0.0065, 0.01, 14), black, 0.03, 0.004, 0.016, 0, 0, Math.PI / 2);
@@ -163,7 +183,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(sight, new THREE.PlaneGeometry(0.038, 0.034), glassMat, 0, 0.035, -0.026, 0, 0, 0, false);
     const ret = add(sight, new THREE.PlaneGeometry(0.016, 0.016), new THREE.MeshBasicMaterial({ map: reticleTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 0.033, -0.025, 0, 0, 0, false);
     ret.renderOrder = 3;
-    add(g, roundBox(0.02, 0.022, 0.024, 0.003), black, 0, 0.102, -0.49);                     // 접이식 가늠쇠
+    if (dmr) dmrScope(g, M, L); else add(g, roundBox(0.02, 0.022, 0.024, 0.003), black, 0, 0.102, -0.49);                     // 접이식 가늠쇠
     if (hd) rifleDetail(g, M, L);
 
     // 손: 오른손은 손잡이, 왼손은 총열덮개 아래
@@ -275,8 +295,9 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         return { p: val(gs, 'gp'), r: val(gs, 'gr') };
       },
     };
-    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, -0.72); g.add(muzzle);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, dmr ? -0.87 : -0.72); g.add(muzzle);
     // 레티클 위치: sight(0,0.095,-0.03) + (0,0.033,-0.025)
+    if (dmr) return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, hip: [0.125, -0.15, -0.48], hipRot: [0.02, 0.12, -0.055], ads: [0, -0.132, -0.2] };
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, sight, reticle: V(0, 0.128, -0.055), hip: [0.125, -0.148, -0.48], hipRot: [0.02, 0.13, -0.055], ads: [0, -0.128, -0.26] };
   }
 
@@ -615,8 +636,9 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
   }
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
+  if (hd) Object.assign(out, { dmr: rifle(true) }, buildGuns({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
-  for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
+  for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, v.pump, v.bolt, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   Object.defineProperty(out, 'arms', { value: A }); // 팔 모델 생성기 (열거되지 않음)
   return out;

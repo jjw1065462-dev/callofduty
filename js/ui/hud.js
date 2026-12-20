@@ -6,6 +6,10 @@ import { settings } from '../settings.js';
 const ICON = {
   rifle: '<svg viewBox="0 0 64 20"><path d="M2 8h8l2-2h20l1-3h7l1 3h12v2h7v2h-7v1h-9l-2 1h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 4H2z"/></svg>',
   pistol: '<svg viewBox="0 0 60 24"><path d="M2 3.5h22v5H2zM24 3h30v6H42l-1 2h-5l-1-2h-1l2 13h-7l1-13h-6z"/></svg>',
+  shotgun: '<svg viewBox="0 0 64 20"><path d="M2 8h9l3-2h22v-1h24v3H36v4h-8l-1 1H22l1 7h-5l-2-6h-3l-7 4H2z"/><path d="M30 9h17v3H30z"/></svg>',
+  dmr: '<svg viewBox="0 0 68 22"><path d="M24 2h16v2h-3v2h-4V4h-6v2h-3V4h-0z"/><path d="M2 9h8l2-2h20l1-1h8l1 1h14v2h10v2H56v1h-9l-2 1h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 4H2z"/></svg>',
+  sniper: '<svg viewBox="0 0 72 22"><path d="M22 1h20v3l3 1v2l-3 1H22l-2-1V5l2-1z"/><path d="M2 9h10l2-1h24v-1h4v1h28v2h-6v1H40l-3 1h-6l1 8h-5l-2-6h-5l-3 2H8l-6 3z"/></svg>',
+  launcher: '<svg viewBox="0 0 64 22"><path d="M2 8h8l3-2h20V4h4v2h24v6H36v3h-7l-1 1h-5l1 5h-5l-2-5h-3l-7 4H2z"/></svg>',
   knife: '<svg viewBox="0 0 56 20"><path d="M2 10l14-5h18v10H16zM34 3h3v14h-3zM37 7h15l3 3-3 3H37z"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v5.5h.5V8a1.5 1.5 0 0 1 3 0v6c0 4.4-3.1 8-7.5 8-3 0-4.6-1.3-6-3.6L4.3 13.3a1.6 1.6 0 0 1 2.6-1.8z"/></svg>',
   grenade: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="8"/><path d="M8 5h6v3H8zM14 5l6 6-1 1-6-5z"/></svg>',
@@ -32,11 +36,17 @@ export class Hud {
     this.level = level;
     this.mm = this.el.minimap.getContext('2d');
     this.dmg = [...this.el.dmgDir.children].map(el => ({ el, t: 0, ang: 0 })); this.di = 0; this.hurtT = 0;
-    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k]}</i>${WEAPONS[k].short}</div>`).join('');
-    this.slotEls = [...this.el.slots.children];
+    this.buildSlots();
+    this.scopeEl = $('scopeOv');
     this.hitT = 0; this.toastT = 0; this.flash = 0; this.flashDur = 1;
     this.fpsAcc = 0; this.fpsN = 0;
     this.dc = this.el.detect.getContext('2d'); this.detectOn = false; this.alarm = 0;
+  }
+  // 무기 칸 (로비에서 주무기를 바꾸면 다시 만듦)
+  buildSlots() {
+    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k]}</i>${WEAPONS[k].short}</div>`).join('');
+    this.slotEls = [...this.el.slots.children];
+    delete this.cache.slot;
   }
   set(key, val, fn) { if (this.cache[key] !== val) { this.cache[key] = val; fn(val); } }
 
@@ -104,6 +114,10 @@ export class Hud {
       e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : 'R 재장전';
     });
 
+    // 조준경 화면 (지정사수 · 저격): 검은 테두리 + 십자선. 숨 참기 게이지
+    const scp = weapons.scoped() ? w.scope : '';
+    this.set('scope', scp, v => { if (this.scopeEl) { this.scopeEl.hidden = !v; this.scopeEl.className = v; } });
+    if (scp === 'sniper') this.set('breath', Math.round(weapons.breath * 20), v => this.scopeEl.style.setProperty('--br', v / 20));
     // 조준점
     const ads = weapons.adsAmount();
     const gap = Math.round(6 + (w.kind === 'gun' ? (w.hipSpread + weapons.bloom + (player.moving > 0.5 ? w.moveSpread : 0)) * 4 : 4));

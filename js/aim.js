@@ -36,13 +36,13 @@ export class Aim {
     return best;
   }
 
-  update(dt, { player, eye, input, dummies, adsing, weaponKind }) {
+  update(dt, { player, eye, input, dummies, adsing, weaponKind, zoom = 1 }) {
     const now = performance.now();
     const mouse = input.mouseAiming();
     const assistOn = !mouse;
     // 직접 입력 (마우스, 터치 드래그)
     const look = input.consumeLook();
-    player.yaw -= look.dx; player.pitch -= look.dy;
+    player.yaw -= look.dx * zoom; player.pitch -= look.dy * zoom;   // 조준경 배율만큼 감도를 낮춤
 
     // J / ; 키 회전: 짧게 누르면 조금, 계속 누르면 가속
     const axis = input.turnAxis();

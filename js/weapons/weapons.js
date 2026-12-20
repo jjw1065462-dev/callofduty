@@ -1,6 +1,6 @@
 // 무기 시스템: 사격, 재장전, 교체, 정조준, 반동, 투척
 import * as THREE from 'three';
-import { WEAPONS, SLOT_ORDER } from './config.js';
+import { WEAPONS, SLOT_ORDER, loadout } from './config.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
 import { PLAYER_QUERY } from '../physics.js';
@@ -26,12 +26,13 @@ export class Weapons {
     for (const v of Object.values(this.models)) this.vmScene.add(v.root);
 
     this.state = {};
-    for (const k of SLOT_ORDER) {
+    for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k];
       this.state[k] = w.kind === 'gun' ? { mag: w.mag, reserve: w.reserve } : w.kind === 'melee' ? {} : { count: w.count };
     }
-    this.current = 'rifle'; this.previous = 'pistol';
-    this.models.rifle.root.visible = true;
+    this.current = SLOT_ORDER[0]; this.previous = 'pistol';
+    this.models[this.current].root.visible = true;
+    this.cycT = -1; this.rl = null; this.breath = 1; this.holdBreath = false; this.scopeSway = new THREE.Vector2(); this.swayT = 0;
     this.switchT = 0; this.switchTo = null; this.raise = 1;
     this.reloadT = 0; this.reloadDur = 0;
     this.cooldown = 0; this.prevFire = false;
@@ -47,6 +48,17 @@ export class Weapons {
   }
 
   get def() { return WEAPONS[this.current]; }
+  // 로비에서 주무기를 바꿈: 들고 있던 주무기면 바로 새 총으로
+  setPrimary(p) {
+    const old = SLOT_ORDER[0]; if (p === old) return;
+    loadout.set(p);
+    if (SLOT_ORDER[0] !== p) return;
+    if (this.current === old) { this.models[old].root.visible = false; this.current = p; this.models[p].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; }
+    if (this.previous === old) this.previous = p;
+    this.ctx.hud.buildSlots?.();
+  }
+  // 정조준 화면(조준경)이 덮을 만큼 들여다보는 중
+  scoped() { return !!this.def.scope && this.adsT > 0.92 && this.cycT < 0 && this.reloadT <= 0; }
   get cur() { return this.state[this.current]; }
   isReloading() { return this.reloadT > 0; }
   adsAmount() { return this.adsT; }
@@ -58,7 +70,7 @@ export class Weapons {
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
     if (this.cookT >= 0) return; // 쿠킹 중에는 교체 불가
     if (this.reloadT > 0) this.ctx.audio.stopReload?.();
-    this.switchTo = key; this.switchT = 0; this.reloadT = 0; this.throwSince = -1;
+    this.switchTo = key; this.switchT = 0; this.reloadT = 0; this.rl = null; this.cycT = -1; this.throwSince = -1;
     this.ctx.audio.swap();
   }
   selectSlot(n) { this.select(SLOT_ORDER[n - 1]); }
@@ -77,13 +89,20 @@ export class Weapons {
 
   reload() {
     const w = this.def, s = this.cur;
-    if (w.kind !== 'gun' || this.reloadT > 0 || this.switchTo || s.mag >= w.mag || s.reserve <= 0) return;
+    if (w.kind !== 'gun' || this.reloadT > 0 || this.switchTo || s.mag >= w.mag || s.reserve <= 0 || this.cycT >= 0) return;
+    if (w.perShell) {   // 한 발씩: 시간표는 update 에서 진행
+      const P = w.perShell;
+      this.rl = { t: 0, start: P.start, per: P.per, end: P.end, outAt: null, chamber: s.mag === 0, loaded: 0, stop: false, cyc: w.cycle?.dur || 0, pumped: false };
+      this.reloadT = 1; this.reloadDur = 1;
+      return;
+    }
     this.reloadDur = s.mag === 0 ? w.reloadEmpty : w.reload; this.reloadT = this.reloadDur;
     this.ctx.audio.reload(this.reloadDur, this.current === 'pistol' ? 'pistol' : 'rifle');
+    if (this.current === 'sniper' && s.mag === 0) { const B = this.models.sniper.anim.boltEvents, E3 = 0.5 * this.reloadDur + 0.25; this.ctx.audio.bolt?.(E3); }
   }
 
   refill() {
-    for (const k of SLOT_ORDER) {
+    for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k];
       if (w.kind === 'gun') { this.state[k].reserve = w.reserve; this.state[k].mag = w.mag; }
       else if (w.kind === 'throw') this.state[k].count = Math.max(this.state[k].count, w.count);
@@ -118,8 +137,31 @@ export class Weapons {
       }
     } else this.raise = Math.min(1, this.raise + dt / (this.current === 'knife' ? 0.12 : 0.22));
 
+    // ─ 펌프 / 노리쇠 ─
+    if (this.cycT >= 0) {
+      const C = w.cycle, prev = this.cycT; this.cycT += dt;
+      if (C && prev < C.at && this.cycT >= C.at && C.eject) this.shells.eject(this.models[this.current], C.eject, this.ctx.camera);
+      if (!C || this.cycT >= C.dur) this.cycT = -1;
+    }
+    // ─ 한 발씩 재장전 (산탄총·유탄) ─
+    if (this.rl) {
+      const R = this.rl, s = this.cur, prev = R.t; R.t += dt;
+      if (fire && !this.prevFire && s.mag > 0) R.stop = true;      // 쏘려고 하면 지금 넣는 탄까지만
+      if (R.outAt == null && R.t >= R.start) {
+        const due = Math.floor((R.t - R.start - R.per * 0.72) / R.per) + 1;   // 지금까지 밀어 넣었어야 할 발 수
+        while (R.loaded < due && R.outAt == null) {
+          if (s.mag < w.mag && s.reserve > 0) { s.mag++; s.reserve--; R.loaded++; this.ctx.audio.shellIn?.(this.current === 'launcher'); }
+          if (s.mag >= w.mag || s.reserve <= 0 || R.stop) R.outAt = R.start + R.loaded * R.per;
+        }
+      }
+      if (R.outAt != null) {
+        const x = R.t - R.outAt;
+        if (R.chamber && !R.pumped && x >= R.end) { R.pumped = true; this.ctx.audio.cycle?.('pump', this.current); }
+        if (x >= R.end + (R.chamber ? R.cyc : 0)) { this.rl = null; this.reloadT = 0; }
+      }
+    }
     // ─ 재장전 ─
-    if (this.reloadT > 0) {
+    if (this.reloadT > 0 && !this.rl) {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
         const s = this.cur, need = w.mag - s.mag, take = Math.min(need, s.reserve);
@@ -129,8 +171,8 @@ export class Weapons {
 
     // 엎드려 기는 중에는 무기를 내리고 쏘지 못함 (달리기와 같은 자세)
     if (crawling) sprinting = true;
-    const ready = !this.switchTo && this.raise >= (this.current === 'knife' ? 0.85 : 0.98) && this.reloadT <= 0 && !this.hidden;
-    const wantAds = ads && !this.switchTo && this.reloadT <= 0 && w.kind === 'gun' && !sprinting;
+    const ready = !this.switchTo && this.raise >= (this.current === 'knife' ? 0.85 : 0.98) && this.reloadT <= 0 && !this.hidden && this.cycT < 0;
+    const wantAds = ads && !this.switchTo && this.reloadT <= 0 && w.kind === 'gun' && !sprinting && !(this.cycT >= 0 && w.cycle?.unscope);
     this.adsT = Math.max(0, Math.min(1, this.adsT + (wantAds ? 1 : -1) * dt / (w.adsTime || 0.2)));
 
     this.cooldown -= dt;
@@ -140,11 +182,23 @@ export class Weapons {
       const pull = w.auto ? firing : (firing && !this.prevFire);
       if (pull && ready && !sprinting) {
         if (s.mag > 0) {
-          if (this.cooldown <= 0) { this.shoot(); s.mag--; this.cooldown += 60 / w.rpm; if (!w.auto) this.cooldown = Math.max(this.cooldown, 60 / w.rpm); }
+          if (this.cooldown <= 0) {
+            this.shoot(); s.mag--; this.cooldown += 60 / w.rpm; if (!w.auto) this.cooldown = Math.max(this.cooldown, 60 / w.rpm);
+            if (w.cycle) { this.cycT = 0; this.ctx.audio.cycle?.(w.cycle.sound, this.current); }
+          }
         } else if (fire && !this.prevFire) { this.ctx.audio.empty(); if (s.reserve > 0) this.reload(); }
       }
       if (this.cooldown < 0) this.cooldown = 0;
       if (s.mag === 0 && s.reserve > 0 && ready && !firing && this.reloadT <= 0) this.reload(); // 빈 탄창 자동 재장전
+      // 저격 조준경 흔들림: 천천히 8자로 흔들림. Shift(숨 참기)로 4초 동안 거의 멈춤
+      if (w.scope) {
+        const sc = this.adsT > 0.5;
+        this.holdBreath = sc && this.holdKey && this.breath > 0;
+        this.breath = this.holdBreath ? Math.max(0, this.breath - dt / 4) : Math.min(1, this.breath + dt / (this.holdKey ? 99 : 3));
+        this.swayT += dt;
+        const amp = (w.scope === 'sniper' ? 0.0042 : 0.0016) * (this.holdBreath ? 0.12 : this.breath <= 0 ? 1.8 : 1) * (player.crouched ? 0.6 : player.prone ? 0.3 : 1) * (this.touchAim ? 0.45 : 1) * this.adsT;
+        this.scopeSway.set(Math.sin(this.swayT * 0.9) * amp + Math.sin(this.swayT * 2.3) * amp * 0.25, Math.sin(this.swayT * 1.8) * amp * 0.7);
+      } else this.scopeSway.set(0, 0);
     } else if (w.kind === 'melee') {
       this.updateMelee(dt, fire, ready && !crawling);
     } else {
@@ -175,63 +229,92 @@ export class Weapons {
     const origin = camera.position.clone();
     stats.shots++;
     this.ctx.onShot?.(origin, !!w.quiet);
-
-    // 표적 판정 (Three 레이캐스트) vs 지형 (Rapier)
-    const rc = new THREE.Raycaster(origin, dir, 0, w.range);
-    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });   // 쓰러진 몸도 맞음 (추가 총상)
-    const wh = physics.ray(origin, dir, w.range, player.collider, PLAYER_QUERY);
-    const dHit = hits[0], wDist = wh ? wh.toi : Infinity;
     let end;
-    if (dHit && dHit.distance < wDist) {
-      const d = dHit.object.userData.dummy, zone = dHit.object.userData.zone;
+    if (w.proj) {   // 유탄: 총구에서 포물선으로 날아가는 탄 (projectiles.js)
+      const mw = this.muzzleWorld();
+      this.ctx.launch?.(this.current, mw, dir.clone().multiplyScalar(w.proj.speed).add(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(0.5)));
+      end = null;
+    } else {
+      const n = w.pellets || 1;
+      let hit = false;
+      const pd = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      const ps = w.pelletSpread ? lerp(w.pelletSpread[0], w.pelletSpread[1], this.adsT) * DEG : 0;
+      for (let i = 0; i < n; i++) {
+        pd.copy(dir);
+        if (n > 1) { const pa = (i / n) * Math.PI * 2 + Math.random() * 0.7, pr = (i === 0 ? 0.15 : 0.45 + Math.random() * 0.55) * ps; pd.addScaledVector(rt, Math.cos(pa) * Math.tan(pr)).addScaledVector(up, Math.sin(pa) * Math.tan(pr)).normalize(); }
+        const res = this.trace(origin, pd, w, i === 0 || Math.random() < 0.3);
+        if (res.hit) hit = true;
+        if (i === 0) end = res.end;
+      }
+      if (hit) stats.hits++;
+    }
+    this.afterShot(w, end);
+  }
+
+  // 한 줄기 탄도: 표적(쓰러진 몸 포함) vs 지형. 관통(pierce) 무기는 사람 몇 명을 뚫고 지나감
+  trace(origin, dir, w, fx) {
+    const { physics, effects, audio, dummies, player, hud, stats } = this.ctx;
+    const rc = new THREE.Raycaster(origin, dir, 0, w.range);
+    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });
+    const wh = physics.ray(origin, dir, w.range, player.collider, PLAYER_QUERY);
+    const wDist = wh ? wh.toi : Infinity;
+    let end = null, hitAny = false, left = 1 + (w.pierce || 0);
+    const seen = new Set();
+    for (const dHit of hits) {
+      if (dHit.distance >= wDist || left <= 0) break;
+      const d = dHit.object.userData.dummy;
+      if (seen.has(d)) continue; seen.add(d);
+      const zone = dHit.object.userData.zone;
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
-      // 충격: 소총이 권총보다 세고, 머리는 조금 약하게 (몸 전체가 아니라 머리만 튀므로)
-      const force = (this.current === 'rifle' ? 2.2 : 1.6) * (zone === 'head' ? 0.8 : 1);
+      const F = w.falloff, fk = F ? (dHit.distance <= F[0] ? 1 : dHit.distance >= F[1] ? F[2] : 1 - (1 - F[2]) * (dHit.distance - F[0]) / (F[1] - F[0])) : 1;
+      const force = (w.force || (this.current === 'rifle' ? 2.2 : 1.6)) * (zone === 'head' ? 0.8 : 1) * (w.pellets ? 0.45 : 1);
       const info = { point: dHit.point, dir, proxy: dHit.object, force };
-      const live = d.alive, killed = d.hit(w.damage * mul, info);
+      const live = d.alive, killed = d.hit(w.damage * mul * fk, info);
       if (live) {
-        stats.hits++;
+        hitAny = true;
         if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
         else audio.hit(zone === 'head');
         hud.hitmarker(killed, zone === 'head');
       }
-      const n = dir.clone().negate();
-      if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(dHit.point, n, 'flesh');
+      if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(dHit.point, dir.clone().negate(), 'flesh');
       end = info.surf || dHit.point;
-    } else if (wh) {
-      effects.impact(wh.point, wh.normal);
-      end = new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);
-      if (w.quiet) this.ctx.onImpact?.(end);   // 소음기: 총소리 대신 탄착음이 근처 적에게 들림
+      left--;
+      if (left <= 0) return { end, hit: hitAny };
+    }
+    if (wh) {
+      if (fx || !end) effects.impact(wh.point, wh.normal);
+      end = end || new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);
+      if (w.quiet) this.ctx.onImpact?.(new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z));
       const body = wh.collider.parent();
-      if (body && body.isDynamic()) body.applyImpulseAtPoint({ x: dir.x * w.impulse, y: dir.y * w.impulse, z: dir.z * w.impulse }, wh.point, true);
-    } else end = origin.clone().addScaledVector(dir, w.range);
+      if (body && body.isDynamic()) { const k = w.impulse * (w.pellets ? 0.35 : 1); body.applyImpulseAtPoint({ x: dir.x * k, y: dir.y * k, z: dir.z * k }, wh.point, true); }
+    }
+    return { end: end || origin.clone().addScaledVector(dir, w.range), hit: hitAny };
+  }
 
-    // 총구 위치 (월드 좌표 근사)
+  afterShot(w, end) {
+    const { effects, audio } = this.ctx;
     const muzzleWorld = this.muzzleWorld();
     const m = this.models[this.current];
-    const rifle = this.current === 'rifle';
+    const big = this.current !== 'pistol';
+    const FS = { rifle: 0.16, pistol: 0.11, shotgun: 0.24, dmr: 0.19, sniper: 0.26, launcher: 0.12 }[this.current] || 0.16;
+    const FL = { rifle: 0.2, pistol: 0.11, shotgun: 0.3, dmr: 0.24, sniper: 0.32, launcher: 0.08 }[this.current] || 0.2;
     if (!w.quiet) {
-      if (Math.random() < 0.45) effects.tracer(muzzleWorld, end);
+      if (end && Math.random() < (w.pellets ? 0.8 : w.scope ? 1 : 0.45)) effects.tracer(muzzleWorld, end);
       effects.muzzleLight(muzzleWorld);
       m.flash.visible = true; m.flash.material.rotation = Math.random() * 6.28;
-      m.flash.scale.setScalar((rifle ? 0.16 : 0.11) * (0.8 + Math.random() * 0.4));
-      // 앞으로 뻗는 불꽃: 길이와 굵기를 매번 다르게
-      if (m.flame) { m.flame.visible = true; m.flame.rotation.z = Math.random() * 6.28; const L = (rifle ? 0.2 : 0.11) * (0.7 + Math.random() * 0.6); const W = L * (0.3 + Math.random() * 0.15); m.flame.scale.set(W, W, L); }
+      m.flash.scale.setScalar(FS * (0.8 + Math.random() * 0.4));
+      if (m.flame) { m.flame.visible = true; m.flame.rotation.z = Math.random() * 6.28; const L = FL * (0.7 + Math.random() * 0.6); const W = L * (0.3 + Math.random() * 0.15); m.flame.scale.set(W, W, L); }
       this.muzzleT = 0.045;
     }
-    // 총구 연기 (연사하면 쌓임, 소음기는 옅은 김만)
-    effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, rifle ? 0.38 : 0.2], opacity: rifle ? 0.13 : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
-    this.shells.eject(m, rifle ? 'rifle' : 'pistol', this.ctx.camera);
+    effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, big ? (w.pellets || w.proj ? 0.6 : 0.38) : 0.2], opacity: big ? (w.pellets || w.proj ? 0.2 : 0.13) : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
+    if (!w.cycle) this.shells.eject(m, w.shell || (this.current === 'pistol' ? 'pistol' : 'rifle'), this.ctx.camera);
     audio.shot(w.sound);
-
-    // 반동
-    // 반동 강화(설정): 위로 튀는 양 +40%, 좌우 흔들림 +35%, 손에 오는 충격 +30%
     const strong = settings.strongRecoil ? 1 : 0;
-    const adsK = lerp(1, 0.6, this.adsT);
+    const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT);
     this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
     this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
-    this.kick = 1 + 0.3 * strong;
+    this.kick = (1 + 0.3 * strong) * (w.recoilPitch > 3 ? 1.5 : 1);
   }
 
   muzzleWorld() {
@@ -384,6 +467,8 @@ export class Weapons {
     p.z += this.kick * lerp(0.035, 0.02, t); rot.x += this.kick * lerp(0.06, 0.015, t);
     // 재장전 (키프레임: 효과음 시각에 맞춘 손·탄창·총 움직임)
     let slideZ = null;
+    // 한 발씩 장전(산탄총·유탄) → 펌프·노리쇠 → 탄창 재장전 순서 (뒤의 것이 앞의 것의 기본 자세 복원을 덮어씀)
+    for (const o of [m.anim?.shells?.(this.rl), m.anim?.cycle?.(this.cycT >= 0 && !this.rl ? this.cycT : -1)]) if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
     if (m.anim?.reload) {
       const o = m.anim.reload(this.reloadT > 0 ? this.reloadDur - this.reloadT : -1, this.reloadDur, this.cur.mag === 0);
       if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; if (o.slide != null) slideZ = o.slide; }
@@ -407,7 +492,7 @@ export class Weapons {
     const down = Math.max(1 - this.raise, this.cineDown || 0);   // cineDown: 컷신에서 총을 내림 (0 ~ 1)
     p.y -= down * 0.3; rot.x -= down * 0.7;
     m.root.position.copy(p); m.root.rotation.copy(rot);
-    m.root.visible = !this.hidden;
+    m.root.visible = !this.hidden && !this.scoped();
     // 정조준 시 손 모델 시야각도 좁힘
     this.vmCam.fov = lerp(this.vmFov ?? 46, this.vmFovAds ?? 38, t);
     this.vmCam.updateProjectionMatrix();

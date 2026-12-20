@@ -6,9 +6,9 @@ import { PLAYER_QUERY } from '../physics.js';
 const MAX = 48, VM = 6;
 const G = 9.8;
 // 크기: 소총 5.56mm (길이 45mm), 권총 9mm (길이 19mm)
-const SIZE = { rifle: [0.0048, 0.045], pistol: [0.0052, 0.019] };
+const SIZE = { rifle: [0.0048, 0.045], pistol: [0.0052, 0.019], dmr: [0.0058, 0.051], sniper: [0.0068, 0.07], shotgun: [0.0105, 0.068] };
 // 배출구 위치 (각 무기 모델 기준)
-const PORT = { rifle: [0.03, 0.06, -0.02], pistol: [0.016, 0.045, -0.005] };
+const PORT = { rifle: [0.03, 0.06, -0.02], pistol: [0.016, 0.045, -0.005], dmr: [0.03, 0.06, -0.02], sniper: [0.024, 0.05, 0.02], shotgun: [0.03, 0.04, -0.02] };
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);

@@ -22,18 +22,20 @@ import { growMaterial } from './fx/wounds.js';
 import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
-import { WEAPONS } from './weapons/config.js';
+import { Projectiles } from './weapons/projectiles.js';
+import { WEAPONS, SLOT_ORDER } from './weapons/config.js';
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
+import { StrikeOps, BLAST } from './modes/strike.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -127,6 +129,7 @@ async function boot() {
   for (const d of dummies.list) d.effects = effects;
   const audio = new Audio();
   const grenades = new Grenades(scene, physics, effects, audio);
+  const projectiles = new Projectiles(scene, physics, effects, audio);
   const aim = new Aim(physics);
   const input = new Input(canvas);
   const hud = new Hud(level);
@@ -135,6 +138,7 @@ async function boot() {
   const weapons = new Weapons(kit, ctx);
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
+  ctx.launch = (type, origin, vel) => projectiles.launch(type, origin, vel);
   mark('후처리');
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
   // ───── 교전 모드: 적 AI ─────
@@ -165,6 +169,9 @@ async function boot() {
   let missionDef = null;
   // ───── 웨이브 서바이벌 ─────
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
+  // ───── 강습 작전 (PvE, 캠페인 맵) ─────
+  const strike = new StrikeOps({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
+    explode: (t, p) => explode(t, p), onEnd: (res) => pveEnd(res) });
   $('version').textContent = `v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
 
   // ───── 설정 적용 ─────
@@ -216,7 +223,7 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 · 베타' };
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     waves.stop(); gameMode = 'campaign'; missionDef = def;
     campUi(true);
@@ -351,6 +358,17 @@ async function boot() {
   // 소리는 첫 입력 때 켬 (브라우저 정책)
   //   (아이패드는 pointerdown 만으로는 안 풀리는 경우가 있어 손 뗄 때·클릭 때도 시도. 백그라운드 뒤 다시 멈춰도 다음 탭에 다시 켬)
   for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => audio.init(), true);
+  // 강습 작전 결과: 전사 창을 결과 창으로 씀
+  const pveEnd = (res) => {
+    const m = Math.floor(res.time / 60), sec = Math.floor(res.time % 60);
+    $('deadTitle').textContent = res.ok ? '작전 성공' : '작전 실패';
+    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/3 · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
+    $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = '다시 출격';
+    $('dead').classList.toggle('red', !res.ok);
+    if (document.pointerLockElement) document.exitPointerLock();
+    state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
+    audio.siren?.(false);
+  };
   const missionDone = (res, best, prev) => {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -359,6 +377,20 @@ async function boot() {
     showResult(missionDef, res, prev);
   };
   const start = (mode, pointerType) => {
+    if (mode === 'pve') {   // 강습 작전: 캠페인 맵에서만 (다른 맵이면 불러옴)
+      if (!CAMP) { location.href = location.pathname + '?map=campaign&op=pve'; return; }
+      if (gameMode === 'campaign') mission.stop();
+      waves.stop(); gameMode = 'pve'; campUi(true); fx.env({});
+      hud.stealthMode = true; hud.killLabel = '적 처치'; hud.scoreFn = null;
+      Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
+      projectiles.clear?.(); $('dead').classList.add('red');
+      $('modeLabel').textContent = MODE_LABEL.pve;
+      strike.start();
+      play(pointerType);
+      return;
+    }
+    if (CAMPUI) { location.href = location.pathname + '?op=' + mode; return; }   // 교전·사격장·웨이브는 기본 맵에서
+    if (gameMode === 'pve') { strike.stop(); player.spawn = level.spawn; }
     if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
       player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     }
@@ -391,7 +423,7 @@ async function boot() {
     $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
   };
   const quit = () => {
-    saveRecord(); waves.stop(); mission.stop(); if (nvOn) setNV(false, false); campUi(false);
+    saveRecord(); waves.stop(); mission.stop(); strike.stop(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -429,6 +461,7 @@ async function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }
+    else if (gameMode === 'pve') start('pve', pt);
     else start('wave', pt);
   };
   const menu = new Menu({ start, resume: play, retry, quit, fullscreen,
@@ -474,32 +507,37 @@ async function boot() {
   $('campLobby').classList.toggle('campHere', CAMPUI);
   $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
   let panel = null, opSel = 'combat';
-  const OPS = ['combat', 'range', 'wave'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌' };
+  const OPS = ['combat', 'range', 'wave', 'pve'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 (PvE)' };
   const setPanel = (id) => {
     panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
-    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr';
+    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear';
+    for (const c of document.querySelectorAll('.gearCard')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
     const m = lobby?.current();
-    $('clCur').textContent = id === 'ops' ? (CAMPUI ? '기본 항구 맵을 불러옵니다' : `SELECTED MODE: ${OPN[opSel]}`)
-      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : 'TASK FORCE 09 · 대원 정보';
-    $('clStart').hidden = id === 'opr';
+    $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve') !== CAMP ? ' — 맵을 불러옵니다' : ''}`
+      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : 'TASK FORCE 09 · 대원 정보';
+    $('clStart').hidden = id === 'opr' || id === 'gear';
   };
   lobbyPanel = () => setPanel(panel);
+  for (const c of document.querySelectorAll('.gearCard')) c.addEventListener('click', () => { weapons.setPrimary(c.dataset.gun); audio.init(); audio.swap?.(); setPanel('gear'); });
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => setPanel(b.dataset.panel));
   for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
   const lobbyGo = (pt) => {
     if (panel === 'camp') { if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
-    else if (panel === 'ops') { if (CAMPUI) location.href = location.pathname; else start(opSel, pt); }
+    else if (panel === 'ops') start(opSel, pt);
   };
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
   $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
   addEventListener('keydown', (e) => {
     if (state !== 'title' || menu.current !== 'title' || e.repeat) return;
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
-    else if (panel === 'ops' && !CAMPUI && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : 2)) % 3]; setPanel(panel); }
+    else if (panel === 'ops' && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
-  setPanel(CAMPUI ? 'camp' : 'ops');
+  $('btnPve').addEventListener('pointerdown', (e) => { $('btnPve').pt = e.pointerType; });
+  $('btnPve').addEventListener('click', () => start('pve', $('btnPve').pt || 'mouse'));
+  { const q = new URLSearchParams(location.search).get('op');   // 다른 맵에서 고른 모드로 바로
+    if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI ? 'camp' : 'ops'); }
 
   // ───── 폭발 처리 ─────
   function los(from, to) {
@@ -507,7 +545,7 @@ async function boot() {
     return !physics.ray(from, dir, Math.max(0, len - 0.3), player.collider, PLAYER_QUERY);
   }
   function explode(type, pos) {
-    const W = WEAPONS[type], flash = type === 'flash';
+    const W = WEAPONS[type] || BLAST[type], flash = type === 'flash';
     const eye = camera.position, dist = pos.distanceTo(eye);
     const src = pos.clone(); src.y += 0.25;
     effects.explosion(pos, flash); audio.explosion(dist, flash);
@@ -523,7 +561,7 @@ async function boot() {
           const k = 1 - dd / W.radius;
           // 피해: 약 4.3m 안은 거의 즉사, 그 밖은 다쳐서 쓰러지거나 총을 놓침
           const killed = d.hit(W.damage * Math.pow(k, 0.9), { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos) });
-          if (killed) { stats.kills++; fresh.add(d); hud.kill(false, 'grenade'); audio.kill(); }
+          if (killed) { stats.kills++; fresh.add(d); hud.kill(false, type); audio.kill(); }
           hud.hitmarker(killed, false);
         }
       }
@@ -540,6 +578,7 @@ async function boot() {
         r.body.applyTorqueImpulse({ x: (Math.random() - .5) * k * 0.1, y: (Math.random() - .5) * k * 0.1, z: (Math.random() - .5) * k * 0.1 }, true);
       }
       effects.shake = Math.max(effects.shake, Math.max(0, 1.1 - dist / 22));
+      if (gameMode === 'pve') strike.blast(pos, W.radius, W.damage);
     } else {
       for (const d of dummies.list) if (d.alive && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
       if (dist < 26 && los(src, eye)) {
@@ -567,11 +606,17 @@ async function boot() {
   function handleActions(dt) {
     const hitAny = (...c) => c.some(k => input.hit(k));
     if (hitAny('KeyP', 'Escape')) { pause(); return; }
-    if (input.hit('Digit1')) weapons.selectSlot(1);
-    if (input.hit('Digit2')) weapons.selectSlot(2);
-    if (input.hit('Digit3')) weapons.selectSlot(3);
-    if (input.hit('Digit4')) weapons.selectSlot(4);
+    const pve = gameMode === 'pve' && strike.active;
+    if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
+    if (pve && strike.menu) { for (let i = 1; i <= 4; i++) if (input.hit('Digit' + i)) strike.pick(i - 1); }
+    else {
+      if (input.hit('Digit1')) weapons.selectSlot(1);
+      if (input.hit('Digit2')) weapons.selectSlot(2);
+      if (input.hit('Digit3')) weapons.selectSlot(3);
+      if (input.hit('Digit4')) weapons.selectSlot(4);
+    }
     if (input.hit('Digit5')) weapons.selectSlot(5);
+    if (input.hit('Digit6')) weapons.selectSlot(6);
     if ((input.hit('KeyF') || input.tap.has('melee')) && !td) weapons.quickMelee();
     if (input.hit('KeyQ')) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
@@ -591,6 +636,7 @@ async function boot() {
     if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
       if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
+      else if (it.pve && gameMode === 'pve') strike.interact(it);
       else mission.interact(it);
     }
     return it;
@@ -666,7 +712,8 @@ async function boot() {
     const move = input.move();
     const sprint = input.sprintHeld() && !fire;
 
-    const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun', weaponKind: kind });
+    const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun', weaponKind: kind, zoom: Math.min(1, camera.fov / settings.fov) });
+    weapons.holdKey = input.down('ShiftLeft') || input.down('ShiftRight'); weapons.touchAim = !input.mouseAiming();
     updateTakedown(dt);
 
     acc += dt; let n = 0;
@@ -681,17 +728,30 @@ async function boot() {
     footsteps();
 
     placeCamera(acc / STEP, dt);
-    weapons.update(dt, { fire: fire && !td, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td, crawling: player.prone && player.moving > 0.3 });
+    const callBlock = gameMode === 'pve' && strike.blocksFire(fire);
+    weapons.update(dt, { fire: fire && !td && !callBlock, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td && !callBlock, crawling: player.prone && player.moving > 0.3 });
     grenades.update(dt, explode);
+    projectiles.update(dt, { dummies, collider: player.collider, onExplode: explode });
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     waves.update(dt);
     mission.update(dt);
+    if (gameMode === 'pve') { strike.update(dt, { fire }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
     if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
     weapons.shells.update(dt);
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
 
+    if (player.dead && gameMode === 'pve') {
+      strike.died();
+      if (strike.over) return;
+      $('deadTitle').textContent = '전사';
+      $('deadText').textContent = `남은 증원 ${strike.lives}`;
+      $('deadNote').textContent = '잠시 후 강하 포드로 다시 투입합니다…'; $('deadNote').hidden = false; $('deadBtns').hidden = true;
+      state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
+      return;
+    }
     if (player.dead) {
+      $('deadNote').textContent = '잠시 후 다시 시작합니다…';
       const cause = player.lastCause === 'enemy' ? '적에게 당했습니다.' : '자기 수류탄에 당했습니다.';
       const wave = gameMode === 'wave', camp = gameMode === 'campaign', btns = wave || camp;
       $('deadTitle').textContent = btns ? '전사' : '사망';
@@ -728,7 +788,7 @@ async function boot() {
     camera.position.x += Math.cos(player.yaw) * Math.cos(player.bob) * 0.015 * bobK;
     camera.position.z -= Math.sin(player.yaw) * Math.cos(player.bob) * 0.015 * bobK;
     const sh = effects.shake * 0.03;
-    camera.rotation.set(player.pitch + weapons.recoil + (Math.random() - .5) * sh, player.yaw + weapons.recoilYaw + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5);
+    camera.rotation.set(player.pitch + weapons.recoil + weapons.scopeSway.y + (Math.random() - .5) * sh, player.yaw + weapons.recoilYaw + weapons.scopeSway.x + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5);
     const w = WEAPONS[weapons.current];
     const baseFov = settings.fov + (player.sprinting ? 4 : 0);
     const adsFov = (w.adsFov || settings.fov) * settings.fov / 75;
@@ -772,7 +832,8 @@ async function boot() {
     else {
       input.consumeLook();
       if (state === 'paused' && (input.hit('KeyP'))) play(null);
-      if (state === 'dead') { deadT += dt; effects.update(dt); if (deadT > 3 && gameMode !== 'wave' && gameMode !== 'campaign') { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
+      if (state === 'dead') { deadT += dt; effects.update(dt); if (gameMode === 'pve') { if (deadT > 4 && strike.active && !strike.over) { strike.redeploy(); menu.hideAll(); state = 'playing'; input.active = true; } }
+      else if (deadT > 3 && gameMode !== 'wave' && gameMode !== 'campaign') { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
@@ -845,7 +906,7 @@ async function boot() {
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { strike, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

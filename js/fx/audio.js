@@ -120,6 +120,29 @@ export class Audio {
       this.noiseHit({ f0: 2600, f1: 1900, type: 'bandpass', q: 4, peak: 0.22, dec: 0.03, delay: 0.075 });
       return;
     }
+    if (this.buf.gunshot && (kind === 'shotgun' || kind === 'sniper' || kind === 'dmr' || kind === 'launcher')) {
+      const now = this.ctx.currentTime;
+      for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.08); try { o.s.stop(now + 0.09); } catch (e) {} }
+      this.voices = [];
+      if (kind === 'launcher') {   // 유탄: 낮고 둔한 '퉁'
+        this.tone({ f0: 150, f1: 48, dec: 0.22, peak: 0.85 });
+        this.noiseHit({ f0: 700, f1: 110, peak: 0.6, dec: 0.22, q: 0.6 });
+        this.noiseHit({ f0: 2600, f1: 1400, type: 'bandpass', q: 1.5, peak: 0.18, dec: 0.05 });
+        return;
+      }
+      const R = { shotgun: 0.74, sniper: 0.64, dmr: 0.86 }[kind];
+      const v = this.play('gunshot', { off: 0.03, vol: 1, rate: R * (0.97 + Math.random() * 0.05) });
+      if (v) this.voices.push(v);
+      if (kind === 'shotgun') { this.tone({ f0: 95, f1: 32, dec: 0.28, peak: 0.75 }); this.noiseHit({ f0: 1800, f1: 160, peak: 0.55, dec: 0.3, q: 0.4 }); }
+      if (kind === 'dmr') this.tone({ f0: 110, f1: 38, dec: 0.16, peak: 0.5 });
+      if (kind === 'sniper') {
+        this.tone({ f0: 80, f1: 26, dec: 0.45, peak: 0.85 });
+        this.noiseHit({ f0: 1200, f1: 90, peak: 0.5, dec: 0.6, q: 0.4 });
+        const e = this.play('gunshot', { off: 0.05, vol: 0.22, rate: 0.5, lp: 900, delay: 0.32 });   // 먼 건물에 부딪혀 돌아오는 메아리
+        if (e) this.voices.push(e);
+      }
+      return;
+    }
     if (this.buf.gunshot) {
       // 녹음된 총소리: 권총은 조금 높고 가볍게. 매번 음높이를 살짝 바꿔 기계적으로 안 들리게
       const rifle = kind === 'rifle';
@@ -140,6 +163,32 @@ export class Audio {
       this.noiseHit({ f0: 1300, f1: 200, peak: 0.35, dec: 0.25 });
       this.tone({ f0: 190, f1: 70, dec: 0.1, peak: 0.6 });
     }
+  }
+  // 펌프(뒤로 철컥 → 앞으로 철컥) / 노리쇠(들어 올림 · 당김 · 밂 · 잠금). 시각은 1인칭 동작과 맞춤
+  cycle(kind, gun) {
+    if (!this.ok) return;
+    if (kind === 'pump') {
+      const D = gun === 'launcher' ? 0.75 : 0.55, lo = gun === 'launcher' ? 0.8 : 1;
+      this.noiseHit({ f0: 1500 * lo, f1: 700, type: 'bandpass', q: 2.2, peak: 0.42, dec: 0.07, delay: D * 0.26 });
+      this.click(D * 0.29, 2300 * lo);
+      this.noiseHit({ f0: 1900 * lo, f1: 900, type: 'bandpass', q: 2.4, peak: 0.5, dec: 0.06, delay: D * 0.53 });
+      this.click(D * 0.56, 3000 * lo);
+      this.ping(1400 * lo, { dec: 0.07, peak: 0.05, delay: D * 0.56, partials: [1, 2.4] });
+    } else if (kind === 'bolt') this.bolt(0);
+  }
+  bolt(d = 0) {
+    if (!this.ok) return;
+    this.click(d + 0.27, 2100);                                                                       // 들어 올림
+    this.noiseHit({ f0: 2400, f1: 1300, type: 'bandpass', q: 1.8, peak: 0.3, dec: 0.12, delay: d + 0.3 });   // 당김
+    this.click(d + 0.44, 3300);
+    this.noiseHit({ f0: 2000, f1: 1500, type: 'bandpass', q: 1.8, peak: 0.28, dec: 0.1, delay: d + 0.52 });   // 밂
+    this.click(d + 0.62, 2700); this.click(d + 0.72, 1900);                                            // 닫힘 · 잠금
+  }
+  // 산탄·유탄 한 발 장전: 탄이 관 탄창에 미끄러져 들어가는 소리 + 딸깍
+  shellIn(big = false) {
+    if (!this.ok) return;
+    this.noiseHit({ f0: big ? 1100 : 1700, f1: big ? 600 : 900, type: 'bandpass', q: 1.6, peak: 0.25, dec: 0.08 });
+    this.click(0.05, big ? 1800 : 2600);
   }
   empty() { if (this.ok) this.noiseHit({ f0: 3500, f1: 2500, type: 'bandpass', q: 4, peak: 0.5, dec: 0.04 }); }
   click(delay = 0, hi = 2400) { if (this.ok) this.noiseHit({ f0: hi, f1: hi * 0.7, type: 'bandpass', q: 5, peak: 0.6, dec: 0.05, delay }); }
@@ -353,6 +402,11 @@ export class Audio {
   objDone() { if (this.ok) { this.tone({ f0: 660, f1: 660, dec: 0.1, peak: 0.08, type: 'square' }); this.tone({ f0: 440, f1: 440, dec: 0.16, peak: 0.08, type: 'square', delay: 0.11 }); } }
   objNew() { if (this.ok) for (const [f, d] of [[880, 0], [1175, 0.07], [1568, 0.14]]) this.tone({ f0: f, f1: f, dec: 0.07, peak: 0.06, type: 'triangle', delay: d }); }
   hudBlip(i = 0) { if (this.ok) { this.tone({ f0: 1400 + i * 120, f1: 1900 + i * 120, dec: 0.05, peak: 0.05, type: 'square' }); this.noiseHit({ f0: 6000, f1: 4000, type: 'highpass', peak: 0.05, dec: 0.04 }); } }
+  // 강습 작전: 떨어지는 포탄 휘파람 · 먼 박격포 발사 · 신호탄 · 수송기 회전날개
+  whistle(dur = 1.3) { if (this.ok) { this.tone({ f0: 2100, f1: 520, dec: dur, peak: 0.07, type: 'sine' }); this.noiseHit({ f0: 2400, f1: 900, type: 'bandpass', q: 3, peak: 0.05, dec: dur }); } }
+  thump(dist = 60) { if (!this.ok) return; const k = Math.min(1, 30 / (30 + dist)); this.tone({ f0: 95, f1: 38, dec: 0.35, peak: 0.55 * k }); this.noiseHit({ f0: 700, f1: 120, peak: 0.4 * k, dec: 0.3 }); }
+  flare(dist = 20) { if (!this.ok) return; const k = Math.min(1, 15 / (15 + dist)); this.noiseHit({ f0: 1800, f1: 400, peak: 0.5 * k, dec: 0.12 }); this.noiseHit({ f0: 5000, f1: 2500, type: 'bandpass', q: 1, peak: 0.25 * k, dec: 1.2, delay: 0.05 }); }
+  rotor(dist = 40) { if (!this.ok) return; const k = Math.min(1, 25 / (25 + dist)); this.noiseHit({ f0: 380, f1: 120, peak: 0.45 * k, dec: 0.09 }); }
   timerBeep(urgent) { if (this.ok) this.tone({ f0: urgent ? 1760 : 1320, f1: urgent ? 1760 : 1320, dec: 0.09, peak: 0.1, type: 'square' }); }
   actHit() { if (this.ok) { this.tone({ f0: 70, f1: 32, dec: 1.4, peak: 0.5 }); this.noiseHit({ f0: 500, f1: 60, peak: 0.3, dec: 1.2 }); } }
   // 노리쇠 당김: 철컥(뒤) - 철컹(앞)
