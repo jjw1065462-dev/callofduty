@@ -49,7 +49,16 @@ export class Mission {
     player.spawn = { x: cp[0], y: cp[1], z: cp[2], yaw: cp[3] || 0 };
     player.respawn(); weapons.refill(); player.armor = 100;
     this.radioQ = []; this.radioT = 0; this.el.radio.classList.remove('on');
-    this.cpIndex = i; this.begin(i, true);
+    this.cpIndex = i; this.prePlace(i); this.begin(i, true);
+  }
+  // 경계병은 처음부터 제자리에 (단계가 바뀔 때 갑자기 생기지 않게). 사냥조(hunt: 문으로 들어오는 증원·매복)만 그때 투입
+  prePlace(i) {
+    const names = new Set();
+    for (const s of this.def.steps.slice(i)) {
+      for (const g of s.spawn || []) names.add(g);
+      for (const t of s.triggers || []) for (const g of t.spawn || []) names.add(g);
+    }
+    for (const n of names) if (!(this.def.groups[n] || []).some(u => u.hunt)) this.spawnGroup(n);
   }
   retry() { this.retries++; this.restart(this.cpIndex); }
 
@@ -95,6 +104,7 @@ export class Mission {
     soldiers.hide(dead[0]); return dead[0];
   }
   spawnGroup(name) {
+    if (this.groups.has(name)) return;   // 이미 배치됨
     const { soldiers, camera } = this.c, list = this.def.groups[name] || [], got = [];
     for (const u of list) {
       const d = this.take(); if (!d) break;

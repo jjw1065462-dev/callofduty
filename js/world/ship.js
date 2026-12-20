@@ -360,6 +360,6 @@ export function buildShip(api) {
   const H = SHIP.hole, R = SHIP.hold, B = SHIP.bridge;
   const ground = (x, z) => inside(x, z) ? (x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1 ? SHIP.holdY : D) : baseGround(x, z);
   const indoor = (p) => (p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1 && p.y > D + 5.5 && p.y < D + 8.4) || (p.x > R.x0 && p.x < R.x1 && p.z > R.z0 && p.z < R.z1 && p.y < D - 0.3);
-  const pool = Array.from({ length: 16 }, (_, i) => ({ p: [44 - (i % 8) * 1.3, 0, 44 - Math.floor(i / 8) * 1.3], yaw: 0 }));
+  const pool = Array.from({ length: 24 }, (_, i) => ({ p: [44 - (i % 8) * 1.3, 0, 44 - Math.floor(i / 8) * 1.3], yaw: 0 }));
   return { spawn: { x: 40, y: 0, z: -30, yaw: Math.PI / 2 }, pool, ground, indoor, roofs: [] };
 }

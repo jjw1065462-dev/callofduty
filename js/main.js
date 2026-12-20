@@ -31,7 +31,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.34';
+export const VERSION = '0.7.35';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -98,7 +98,7 @@ async function boot() {
   const player = new Player(physics, level.spawn);
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
   mark('병사 모델');
-  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : settings.quality === 'medium' ? [9, 26] : [6, 20], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
+  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? [14, 36] : [8, 24], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));

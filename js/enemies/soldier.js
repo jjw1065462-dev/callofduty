@@ -8,7 +8,7 @@ import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
-import { setWornLod, wornLodCount } from '../gear-worn.js';
+import { setWornLod, wornLodCount, dressWorn } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
@@ -64,7 +64,7 @@ export class Soldier {
     this.base = new THREE.Vector3(...spot.p);
     this.patrol = spot.patrol || null;
     this.yaw0 = spot.yaw || 0;
-    this.phase = idx * 1.7;
+    this.phase = idx * 1.7; this.idx = idx;
     this.root = new THREE.Group();
     this.body = new THREE.Group(); this.root.add(this.body);
     scene.add(this.root);
@@ -81,6 +81,8 @@ export class Soldier {
         if (avg) { const t = this.dress.U.uSkin.value; sk.material = sk.material.clone(); sk.material.color.setRGB(Math.min(2.5, t.r / avg[0]), Math.min(2.5, t.g / avg[1]), Math.min(2.5, t.b / avg[2])); }
       }
     }
+    // 병사별 차림: 복면·선글라스·장갑·군화는 모두 같고, 조끼는 있거나 없음 + 셔츠·바지·조끼 색이 사람마다 다름
+    if (tpl.uniform) { this.outfit = outfitOf(idx); dressWorn(this.model, { ...this.outfit, swap: !!LITE }); }
     const bone = (n) => this.model.getObjectByName('mixamorig' + n);
     this.b = {};
     for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) this.b[n] = bone(n);
@@ -624,7 +626,7 @@ export class Soldier {
       if (this.anatDirty && this.root.visible && this.anat) { this.root.updateMatrixWorld(true); this.anat.update(); }
       this.anatDirty = false;
       if (!this.manual && this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
-      this.root.updateMatrixWorld(true);
+      if (this.root.visible) this.root.updateMatrixWorld(true);   // 숨겨 둔 병사는 뼈 행렬 계산 생략
       return;
     }
     if (this.disarmed && this.rifleBody && !this.rifleBody.isSleeping()) {
@@ -697,6 +699,18 @@ export class Soldier {
   }
 }
 
+// 차림: 장비 종류별 다시 칠할 색 (선형 rgb, 정도 0 = 원래 검은 천 그대로). 순서: 복면, 셔츠, 조끼, 장갑, 바지, 군화
+const KEEP = [0, 0, 0, 0];
+const SHIRT = [KEEP, KEEP, [0.13, 0.15, 0.08, 1], [0.3, 0.22, 0.12, 0.9], [0.16, 0.16, 0.17, 1], [0.07, 0.08, 0.1, 1], [0.2, 0.15, 0.09, 0.9]];
+const PANTS = [KEEP, KEEP, [0.13, 0.15, 0.08, 1], [0.3, 0.24, 0.13, 0.9], [0.15, 0.15, 0.16, 1], [0.32, 0.27, 0.17, 0.85]];
+const VEST = [KEEP, KEEP, [0.05, 0.05, 0.05, 0.9], [0.3, 0.22, 0.12, 0.85], [0.1, 0.12, 0.07, 0.9]];
+function outfitOf(i) {
+  const r = (k) => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const pick = (a, k) => a[Math.floor(r(k) * a.length) % a.length];
+  const vest = i % 5 !== 2 && i % 7 !== 4 && r(1) > 0.2;   // 대략 열에 셋은 조끼 없이
+  return { vest, tint: [KEEP, pick(SHIRT, 2), pick(VEST, 3), KEEP, pick(PANTS, 4), KEEP].map(c => new THREE.Vector4(...c)) };
+}
+
 export class Soldiers {
   constructor(scene, tpl, spots, opts = {}) {
     // tpl: 템플릿 하나 또는 { byBuild, looks } (병사마다 체형·외모가 다름)
@@ -758,7 +772,15 @@ export class Soldiers {
   }
   // 경계병: 그 자리(또는 순찰 경로)에서 경계하다가 보거나 들으면 교전
   spawnGuard(d, { p, yaw = 0, patrol = null, hp = HP }) {
-    d.base.copy(p); d.patrol = patrol; d.yaw0 = yaw; d.phase = Math.random() * 6;
+    d.base.copy(d.physics?.freeSpot ? d.physics.freeSpot(p) : p); d.patrol = patrol; d.yaw0 = yaw; d.phase = Math.random() * 6;
+    // 순찰 길: 벽·상자를 뚫거나 바닥 없는 곳(해치 구멍·갑판 끝)으로 나가지 않게 비어 있는 구간 안으로 줄임 (가운데를 옮김)
+    if (patrol && d.physics?.clearRun) {
+      const [ax, az, range] = patrol, l = Math.hypot(ax, az) || 1, ux = ax / l, uz = az / l;
+      const hi = d.physics.clearRun(d.base, ux, uz, range * l), lo = d.physics.clearRun(d.base, -ux, -uz, range * l);
+      const half = (hi + lo) / 2;
+      if (half < 0.75) d.patrol = null;
+      else { d.base.x += ux * (hi - lo) / 2; d.base.z += uz * (hi - lo) / 2; d.patrol = [ux, uz, half]; }
+    }
     d.reset(); d.rise = 1; d.rifle.visible = true; d.hp = hp;
     const B = d.brain; B.on = true; B.hunt = false; B.boost = 1;
   }
@@ -768,7 +790,8 @@ export class Soldiers {
   // 투입할 수 있는 병사: 숨겨 둔 병사 먼저, 다음은 쓰러진 지 4초 넘은 병사 (몸은 굳은 시체로 남김)
   free() { return this.list.filter(d => !d.alive && (!d.root.visible || d.deathT > 4)).sort((a, b) => a.root.visible - b.root.visible); }
   spawn(d, p, yaw, { hp = HP, boost = 1, eye } = {}) {
-    d.base.copy(p); d.patrol = null; d.yaw0 = yaw;
+    d.base.copy(d.physics?.freeSpot ? d.physics.freeSpot(p) : p); d.patrol = null;   // 벽·상자에 겹친 자리면 옆 빈 바닥으로
+    d.yaw0 = yaw;
     d.reset(); d.rise = 1; d.rifle.visible = true; d.hp = hp;
     const B = d.brain; B.on = B.hunt = true; B.boost = boost;
     B.state = 'combat'; B.mode = 'pick'; B.lostT = 3; B.reactT = 0.8; B.lastKnown = eye ? eye.clone() : null;
@@ -799,7 +822,19 @@ export class Soldiers {
   }
 
   // alpha: 물리 단계 사이 보간 비율 (게임 중 고정 단계 루프에서만)
-  update(dt, playerPos, alpha = null) { for (const d of this.list) d.update(dt, playerPos, alpha); }
+  // 멀리 있는 산 병사는 2~4 프레임에 한 번만 (모인 시간만큼 한꺼번에): 경비병을 처음부터 다 세워 둬도 가볍게. 쓰러지는 몸(래그돌)은 매 프레임
+  update(dt, playerPos, alpha = null) {
+    this.frame = (this.frame || 0) + 1;
+    for (const d of this.list) {
+      if (d.alive && d.root.visible && playerPos && !d.held) {
+        const q = d.root.position, dd = Math.hypot(q.x - playerPos.x, q.z - playerPos.z), k = dd > 45 ? 4 : dd > 24 ? 2 : 1;
+        d.acc = (d.acc || 0) + dt;
+        if (k > 1 && (this.frame + d.idx) % k) continue;
+        const a = Math.min(d.acc, 0.1); d.acc = 0; d.update(a, playerPos, alpha); continue;
+      }
+      d.acc = 0; d.update(dt, playerPos, alpha);
+    }
+  }
   afterStep() { for (const d of this.list) d.ragdoll?.snap(); }
   alive() { return this.list.filter(d => d.alive); }
 }

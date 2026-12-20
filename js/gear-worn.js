@@ -106,6 +106,29 @@ const LODS = new WeakMap();
 export function wornLodCount(root) { let n = 1; root.traverse(o => { const l = o.geometry && LODS.get(o.geometry); if (l) n = Math.max(n, l.length); }); return n; }
 export function registerLods(lods) { for (const g of lods) LODS.set(g, lods); }
 export const wornLods = (g) => LODS.get(g) || null;
+// 병사별 차림: 조끼 있음/없음 + 장비 종류별 다시 칠하기 (GEAR_ID 순서, [r, g, b, 정도] · 천 결의 명암은 남김)
+export const GEAR_ID = { bala: 0, shirt: 1, vest: 2, glove: 3, pants: 4, boot: 5 };
+const VARIANTS = new WeakMap();
+// swap: 면 목록에서 조끼를 아예 뺌 (피격 파손이 없는 아이패드판). 파손이 있는 판은 면 번호가 그대로여야 해서 셰이더에서 조끼 조각만 버림
+export function wornHook(sh, U) {
+  Object.assign(sh.uniforms, U);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float gid; varying float vGid;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGid = gid;');
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec4 uTint[6]; uniform float uVest; varying float vGid;\nvoid main() {\n  if (uVest < 0.5 && abs(vGid - 2.0) < 0.5) discard;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\n  { int gi = int(vGid + 0.5); vec4 t = vec4(0.0); for (int i = 0; i < 6; i++) if (i == gi) t = uTint[i];\n    float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb * (0.35 + 3.0 * l), t.w); }');
+}
+export function dressWorn(root, { vest = true, tint, swap = false }) {
+  root.traverse(o => {
+    if (!o.isSkinnedMesh || o.userData.key !== 'cloth') return;
+    const v = VARIANTS.get(o.geometry), cut = !vest && swap && v;
+    if (cut) o.geometry = v.noVest;
+    const U = { uTint: { value: tint }, uVest: { value: vest || cut ? 1 : 0 } }, m = o.material.clone();
+    m.onBeforeCompile = (sh) => wornHook(sh, U);
+    m.customProgramCacheKey = () => 'wornTint';
+    m.userData.wornU = U;
+    o.material = m;
+  });
+}
 export function setWornLod(root, level) {
   root.traverse(o => { const l = o.isSkinnedMesh && LODS.get(o.geometry); if (l) o.geometry = l[Math.min(level, l.length - 1)]; });
 }
@@ -170,7 +193,7 @@ export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial
         let idx = l === 0 ? new Uint16Array(uvb, u.idx, u.nf * 3) : new Uint16Array(lodb, lodm.items[it.key][l - 1].idx, lodm.items[it.key][l - 1].n);
         if (it.open) idx = openCaps(P0, idx, it.open); if (it.flip) idx = flipIdx(idx); idxs.push(idx);
       }
-      parts[it.key === 'glass' ? 'glass' : 'cloth'].push({ P, N, UV, SI, SW, idxs, n });
+      parts[it.key === 'glass' ? 'glass' : 'cloth'].push({ P, N, UV, SI, SW, idxs, n, key: it.key });
       onStep && onStep(it.key);
     }
     for (const [name, list] of Object.entries(parts)) {
@@ -179,16 +202,24 @@ export async function loadWorn(tpl, build, { base = 'assets/gear/', skinMaterial
       const P = new Float32Array(nt * 3), N = new Float32Array(nt * 3), UV = new Float32Array(nt * 2), SI = new Uint16Array(nt * 4), SW = new Uint8Array(nt * 4);
       let v = 0;
       for (const p of list) { P.set(p.P, v * 3); N.set(p.N, v * 3); UV.set(p.UV, v * 2); SI.set(p.SI, v * 4); SW.set(p.SW, v * 4); v += p.n; }
+      // gid: 장비 종류 번호 (병사마다 색을 다르게 칠할 때 씀)
+      const G = new Float32Array(nt); { let o = 0; for (const p of list) { G.fill(GEAR_ID[p.key] ?? 0, o, o + p.n); o += p.n; } }
       const attrs = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3), uv: new THREE.BufferAttribute(UV, 2),
-        skinIndex: new THREE.BufferAttribute(SI, 4), skinWeight: new THREE.BufferAttribute(SW, 4, true) };
-      const lods = [];
-      for (let l = 0; l < NL; l++) {   // 단계마다 면 목록만 다르고 정점 버퍼는 같은 것을 씀
-        const ft = list.reduce((a, p) => a + p.idxs[l].length, 0), I = nt > 65535 ? new Uint32Array(ft) : new Uint16Array(ft);
-        let vo = 0, f = 0; for (const p of list) { const ix = p.idxs[l]; for (let k = 0; k < ix.length; k++) I[f + k] = ix[k] + vo; vo += p.n; f += ix.length; }
-        const gl = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) gl.setAttribute(k, a);
-        gl.setIndex(new THREE.BufferAttribute(I, 1)); lods.push(gl);
-      }
-      const g = lods[0]; for (const gl of lods) LODS.set(gl, lods);
+        skinIndex: new THREE.BufferAttribute(SI, 4), skinWeight: new THREE.BufferAttribute(SW, 4, true), gid: new THREE.BufferAttribute(G, 1) };
+      // 단계마다 면 목록만 다르고 정점 버퍼는 같은 것을 씀. 조끼 없는 차림은 면 목록에서 조끼만 뺀 것 (정점 버퍼 공유 → 메모리 거의 안 듦)
+      const build = (skip) => {
+        const lods = [];
+        for (let l = 0; l < NL; l++) {
+          const use = list.map(p => !skip.has(p.key)), ft = list.reduce((a, p, i) => a + (use[i] ? p.idxs[l].length : 0), 0), I = nt > 65535 ? new Uint32Array(ft) : new Uint16Array(ft);
+          let vo = 0, f = 0; list.forEach((p, i) => { const ix = p.idxs[l]; if (use[i]) { for (let k = 0; k < ix.length; k++) I[f + k] = ix[k] + vo; f += ix.length; } vo += p.n; });
+          const gl = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(attrs)) gl.setAttribute(k, a);
+          gl.setIndex(new THREE.BufferAttribute(I, 1)); lods.push(gl);
+        }
+        for (const gl of lods) LODS.set(gl, lods);
+        return lods;
+      };
+      const lods = build(new Set()), g = lods[0];
+      if (name === 'cloth' && list.some(p => p.key === 'vest')) VARIANTS.set(g, { noVest: build(new Set(['vest']))[0] });
       const mat = litMats[name + atlasSize] || (litMats[name + atlasSize] = new THREE.MeshStandardMaterial(name === 'glass'
         ? { map: atlas, roughness: 0.3, metalness: 0.15 } : { map: atlas, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
       const m = new THREE.SkinnedMesh(g, mat);

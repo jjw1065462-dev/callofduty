@@ -12,6 +12,8 @@ export const groups = (member, filter) => (member << 16) | filter;
 export const PLAYER_GROUPS = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER & ~GROUP.RAGDOLL);
 export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
+// 적이 설 자리 검사: 지형·소품만 (플레이어·래그돌·총알 제외)
+export const STAND_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 // 쓰러진 병사(래그돌): 지형·소품 + 래그돌끼리 부딪힘 → 팔다리가 자기 몸·다른 시체를 통과하지 않음
 // (관절로 이어진 바로 옆 조각끼리는 관절에서 충돌을 꺼 둠). 플레이어·수류탄과는 통과
 export const RAGDOLL_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE);
@@ -61,6 +63,42 @@ export class Physics {
   resetDynamic(d) {
     d.body.setTranslation(d.home.p, true); d.body.setRotation(d.home.q, true);
     d.body.setLinvel({ x: 0, y: 0, z: 0 }, true); d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  // 사람이 설 자리가 비었는지: 발 위 0.45m(계단 한두 칸·연석은 괜찮게) ~ 머리 1.75m 를 반지름 0.28m 캡슐로 검사. 플레이어·래그돌·총알은 무시
+  standClear(x, y, z) {
+    const cap = this._cap || (this._cap = new R.Capsule(0.37, 0.28));
+    return !this.world.intersectionWithShape({ x, y: y + 1.1, z }, { x: 0, y: 0, z: 0, w: 1 }, cap, undefined, STAND_QUERY);
+  }
+  // 벽·상자 안에 겹친 자리면 같은 층(높이 ±0.4m)의 가장 가까운 빈 바닥으로 옮김 (maxR 안). 원래 자리가 비었거나 못 찾으면 그대로
+  freeSpot(p, maxR = 4) {
+    if (this.standClear(p.x, p.y, p.z)) return p;
+    const down = { x: 0, y: -1, z: 0 };
+    for (const strict of [true, false]) {   // 먼저 원래 자리 쪽으로 막힘 없는 곳 (벽 너머 다른 방으로 넘어가지 않게)
+      for (let r = 0.5; r <= maxR + 1e-6; r += 0.5) {
+        const n = Math.max(8, Math.round(r * 10));
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + r, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+          const h = this.ray({ x, y: p.y + 1.0, z }, down, 1.5, null, STAND_QUERY);
+          if (!h || h.normal.y < 0.7) continue;
+          const y = h.point.y; if (Math.abs(y - p.y) > 0.4 || !this.standClear(x, y, z)) continue;
+          if (strict && this.ray({ x, y: y + 1.0, z }, { x: -Math.cos(a), y: 0, z: -Math.sin(a) }, Math.max(0, r - 0.3), null, STAND_QUERY)) continue;
+          return p.clone ? p.clone().set(x, y, z) : { x, y, z };
+        }
+      }
+    }
+    return p;
+  }
+
+  // p 에서 수평 방향 (dx, dz) 로 막히지 않고 같은 높이 바닥(±0.3m)을 걸어갈 수 있는 거리 (0.25m 간격, 최대 maxD)
+  clearRun(p, dx, dz, maxD) {
+    const down = { x: 0, y: -1, z: 0 }; let d = 0;
+    for (let t = 0.25; t <= maxD + 1e-6; t += 0.25) {
+      const x = p.x + dx * t, z = p.z + dz * t, h = this.ray({ x, y: p.y + 1.0, z }, down, 1.5, null, STAND_QUERY);
+      if (!h || h.normal.y < 0.7 || Math.abs(h.point.y - p.y) > 0.3 || !this.standClear(x, h.point.y, z)) break;
+      d = t;
+    }
+    return d;
   }
 
   // 광선 판정: { toi, point, normal, collider } 또는 null

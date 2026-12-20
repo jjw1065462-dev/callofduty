@@ -65,7 +65,7 @@ export class Brain {
       const a = base + da * sb, len = 4.5;
       const x = me.x + Math.cos(a) * len, z = me.z + Math.sin(a) * len;
       const y = this.floorAt(x, z, me.y);
-      if (y === null || Math.abs(y - me.y) > 0.35) continue;
+      if (y === null || Math.abs(y - me.y) > 0.35 || !this.w.physics.standClear(x, y, z)) continue;
       if (this.w.physics.ray(V(me.x, me.y + 0.6, me.z), { x: Math.cos(a), y: 0, z: Math.sin(a) }, len + 0.45, this.w.player.collider, PLAYER_QUERY)) continue;
       if (Math.abs(da) >= 0.9) this.sideBias = Math.sign(da) * sb;
       return V(x, y, z);
@@ -110,7 +110,7 @@ export class Brain {
         const x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r;
         if (Math.hypot(x - base.x, z - base.z) > this.leash()) continue;
         const y = this.floorAt(x, z, me.y);
-        if (y === null || Math.abs(y - me.y) > 0.35) continue;
+        if (y === null || Math.abs(y - me.y) > 0.35 || !this.w.physics.standClear(x, y, z)) continue;   // 몸이 벽·상자에 끼는 자리는 빼기
         const p = V(x, y, z);
         // 직선으로 갈 수 있는지 (허리 높이)
         if (r > 0) {
@@ -130,7 +130,7 @@ export class Brain {
           for (const sgn of [1, -1]) {
             const q = p.clone().addScaledVector(side, 0.85 * sgn);
             const qy = this.floorAt(q.x, q.z, y);
-            if (qy === null || Math.abs(qy - y) > 0.2) continue;
+            if (qy === null || Math.abs(qy - y) > 0.2 || !this.w.physics.standClear(q.x, qy, q.z)) continue;
             q.y = qy;
             if (this.w.physics.ray(V(x, y + 0.6, z), V(side.x * sgn, 0, side.z * sgn), 1.1, this.w.player.collider, PLAYER_QUERY)) continue;
             if (this.clearTo(V(q.x, qy + 1.5, q.z), eye)) { peek = { p: q, crouch: 0.2 }; break; }
@@ -169,18 +169,21 @@ export class Brain {
       const a = base + da, len = 3.2;
       const x = me.x + Math.cos(a) * len, z = me.z + Math.sin(a) * len;
       const y = this.floorAt(x, z, me.y);
-      if (y === null || Math.abs(y - me.y) > 0.45) continue;
+      if (y === null || Math.abs(y - me.y) > 0.45 || !this.w.physics.standClear(x, y, z)) continue;
       if (this.w.physics.ray(V(me.x, me.y + 0.6, me.z), { x: Math.cos(a), y: 0, z: Math.sin(a) }, len + 0.4, this.w.player.collider, PLAYER_QUERY)) continue;
       return V(x, y, z);
     }
     return null;
   }
 
+  // 한 걸음씩: 발밑에 같은 높이 바닥이 없거나(갑판 끝·구멍) 몸이 벽·상자에 끼면 더 가지 않고 멈춤 (도착한 것으로 침)
   moveTo(t, speed, dt) {
     const p = this.s.root.position, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 0.08) { p.y += (t.y - p.y) * Math.min(1, dt * 10); this.speed = 0; return true; }
-    const step = Math.min(d, speed * dt);
-    p.x += dx / d * step; p.z += dz / d * step; p.y += (t.y - p.y) * Math.min(1, dt * 10);
+    if (d < 0.08) { this.speed = 0; return true; }
+    const step = Math.min(d, speed * dt), nx = p.x + dx / d * step, nz = p.z + dz / d * step;
+    const fy = this.floorAt(nx, nz, p.y), ph = this.w.physics;
+    if (fy === null || Math.abs(fy - p.y) > 0.4 || (!ph.standClear(nx, fy, nz) && ph.standClear(p.x, p.y, p.z))) { this.speed = 0; this.faceYaw = Math.atan2(-dx, -dz); return true; }
+    p.x = nx; p.z = nz; p.y += (fy - p.y) * Math.min(1, dt * 12);
     this.speed = speed; this.faceYaw = Math.atan2(-dx, -dz);
     return d < 0.15;
   }

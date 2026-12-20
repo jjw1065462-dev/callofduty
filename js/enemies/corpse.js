@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { growMaterial } from '../fx/wounds.js';
 
 const GET = ['getX', 'getY', 'getZ', 'getW'];
-const KEEP = ['uv', 'uv1', 'color', 'aL'];
+const KEEP = ['uv', 'uv1', 'color', 'aL', 'gid'];
 
 // 스키닝 메시 → 정적 메시 (쓰인 정점만, 위치는 origin 기준). bind: 원래 정점 좌표를 aBind 로 남김(구멍·절단 셰이더용)
 export function bakeSkinned(mesh, geo, origin, mat, bind) {

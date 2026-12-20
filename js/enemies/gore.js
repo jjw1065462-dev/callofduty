@@ -7,7 +7,7 @@
 //   구멍은 묶음(기본 자세) 좌표의 원기둥(입구 → 몸 안쪽): 옷·피부는 입구 둘레를 버림(노이즈로 찢긴 모양, 둘레는 피에 젖음)
 //     근육은 원기둥 안에서만 보이고, 근육 파손 반경 안은 버려 뼈가 보임, 뼈 파손 반경 안은 버려 속(골수·장기)이 보임
 import * as THREE from 'three';
-import { wornLods, registerLods } from '../gear-worn.js';
+import { wornLods, registerLods, wornHook } from '../gear-worn.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MAXH = 8, MAXC = 4;
@@ -51,7 +51,9 @@ function copyU(U) {
 function clothMat(base, U, gib = false, bind = gib) {
   const m = base.clone();
   m.userData.gm = { kind: 'cloth', base, U, gib };
+  const WU = base.userData.wornU;   // 병사별 차림(색·조끼)
   m.onBeforeCompile = (sh) => {
+    if (WU) wornHook(sh, WU);
     Object.assign(sh.uniforms, U);
     sh.vertexShader = vsBind(bind)(sh.vertexShader);
     sh.fragmentShader = 'varying vec3 vBindP;\n' + GLSL + sh.fragmentShader.replace('void main() {', `void main() {
@@ -64,7 +66,7 @@ function clothMat(base, U, gib = false, bind = gib) {
     if (!gl_FrontFacing && length(q) < uHA[i].w * 3.0 + 0.14) gIn = 1.0; }   // 구멍으로 들여다보이는 몸 안쪽(옷 안감)은 붉은 살로 채움`}
 `).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.012, 0.008), gSoak * 0.9);\n  if (gIn > 0.5) diffuseColor.rgb = vec3(0.2, 0.018, 0.012) * (0.7 + 0.6 * gn(vBindP * 60.0));');
   };
-  m.customProgramCacheKey = () => 'goreCloth' + gib + bind;
+  m.customProgramCacheKey = () => 'goreCloth' + gib + bind + (WU ? 'w' : '');
   return m;
 }
 // 해부 층 재질   mode 'hole': 구멍 원기둥 안만 · 'cut': 절단 평면 한쪽만 (U.uCC[0]·uCD[0], uCD.w 부호로 남는 쪽/떨어진 쪽) · 'plain'
@@ -405,7 +407,7 @@ export class Gore {
     const sk = (geo, mat) => { const m = new THREE.SkinnedMesh(geo, mat); m.frustumCulled = false; grp.add(m); m.bind(c.skeleton, c.bindMatrix); };
     for (const e of this.worn) if (e.m.name !== 'gear_glass') {
       sk(e.geo, e.hmat ??= clothMat(e.mat, this.U));
-      grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), (cd.gibMats ??= {})[e.m.name] ??= clothMat(e.mat, cd.Ugib, true)));
+      grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3], ['gid', 1]]), (cd.gibMats ??= {})[e.m.name + e.mat.uuid] ??= clothMat(e.mat, cd.Ugib, true)));
     }
     for (const e of this.worn) if (e.m.name !== 'gear_glass') grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), clothMat(e.mat, this.U, false, true)));
     else grp.add(new THREE.Mesh(tiny([['uv', 2], ['color', 3]]), e.mat));
@@ -487,7 +489,7 @@ export class Gore {
       const W = cd.worn.get(e.m.name); if (!W) continue;
       const li = W.findIndex(w => w.gib), g0 = e.lods[li], sel = W[li].gib, idx = g0.index.array, tri = new Uint32Array(sel.length * 3);
       for (let i = 0; i < sel.length; i++) { const t = sel[i] * 3; tri[i * 3] = idx[t]; tri[i * 3 + 1] = idx[t + 1]; tri[i * 3 + 2] = idx[t + 2]; }
-      const gm = e.m.geometry; e.m.geometry = g0; take(e.m, tri, [['uv', 2], ['color', 3]], (cd.gibMats ??= {})[e.m.name] ??= clothMat(e.mat, cd.Ugib, true)); e.m.geometry = gm;
+      const gm = e.m.geometry; e.m.geometry = g0; take(e.m, tri, [['uv', 2], ['color', 3], ['gid', 1]], (cd.gibMats ??= {})[e.m.name + e.mat.uuid] ??= clothMat(e.mat, cd.Ugib, true)); e.m.geometry = gm;
     }
     if (!this.probe) { this.probe = this.addSkinned(kitGeo(kit, new Uint16Array(3)), plainMat(), false); this.extra.pop(); this.probe.visible = false; }
     const probe = this.probe; if (!probe.parent) this.group.add(probe);

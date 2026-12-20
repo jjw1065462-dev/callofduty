@@ -215,7 +215,7 @@ export function buildCampaignZones(api) {
   // 비가 들이치지 않는 실내 (카메라가 안에 있으면 비를 끔)
   const indoor = (p) => roofs.some(r => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < r.y);
   // 병사 풀: 맵 구석에 숨겨 둔 채 시작, 임무가 꺼내 씀
-  const pool = Array.from({ length: 16 }, (_, i) => ({ p: [-140 + (i % 8) * 1.5, 0, 40 + Math.floor(i / 8) * 1.5], yaw: 0 }));
+  const pool = Array.from({ length: 24 }, (_, i) => ({ p: [-140 + (i % 8) * 1.5, 0, 40 + Math.floor(i / 8) * 1.5], yaw: 0 }));
   for (const I of Object.values(Z)) I.build();
   return { spawn: { x: 0, y: 0, z: 118, yaw: 0 }, pool, ground, indoor, roofs, office: OFFICE };
 
