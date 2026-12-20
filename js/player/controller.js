@@ -117,7 +117,7 @@ export class Player {
     const t = this.body.translation();
     const next = { x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z };
     this.body.setNextKinematicTranslation(next);
-    if (next.y < -10) this.respawn();
+    if ((next.y < -10 && next.y > -45) || next.y < -85) this.respawn();   // 바다에 빠짐 (지하 단지 y -60 대는 정상)
 
     const targetEye = EYE[this.stance];
     this.eyeH += (targetEye - this.eyeH) * (1 - Math.exp(-(this.prone || this.eyeH < EYE_CROUCH - 0.05 ? 7 : 14) * dt));
@@ -140,6 +140,12 @@ export class Player {
   }
   update(dt, now) {
     if (!this.dead && now - this.lastHurt > 4000 && this.health < 100) this.health = Math.min(100, this.health + 30 * dt);
+  }
+  // 순간 이동 (승강기): 지금 자세·체력 그대로 위치만 옮김
+  teleport(dx, dy, dz) {
+    const t = this.body.translation(), p = { x: t.x + dx, y: t.y + dy, z: t.z + dz };
+    this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
+    this.currEye.x += dx; this.currEye.y += dy; this.currEye.z += dz; this.prevEye.copy(this.currEye);
   }
   respawn() {
     const s = this.spawn;

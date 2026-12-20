@@ -122,18 +122,24 @@
   </div>
   <div id="a2hs" hidden><b>주소창·탭 줄 없이 화면 전체로:</b> 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> → 홈 화면의 CITY FRONT 아이콘으로 실행 <button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
   <div id="campLobby" hidden>
-    <header class="clHead"><div class="logo">CITY FRONT</div><div class="clSub">캠페인 · 베타</div></header>
+    <header class="clHead">
+      <div class="btLogo"><small>OPERATION</small><b>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // CITY FRONT</span></div>
+      <aside class="clProfile" id="clProfile"></aside>
+    </header>
     <div class="clBody">
-      <nav class="clList" id="clList"></nav>
+      <nav class="clMenu">
+        <button class="clM sel" id="clMCamp"><b>CAMPAIGN</b><span>캠페인 · 블랙 타이드 작전</span></button>
+        <button class="clM" disabled><b>MULTIPLAYER</b><span>준비 중</span></button>
+        <button class="clM" id="clOther"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브 서바이벌</span></button>
+        <button class="clM" data-open="settings"><b>OPTIONS</b><span>그래픽 · 조작 · 소리</span></button>
+        <button class="clM" data-open="help"><b>CONTROLS</b><span>조작법</span></button>
+        <button class="clM fsWrap" id="clFull"><b>FULLSCREEN</b><span class="fsLabel">전체화면</span></button>
+        <div class="clList" id="clList"></div>
+      </nav>
       <section class="clBrief" id="clBrief"></section>
     </div>
-    <footer class="clFoot">
-      <button class="btn" data-open="settings">설정</button>
-      <button class="btn" data-open="help">조작법</button>
-      <button class="btn fsLabel" id="clFull">전체화면</button>
-      <button class="btn" id="clIntro">인트로 다시 보기</button>
-      <button class="btn ghost" id="clOther">다른 모드 (교전 · 사격장 · 웨이브) ›</button>
-    </footer>
+    <footer class="clStart" id="clStart"><b><span class="kbOnly">PRESS <kbd>SPACE</kbd> TO START MISSION</span><span class="tOnly">작전 시작을 눌러 출격</span></b><small id="clCur">CURRENT OBJECTIVE: ACT 01 — SILENT LANDFALL</small></footer>
+    <button class="btn" id="clIntro" hidden>인트로</button>
   </div>
 </div>
 
