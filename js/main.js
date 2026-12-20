@@ -31,7 +31,7 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 
-export const VERSION = '0.7.33';
+export const VERSION = '0.7.34';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -62,7 +62,7 @@ async function boot() {
   let ctxLost = false;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; if (window.__diag) window.__diag.lost(); else if (document.visibilityState === 'visible') setTimeout(() => location.reload(), 300); });
   document.addEventListener('visibilitychange', () => { if (ctxLost && document.visibilityState === 'visible') location.reload(); });
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE && settings.quality !== 'low', powerPreference: 'high-performance' });   // 아이패드판: 화면 버퍼 MSAA 끔 (후처리 버퍼가 이미 MSAA → 1.5배 해상도에서 약 85MB 낭비, 튕김 원인)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   let shadowTick = 99;
@@ -98,7 +98,7 @@ async function boot() {
   const player = new Player(physics, level.spawn);
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
   mark('병사 모델');
-  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'low' ? 1024 : 2048, lodDist: settings.quality === 'high' ? [12, 30] : settings.quality === 'medium' ? [9, 26] : [6, 20], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
+  const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [12, 30] : settings.quality === 'medium' ? [9, 26] : [6, 20], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
@@ -168,7 +168,7 @@ async function boot() {
   const dyn = { scale: 1, acc: 0, n: 0, cool: 0, slow: 0 };
   const basePixelRatio = () => {
     const q = settings.quality, dpr = window.devicePixelRatio || 1;
-    const cap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;   // 보통: 화면 픽셀 1.5배 (v0.7.33: 아이패드판 1배 → 흐려서 올림)
+    const cap = q === 'low' ? 1 : q === 'medium' ? (LITE ? 1.35 : 1.5) : 2;   // 보통: 화면 픽셀 1.5배 (아이패드판 1.35배: 1배는 흐리고 1.5배는 메모리 부족으로 튕김)
     return Math.min(dpr, cap);
   };
   const resize = () => {

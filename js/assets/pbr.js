@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { device } from '../settings.js';
 
 const BASE = new URL('../../assets/tex/', import.meta.url).href;
-// 화면을 가장 넓게 차지하는 재질(부두 바닥·컨테이너·칠한 철판·선체): 터치 기기에서도 원본 1024 그대로 (v0.7.33)
-const HERO = new Set(['hangar_concrete_floor', 'container_paint', 'steel_paint', 'rusty_painted_metal']);
+// 화면을 가장 넓게 차지하는 재질(부두 바닥·컨테이너): 터치 기기에서도 원본 1024 그대로
+const HERO = new Set(['hangar_concrete_floor', 'container_paint']);   // v0.7.34: 4종 → 2종 (아이패드 메모리)
 
 export class PBRLibrary {
   constructor(renderer, { anisotropy = 8, quality = 'medium' } = {}) {
