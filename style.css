@@ -16,7 +16,8 @@
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #111315; color: var(--hud);
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
-  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; overscroll-behavior: none; }
+body.inGame, html:has(body.inGame) { touch-action: none; }   /* 플레이 중에는 화면 끌기·확대 막기, 메뉴·로비에서는 스크롤 허용 */
 [hidden] { display: none !important; }
 canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
@@ -265,7 +266,11 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 .clM.sel b { color: var(--accent); }
 .clM.sel::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--accent); border-radius: 2px; }
 .clM:disabled { opacity: .38; cursor: default; }
-.clPanel { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; animation: clIn .3s ease-out both; }
+.clPanel { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding-right: 6px; animation: clIn .3s ease-out both; }
+#campLobby.campHere #pCamp { overflow: hidden; }   /* 임무 목록·브리핑은 각자 스크롤 */
+.clPanel > * { flex-shrink: 0; }  #campLobby.campHere #pCamp > .clBrief { flex-shrink: 1; }
+.clMenu, .clScroll, .clList { -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }  #pCamp .clList { touch-action: pan-x; }
+.clPanel::-webkit-scrollbar, .clMenu::-webkit-scrollbar { width: 6px; } .clPanel::-webkit-scrollbar-thumb, .clMenu::-webkit-scrollbar-thumb { background: rgba(255,255,255,.22); border-radius: 3px; }
 .clPanel[hidden] { display: none; }
 #pCamp .clList { flex-direction: row; flex: none; overflow-x: auto; overflow-y: hidden; }
 #pCamp .clCard { flex: 1 1 0; min-width: 150px; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 4px 10px; padding: 10px 10px 10px 12px; align-items: start; }
@@ -359,7 +364,7 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
   .opCard { min-height: 90px; padding: 12px; }
 }
 @media (max-height: 560px) { .clActs { padding: 8px 12px; } .clActs .btn { min-height: 38px; padding-top: 6px; padding-bottom: 6px; } .clScroll { padding: 10px 12px 4px; } .btLogo b { font-size: 26px; } .btLogo span { display: none; } }
-@media (max-width: 680px) { .clProfile { display: none; } .clBody { grid-template-columns: 1fr; overflow: auto; } .clMenu { flex-direction: row; flex-wrap: wrap; } .opsGrid, .oprGrid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .clProfile { display: none; } .clBody { grid-template-columns: 1fr; overflow: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; } .clMenu { flex-direction: row; flex-wrap: wrap; } .opsGrid, .oprGrid { grid-template-columns: 1fr 1fr; } }
 
 /* ───────── 임무 결과 보고 ───────── */
 #result.screen.dim { background: radial-gradient(ellipse at 30% 40%, rgba(30,24,10,.7), rgba(6,7,9,.92) 70%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

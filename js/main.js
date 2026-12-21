@@ -37,7 +37,7 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.11.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -526,6 +526,9 @@ async function boot() {
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear';
     for (const c of document.querySelectorAll('.gearCard')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
+    const sc = document.querySelector('.opCard.sel'), P = $('pOps');   // 방향키로 고른 카드가 보이게 (패널만 스크롤)
+    if (id === 'ops' && sc && P.clientHeight) { const r = sc.getBoundingClientRect(), q = P.getBoundingClientRect();
+      if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
     const m = lobby?.current();
     $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' || opSel === 'pvez') !== CAMP ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : 'TASK FORCE 09 · 대원 정보';
@@ -852,8 +855,10 @@ async function boot() {
 
   // ───── 메인 루프 ─────
   let last = performance.now();
+  let inGameCls = null;
   function frame(now) {
     requestAnimationFrame(frame); const fT0 = performance.now();
+    if ((state === 'playing') !== inGameCls) { inGameCls = state === 'playing'; document.body.classList.toggle('inGame', inGameCls); }   // 메뉴·로비에서는 터치 스크롤 허용
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
