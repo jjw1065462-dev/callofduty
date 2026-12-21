@@ -1,5 +1,5 @@
 // 좀비 뼈대 정의 (three 없이: node 에서 굽고 브라우저에서 같이 씀)
-//   사람형 좀비(워커·헌터) 공통 20개 뼈. 모든 뼈의 기본 방향은 회전 없음(모델 좌표 그대로) → 애니메이션은 '이 뼈를 어느 쪽으로 향하게' 로 계산
+//   좀비 5종 공통 18개 뼈. 모든 뼈의 기본 방향은 회전 없음(모델 좌표 그대로) → 애니메이션은 '이 뼈를 어느 쪽으로 향하게' 로 계산
 //   뼈마다 from(관절) → to(다음 관절) 선분: 피부 무게를 정할 때 이 선분까지의 거리를 씀
 import { add, sub, mul, norm, lerp3 } from './sculpt.js';
 
@@ -37,6 +37,8 @@ const ALLOW = {
   hand: ['farmL', 'farmR', 'handL', 'handR'],
   thigh: ['thighL', 'thighR', 'calfL', 'calfR', 'hips'], calf: ['thighL', 'thighR', 'calfL', 'calfR', 'footL', 'footR'],
   foot: ['calfL', 'calfR', 'footL', 'footR'],
+  fist: ['farmL', 'farmR', 'handL', 'handR'], hoof: ['handL', 'handR'], cloth: ['neck', 'chest', 'head'],
+  mini: ['hips', 'spine', 'chest', 'neck', 'thighL', 'thighR'],   // 기가 몸에 박힌 작은 팔·머리: 몸통에만
 };
 function segDist(p, a, b) {
   const ab = sub(b, a), ap = sub(p, a), l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];

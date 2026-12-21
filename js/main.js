@@ -29,6 +29,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 import { StrikeOps, BLAST } from './modes/strike.js';
+import { Zombies } from './enemies/zombies.js';
 import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, CAT_NAME } from './modes/stratagems.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
@@ -36,7 +37,7 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -147,16 +148,17 @@ async function boot() {
   const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
   dummies.setupAI({
     physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
-    onPlayerHit(dmg, from) {
-      if (player.dead || state !== 'playing') return;
-      player.damage(dmg, performance.now()); player.lastCause = 'enemy';
-      const e = camera.position;
-      hud.damage(Math.atan2(-(from.x - e.x), -(from.z - e.z)), dmg);
-      audio.hurt(); effects.shake = Math.max(effects.shake, 0.25);
-    },
+    onPlayerHit: (dmg, from) => playerHit(dmg, from),
   });
+  function playerHit(dmg, from) {
+    if (player.dead || state !== 'playing') return;
+    player.damage(dmg, performance.now()); player.lastCause = 'enemy';
+    const e = camera.position;
+    hud.damage(Math.atan2(-(from.x - e.x), -(from.z - e.z)), dmg);
+    audio.hurt(); effects.shake = Math.max(effects.shake, 0.25);
+  }
   // 총소리: 소총은 멀리까지 (들은 적은 교전), 소음 권총은 가까운 적만 '의심'. 소음 권총 탄착음도 바로 옆 적에게 들림
-  ctx.onShot = (pos, quiet) => quiet ? dummies.noise(pos, 7, 'quiet') : dummies.noise(pos, hearR());
+  ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); };
   ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
   hud.onAlarm = (full) => audio.detect(full);
   if (CAMPUI) dummies.setCampaign();
@@ -173,6 +175,10 @@ async function boot() {
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
   const strike = new StrikeOps({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p) => explode(t, p), launch: (t, o, v) => projectiles.launch(t, o, v), onEnd: (res) => pveEnd(res) });
+  // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
+  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from) => playerHit(dmg, from) });
+  dummies.setExtra(zombies); strike.c.zombies = zombies;
+  if (CAMP) setTimeout(() => zombies.load(), 2500);   // 캠페인 맵: 좀비 모델을 미리 받아 둠 (2MB 남짓)
   $('version').textContent = `v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
 
   // ───── 설정 적용 ─────
@@ -224,8 +230,9 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 · 베타' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타' };
   const startMission = (def, fromCp, pointerType, opts = {}) => {
+    if (strike.active) { strike.stop(); zombies.clear(); weapons.clearSupport(); player.spawn = level.spawn; }
     waves.stop(); gameMode = 'campaign'; missionDef = def;
     campUi(true);
     mission.start(def, fromCp, opts.fromStep ?? null);
@@ -378,20 +385,22 @@ async function boot() {
     showResult(missionDef, res, prev);
   };
   const start = (mode, pointerType) => {
-    if (mode === 'pve') {   // 강습 작전: 캠페인 맵에서만 (다른 맵이면 불러옴)
-      if (!CAMP) { location.href = location.pathname + '?map=campaign&op=pve'; return; }
+    if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
+      if (!CAMP) { location.href = location.pathname + '?map=campaign&op=' + mode; return; }
+      const variant = mode === 'pvez' ? 'zombie' : 'soldier';
       if (gameMode === 'campaign') mission.stop();
       waves.stop(); gameMode = 'pve'; campUi(true); fx.env({});
-      hud.stealthMode = true; hud.killLabel = '적 처치'; hud.scoreFn = null;
+      hud.stealthMode = variant !== 'zombie'; hud.killLabel = variant === 'zombie' ? '감염체 처치' : '적 처치'; hud.scoreFn = null;
       Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
       projectiles.clear?.(); $('dead').classList.add('red');
-      $('modeLabel').textContent = MODE_LABEL.pve;
-      strike.start();
+      $('modeLabel').textContent = MODE_LABEL[mode];
+      strike.start(variant);
       play(pointerType);
       return;
     }
     if (CAMPUI) { location.href = location.pathname + '?op=' + mode; return; }   // 교전·사격장·웨이브는 기본 맵에서
-    if (gameMode === 'pve') { strike.stop(); player.spawn = level.spawn; }
+    if (gameMode === 'pve') { strike.stop(); zombies.clear(); player.spawn = level.spawn; }
+    strike.stop(); weapons.clearSupport();
     if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
       player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     }
@@ -399,6 +408,7 @@ async function boot() {
     gameMode = mode; hud.stealthMode = false; campUi(false);
     if (mode === 'wave') waves.start();
     else { waves.stop(); dummies.setAI(mode === 'combat'); }
+    if (mode === 'combat' || mode === 'wave') strike.startSupport();   // 교전·웨이브에서도 스트라타젬 (Z)
     hud.killLabel = mode === 'range' ? '표적 처치' : '적 처치';
     hud.scoreFn = mode === 'wave' ? () => `점수 ${waves.score} · 처치 ${stats.kills} · 헤드샷 ${stats.heads}` : null;
     $('modeLabel').textContent = MODE_LABEL[mode];
@@ -425,7 +435,7 @@ async function boot() {
     $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
   };
   const quit = () => {
-    saveRecord(); waves.stop(); mission.stop(); strike.stop(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
+    saveRecord(); waves.stop(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -463,7 +473,7 @@ async function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }
-    else if (gameMode === 'pve') start('pve', pt);
+    else if (gameMode === 'pve') start(strike.variant === 'zombie' ? 'pvez' : 'pve', pt);
     else start('wave', pt);
   };
   const menu = new Menu({ start, resume: play, retry, quit, fullscreen,
@@ -509,7 +519,7 @@ async function boot() {
   $('campLobby').classList.toggle('campHere', CAMPUI);
   $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
   let panel = null, opSel = 'combat';
-  const OPS = ['combat', 'range', 'wave', 'pve'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 (PvE)' };
+  const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
   const setPanel = (id) => {
     panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
@@ -517,7 +527,7 @@ async function boot() {
     for (const c of document.querySelectorAll('.gearCard')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
     const m = lobby?.current();
-    $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve') !== CAMP ? ' — 맵을 불러옵니다' : ''}`
+    $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' || opSel === 'pvez') !== CAMP ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : 'TASK FORCE 09 · 대원 정보';
     $('clStart').hidden = id === 'opr' || id === 'gear';
   };
@@ -545,6 +555,8 @@ async function boot() {
   });
   $('btnPve').addEventListener('pointerdown', (e) => { $('btnPve').pt = e.pointerType; });
   $('btnPve').addEventListener('click', () => start('pve', $('btnPve').pt || 'mouse'));
+  $('btnPvez').addEventListener('pointerdown', (e) => { $('btnPvez').pt = e.pointerType; });
+  $('btnPvez').addEventListener('click', () => start('pvez', $('btnPvez').pt || 'mouse'));
   { const q = new URLSearchParams(location.search).get('op');   // 다른 맵에서 고른 모드로 바로
     if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI ? 'camp' : 'ops'); }
 
@@ -563,9 +575,9 @@ async function boot() {
       const h = physics.ray(src, { x: 0, y: -1, z: 0 }, 1.5, player.collider, PLAYER_QUERY);
       if (h) effects.scorch(h.point, h.normal);
       const fresh = new Set();
-      for (const d of dummies.list) {
-        if (!d.alive) continue;
-        const dd = d.chest(tmp).distanceTo(pos);
+      for (const d of dummies.targets) {
+        if (!d.alive || !d.root.visible) continue;
+        const dd = d.blastPoint ? d.blastPoint(pos, tmp) : d.chest(tmp).distanceTo(pos);
         if (dd < W.radius && los(src, tmp)) {
           const k = 1 - dd / W.radius;
           // 피해: 약 4.3m 안은 거의 즉사, 그 밖은 다쳐서 쓰러지거나 총을 놓침
@@ -576,7 +588,7 @@ async function boot() {
       }
       for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
       if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now()); player.lastCause = 'grenade'; }
-      dummies.noise(pos, hearR() * 1.3);
+      dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, 50);
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
         const d = v.length(); if (d > W.radius * 1.3) continue;
@@ -589,7 +601,7 @@ async function boot() {
       effects.shake = Math.max(effects.shake, Math.max(0, 1.1 - dist / 22));
       if (gameMode === 'pve') strike.blast(pos, W.radius, W.damage);
     } else {
-      for (const d of dummies.list) if (d.alive && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
+      for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
       if (dist < 26 && los(src, eye)) {
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
         const facing = (fwd.dot(pos.clone().sub(eye).normalize()) + 0.4) / 1.4;
@@ -615,7 +627,7 @@ async function boot() {
   function handleActions(dt) {
     const hitAny = (...c) => c.some(k => input.hit(k));
     if (hitAny('KeyP', 'Escape')) { pause(); return; }
-    const pve = gameMode === 'pve' && strike.active;
+    const pve = strike.active;   // 강습 작전 · 교전 · 웨이브: 스트라타젬
     if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
     // 스트라타젬 단말기: WASD · 방향키 = 코드 (이동·시점 돌리기 대신)
     if (pve && strike.menu) {
@@ -653,7 +665,7 @@ async function boot() {
         else { weapons.clearSupport(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
       }
       else if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
-      else if (it.pve && gameMode === 'pve') strike.interact(it);
+      else if (it.pve && strike.active) strike.interact(it);
       else mission.interact(it);
     }
     return it;
@@ -745,13 +757,15 @@ async function boot() {
     footsteps();
 
     placeCamera(acc / STEP, dt);
-    const callBlock = gameMode === 'pve' && strike.blocksFire(fire);
+    const callBlock = strike.blocksFire(fire);
     weapons.update(dt, { fire: fire && !td && !callBlock, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td && !callBlock, crawling: player.prone && player.moving > 0.3 });
     grenades.update(dt, explode);
     projectiles.update(dt, { dummies, collider: player.collider, onExplode: explode });
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
+    zombies.update(dt);
     waves.update(dt);
     mission.update(dt);
+    if (gameMode !== 'pve' && strike.active) strike.update(dt, { fire: fire || input.hit('KeyK') });
     if (gameMode === 'pve') { strike.update(dt, { fire: fire || input.hit('KeyK') }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
     if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
@@ -923,7 +937,7 @@ async function boot() {
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
   requestAnimationFrame(frame);
-  window.__game = { strike, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

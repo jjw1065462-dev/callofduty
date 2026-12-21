@@ -161,6 +161,9 @@ body.touchUI #killfeed { top: calc(130px + var(--sat)); }
 #loadText { color: var(--hud-dim); font-size: 13px; }
 .logo { font: 800 clamp(34px, 6vw, 56px)/1 -apple-system, "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; width: min(420px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+/* 창이 화면보다 길면 안쪽(설정 목록 등)이 스크롤: 격자 칸 높이가 정해지지 않아 100% 가 안 먹으므로 화면 높이로 제한 */
+.screen > .panel { max-height: calc(100vh - 32px); max-height: calc(100dvh - max(32px, var(--sat) + var(--sab) + 16px)); }
+#settings .scrollBody { overscroll-behavior: contain; }
 .panel.wide { width: min(760px, 100%); }
 .panel h2 { margin: 0 0 14px; font-size: 22px; }
 .panel h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }

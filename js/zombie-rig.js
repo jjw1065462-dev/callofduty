@@ -19,32 +19,44 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const grid = new THREE.GridHelper(200, 400, 0x4c5257, 0x3d4247); grid.position.y = 0.002; scene.add(grid);
 
 const orbit = { yaw: 0.7, pitch: 0.12, dist: 4.4, target: new THREE.Vector3(0, 0.95, 0) };
+const SPEED = { walker: [0.75, 0.75], hunter: [1.6, 6], bruiser: [1.8, 2.6], charger: [2.5, 13], giga: [2.2, 3] };
+const CAM = { walker: [4.4, 0.95], hunter: [4.4, 0.8], bruiser: [8, 1.8], charger: [16, 3.2], giga: [26, 6.5] };
+let kind = 'walker', run = false;
+const cache = {};
 let Z = null, main = null, helper = null, horde = [], mode = 'idle', slow = false;
 const stat = $('#stat');
 
-async function init() {
-  Z = await loadRigged('walker');
+async function init() { await setKind('walker'); requestAnimationFrame(loop); }
+async function setKind(k) {
+  $('#loading').hidden = false;
+  Z = cache[k] ||= await loadRigged(k); kind = k;
+  if (main) scene.remove(main.root);
+  if (helper) { scene.remove(helper); helper = null; $('#tBones').classList.remove('on'); }
   main = new RiggedZombie(Z); scene.add(main.root);
+  document.querySelectorAll('#types [data-z]').forEach(b => b.classList.toggle('on', b.dataset.z === k));
   $('#loading').hidden = true;
-  setMode('idle'); requestAnimationFrame(loop);
+  setMode('idle');
 }
+document.querySelectorAll('#types [data-z]').forEach(b => b.onclick = () => setKind(b.dataset.z));
 function clearHorde() { for (const h of horde) scene.remove(h.root); horde = []; }
 function setMode(m) {
   document.querySelectorAll('nav [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === m || (m === 'idle' && false)));
   if (m === 'hit' || m === 'stagger') { const back = new THREE.Vector3(Math.random() - 0.5, 0, -1); main.hit(back, m === 'hit' ? 1 : 1.6); flash(m); return; }
+  if (m === 'stun') { main.play('stun'); mode = 'stun'; return; }
+  run = m === 'run'; if (run) m = 'walk';
   mode = m; clearHorde(); main.root.visible = true;
   main.root.position.set(0, 0, 0); main.root.rotation.y = 0;
   if (m === 'horde') {
     main.root.visible = false;
     for (let i = 0; i < 20; i++) {
       const z = new RiggedZombie(Z); scene.add(z.root);
-      z.root.position.set((i % 5 - 2) * 1.1 + Math.random() * 0.4, 0, -Math.floor(i / 5) * 1.3 - Math.random() * 0.5);
-      z.root.rotation.y = (Math.random() - 0.5) * 0.3; z.walkSpeed = 0.55 + Math.random() * 0.4; z.play('walk'); horde.push(z);
+      const sp = Z.scale; z.root.position.set(((i % 5 - 2) * 1.1 + Math.random() * 0.4) * sp, 0, (-Math.floor(i / 5) * 1.3 - Math.random() * 0.5) * sp);
+      z.root.rotation.y = (Math.random() - 0.5) * 0.3; z.walkSpeed = SPEED[kind][0] * (0.75 + Math.random() * 0.5); z.play('walk'); horde.push(z);
     }
     orbit.dist = 11; orbit.target.set(0, 0.9, -1.5);
   } else {
-    orbit.dist = 4.4;
-    main.play(m === 'dead' ? 'dead' : m === 'attack' ? 'attack' : m === 'walk' ? 'walk' : 'idle');
+    orbit.dist = CAM[kind][0];
+    main.play(m === 'dead' ? 'dead' : m === 'attack' || m === 'attack2' ? 'attack' : m === 'walk' ? 'walk' : 'idle', m === 'attack2' ? 'stomp' : '');
   }
   document.querySelectorAll('nav [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === m));
 }
@@ -65,16 +77,17 @@ function loop(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now; if (slow) dt *= 0.25; if (window.__rig.freeze) dt = 0;
   acc += (now - last) || 0; frames++;
   if (mode === 'walk') {
-    const v = 0.75; main.update(dt, v); main.root.position.z += v * dt;
-    if (main.root.position.z > 6) main.root.position.z -= 12;
-    orbit.target.set(0, window.__rig.ty ?? 0.95, main.root.position.z);
+    const v = SPEED[kind][run ? 1 : 0]; main.update(dt, v); main.root.position.z += v * dt;
+    if (main.root.position.z > 30) main.root.position.z -= 60;
+    orbit.target.set(0, window.__rig.ty ?? CAM[kind][1], main.root.position.z);
   } else if (mode === 'horde') {
     for (const z of horde) { z.update(dt, z.walkSpeed); z.root.translateZ(z.walkSpeed * dt); if (z.root.position.z > 6) z.root.position.z -= 12; }
   } else {
     main.update(dt, 0);
-    if (mode === 'attack' && main.stateT > 2.2) main.play('attack');
+    if ((mode === 'attack' || mode === 'attack2') && main.stateT > 2.6) main.play('attack', mode === 'attack2' ? 'stomp' : '');
+    if (mode === 'stun' && main.stateT > 3) main.play('stun');
     if (mode === 'dead' && main.stateT > 3.5) main.play('dead');
-    orbit.target.set(0, window.__rig.ty ?? (mode === 'dead' ? 0.5 : 0.95), 0);
+    orbit.target.set(0, window.__rig.ty ?? CAM[kind][1] * (mode === 'dead' ? 0.5 : 1), 0);
   }
   const t = orbit.target, d = orbit.dist;
   camera.position.set(t.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * d, t.y + Math.sin(orbit.pitch) * d, t.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * d);
@@ -106,5 +119,5 @@ canvas.addEventListener('pointerup', (e) => {
 });
 canvas.addEventListener('pointercancel', (e) => ptr.delete(e.pointerId));
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist = Math.max(1.2, Math.min(30, orbit.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
-window.__rig = { freeze: false, get main() { return main; }, setMode, orbit, get horde() { return horde; } };
+window.__rig = { freeze: false, get main() { return main; }, setMode, setKind, orbit, get horde() { return horde; } };
 init().catch(e => { $('#loading').textContent = '불러오기 실패: ' + e.message; console.error(e); });

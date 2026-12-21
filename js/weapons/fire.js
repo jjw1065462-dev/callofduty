@@ -7,6 +7,7 @@ import { PLAYER_QUERY } from '../physics.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _c = V(), _t = V(), _d = V();
 const COLORS = [0xffb050, 0xff8a30, 0xffd27a, 0xff6a20];
+const CORE = [0xfff0b0, 0xffe080, 0xffd060];
 
 export class Fire {
   // ctx: { physics, player, effects, dummies, stats, hud, audio, camera }
@@ -16,12 +17,16 @@ export class Fire {
   stream(origin, dir, muzzle, w, src = 'flamer') {
     const { physics, player, effects, dummies, camera } = this.c;
     const F = w.flame, R = F.range;
-    for (let i = 0; i < 4; i++) {
-      const sp = 12 + Math.random() * 6, j = () => (Math.random() - 0.5) * 0.14;
-      const v = V(dir.x + j(), dir.y + j() + 0.03, dir.z + j()).normalize().multiplyScalar(sp);
-      effects.emit(_t.copy(muzzle).addScaledVector(dir, 0.15 + i * 0.25), { vel: v.toArray(), life: 0.5 + Math.random() * 0.3, size: [0.12, 1.5 + Math.random() * 0.6], tex: 'fire', additive: true, color: COLORS[(Math.random() * 4) | 0], opacity: 0.9, drag: 1.4, gravity: -1.5 });
+    // 줄기: 노즐 가까이는 희고 노란 심(빠르고 가늘게), 멀어질수록 굵고 붉은 불꽃 덩어리 → 끊기지 않는 굵은 불기둥
+    for (let i = 0; i < 10; i++) {
+      const k = i / 9, sp = 17 + Math.random() * 8, spread = 0.04 + k * 0.13, j = () => (Math.random() - 0.5) * spread;
+      const v = V(dir.x + j(), dir.y + j() + 0.025, dir.z + j()).normalize().multiplyScalar(sp);
+      effects.emit(_t.copy(muzzle).addScaledVector(dir, 0.1 + k * 1.2 + Math.random() * 0.25), { vel: v.toArray(), life: 0.42 + Math.random() * 0.3, size: [0.16 + k * 0.12, 2.1 + Math.random() * 1.1], tex: 'fire', additive: true, color: i < 3 ? CORE[(Math.random() * 3) | 0] : COLORS[(Math.random() * 4) | 0], opacity: 1, drag: 1.15, gravity: -1.8 });
     }
-    if (Math.random() < 0.35) effects.emit(_t.copy(muzzle).addScaledVector(dir, 6 + Math.random() * 4), { vel: [dir.x * 2, 1.2, dir.z * 2], life: 1.6, size: [0.6, 2.4], tex: 'smoke', color: 0x2a2622, opacity: 0.3, drag: 0.8 });
+    effects.emit(_t.copy(muzzle).addScaledVector(dir, 0.25), { vel: dir.clone().multiplyScalar(22).toArray(), life: 0.16, size: [0.3, 0.9], tex: 'flash', additive: true, color: 0xfff1c8, opacity: 0.95 });
+    for (let i = 0; i < 2; i++) if (Math.random() < 0.7) effects.emit(_t.copy(muzzle).addScaledVector(dir, 1 + Math.random() * 5), { vel: [dir.x * 12 + (Math.random() - 0.5) * 4, dir.y * 12 + Math.random() * 3, dir.z * 12 + (Math.random() - 0.5) * 4], life: 0.7 + Math.random() * 0.5, size: [0.07, 0.02], tex: 'spark', additive: true, color: 0xffc070, drag: 0.6, gravity: 2 });
+    effects.muzzleLight?.(_t.copy(muzzle).addScaledVector(dir, 1.5));   // 주변을 비추는 불빛
+    if (Math.random() < 0.5) effects.emit(_t.copy(muzzle).addScaledVector(dir, 6 + Math.random() * 4), { vel: [dir.x * 2, 1.2, dir.z * 2], life: 1.6, size: [0.6, 2.4], tex: 'smoke', color: 0x2a2622, opacity: 0.3, drag: 0.8 });
     // 닿는 곳: 벽·바닥
     const wh = physics.ray(origin, dir, R, player.collider, PLAYER_QUERY);
     const reach = wh ? wh.toi : R;
@@ -37,7 +42,7 @@ export class Fire {
       if (at && at.distanceTo(camera.position) > 2.5) { this.patch(at, 1.4, 5, src); this.patchCd = 0.3; }
     }
     // 원뿔 안의 적 (가려진 적은 제외)
-    for (const d of dummies.list) {
+    for (const d of dummies.targets) {
       if (!d.alive || !d.root.visible) continue;
       d.chest(_c); _d.subVectors(_c, origin);
       const along = _d.dot(dir); if (along < 0.3 || along > reach + 0.8) continue;
@@ -77,7 +82,7 @@ export class Fire {
       }
       if ((P.tick -= dt) <= 0) {   // 0.25초마다 위에 선 적에게 불
         P.tick = 0.25;
-        for (const d of dummies.list) {
+        for (const d of dummies.targets) {
           if (!d.alive || !d.root.visible) continue;
           const q = d.root.position;
           if (Math.abs(q.y - P.p.y) < 1.2 && Math.hypot(q.x - P.p.x, q.z - P.p.z) < P.r + 0.3) { this.damage(d, 6, null, P.src); this.ignite(d, 3); }

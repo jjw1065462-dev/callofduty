@@ -32,19 +32,21 @@ function mats() {
 const FALLBACK = () => mats().skin;
 
 // 조형 몸: 재질 하나 (꼭짓점 색 + 꼭짓점 거칠기 + 꼭짓점 발광)
-let BODY = null;
-export function bodyMaterial() {
-  if (BODY) return BODY;
-  BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-  BODY.onBeforeCompile = (sh) => {
+const BODY = {};
+export function bodyMaterial(tint = null) {   // tint: [r,g,b] 꼭짓점 색에 곱함 (개체마다 피부 톤 다르게)
+  const key = tint ? tint.join(',') : '';
+  if (BODY[key]) return BODY[key];
+  const M = BODY[key] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  if (tint) M.color.setRGB(tint[0], tint[1], tint[2]);
+  M.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rough;\nattribute float emit;\nvarying float vRough;\nvarying float vEmit;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough; vEmit = emit;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRough;\nvarying float vEmit;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * vRough;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vEmit;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vEmit;');
   };
-  BODY.customProgramCacheKey = () => 'zombieBody1';
-  return BODY;
+  M.customProgramCacheKey = () => 'zombieBody1';
+  return M;
 }
 function regionMesh(r) {
   const g = new THREE.BufferGeometry();
@@ -60,7 +62,7 @@ function regionMesh(r) {
 }
 
 // 부속 도형
-function extraMesh(e, glowEyes) {
+export function extraMesh(e, glowEyes) {
   const M = mats(), s = e.s, V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
   const R = new THREE.Matrix4().set(e.R[0], e.R[3], e.R[6], 0, e.R[1], e.R[4], e.R[7], 0, e.R[2], e.R[5], e.R[8], 0, 0, 0, 0, 1);
   if (e.type === 'eye') {

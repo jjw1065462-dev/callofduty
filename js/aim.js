@@ -19,7 +19,7 @@ export class Aim {
   findTarget(eye, yaw, dummies, coneDeg, playerCollider) {
     let best = null, bestScore = Infinity;
     const p = new THREE.Vector3();
-    for (const d of dummies.list) {
+    for (const d of (dummies.targets || dummies.list)) {
       if (!d.alive) continue;
       d.chest(p);
       const dx = p.x - eye.x, dz = p.z - eye.z, dist = Math.hypot(dx, dz);

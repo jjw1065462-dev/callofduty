@@ -44,21 +44,22 @@ function rng(seed) { let s = (seed >>> 0) % 2147483646 + 1; return () => (s = s 
 //   o.long: 턱 길이 배율, o.teeth: 'human'|'fang', o.ears, o.brow, o.hair: true
 function head(B, o = {}) {
   const jaw = o.jaw ?? 0.25, g = o.gaunt ?? 0, longJ = o.long ?? 1;
-  B.with({ mat: 'skin', k: 0.016, tag: 'head' }, () => {
+  const mini = !!B.marks.jaw, T = (t) => mini ? 'mini' : t;   // 두 번째부터는 몸에 붙은 작은 머리 (기가): 뼈대 턱·머리가 아님
+  B.with({ mat: 'skin', k: 0.016, tag: T('head') }, () => {
     B.ell([0, 0.026, -0.014], [0.073, 0.083, 0.094]);                                  // 머리통
     B.ell([0, 0.034, 0.045], [0.064, 0.058, 0.05]);                                    // 이마
     B.cap([-0.043, 0.012, 0.076], [0.043, 0.012, 0.076], 0.012 + (o.brow || 0), 0.012 + (o.brow || 0), { k: 0.014 });  // 눈썹뼈
     for (const s of [1, -1]) {
       B.ell([s * 0.047, -0.022, 0.057], [0.019 - g * 0.004, 0.017, 0.021]);           // 광대
-      B.ell([s * 0.074, -0.004, -0.004], [0.009, 0.028, 0.018], euler(0, s * 0.3, 0), { k: 0.006, tag: 'ear' });   // 귀
+      B.ell([s * 0.074, -0.004, -0.004], [0.009, 0.028, 0.018], euler(0, s * 0.3, 0), { k: 0.006, tag: T('ear') });   // 귀
       if (g > 0.3) B.sph([s * 0.04, -0.045, 0.05], 0.014, { op: 'sub', k: 0.025, mat: 'skin' });                       // 꺼진 볼
     }
     B.ell([0, -0.036, 0.058], [0.04, 0.034, 0.034]);                                   // 위턱
     if (o.nose !== false) { B.cap([0, 0.006, 0.088], [0, -0.022, 0.104], 0.008, 0.011, { k: 0.01 }); B.sph([0, -0.026, 0.098], 0.012, { k: 0.008 }); }
     else B.ell([0, -0.012, 0.092], [0.012, 0.016, 0.02], I3, { op: 'sub', k: 0.006, mat: 'mouth' });                 // 썩어 없어진 코 구멍
     // 아래턱: 귀 앞 경첩에서 벌어짐
-    B.frame([0, -0.028, 0.004], euler(jaw, 0, 0), 1, () => B.with({ tag: 'jaw' }, () => {
-      B.marks.jaw = B.P([0, 0, 0]); B.marks.chin = B.P([0, -0.06 * longJ, 0.058]);   // 뼈대용: 턱 경첩 · 턱끝
+    B.frame([0, -0.028, 0.004], euler(jaw, 0, 0), 1, () => B.with({ tag: T('jaw') }, () => {
+      if (!mini) { B.marks.jaw = B.P([0, 0, 0]); B.marks.chin = B.P([0, -0.06 * longJ, 0.058]); }   // 뼈대용: 턱 경첩 · 턱끝
       for (const s of [1, -1]) B.cap([s * 0.053, 0.0, -0.012], [s * 0.034, -0.058 * longJ, 0.044], 0.014, 0.012);
       B.cap([0.034, -0.058 * longJ, 0.044], [-0.034, -0.058 * longJ, 0.044], 0.012, 0.012);
       B.ell([0, -0.06 * longJ, 0.058], [0.021, 0.016, 0.016]);
@@ -70,8 +71,8 @@ function head(B, o = {}) {
     // 목: 몸통의 목 관절 쪽으로 (없으면 곧장 아래)
     const nb = o.neckTo ? B.toLocal(o.neckTo) : [0, -0.17, -0.035], nd = norm(sub(nb, [0, -0.04, -0.02]));
     const ne = add([0, -0.04, -0.02], mul(nd, Math.min(0.14, len(sub(nb, [0, -0.04, -0.02])))));
-    B.cap([0, -0.04, -0.02], ne, 0.048 - g * 0.008, 0.052 - g * 0.006, { tag: 'neck' });
-    if (g > 0.4) for (const s of [1, -1]) B.cap([s * 0.025, -0.06, 0.02], add(ne, [s * 0.012, 0, 0.04]), 0.009, 0.011, { k: 0.01, tag: 'neck' });   // 목 힘줄
+    B.cap([0, -0.04, -0.02], ne, 0.048 - g * 0.008, 0.052 - g * 0.006, { tag: T('neck') });
+    if (g > 0.4) for (const s of [1, -1]) B.cap([s * 0.025, -0.06, 0.02], add(ne, [s * 0.012, 0, 0.04]), 0.009, 0.011, { k: 0.01, tag: T('neck') });   // 목 힘줄
   });
   // 파냄: 눈구멍 · 입 · 찢긴 볼
   B.with({ op: 'sub' }, () => {
@@ -85,11 +86,13 @@ function head(B, o = {}) {
   teeth(B, -0.044, o.teeth, -1, o.missing);
   // 눈: 푹 꺼진 자리에 탁한 눈알, 처진 윗눈꺼풀
   for (const s of [1, -1]) {
-    B.extra('eye', { p: [s * 0.031, 0.002, 0.066], r: 0.0112 });
-    B.ell([s * 0.031, 0.0105, 0.071], [0.0165, 0.0072, 0.0115], euler(0.25, 0, s * -0.12), { op: 'add2', mat: 'skin', k: 0.004, tag: 'head' });
-    B.ell([s * 0.031, -0.0085, 0.072], [0.015, 0.0045, 0.009], I3, { op: 'add2', mat: 'skin', k: 0.004, tag: 'head' });
+    B.extra('eye', { p: [s * 0.031, 0.002, 0.066], r: 0.0112, mini });
+    B.ell([s * 0.031, 0.0105, 0.071], [0.0165, 0.0072, 0.0115], euler(0.25, 0, s * -0.12), { op: 'add2', mat: 'skin', k: 0.004, tag: T('head') });
+    B.ell([s * 0.031, -0.0085, 0.072], [0.015, 0.0045, 0.009], I3, { op: 'add2', mat: 'skin', k: 0.004, tag: T('head') });
   }
+  const nd = B.detail.length;
   B.detailAround([0, -0.01, 0.0], 0.155, 0.0035);
+  if (!mini && B.detail.length > nd) B.detail[nd].face = true;   // 게임용으로 낮출 때도 얼굴은 더 촘촘히
 }
 // 이빨 한 줄: y 높이, 위(-1: 아래로 자람)/아래(1: 위로 자람)
 function teeth(B, y, kind = 'human', dir = -1, missing = []) {
@@ -106,7 +109,7 @@ function teeth(B, y, kind = 'human', dir = -1, missing = []) {
 //   o.curl: [관절1, 관절2, 관절3] 굽힘(rad), o.spread, o.len 손가락 길이 배율, o.claw 발톱 길이, o.thick 굵기, o.missing 없는 손가락 번호
 function hand(B, side, o = {}) {
   const curl = o.curl || [0.35, 0.5, 0.35], th = o.thick || 1, Lm = o.len || 1;
-  B.with({ mat: 'skin', k: 0.009, tag: 'hand' }, () => {
+  B.with({ mat: 'skin', k: 0.009, tag: o.tag || 'hand' }, () => {
     B.ell([0, 0, 0.006], [0.03 * th, 0.019 * th, 0.024]);                    // 손목
     B.ell([0, 0, 0.05], [0.041 * th, 0.015 * th, 0.047]);                    // 손바닥
     B.ell([side * 0.026, -0.008, 0.035], [0.018 * th, 0.016 * th, 0.03], I3, { k: 0.012 });   // 엄지 두덩
@@ -527,7 +530,7 @@ function miniArm(B) {   // 사람 팔 (어깨가 원점, +z 로 뻗음)
     B.cap([0, 0, -0.1], [0, -0.02, 0.28], 0.05, 0.04);
     B.cap([0, -0.02, 0.28], [0.02, 0.06, 0.52], 0.04, 0.03);
   });
-  B.frame([0.02, 0.06, 0.52], basis([0.05, 0.3, 1], [0, 1, 0]), 1.1, () => hand(B, 1, { curl: [0.5, 0.7, 0.5], curlVar: 0.5 }));
+  B.frame([0.02, 0.06, 0.52], basis([0.05, 0.3, 1], [0, 1, 0]), 1.1, () => hand(B, 1, { curl: [0.5, 0.7, 0.5], curlVar: 0.5, tag: 'mini' }));
 }
 function miniHead(B) {
   B.frame([0, 0, 0.05], I3, 1, () => head(B, { jaw: 0.6, gaunt: 0.7, nose: false }));
@@ -573,7 +576,7 @@ const SCALE = { walker: 1, hunter: 1.05, bruiser: 2, charger: 4.5, giga: 7, huma
 const STEP = { walker: 1.15, hunter: 1.15, bruiser: 1.0, charger: 0.85, giga: 0.6, human: 1.5 };   // 큰 것은 상대적으로 더 촘촘히
 
 // 조형 + 메시화 (무거움: 미리 구워 두는 것이 좋음). 반환: { regions, extras, scale }
-//   rig: 뼈대용 기본 자세로 조형하고 꼭짓점마다 뼈 무게를 붙임 (지금은 워커만)
+//   rig: 뼈대용으로 꼭짓점마다 뼈 무게를 붙임 (워커는 똑바로 선 기본 자세, 나머지는 디자인 자세 그대로가 기본 자세)
 export function sculptZombie(id, { quality = 1, rig = false, detail = true } = {}) {
   const B = new Sculpt(), s = SCALE[id];
   let info;
@@ -637,7 +640,7 @@ export function sculptZombie(id, { quality = 1, rig = false, detail = true } = {
     return [L[0], L[1], L[2], ROUGH[mat] ?? 0.9, EMIT[mat] || 0];
   };
   const step = 0.0115 * s * STEP[id] / Math.sqrt(quality);
-  if (!detail) for (const d of B.detail) d.step = Math.max(d.step, step * 0.62);   // 게임용: 얼굴·손 상세 구역을 덜 촘촘히
+  if (!detail) for (const d of B.detail) d.step = Math.max(d.step, step * (d.face && s < 1.5 ? 0.47 : 0.62));   // 게임용: 얼굴·손 상세 구역을 덜 촘촘히
   const regions = mesh(B, { step, bumpMax: 0.012 * s, ao: [0.02 * s, 0.06 * s] });
   return { id, regions, extras: B.extras, scale: s, joints: info.J, rig: R };
 }

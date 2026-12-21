@@ -49,7 +49,7 @@ export class Projectiles {
         let hit = wh ? { toi: wh.toi, point: new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z), normal: wh.normal } : null;
         if (dummies && !P.dud) {
           _rc.set(P.p, _d); _rc.far = len;
-          const dh = _rc.intersectObjects(dummies.hitMeshes, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
+          const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
           if (dh && (!hit || dh.distance < hit.toi)) hit = { toi: dh.distance, point: dh.point.clone(), normal: _n.copy(_d).negate().clone(), dummy: dh.object.userData.dummy };
         }
         if (hit) {

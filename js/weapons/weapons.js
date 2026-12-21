@@ -288,7 +288,7 @@ export class Weapons {
   trace(origin, dir, w, fx) {
     const { physics, effects, audio, dummies, player, hud, stats } = this.ctx;
     const rc = new THREE.Raycaster(origin, dir, 0, w.range);
-    const hits = rc.intersectObjects(dummies.hitMeshes, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });
+    const hits = rc.intersectObjects(dummies.hitAll, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });
     const wh = physics.ray(origin, dir, w.range, player.collider, PLAYER_QUERY);
     const wDist = wh ? wh.toi : Infinity;
     let end = null, hitAny = false, left = 1 + (w.pierce || 0);
@@ -399,7 +399,7 @@ export class Weapons {
     const ff = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
     const c = new THREE.Vector3();
     let best = null, bd = 1e9, bp = null;
-    for (const d of dummies.list) {
+    for (const d of dummies.targets) {
       if (!d.alive || !d.root.visible || d.held) continue;
       d.chest(c);
       const to = c.clone().sub(eye), hd = Math.hypot(to.x, to.z);
@@ -411,7 +411,7 @@ export class Weapons {
     }
     if (!best) return;
     const d = best, B = d.brain;
-    const ef = new THREE.Vector3(-Math.sin(d.root.rotation.y), 0, -Math.cos(d.root.rotation.y));
+    const ef = d.forward ? d.forward() : new THREE.Vector3(-Math.sin(d.root.rotation.y), 0, -Math.cos(d.root.rotation.y));
     const toMe = new THREE.Vector3(eye.x - d.root.position.x, 0, eye.z - d.root.position.z).normalize();
     const behind = ef.dot(toMe) < -0.2, unaware = !B?.on || B.state !== 'combat';
     // 찌른 부위: 시선이 닿는 판정 메시 (머리 = 즉사, 다리 = 주저앉음, 팔 = 총 놓침)

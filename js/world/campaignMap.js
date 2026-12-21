@@ -8,6 +8,7 @@ import { mat4, Instancer } from './instancer.js';
 import { add } from '../assets/geo.js';
 import { QUAY_Z, WATER_Y } from './harbor.js';
 import { buildBlackTide, BT } from './blackTide.js';
+import { LITE } from '../settings.js';
 
 export const CAMPAIGN = { bound: 150, zMax: 126 };
 export const OFFICE = { x0: -96, x1: -66, z0: 16, z1: 36, H: 3.6, CEIL: 3.4 };
@@ -219,7 +220,7 @@ export function buildCampaignZones(api) {
   // 병사 풀: 맵 구석에 숨겨 둔 채 시작, 임무가 꺼내 씀
   const bt = buildBlackTide({ ...api, Z, bake });
   roofs.push(...bt.roofs);
-  const pool = Array.from({ length: 24 }, (_, i) => ({ p: [-140 + (i % 8) * 1.5, 0, 40 + Math.floor(i / 8) * 1.5], yaw: 0 }));
+  const pool = Array.from({ length: LITE ? 24 : 32 }, (_, i) => ({ p: [-140 + (i % 8) * 1.5, 0, 40 + Math.floor(i / 8) * 1.5], yaw: 0 }));   // 아이패드판은 메모리 때문에 24
   for (const I of Object.values(Z)) I.build();
   return { spawn: { x: 0, y: 0, z: 118, yaw: 0 }, pool, ground, indoor, roofs, office: OFFICE, bt };
 

@@ -742,6 +742,14 @@ export class Soldiers {
     for (const d of this.list) d.onCorpse = (c) => this.addCorpse(d, c);
     this.home = this.list.map(d => ({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 }));   // 웨이브 모드가 바꾼 자리 되돌리기용
   }
+  // 좀비 무리(zombies.js)를 같은 표적 목록에 더함: 총·폭발·불·조준 보조는 targets / hitAll 을 씀
+  setExtra(z) { this.extra = z; this._tv = -1; }
+  get targets() {
+    const z = this.extra; if (!z || !z.list.length) return this.list;
+    if (this._tv !== z.version || this._hm !== this.hitMeshes) { this._tv = z.version; this._hm = this.hitMeshes; this._t = this.list.concat(z.list); this._h = this.hitMeshes.concat(z.hitMeshes); }
+    return this._t;
+  }
+  get hitAll() { return this.extra?.list.length ? (this.targets, this._h) : this.hitMeshes; }
   // 굳은 시체: 사라지지 않음. 너무 많으면 가장 오래된 것부터 (그래픽 품질별 개수)
   addCorpse(d, c) {
     d.root.parent.add(c.group); this.corpses.push(c);

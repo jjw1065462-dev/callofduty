@@ -142,7 +142,7 @@ export const MISSIONS = [
           ['LIGHTHOUSE', 'BLACK TIDE 증원이 몰려온다. 버텨, RED HAWK!'],
         ],
         obj: '자료를 받는 동안 사무소 사수',
-        until: { hold: { time: 55, label: '다운로드', spawn: { from: [[-110, 2], [-108, 18], [-60, 2], [-96.2, -3], [-61, 36], [-104, 35], [-81, 2]], total: 8, maxAlive: 4, gap: 3.5 } } },
+        until: { hold: { time: 55, label: '다운로드', spawn: { from: [[-110, 2], [-108, 18], [-60, 2], [-96.2, -3], [-61, 36], [-104, 35], [-81, 2]], total: 13, maxAlive: 6, gap: 3 } } },
         done: [['LIGHTHOUSE', '자료 확보 확인. 잘했다.']],
       },
       {
@@ -262,7 +262,7 @@ export const MISSIONS = [
       },
       {
         obj: '폭약이 자리 잡을 때까지 화물칸 사수',
-        until: { hold: { time: 40, label: '폭약 설치', spawn: { from: [[-11.3, H, -49.4], [3.4, H, -49.5], [-11.3, H, -47.6], [3.4, H, -44.4]], minD: 4, total: 7, maxAlive: 3, gap: 4 } } },
+        until: { hold: { time: 40, label: '폭약 설치', spawn: { from: [[-11.3, H, -49.4], [3.4, H, -49.5], [-11.3, H, -47.6], [3.4, H, -44.4]], minD: 4, total: 11, maxAlive: 5, gap: 3.2 } } },
         done: [['LIGHTHOUSE', '폭약 준비 완료. 배에서 내려, 지금!']],
       },
       {
