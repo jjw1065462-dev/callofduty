@@ -1,7 +1,7 @@
 // CITY FRONT — 진입점, 게임 루프
 import * as THREE from 'three';
 import { initPhysics, Physics, PLAYER_QUERY } from './physics.js';
-import { settings, onSettings, device, loadBest, saveBest, LITE, sessionLow } from './settings.js';
+import { settings, onSettings, device, loadBest, saveBest, LITE, PHONE, sessionLow } from './settings.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
@@ -37,7 +37,7 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.11.1';
+export const VERSION = '0.11.2';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -179,7 +179,7 @@ async function boot() {
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from) => playerHit(dmg, from) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
   if (CAMP) setTimeout(() => zombies.load(), 2500);   // 캠페인 맵: 좀비 모델을 미리 받아 둠 (2MB 남짓)
-  $('version').textContent = `v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
+  $('version').textContent = `v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}`;
 
   // ───── 설정 적용 ─────
   // 자동 화질 낮춤 단계 (해상도를 최저로 내려도 느릴 때): 1 = 후처리(빛 번짐·MSAA) 끔, 2 = 달빛 그림자도 끔
@@ -199,7 +199,7 @@ async function boot() {
   const dyn = { scale: 1, acc: 0, n: 0, cool: 0, slow: 0 };
   const basePixelRatio = () => {
     const q = settings.quality, dpr = window.devicePixelRatio || 1;
-    const cap = q === 'low' ? 1 : q === 'medium' ? (LITE ? 1.35 : 1.5) : 2;   // 보통: 화면 픽셀 1.5배 (아이패드판 1.35배: 1배는 흐리고 1.5배는 메모리 부족으로 튕김)
+    const cap = PHONE ? (q === 'high' ? 1.5 : q === 'medium' ? 1.2 : 1) : q === 'low' ? 1 : q === 'medium' ? (LITE ? 1.35 : 1.5) : 2;   // 휴대폰판: 화면이 작아 낮게   // 보통: 화면 픽셀 1.5배 (아이패드판 1.35배: 1배는 흐리고 1.5배는 메모리 부족으로 튕김)
     return Math.min(dpr, cap);
   };
   const resize = () => {
@@ -517,7 +517,7 @@ async function boot() {
   //   CAMPAIGN: 캠페인 맵이면 작전 목록 + 브리핑, 기본 맵이면 캠페인 맵 불러오기 안내
   //   OPERATIONS: 기본 맵이면 교전 · 사격장 · 웨이브, 캠페인 맵이면 기본 맵 불러오기
   $('campLobby').classList.toggle('campHere', CAMPUI);
-  $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
+  $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}`;
   let panel = null, opSel = 'combat';
   const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
   const setPanel = (id) => {

@@ -1,0 +1,274 @@
+<!doctype html>
+<!-- 자동 생성: tools/make_ipad.py (직접 고치지 말고 index.html 을 고친 뒤 다시 실행) -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16181a">
+<title>CITY FRONT · Phone</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="phone.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<script src="js/diag.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "rapier": "./lib/rapier.es.js" } }
+</script>
+</head>
+<body class="phone">
+<canvas id="game"></canvas>
+
+<!-- ───────── HUD ───────── -->
+<div id="hud" hidden>
+  <div id="vignette"></div>
+  <div id="hurtFlash"></div>
+  <div id="dmgDir"><i></i><i></i><i></i><i></i></div>
+  <div id="flashOverlay"></div>
+
+  <div id="scopeOv" hidden><svg class="ret sn" viewBox="-100 -100 200 200"><path d="M-100 0h86M14 0h86M0 -100v86M0 14v86" /><path class="thin" d="M-14 0h28M0 -14v28" /><g class="dots"><circle cx="-12" r="1.3"/><circle cx="-24" r="1.3"/><circle cx="-36" r="1.3"/><circle cx="-48" r="1.3"/><circle cx="12" r="1.3"/><circle cx="24" r="1.3"/><circle cx="36" r="1.3"/><circle cx="48" r="1.3"/><circle cy="12" r="1.3"/><circle cy="24" r="1.3"/><circle cy="36" r="1.3"/><circle cy="48" r="1.3"/><circle cy="-12" r="1.3"/><circle cy="-24" r="1.3"/></g></svg><svg class="ret dm" viewBox="-100 -100 200 200"><path d="M-100 0h70M30 0h70M0 30v70" /><path class="chev" d="M-7 9L0 0L7 9" /><path class="thin" d="M-3 22h6M-4 34h8M-5 46h10" /></svg><div class="breath"><i></i><span>Shift 숨 참기</span></div></div>
+  <div id="crosshair" class="ch0"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b><s></s></div>
+  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+
+  <div id="topLeft">
+    <div id="modeLabel">사격장 · 베타</div>
+    <div id="score">처치 0 · 헤드샷 0 · 명중률 0%</div>
+  </div>
+  <div id="killfeed"></div>
+
+  <div id="minimapWrap"><canvas id="minimap" width="300" height="300"></canvas><span class="north">N</span></div>
+
+  <div id="vitals">
+    <div class="vrow"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><span id="hpNum">100</span><div class="bar"><div id="hpBar"></div></div></div>
+    <div class="vrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span id="arNum">50</span><div class="bar ar"><div id="arBar"></div></div></div>
+    <div class="vrow st"><i id="stIcon"></i><span id="stText">서기</span></div>
+  </div>
+  <canvas id="detect" width="360" height="360"></canvas>
+  <div id="stealth" hidden><i class="eye"></i><span id="stealthText">은신</span><div class="sbar"><div id="stealthBar"></div></div></div>
+
+  <div id="weaponBox">
+    <div id="weaponName">돌격소총</div>
+    <div id="ammo"><span id="mag">30</span><span class="sep"></span><span id="reserve">90</span></div>
+    <div id="throwables">
+      <span class="tw" id="twG"><svg viewBox="0 0 24 24"><path d="M10 3h4v2h-4zM12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/></svg><span id="gCount">2</span></span>
+      <span class="tw" id="twF"><svg viewBox="0 0 24 24"><path d="M9 2h6v3H9zM8 6h8v16H8z"/></svg><span id="fCount">1</span></span>
+    </div>
+  </div>
+
+  <div id="slots"></div>
+  <div id="reloadHint" hidden>R 재장전</div>
+  <div id="nvTag" hidden>야간투시</div>
+  <div id="prompt" hidden><kbd>E</kbd><span>탄약 보급</span></div>
+  <div id="toast"></div>
+  <div id="fps" hidden></div>
+  <div id="version"></div>
+  <div id="waveBanner" hidden></div>
+  <div id="objective" hidden><span class="lbl">목표</span><span id="objText"></span></div>
+  <div id="radio"></div>
+  <div id="waypoint" hidden><i></i><span id="wpDist"></span></div>
+  <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
+  <button id="fullBtn" aria-label="전체화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zM15 4h5v5h-2V6h-3zM18 15h2v5h-5v-2h3zM4 15h2v3h3v2H4z"/></svg></button>
+</div>
+
+<div id="clickHint" hidden>화면을 클릭하면 조작이 시작됩니다</div>
+
+<!-- ───────── 캠페인 인트로 ───────── -->
+<div id="intro" hidden>
+  <div class="lb top"></div><div class="lb bot"></div>
+  <div id="introCap"><small id="introSmall"></small><span id="introText"></span></div>
+  <div id="introCard"><small>CITY FRONT · CAMPAIGN</small><b>OPERATION BLACK TIDE</b><span>임무 1 · 검은 밀물</span></div>
+  <div class="skip">클릭 · 탭 · 아무 키 — 건너뛰기</div>
+  <div id="introFade"></div>
+</div>
+
+<!-- ───────── 터치 조작 ───────── -->
+<div id="touch" hidden>
+  <div id="lookZone"></div>
+  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
+  <button class="tb" id="tFire" data-act="fire">사격</button>
+  <button class="tb" id="tAds" data-act="ads">조준</button>
+  <button class="tb sm" id="tJump" data-act="jump">점프</button>
+  <button class="tb sm" id="tCrouch" data-act="crouch">앉기</button>
+  <button class="tb sm" id="tReload" data-act="reload">재장전</button>
+  <button class="tb sm" id="tWeapon" data-act="weapon">무기</button>
+  <button class="tb sm" id="tInteract" data-act="interact" hidden>보급</button>
+  <button class="tb sm" id="tMelee" data-act="melee">대거</button>
+  <button class="tb sm" id="tNV" data-act="nv">야투</button>
+</div>
+
+<!-- ───────── 화면들 ───────── -->
+<div id="loading" class="screen">
+  <div class="logo">CITY FRONT</div>
+  <div class="loadbar"><div id="loadFill"></div></div>
+  <div id="loadText">불러오는 중…</div>
+</div>
+
+<div id="title" class="screen camp" hidden>
+  <div id="a2hs" hidden><b>주소창·탭 줄 없이 화면 전체로:</b> 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> → 홈 화면의 CITY FRONT 아이콘으로 실행 <button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
+  <div id="campLobby">
+    <header class="clHead">
+      <div class="btLogo"><small>CITY FRONT</small><b>OPERATION<br>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // 베타</span></div>
+    </header>
+    <aside class="clProfile" id="clProfile"></aside>
+    <div class="clBody">
+      <nav class="clMenu" id="clMenu">
+        <button class="clM" data-panel="camp"><b>CAMPAIGN</b><span>캠페인</span></button>
+        <button class="clM" disabled><b>MULTIPLAYER</b><span>준비 중</span></button>
+        <button class="clM" data-panel="ops"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브</span></button>
+        <button class="clM" data-panel="gear"><b>LOADOUT</b><span>장비</span></button>
+        <button class="clM" data-panel="opr"><b>OPERATORS</b><span>대원</span></button>
+        <button class="clM" data-open="settings"><b>OPTIONS</b><span>설정</span></button>
+        <button class="clM" data-open="help"><b>CONTROLS</b><span>조작법</span></button>
+        <button class="clM" id="btnFull"><b>FULLSCREEN</b><span class="fsLabel">전체화면</span></button>
+      </nav>
+      <section class="clPanel" id="pCamp">
+        <div class="clList" id="clList"></div>
+        <section class="clBrief" id="clBrief"></section>
+        <div class="clPromo">
+          <div class="clKicker">CAMPAIGN · 캠페인</div>
+          <h2>OPERATION BLACK TIDE</h2>
+          <p>북해의 산업 항구 포트 발틱. 무장 용병 조직 카론 PMC가 항구를 점거했다. 태스크포스 09의 단독 침투 요원 WRAITH가 되어 고무보트로 상륙한다.</p>
+          <ul><li>프롤로그 · 35초 상륙 인트로 → 제1 관제탑 접근</li><li>임무 1 · 검은 밀물 (항만운영사무소)</li><li>임무 2 · 유령 화물선</li></ul>
+          <button class="btn primary big" id="btnCampaign">캠페인 맵 불러오기</button>
+        </div>
+      </section>
+      <section class="clPanel" id="pOps" hidden>
+        <div class="clKicker">OPERATIONS · 단독 훈련 · 교전 · 강습 작전</div>
+        <div class="opsGrid">
+          <button class="opCard" id="btnCombat" data-mode="combat"><i>01</i><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
+          <button class="opCard" id="btnPlay" data-mode="range"><i>02</i><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
+          <button class="opCard" id="btnWave" data-mode="wave"><i>03</i><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
+          <button class="opCard" id="btnPve" data-mode="pve"><i>04</i><b>강습 작전 ① 병사 <em class="new">PvE</em></b><span>캠페인 맵 · 강하 포드로 투입 · 무장 병력 · 목표 3개 파괴 · 스트라타젬(Z · 방향 코드)으로 지원 무기·궤도 공격·포탑 · 탈출선 호출</span></button>
+          <button class="opCard" id="btnPvez" data-mode="pvez"><i>05</i><b>강습 작전 ② 좀비 <em class="new">NEW</em></b><span>같은 작전, 적은 감염체 무리 · 워커 떼 · 질주하는 헌터 · 내려찍는 브루저 · 돌진하는 차저 · 초대형 기가 워커 (가슴 핵이 약점)</span></button>
+        </div>
+        <div class="opsOther"><p>교전 · 사격장 · 웨이브는 기본 항구 맵에서 진행합니다 (스트라타젬 Z 사용 가능).</p><button class="btn primary big" id="clOther">기본 맵 불러오기</button></div>
+        <div class="best" id="bestLine"></div>
+      </section>
+      <section class="clPanel" id="pGear" hidden>
+        <div class="clKicker">LOADOUT · 주무기 선택 (1번)</div>
+        <div class="gearGrid" id="gearGrid">
+          <button class="gearCard" data-gun="rifle"><i>AR</i><b>돌격소총</b><span>5.56mm · 30발 · 연사</span><em>근·중거리 만능</em></button>
+          <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 7발 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
+          <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 20발 · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
+        </div>
+        <div class="gearFixed"><b>항상 휴대</b> 2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓)</div>
+        <div class="clKicker sgKick">STRATAGEMS · 강습 작전에서 쓸 4개 <span id="sgCount"></span></div>
+        <div class="sgGrid" id="sgGrid"></div>
+        <div class="gearFixed sgHelp"><b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출 · 터치는 목록 탭 → 화살표 버튼 · 보급 투하는 항상 있음</div>
+      </section>
+      <section class="clPanel" id="pOpr" hidden>
+        <div class="clKicker">OPERATORS · TASK FORCE 09</div>
+        <div class="oprGrid">
+          <div class="oprCard on"><i>TF09</i><b>WRAITH</b><span>단독 침투 요원 · 현재 출격</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 02</b><span>3D 모델 준비 중</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 03</b><span>3D 모델 준비 중</span></div>
+          <div class="oprCard"><i>TF09</i><b>대원 04</b><span>3D 모델 준비 중</span></div>
+        </div>
+      </section>
+    </div>
+    <button class="clStart" id="clStart"><b><span class="kbOnly">PRESS <kbd>SPACE</kbd> TO START</span><span class="tOnly">탭하여 시작</span></b><small id="clCur"></small></button>
+  </div>
+</div>
+
+<div id="pause" class="screen dim" hidden>
+  <div class="panel">
+    <h2>일시정지</h2>
+    <div class="col gap">
+      <button class="btn primary" id="btnResume">계속하기</button>
+      <button class="btn" data-open="settings">설정</button>
+      <button class="btn" data-open="help">조작법</button>
+      <button class="btn fsLabel" id="btnFullP">전체화면</button>
+      <button class="btn" id="btnQuit">타이틀로</button>
+    </div>
+  </div>
+</div>
+
+<div id="fsHelp" class="screen dim" hidden>
+  <div class="panel">
+    <h2>전체화면</h2>
+    <p class="fsText">이 브라우저는 웹페이지 전체화면을 지원하지 않아요.<br><br>
+    <b>아이패드:</b> Safari 또는 Chrome의 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b>를 누르고,
+    홈 화면에 생긴 <b>CITY FRONT</b> 아이콘으로 실행하면 주소창 없이 화면 전체로 열려요.<br>
+    (아이패드판 페이지에서 추가하면 아이패드판으로 열려요)</p>
+    <div class="col gap"><button class="btn primary" data-close>닫기</button></div>
+  </div>
+</div>
+
+<div id="settings" class="screen dim" hidden>
+  <div class="panel wide">
+    <div class="phead"><h2>설정</h2><button class="btn" data-close>닫기</button></div>
+    <div id="settingsBody" class="scrollBody"></div>
+    <div class="row gap end"><button class="btn" id="btnReset">기본값으로</button><button class="btn primary" data-close>완료</button></div>
+  </div>
+</div>
+
+<div id="help" class="screen dim" hidden>
+  <div class="panel wide">
+    <div class="phead"><h2>조작법</h2><button class="btn" data-close>닫기</button></div>
+    <div class="scrollBody helpGrid">
+      <section><h3>키보드 (왼손)</h3><table>
+        <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>이동</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>점프</td></tr>
+        <tr><td><kbd>Shift</kbd></td><td>달리기</td></tr>
+        <tr><td><kbd>C</kbd></td><td>앉기 / 일어서기 · 빠르게 두 번: 엎드려 포복</td></tr>
+        <tr><td><kbd>1</kbd>~<kbd>6</kbd></td><td>주무기 · 소음 권총 · 지원 무기 · 수류탄 · 섬광탄 · 대거</td></tr>
+        <tr><td><kbd>Z</kbd></td><td>스트라타젬 단말기 (강습 작전 · 교전 · 웨이브) — WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출</td></tr>
+        <tr><td><kbd>F</kbd></td><td>대거로 빠르게 찌르기 (뒤에서 / 눈치 못 챈 적은 한 번에)</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>직전 무기</td></tr>
+        <tr><td><kbd>R</kbd></td><td>재장전</td></tr>
+        <tr><td><kbd>E</kbd></td><td>상호작용 (탄약 보급 · 지원 무기 줍기)</td></tr>
+        <tr><td><kbd>V</kbd></td><td>야간 투시경 켜기 / 끄기</td></tr>
+        <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>일시정지</td></tr>
+      </table></section>
+      <section><h3>키보드 (오른손)</h3><table>
+        <tr><td><kbd>J</kbd></td><td>왼쪽으로 회전</td></tr>
+        <tr><td><kbd>K</kbd></td><td>사격 · 투척 (누르고 있으면 연사 / 쿠킹)</td></tr>
+        <tr><td><kbd>L</kbd></td><td>정조준 (누르는 동안)</td></tr>
+        <tr><td><kbd>;</kbd></td><td>오른쪽으로 회전</td></tr>
+      </table>
+      <p class="note">위아래 조준은 앞에 있는 표적 높이로 자동 보정됩니다. 정조준을 0.6초 유지하면 머리를 노립니다. 수류탄 각도도 자동입니다.</p></section>
+      <section><h3>마우스 (PC)</h3><table>
+        <tr><td>이동</td><td>시점</td></tr>
+        <tr><td>왼쪽 클릭</td><td>사격</td></tr>
+        <tr><td>오른쪽 클릭</td><td>정조준</td></tr>
+      </table><p class="note">마우스로 조준하면 자동 보정이 꺼집니다.</p></section>
+      <section><h3>터치</h3><table>
+        <tr><td>왼쪽 아래</td><td>이동 조이스틱 (끝까지 밀고 있으면 달리기)</td></tr>
+        <tr><td>오른쪽 드래그</td><td>시점 (위아래 드래그 시 자동 보정 1.5초 멈춤)</td></tr>
+        <tr><td>사격 버튼</td><td>누른 채로 끌면 시점도 함께 회전</td></tr>
+        <tr><td>조준 버튼</td><td>한 번 탭하면 정조준 유지, 다시 탭하면 해제 (달리기·무기 교체 시 자동 해제)</td></tr>
+        <tr><td>수류탄 + 위아래 드래그</td><td>던지는 거리 직접 조절</td></tr>
+        <tr><td>야투 버튼 (오른쪽 위)</td><td>야간 투시경 켜기 / 끄기</td></tr>
+        <tr><td>앉기 버튼</td><td>한 번: 앉기 / 일어서기 · 빠르게 두 번: 엎드리기</td></tr>
+        <tr><td>대거 버튼</td><td>대거로 찌르기 (뒤에서 찌르면 한 번에)</td></tr>
+      </table><p class="note">터치 버튼 표시 방식은 설정 → 조작 모드에서 고릅니다.</p></section>
+    </div>
+  </div>
+</div>
+
+<div id="dead" class="screen dim red" hidden>
+  <div class="panel"><h2 id="deadTitle">사망</h2><p id="deadText">자기 수류탄에 당했습니다.</p><p class="note" id="deadNote">잠시 후 다시 시작합니다…</p>
+    <div class="col gap" id="deadBtns" hidden><button class="btn primary" id="btnRetry">다시 하기</button><button class="btn" id="btnDeadQuit">타이틀로</button></div></div>
+</div>
+
+<div id="result" class="screen dim" hidden>
+  <div class="debrief">
+    <div class="dbHead">
+      <div><div class="dbKicker" id="resKicker">결과 보고</div><h2 id="resTitle">임무 완료</h2></div>
+      <div class="dbStamp">작전 성공</div>
+    </div>
+    <div class="dbBody">
+      <div class="dbMedal"><div class="dbMedalArt" id="resMedal"></div><div class="dbMedalName" id="resMedalName"></div><ul class="dbCrit" id="resCrit"></ul></div>
+      <div class="dbStats"><div class="dbGrid" id="resTable"></div><div class="dbBest" id="resBest"></div></div>
+    </div>
+    <div class="dbFoot"><button class="btn" id="btnResQuit">작전 목록</button><button class="btn" disabled>다음 작전 · 준비 중</button><button class="btn primary" id="btnResRetry">다시 하기</button></div>
+  </div>
+</div>
+</div>
+
+<div id="rotate" class="screen"><div class="panel"><h2>가로로 돌려주세요</h2><p>이 게임은 가로 화면에서 플레이합니다.</p></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

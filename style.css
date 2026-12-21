@@ -638,3 +638,40 @@ body.touchUI #pveBox { top: calc(212px + var(--sat)); }
 .sgCard small { grid-column: 2; font-size: 10px; color: rgba(255,255,255,.45); }
 .sgCard.sel { border-color: #ffd040; background: rgba(255,208,64,.16); }
 .sgCard.sel span { color: #ffd040; }
+
+/* ───────── 휴대폰판 (phone.html · 테스트용 임시): 작은 가로 화면 (약 740–930 × 360–430) ───────── */
+/* 로비 */
+body.phone #campLobby { gap: 6px; padding: max(8px, var(--sat)) max(14px, var(--sar)) max(6px, var(--sab)) max(14px, var(--sal)); }
+body.phone .clProfile { display: none; }
+body.phone .btLogo small { font-size: 9px; margin-bottom: 4px; }
+body.phone .btLogo b { font-size: 20px; }
+body.phone .btLogo span { display: none; }
+body.phone .clBody { grid-template-columns: 124px minmax(0, 1fr); gap: 10px; }
+body.phone .clM { padding: 4px 8px 4px 10px; } body.phone .clM b { font-size: 13px; }
+body.phone .clStart { padding: 2px 10px 2px 0; gap: 3px; } body.phone .clStart b { font-size: 14px; } body.phone .clStart small { font-size: 9px; }
+body.phone .opCard { min-height: 0; padding: 8px 10px; } body.phone .opCard span { font-size: 11px; line-height: 1.35; }
+body.phone .gearCard { padding: 7px 10px; }
+body.phone .clKicker { font-size: 10px; }
+body.phone #title.camp #a2hs, body.phone #a2hs { top: max(8px, var(--sat)); bottom: auto; left: auto; right: max(12px, var(--sar)); transform: none; width: min(340px, 44%); font-size: 11px; padding: 6px 32px 6px 10px; line-height: 1.4; }
+body.phone .panel { padding: 12px 14px; }
+/* 플레이 화면: 왼쪽 위 체력·목표, 오른쪽 위 지도·탄약·무기칸, 아래는 엄지 버튼 */
+body.phone #topLeft, body.phone #version { display: none; }
+body.phone #vitals { top: calc(8px + var(--sat)); transform: scale(.78); transform-origin: top left; }
+body.phone #stealth { top: calc(78px + var(--sat)); }
+body.phone #objective { top: calc(76px + var(--sat)); transform: scale(.85); transform-origin: top left; }
+body.phone #pveBox { top: calc(114px + var(--sat)); min-width: 0; transform: scale(.78); transform-origin: top left; }
+body.phone #comms { top: auto; left: 50%; bottom: calc(100px + var(--sab)); width: 330px; margin-left: -165px; padding: 5px 10px 6px; }
+body.phone #comms .cmText { font-size: 12px; line-height: 1.35; }
+body.phone #comms .cmWho { font-size: 11px; } body.phone #comms .cmHead { margin-bottom: 2px; }
+body.phone #killfeed { left: auto; right: calc(12px + var(--sar)); top: calc(118px + var(--sat)); align-items: flex-end; }
+body.phone #killfeed div { font-size: 11px; padding: 1px 7px; }
+body.phone #minimapWrap { width: 96px; height: 96px; top: calc(8px + var(--sat)); right: calc(12px + var(--sar)); }
+body.phone #minimap { width: 100% !important; height: 100% !important; }
+body.phone #weaponBox { top: calc(6px + var(--sat)); bottom: auto; right: calc(116px + var(--sar)); transform: scale(.8); transform-origin: top right; }
+body.phone #slots { top: calc(88px + var(--sat)); bottom: auto; right: calc(116px + var(--sar)); transform: scale(.62); transform-origin: top right; }
+body.phone #compass { top: calc(50px + var(--sat)); width: 300px; }
+body.phone #mTimer { top: calc(84px + var(--sat)); transform: translateX(-50%) scale(.72); transform-origin: top center; }
+body.phone #waveBanner { top: calc(130px + var(--sat)); }
+body.phone #radio { font-size: 12px; max-width: 46vw; }
+body.phone #pvCalls { left: calc(50% - 40px); }
+body.phone #tNV { top: calc(112px + var(--sat)); right: auto; left: calc(186px + var(--sal)); }

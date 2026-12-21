@@ -2,8 +2,9 @@
 // 일반 스크립트로 가장 먼저 실행 → 모듈 불러오기 실패까지 잡음. ?debug 면 항상 표시
 (function () {
   var log = [], box = null, pill = null, open = false, errs = 0, fps = 0, lastF = 0, shown = false, DEBUG = /[?&]debug\b/.test(location.search);
-  var LITE = /(^|\/)ipad(\.html)?$/i.test(location.pathname) || /[?&]lite\b/.test(location.search);
-  var t0 = Date.now(), SKEY = LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
+  var PHONE = /(^|\/)phone(\.html)?$/i.test(location.pathname) || /[?&]phone\b/.test(location.search);
+  var LITE = PHONE || /(^|\/)ipad(\.html)?$/i.test(location.pathname) || /[?&]lite\b/.test(location.search);
+  var t0 = Date.now(), SKEY = PHONE ? 'cityfront.phone.settings.v1' : LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1', LKEY = 'cityfront.ctxlost';
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
   var gpuInfo = null;
   function gpu() {
@@ -43,7 +44,7 @@
     box.style.display = 'block';
     var v = window.__cfVersion || '?';
     box.innerHTML = '<b style="color:#fff">문제 진단 (이 화면을 캡처해서 보내 주세요)</b>\n' +
-      esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + (LITE ? ' · 아이패드판' : '') + (sessionForce() ? ' (이번만 낮음)' : '') + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
+      esc('v' + v + ' · ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + ' · 화질 ' + quality() + (PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : '') + (sessionForce() ? ' (이번만 낮음)' : '') + '\n' + gpu() + '\n' + navigator.userAgent) + '\n\n' +
       '<span id="cfDiagBeat" style="color:#9fd"></span>\n' + log.slice().reverse().map(function (l) { return esc(l); }).join('\n') +
       '\n\n<button id="cfDiagLow" style="font:inherit;padding:6px 10px;margin-right:6px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">낮은 화질로 다시 시작</button><button id="cfDiagClose" style="font:inherit;padding:6px 10px;background:#3a3f46;color:#fff;border:1px solid #777;border-radius:4px">접기</button>';
     document.getElementById('cfDiagClose').onclick = function () { open = false; render(); };

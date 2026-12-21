@@ -1,7 +1,9 @@
 // 설정 저장/불러오기 (각 기기 브라우저의 localStorage)
 // 아이패드판(ipad.html 또는 ?lite): 절단·장기 없이 래그돌·출혈만, 설정도 따로 저장 (기본 화질 '보통')
-export const LITE = /(^|\/)ipad(\.html)?$/i.test(location.pathname) || new URLSearchParams(location.search).has('lite');
-const KEY = LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1';
+// 휴대폰판(phone.html 또는 ?phone): 아이패드판 + 작은 가로 화면용 배치·낮은 화질 (테스트용 임시판)
+export const PHONE = /(^|\/)phone(\.html)?$/i.test(location.pathname) || new URLSearchParams(location.search).has('phone');
+export const LITE = PHONE || /(^|\/)ipad(\.html)?$/i.test(location.pathname) || new URLSearchParams(location.search).has('lite');
+const KEY = PHONE ? 'cityfront.phone.settings.v1' : LITE ? 'cityfront.ipad.settings.v1' : 'cityfront.settings.v1';
 const BEST_KEY = 'cityfront.best.v1';
 
 const ua = navigator.userAgent;
@@ -33,6 +35,7 @@ export const defaults = {
 };
 
 if (LITE) defaults.quality = 'medium';
+if (PHONE) Object.assign(defaults, { quality: 'low', buttonScale: 0.8, fov: 80, difficulty: 'easy' });
 export const settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 저장소 사용 불가 */ }
 // v0.7.29: 터치 기기는 예전에 저장된 '자동'도 한 번 터치 전용으로 바꿈 (그 뒤 직접 바꾼 값은 유지)
