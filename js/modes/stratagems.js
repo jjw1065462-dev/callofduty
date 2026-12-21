@@ -7,6 +7,7 @@ export const STRATAGEMS = {
   launcher: { name: '유탄발사기', cat: 'weapon', code: 'LDRUU', cd: 150, color: 0x47a8ff, weapon: 'launcher' },
   flamer:   { name: '화염방사기', cat: 'weapon', code: 'LUUDL', cd: 150, color: 0x47a8ff, weapon: 'flamer' },
   mg:       { name: '기관총', cat: 'weapon', code: 'LDDRU', cd: 150, color: 0x47a8ff, weapon: 'mg' },
+  minigun:  { name: '미니건', cat: 'weapon', code: 'LDLUR', cd: 180, color: 0x47a8ff, weapon: 'minigun' },
   rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: 180, color: 0x47a8ff, weapon: 'rocket' },
   // ─ 궤도 공격 ─
   strike:   { name: '궤도 정밀 포격', cat: 'orbital', code: 'ULDU', cd: 70, delay: 3, color: 0xff4630 },
@@ -17,6 +18,13 @@ export const STRATAGEMS = {
   rsentry:  { name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
   supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, delay: 3.5, color: 0x47a8ff, fixed: true },
+};
+// 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·궤도 정밀 포격만, 나머지는 재화로 하나씩.
+//   테스트 버전이라 지금은 꺼 둠 (enabled: false → 전부 열림)
+export const UNLOCK = {
+  enabled: false,
+  start: { stratagems: ['mg', 'strike'], primaries: ['rifle'] },
+  cost: { shotgun: 400, dmr: 600, napalm: 500, sentry: 500, launcher: 600, flamer: 700, sniper: 700, minigun: 900, barrage: 900, rocket: 1000, rsentry: 1100 },
 };
 export const PICKABLE = Object.keys(STRATAGEMS).filter(k => !STRATAGEMS[k].fixed);
 export const CAT_NAME = { weapon: '지원 무기', orbital: '궤도 공격', sentry: '포탑', supply: '보급' };

@@ -62,7 +62,7 @@ export class Weapons {
   clearSupport() {
     const old = SLOT_ORDER[2]; if (old === 'nosupport') return null;
     const ammo = { ...this.state[old] };
-    if (this.current === old || this.switchTo === old) { this.models[old].root.visible = false; this.current = SLOT_ORDER[0]; this.switchTo = null; this.models[this.current].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; this.ctx.audio.flame?.(false); }
+    if (this.current === old || this.switchTo === old) { this.models[old].root.visible = false; this.current = SLOT_ORDER[0]; this.switchTo = null; this.models[this.current].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; this.ctx.audio.flame?.(false); this.spinV = 0; this.ctx.audio.spin?.(0); }
     if (this.previous === old) this.previous = 'pistol';
     loadout.setSupport(null);
     this.ctx.hud.buildSlots?.();
@@ -200,9 +200,19 @@ export class Weapons {
 
     this.cooldown -= dt;
     const firing = fire || autoFire;
+    // 미니건: 누르는 동안 총열이 돌아 w.spin 초 만에 다 돌면 발사. 떼면 1.4초에 걸쳐 멈춤
+    let spunUp = true;
+    if (w.spin) {
+      const want = firing && ready && !sprinting;
+      this.spinV = Math.max(0, Math.min(1, (this.spinV || 0) + (want ? dt / w.spin : -dt / 1.4)));
+      spunUp = this.spinV >= 1;
+      if (!spunUp) this.cooldown = Math.max(this.cooldown, 0);
+      const m = this.models[this.current]; if (m.spin) m.spin.rotation.z += dt * this.spinV * this.spinV * 46;
+      this.ctx.audio.spin?.(this.spinV);
+    } else if (this.spinV) { this.spinV = 0; this.ctx.audio.spin?.(0); }
     if (w.kind === 'gun') {
       const s = this.cur;
-      const pull = w.auto ? firing : (firing && !this.prevFire);
+      const pull = (w.auto ? firing : (firing && !this.prevFire)) && spunUp;
       if (pull && ready && !sprinting) {
         if (s.mag > 0) {
           if (this.cooldown <= 0) {
@@ -329,8 +339,8 @@ export class Weapons {
     const muzzleWorld = this.muzzleWorld();
     const m = this.models[this.current];
     const big = this.current !== 'pistol';
-    const FS = { rifle: 0.16, pistol: 0.11, shotgun: 0.24, dmr: 0.19, sniper: 0.26, launcher: 0.12, mg: 0.2, rocket: 0.3 }[this.current] || 0.16;
-    const FL = { rifle: 0.2, pistol: 0.11, shotgun: 0.3, dmr: 0.24, sniper: 0.32, launcher: 0.08, mg: 0.26, rocket: 0.12 }[this.current] || 0.2;
+    const FS = { rifle: 0.16, pistol: 0.11, shotgun: 0.24, dmr: 0.19, sniper: 0.26, launcher: 0.12, mg: 0.2, minigun: 0.17, rocket: 0.3 }[this.current] || 0.16;
+    const FL = { rifle: 0.2, pistol: 0.11, shotgun: 0.3, dmr: 0.24, sniper: 0.32, launcher: 0.08, mg: 0.26, minigun: 0.2, rocket: 0.12 }[this.current] || 0.2;
     if (w.flame) {   // 화염방사기: 총구 섬광·탄피 없음, 아주 약한 떨림
       this.recoil += w.recoilPitch * DEG; this.recoilYaw += (Math.random() - 0.5) * w.recoilYaw * DEG; this.kick = Math.max(this.kick, 0.12);
       return;
@@ -349,14 +359,15 @@ export class Weapons {
       this.muzzleT = 0.045;
     }
     effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, big ? (w.pellets || w.proj ? 0.6 : 0.38) : 0.2], opacity: big ? (w.pellets || w.proj ? 0.2 : 0.13) : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
-    if (!w.cycle && !w.proj) this.shells.eject(m, w.shell || (this.current === 'pistol' ? 'pistol' : 'rifle'), this.ctx.camera);
+    if (!w.cycle && !w.proj && (!w.spin || Math.random() < 0.35)) this.shells.eject(m, w.shell || (this.current === 'pistol' ? 'pistol' : 'rifle'), this.ctx.camera);
     audio.shot(w.sound);
     const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT);
     this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
     this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
-    this.kick = (1 + 0.3 * strong) * (w.recoilPitch > 3 ? 1.5 : 1);
+    this.kick = (1 + 0.3 * strong) * (w.recoilPitch > 3 ? 1.5 : w.spin ? 0.4 : 1);
+    if (w.spin) this.ctx.effects.shake = Math.max(this.ctx.effects.shake || 0, 0.05);   // 미니건: 계속 덜덜 떨림
   }
 
   muzzleWorld() {

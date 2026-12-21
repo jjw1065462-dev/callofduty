@@ -11,6 +11,7 @@ const ICON = {
   sniper: '<svg viewBox="0 0 72 22"><path d="M22 1h20v3l3 1v2l-3 1H22l-2-1V5l2-1z"/><path d="M2 9h10l2-1h24v-1h4v1h28v2h-6v1H40l-3 1h-6l1 8h-5l-2-6h-5l-3 2H8l-6 3z"/></svg>',
   launcher: '<svg viewBox="0 0 64 22"><path d="M2 8h8l3-2h20V4h4v2h24v6H36v3h-7l-1 1h-5l1 5h-5l-2-5h-3l-7 4H2z"/></svg>',
   mg: '<svg viewBox="0 0 72 24"><path d="M2 9h9l2-2h22V4h6v3h22v3h7v2h-7v1H45l-1 2h-6v7h-5l-1-7h-1l-1 3h-5l1-4H15l-7 4H2z"/><path d="M24 14h10v8H24z"/></svg>',
+  minigun: '<svg viewBox="0 0 74 24"><path d="M2 9h8l2-2h16V4h5v3h4l2-1h30v2h3v2h-3v2h3v2h-3v1H38l-2-1h-5v4h-6l1 6h-5l-2-6h-3l-1 2h-3l1-4H14l-6 3H2z"/><path d="M26 15h12v7H26z"/></svg>',
   flamer: '<svg viewBox="0 0 66 24"><path d="M2 8h9l2-2h12l1-2h5l1 2h26l4 2v3l-4 2H38v2h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 3H2z"/><path d="M27 15h16a4 4 0 0 1 0 8H27z"/></svg>',
   rocket: '<svg viewBox="0 0 76 22"><path d="M8 6h44v8H8zM2 4h6v12H2zM52 7h4l2-2h8l8 5-8 5h-8l-2-2h-4z"/><path d="M22 14h6v7h-5zM38 14h4v6h-4z"/></svg>',
   burn: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',

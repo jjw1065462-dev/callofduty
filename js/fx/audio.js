@@ -127,6 +127,15 @@ export class Audio {
       this.noiseHit({ f0: 2400, f1: 3800, type: 'bandpass', q: 1.2, peak: 0.25, dec: 0.9, delay: 0.05 });
       return;
     }
+    if (kind === 'minigun') {   // 미니건: 아주 빠른 짧은 '드르륵' (앞 발 울림은 곧바로 자름)
+      const now = this.ctx.currentTime;
+      for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.04); try { o.s.stop(now + 0.05); } catch (e) {} }
+      const v = this.buf.gunshot ? this.play('gunshot', { off: 0.03, vol: 0.6, rate: 0.95 * (0.96 + Math.random() * 0.08) }) : null;
+      this.voices = v ? [v] : [];
+      if (!v) this.noiseHit({ f0: 4200, f1: 500, peak: 0.6, dec: 0.06 });
+      if ((this.mgN = (this.mgN || 0) + 1) % 3 === 0) this.tone({ f0: 110, f1: 45, dec: 0.08, peak: 0.35 });
+      return;
+    }
     if (kind === 'mg' && this.buf.gunshot) {   // 기관총: 소총보다 낮고 굵게
       const v = this.play('gunshot', { off: 0.03, vol: 0.95, rate: 0.82 * (0.97 + Math.random() * 0.06) });
       const now = this.ctx.currentTime;
@@ -178,6 +187,30 @@ export class Audio {
       this.noiseHit({ f0: 1300, f1: 200, peak: 0.35, dec: 0.25 });
       this.tone({ f0: 190, f1: 70, dec: 0.1, peak: 0.6 });
     }
+  }
+  // 미니건 총열 도는 소리: v(0~1)에 따라 '위이잉' 음높이·크기가 올라감. 0이면 꺼짐
+  spin(v) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime;
+    if (v > 0.01 && !this.spinVc) {
+      const o = c.createOscillator(); o.type = 'sawtooth';
+      const o2 = c.createOscillator(); o2.type = 'square';
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
+      const g = c.createGain(); g.gain.value = 0.0001;
+      o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.master); o.start(t); o2.start(t);
+      this.spinVc = { o, o2, lp, g, v: 0 };
+    }
+    const S = this.spinVc; if (!S) return;
+    if (v <= 0.01) {
+      S.g.gain.cancelScheduledValues(t); S.g.gain.setValueAtTime(S.g.gain.value, t); S.g.gain.linearRampToValueAtTime(0.0001, t + 0.1);
+      try { S.o.stop(t + 0.12); S.o2.stop(t + 0.12); } catch (e) {}
+      this.spinVc = null; return;
+    }
+    if (Math.abs(S.v - v) < 0.02) return; S.v = v;
+    const f = 55 + v * 230;
+    S.o.frequency.setTargetAtTime(f, t, 0.03); S.o2.frequency.setTargetAtTime(f * 2.01, t, 0.03);
+    S.lp.frequency.setTargetAtTime(400 + v * 2600, t, 0.03);
+    S.g.gain.setTargetAtTime(0.05 + v * 0.11, t, 0.04);
   }
   // 화염방사기: 누르는 동안 '화르르' (낮은 잡음 + 떨림), 떼면 '쉭' 하고 꺼짐
   flame(on) {

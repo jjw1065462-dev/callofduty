@@ -55,6 +55,14 @@ export const WEAPONS = {
     hipSpread: 2.8, adsSpread: 0.35, moveSpread: 2.2, bloom: 0.22, bloomMax: 3.2,
     recoilPitch: 0.8, recoilYaw: 0.5, adsFov: 50, adsTime: 0.36, impulse: 3, force: 2.8, sound: 'mg', shell: 'dmr', heavy: 0.86,
   },
+  // 미니건: 누르면 0.5초 동안 총열이 돌며 예열한 뒤 발사, 쏘는 동안 계속 돎 (떼면 천천히 멈춤)
+  minigun: {
+    slot: 3, name: '미니건', short: '미니건', kind: 'gun', auto: true, support: true, stagger: 2, spin: 0.5,
+    rpm: 1800, damage: 24, headMul: 1.8, limbMul: 0.85, range: 180,
+    mag: 500, reserve: 1000, reload: 6.0, reloadEmpty: 6.0,
+    hipSpread: 3.2, adsSpread: 1.1, moveSpread: 2.0, bloom: 0.04, bloomMax: 1.2,
+    recoilPitch: 0.22, recoilYaw: 0.35, adsFov: 58, adsTime: 0.42, impulse: 2, force: 2.2, sound: 'minigun', shell: 'dmr', heavy: 0.74,
+  },
   flamer: {
     slot: 3, name: '화염방사기', short: '화염', kind: 'gun', auto: true, support: true, stagger: 0, flame: { range: 13, cone: 0.2, burn: 4 },
     rpm: 600, damage: 9, headMul: 1, limbMul: 1, range: 13,     // 탄 = 연료 1칸 (0.1초)
@@ -87,7 +95,7 @@ export const WEAPONS = {
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
 export const PRIMARIES = ['rifle', 'shotgun', 'dmr'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'flamer', 'rocket'];
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket'];
 const LKEY = 'cityfront.loadout';
 let primary = 'rifle';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}

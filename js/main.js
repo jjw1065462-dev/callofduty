@@ -37,7 +37,7 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.11.2';
+export const VERSION = '0.11.3';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -425,6 +425,7 @@ async function boot() {
     $('clickHint').hidden = true;
     state = 'paused'; input.active = false; input.releaseTouches();
     if (weapons.flaming) { weapons.flaming = false; audio.flame?.(false); }
+    if (weapons.spinV) { weapons.spinV = 0; audio.spin?.(0); }
     menu.show('pause');
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -858,7 +859,8 @@ async function boot() {
   let inGameCls = null;
   function frame(now) {
     requestAnimationFrame(frame); const fT0 = performance.now();
-    if ((state === 'playing') !== inGameCls) { inGameCls = state === 'playing'; document.body.classList.toggle('inGame', inGameCls); }   // 메뉴·로비에서는 터치 스크롤 허용
+    if ((state === 'playing') !== inGameCls) { inGameCls = state === 'playing'; document.body.classList.toggle('inGame', inGameCls);
+      if (!inGameCls && weapons.spinV) { weapons.spinV = 0; audio.spin?.(0); } }   // 메뉴·로비에서는 터치 스크롤 허용
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
