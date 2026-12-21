@@ -135,12 +135,13 @@
       </section>
       <section class="clPanel" id="pOps" hidden>
         <div class="clKicker">OPERATIONS · 단독 훈련 · 교전 · 강습 작전</div>
+        <div class="diffBox" id="diffBox"><b>강습 작전 난이도</b><div class="diffRow"><button data-d="1"><i>1</i>정찰</button><button data-d="2"><i>2</i>교전</button><button data-d="3"><i>3</i>강습</button><button data-d="4"><i>4</i>섬멸</button><button data-d="5"><i>5</i>지옥</button></div><p id="diffDesc"></p></div>
         <div class="opsGrid">
           <button class="opCard" id="btnCombat" data-mode="combat"><i>01</i><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
           <button class="opCard" id="btnPlay" data-mode="range"><i>02</i><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
           <button class="opCard" id="btnWave" data-mode="wave"><i>03</i><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
-          <button class="opCard" id="btnPve" data-mode="pve"><i>04</i><b>강습 작전 ① 병사 <em class="new">PvE</em></b><span>캠페인 맵 · 강하 포드로 투입 · 무장 병력 · 목표 3개 파괴 · 스트라타젬(Z · 방향 코드)으로 지원 무기·궤도 공격·포탑 · 탈출선 호출</span></button>
-          <button class="opCard" id="btnPvez" data-mode="pvez"><i>05</i><b>강습 작전 ② 좀비 <em class="new">NEW</em></b><span>새 맵 <b>격리구역 7지구</b> — 무너진 도시의 넓은 폐허 들판, 멀리 떠도는 수백 마리 무리. 감염원 둥지 · 재밍 장치 · 무전 중계기 파괴 후 강변 탈출. 워커 · 헌터 · 브루저 · 차저 · 기가 워커 (가끔 색이 다른 변종)</span></button>
+          <button class="opCard" id="btnPve" data-mode="pve"><i>04</i><b>강습 작전 ① 병사 <em class="new">PvE</em></b><span>캠페인 맵 · 수송기에서 낙하산 강하 · 무장 병력 · 난이도별 목표 2~5개 · 스트라타젬(Z · 방향 코드)으로 지원 무기·공중 지원(전투기 폭격)·포탑 · 헬기로 탈출</span></button>
+          <button class="opCard" id="btnPvez" data-mode="pvez"><i>05</i><b>강습 작전 ② 좀비 <em class="new">NEW</em></b><span>새 맵 <b>격리구역 7지구</b> — 판마다 섹터가 새로 뽑히는 넓은 폐허 들판, 멀리 떠도는 수백 마리 무리. 감염원 둥지 · 재밍 장치 · 무전 중계기 파괴 후 강변 탈출. 워커 · 헌터 · 브루저 · 차저 · 기가 워커 (가끔 색이 다른 변종)</span></button>
         </div>
         <div class="opsOther"><p>교전 · 사격장 · 웨이브는 기본 항구 맵에서 진행합니다 (스트라타젬 Z 사용 가능).</p><button class="btn primary big" id="clOther">기본 맵 불러오기</button></div>
         <div class="best" id="bestLine"></div>

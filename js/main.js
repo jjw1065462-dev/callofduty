@@ -11,7 +11,9 @@ import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
 import { buildZoneLevel, ZONE as ZCFG } from './world/zoneMap.js';
+import { DIFFS, getDiff, setDiff, mapSeed } from './modes/difficulty.js';
 import { FarHorde } from './enemies/farHorde.js';
+import { CorpseField } from './enemies/corpseField.js';
 import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
@@ -39,7 +41,7 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -87,7 +89,8 @@ async function boot() {
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
-  const level = ZONE ? buildZoneLevel(scene, physics, M, kit) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
+  const BUILT_DIFF = getDiff(), SEED = mapSeed();   // 좀비 작전 맵: 판마다 새 seed · 난이도별 무너짐 정도
+  const level = ZONE ? buildZoneLevel(scene, physics, M, kit, { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin }) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
   const light = await setupLighting(scene, settings.quality, renderer, ZONE ? 'zone' : null);
   mark('도시: 밤');
@@ -182,6 +185,7 @@ async function boot() {
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from) => playerHit(dmg, from) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
+  zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
   const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 110 : LITE ? 160 : 280, half: ZCFG.bound - 6, minZ: ZCFG.river + 8 }) : null;
@@ -382,7 +386,7 @@ async function boot() {
   const pveEnd = (res) => {
     const m = Math.floor(res.time / 60), sec = Math.floor(res.time % 60);
     $('deadTitle').textContent = res.ok ? '작전 성공' : '작전 실패';
-    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/3 · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
+    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/${res.total} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
     $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = '다시 출격';
     $('dead').classList.toggle('red', !res.ok);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -399,7 +403,10 @@ async function boot() {
   const start = (mode, pointerType) => {
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
       const want = mode === 'pvez' ? 'zone' : 'campaign';   // ① 병사: 캠페인 항구 · ② 좀비: 격리구역 7지구
-      if (MAPID !== want) { location.href = location.pathname + '?map=' + want + '&op=' + mode; return; }
+      const diff = getDiff();
+      // 다른 맵이거나, 격리구역을 이미 한 판 했거나 난이도가 바뀌면 → 새 seed 로 맵을 새로 만듦
+      if (MAPID !== want || (ZONE && (zoneRuns > 0 || diff !== BUILT_DIFF))) { location.href = location.pathname + '?map=' + want + '&op=' + mode + '&diff=' + diff + (want === 'zone' ? '&seed=' + (1 + Math.floor(Math.random() * 2e9)) : ''); return; }
+      if (ZONE) zoneRuns++;
       const variant = mode === 'pvez' ? 'zombie' : 'soldier';
       if (gameMode === 'campaign') mission.stop();
       waves.stop(); gameMode = 'pve'; campUi(true); fx.env({});
@@ -407,8 +414,22 @@ async function boot() {
       Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
       projectiles.clear?.(); $('dead').classList.add('red');
       $('modeLabel').textContent = MODE_LABEL[mode];
-      strike.start(variant);
-      play(pointerType);
+      // 투입 전 로딩 화면: 좀비 모델·수송기·낙하산·헬기 셰이더를 미리 준비 (첫 장면에서 멈칫·튕김 방지)
+      audio.init(); tryFull(); if (pointerType === 'mouse') lockPointer();
+      menu.hideAll(); state = 'loading'; input.active = false;
+      const L = $('loading'); L.hidden = false; L.classList.add('op');
+      const bar = (k, t) => { $('loadFill').style.width = Math.round(k * 100) + '%'; $('loadText').textContent = t; };
+      (async () => {
+        bar(0.05, '작전 지역으로 이동 중…'); await nextFrame();
+        if (variant === 'zombie') { bar(0.15, '감염체 정보 받는 중…'); await zombies.load(); }
+        await warmUp(renderer, camera, post.composer?.readBuffer || null, [[strike.ins.root, scene, true], [strike.root, scene, true]], (k) => bar(0.3 + k * 0.4, '수송기 준비 중… ' + Math.round(k * 100) + '%'));
+        bar(0.75, '부대 배치 중…'); await nextFrame();
+        strike.start(variant, diff);
+        play(pointerType); state = 'loading'; input.active = false;
+        for (let i = 0; i < 12; i++) { bar(0.75 + i / 12 * 0.25, '강하 준비 중…'); placeCamera(1, 1 / 60); await nextFrame(); }   // 첫 장면을 가린 채로 몇 번 그림
+        bar(1, '완료'); L.hidden = true; L.classList.remove('op');
+        state = 'playing'; input.active = true;
+      })().catch(e => { console.error(e); L.hidden = true; L.classList.remove('op'); state = 'playing'; input.active = true; });
       return;
     }
     if (CAMPUI || ZONE) { location.href = location.pathname + '?op=' + mode; return; }   // 교전·사격장·웨이브는 기본 맵에서
@@ -532,6 +553,11 @@ async function boot() {
   //   OPERATIONS: 기본 맵이면 교전 · 사격장 · 웨이브, 캠페인 맵이면 기본 맵 불러오기
   $('campLobby').classList.toggle('campHere', CAMPUI);
   $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}`;
+  let zoneRuns = 0;
+  // 강습 작전 난이도 선택 (기억해 둠)
+  const drawDiff = () => { const d = getDiff(); for (const b of document.querySelectorAll('#diffBox [data-d]')) b.classList.toggle('sel', +b.dataset.d === d); $('diffDesc').textContent = `${d}단계 ${DIFFS[d].name} — ${DIFFS[d].desc}`; };
+  for (const b of document.querySelectorAll('#diffBox [data-d]')) b.addEventListener('click', (e) => { e.stopPropagation(); setDiff(+b.dataset.d); const q = new URLSearchParams(location.search); if (q.has('diff')) { q.set('diff', b.dataset.d); history.replaceState(null, '', location.pathname + '?' + q); } drawDiff(); });
+  drawDiff();
   let panel = null, opSel = 'combat';
   const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
   const setPanel = (id) => {
@@ -794,7 +820,7 @@ async function boot() {
       if (strike.over) return;
       $('deadTitle').textContent = '전사';
       $('deadText').textContent = `남은 증원 ${strike.lives}`;
-      $('deadNote').textContent = '잠시 후 강하 포드로 다시 투입합니다…'; $('deadNote').hidden = false; $('deadBtns').hidden = true;
+      $('deadNote').textContent = '잠시 후 수송기에서 낙하산으로 다시 투입합니다…'; $('deadNote').hidden = false; $('deadBtns').hidden = true;
       state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
       return;
     }
@@ -837,8 +863,9 @@ async function boot() {
     camera.position.z -= Math.sin(player.yaw) * Math.cos(player.bob) * 0.015 * bobK;
     const sh = effects.shake * 0.03;
     camera.rotation.set(player.pitch + weapons.recoil + weapons.scopeSway.y + (Math.random() - .5) * sh, player.yaw + weapons.recoilYaw + weapons.scopeSway.x + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5);
+    strike.ins.applyCam(camera);   // 낙하산 강하: 수송기 안 시점 · 뛰어내릴 때 쏠림 · 낙하 흔들림
     const w = WEAPONS[weapons.current];
-    const baseFov = settings.fov + (player.sprinting ? 4 : 0);
+    const baseFov = settings.fov + (player.sprinting ? 4 : 0) + (strike.ins.on ? strike.ins.fovAdd : 0);
     const adsFov = (w.adsFov || settings.fov) * settings.fov / 75;
     const fov = baseFov + (adsFov - baseFov) * adsT;
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 18);
@@ -894,7 +921,7 @@ async function boot() {
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     BTS?.update(dt, camera);
     post.update(dt);
-    post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp));
+    post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp) && !(state === 'playing' && strike.ins.hideVM));
     if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
     window.__cfJs = (window.__cfJs || 0) * 0.9 + (performance.now() - fT0) * 0.1;   // 진단: 프레임 처리 시간(JS·그리기 명령)

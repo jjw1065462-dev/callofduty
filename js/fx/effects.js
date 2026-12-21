@@ -1,6 +1,6 @@
 // 파티클, 탄흔, 예광탄, 폭발, 화면 흔들림
 import * as THREE from 'three';
-import { device } from '../settings.js';
+import { device, LITE } from '../settings.js';
 import { decalTexture } from '../world/textures.js';
 import { PLAYER_QUERY } from '../physics.js';
 
@@ -114,7 +114,7 @@ export class Effects {
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring); this.ringT = 0;
     // 파티클 풀
     this.parts = [];
-    for (let i = 0; i < 320; i++) {
+    for (let i = 0; i < (LITE ? 420 : 640); i++) {   // 공중 폭격(폭탄 여러 발)도 앞 폭발을 덮어쓰지 않게
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.smoke, transparent: true, depthWrite: false, fog: true }));
       s.visible = false; scene.add(s);
       this.parts.push({ s, life: 0, max: 1, vel: new THREE.Vector3(), g: 0, drag: 0, s0: 1, s1: 1, o: 1 });

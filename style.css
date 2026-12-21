@@ -675,3 +675,15 @@ body.phone #waveBanner { top: calc(130px + var(--sat)); }
 body.phone #radio { font-size: 12px; max-width: 46vw; }
 body.phone #pvCalls { left: calc(50% - 40px); }
 body.phone #tNV { top: calc(112px + var(--sat)); right: auto; left: calc(186px + var(--sal)); }
+
+/* 강습 작전 난이도 1~5 */
+.diffBox { margin: 12px 0 4px; padding: 12px 14px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; max-width: 640px; }
+.diffBox > b { font-size: 13px; letter-spacing: .08em; color: var(--hud-dim); }
+.diffRow { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.diffRow button { flex: 1 1 0; min-width: 64px; padding: 8px 6px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 5px; color: var(--hud); font: 700 14px/1.2 inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.diffRow button i { font: 800 18px/1 ui-monospace, Menlo, monospace; font-style: normal; color: rgba(255,255,255,.35); }
+.diffRow button.sel { border-color: rgba(240,180,41,.8); background: linear-gradient(160deg, rgba(240,180,41,.22), rgba(12,14,17,.6)); }
+.diffRow button.sel i { color: var(--accent); }
+.diffRow button[data-d="5"].sel { border-color: rgba(255,70,50,.85); background: linear-gradient(160deg, rgba(255,70,50,.25), rgba(12,14,17,.6)); }
+#diffDesc { margin: 8px 0 0; font-size: 12.5px; color: var(--hud-dim); }
+#loading.op { background: radial-gradient(ellipse at 50% 60%, rgba(40,30,20,.85), #050505 70%); }

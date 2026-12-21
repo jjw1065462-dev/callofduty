@@ -94,7 +94,7 @@ export class Audio {
   env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   noiseHit({ f0 = 3000, f1 = 300, q = 0.7, type = 'lowpass', peak = 0.8, dec = 0.18, vol = 1, delay = 0 }) {
     const c = this.ctx, t = c.currentTime + delay;
-    const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; if (dec > 1.3) s.loop = true;   // 잡음 버퍼(2초)보다 긴 소리는 반복
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dec);
     const g = c.createGain(); this.env(g, t, 0.002, peak * vol, dec);
@@ -474,6 +474,41 @@ export class Audio {
   objNew() { if (this.ok) for (const [f, d] of [[880, 0], [1175, 0.07], [1568, 0.14]]) this.tone({ f0: f, f1: f, dec: 0.07, peak: 0.06, type: 'triangle', delay: d }); }
   hudBlip(i = 0) { if (this.ok) { this.tone({ f0: 1400 + i * 120, f1: 1900 + i * 120, dec: 0.05, peak: 0.05, type: 'square' }); this.noiseHit({ f0: 6000, f1: 4000, type: 'highpass', peak: 0.05, dec: 0.04 }); } }
   // 강습 작전: 떨어지는 포탄 휘파람 · 먼 박격포 발사 · 신호탄 · 수송기 회전날개
+  // 전투기 저공 통과: 멀리서 커지는 굉음 → 머리 위에서 최고 → 도플러로 낮아지며 멀어짐 (약 4초)
+  jet() {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 600, f1: 2600, peak: 0.25, dec: 1.6, q: 0.4 });
+    this.noiseHit({ f0: 5200, f1: 380, peak: 0.85, dec: 3.2, q: 0.5, delay: 1.4 });
+    this.tone({ f0: 1400, f1: 260, dec: 2.8, peak: 0.07, type: 'sawtooth', delay: 1.4 });
+    this.tone({ f0: 95, f1: 40, dec: 2.6, peak: 0.45, delay: 1.5 });
+  }
+  // 지속음 (잡음 + 필터): 수송기 엔진 · 낙하 바람. 길이(초) 동안 유지 후 페이드
+  drone({ f = 300, q = 0.8, type = 'lowpass', peak = 0.3, dur = 4, att = 0.4, rel = 0.8, tone = 0 }) {
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.value = f;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + att);
+    g.gain.setValueAtTime(peak, t + Math.max(att, dur - rel)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.05);
+    let o = null;
+    if (tone) { o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = tone; const og = c.createGain(); og.gain.value = 0.06; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.05); }
+    return { s, g, o, fl };
+  }
+  planeHum(dur = 5) { if (this.ok) this.drone({ f: 260, q: 1.2, peak: 0.42, dur: dur + 1.2, att: 0.6, rel: 1.4, tone: 62 }); }
+  // 자유 낙하 바람: on 1 → 켜고, 0 → 끔
+  windRush(on) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime;
+    if (this.windV) { const W = this.windV; this.windV = null; W.g.gain.cancelScheduledValues(t); W.g.gain.setValueAtTime(W.g.gain.value, t); W.g.gain.linearRampToValueAtTime(0.0001, t + 0.35); try { W.s.stop(t + 0.4); } catch (e) {} }
+    if (on) { this.windV = this.drone({ f: 1400, q: 0.5, type: 'bandpass', peak: 0.5, dur: 30, att: 1.2, rel: 0.5 }); this.windV.fl.frequency.linearRampToValueAtTime(2600, t + 3); }
+  }
+  // 낙하산 펼침: 퍼억 + 천 펄럭
+  chuteOpen() {
+    if (!this.ok) return;
+    this.noiseHit({ f0: 1200, f1: 120, peak: 0.9, dec: 0.25, q: 0.6 });
+    this.tone({ f0: 90, f1: 40, dec: 0.2, peak: 0.5 });
+    for (let i = 0; i < 6; i++) this.noiseHit({ f0: 2200, f1: 700, type: 'bandpass', q: 1.2, peak: 0.25 - i * 0.03, dec: 0.07, delay: 0.12 + i * 0.09 });
+  }
   whistle(dur = 1.3) { if (this.ok) { this.tone({ f0: 2100, f1: 520, dec: dur, peak: 0.07, type: 'sine' }); this.noiseHit({ f0: 2400, f1: 900, type: 'bandpass', q: 3, peak: 0.05, dec: dur }); } }
   thump(dist = 60) { if (!this.ok) return; const k = Math.min(1, 30 / (30 + dist)); this.tone({ f0: 95, f1: 38, dec: 0.35, peak: 0.55 * k }); this.noiseHit({ f0: 700, f1: 120, peak: 0.4 * k, dec: 0.3 }); }
   flare(dist = 20) { if (!this.ok) return; const k = Math.min(1, 15 / (15 + dist)); this.noiseHit({ f0: 1800, f1: 400, peak: 0.5 * k, dec: 0.12 }); this.noiseHit({ f0: 5000, f1: 2500, type: 'bandpass', q: 1, peak: 0.25 * k, dec: 1.2, delay: 0.05 }); }

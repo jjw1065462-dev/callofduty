@@ -74,12 +74,12 @@ export class Aim {
         if (near && s > 0) player.yaw += off * Math.min(1, dt * (axis ? 2 : 4.5) * s);
         // 자동 상하 조준
         const manual = now - input.lastManualPitch < 1500;
-        if (settings.autoPitch && !manual && weaponKind === 'gun') {
+        if (settings.autoPitch && !manual && weaponKind === 'gun' && !player.chute && !player.hold) {
           const wantPitch = Math.atan2(dy, dist);
           player.pitch += (wantPitch - player.pitch) * Math.min(1, dt * 7);
         }
       }
-    } else if (assistOn && settings.autoPitch && now - input.lastManualPitch > 1500 && weaponKind === 'gun') {
+    } else if (assistOn && settings.autoPitch && now - input.lastManualPitch > 1500 && weaponKind === 'gun' && !player.chute && !player.hold) {
       player.pitch += (0 - player.pitch) * Math.min(1, dt * 2.2); // 표적 없으면 수평으로
     }
     if (axis) player.yaw -= axis * rate * dt;

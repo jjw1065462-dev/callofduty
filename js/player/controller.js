@@ -77,6 +77,8 @@ export class Player {
     if (this.crouchQueued) { this.crouchQueued = false; this.setCrouch(!this.crouched); }
     if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
 
+    // 수송기 안에서 대기 (강하 직전): 물리 없이 그 자리
+    if (this.hold) { this.vel.set(0, 0, 0); this.grounded = false; this.computeEye(this.currEye); return; }
     let { move, sprint, ads } = intent;
     if (this.locked > 0) { this.locked -= dt; move = { x: 0, y: 0 }; sprint = false; }   // 제압 중: 제자리
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -89,6 +91,25 @@ export class Player {
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
     const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
 
+    if (this.chute) {
+      // 낙하산 강하: free = 자유 낙하 (몸으로 약간 방향 조절, 종단 속도 48m/s) · open = 낙하산 (천천히 내려오며 4.5m/s 로 조종)
+      const open = this.chute === 'open', hs = open ? 4.5 : 6, ka = 1 - Math.exp(-(open ? 1.6 : 0.9) * dt);
+      this.vel.x += (wish.x * hs * wishLen - this.vel.x) * ka;
+      this.vel.z += (wish.z * hs * wishLen - this.vel.z) * ka;
+      if (this.jumpQueued) { this.jumpQueued = false; if (!open) this.chuteOpen = true; }   // 점프 키로 일찍 펼치기
+      if (open) this.vel.y += (-5.2 - this.vel.y) * (1 - Math.exp(-2.2 * dt));
+      else this.vel.y = Math.max(-48, this.vel.y - GRAVITY * dt);
+      const desired = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
+      this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY);
+      const mv = this.ctrl.computedMovement();
+      this.grounded = this.ctrl.computedGrounded() || (desired.y < 0 && mv.y > desired.y * 0.3);
+      const t = this.body.translation(), next = { x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z };
+      this.body.setNextKinematicTranslation(next);
+      if (this.grounded) { this.landed = 1.2; this.landDip = 0.22; this.chute = null; this.chuteLanded = true; this.vel.set(this.vel.x * 0.3, -0.5, this.vel.z * 0.3); }
+      this.airTime = 0; this.moving = 0;
+      this.currEye.set(next.x, next.y - this.hh - RADIUS + this.eyeH, next.z);
+      return;
+    }
     const accel = this.grounded ? 14 : 3.5;
     const k = 1 - Math.exp(-accel * dt);
     this.vel.x += (wish.x * speed - this.vel.x) * k;
@@ -131,7 +152,7 @@ export class Player {
   eye(alpha, out) { return out.lerpVectors(this.prevEye, this.currEye, alpha); }
 
   damage(amount, now) {
-    if (this.dead) return;
+    if (this.dead || this.hold) return;   // 수송기 안에서는 안 다침
     const toArmor = Math.min(this.armor, amount * 0.6);
     this.armor -= toArmor;
     this.health -= amount - toArmor;
@@ -150,7 +171,7 @@ export class Player {
   respawn() {
     const s = this.spawn;
     if (this.stance) { this.setStance(0); if (this.stance) { this.physics.world.removeCollider(this.collider, false); this.hh = HH_STAND; this.collider = this.makeCollider(HH_STAND); this.stance = 0; } }
-    this.locked = 0; this.stanceQueued = -1; this.eyeH = EYE_STAND;
+    this.locked = 0; this.stanceQueued = -1; this.eyeH = EYE_STAND; this.chute = null; this.hold = false; this.chuteOpen = false;
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;

@@ -1,6 +1,6 @@
 // 스트라타젬 (강습 작전 지원 요청): 방향 코드(↑↓←→)를 입력한 뒤 사격(K)으로 조준한 곳에 호출
 //   한 판에 4개를 로비 '장비'에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
-//   코드 규칙: 지원 무기는 ← 로, 궤도 공격은 ↑ 로, 포탑은 → 로, 보급은 ↓ 로 시작
+//   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑은 → 로, 보급은 ↓ 로 시작
 export const STRATAGEMS = {
   // ─ 지원 무기: 포드로 떨어지고, 가서 E 로 줍기 (지원 무기 칸은 하나) ─
   sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: 150, color: 0x47a8ff, weapon: 'sniper' },
@@ -9,17 +9,18 @@ export const STRATAGEMS = {
   mg:       { name: '기관총', cat: 'weapon', code: 'LDDRU', cd: 150, color: 0x47a8ff, weapon: 'mg' },
   minigun:  { name: '미니건', cat: 'weapon', code: 'LDLUR', cd: 180, color: 0x47a8ff, weapon: 'minigun' },
   rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: 180, color: 0x47a8ff, weapon: 'rocket' },
-  // ─ 궤도 공격 ─
-  strike:   { name: '궤도 정밀 포격', cat: 'orbital', code: 'ULDU', cd: 70, delay: 3, color: 0xff4630 },
-  barrage:  { name: '궤도 일제 포격', cat: 'orbital', code: 'UULDRD', cd: 160, delay: 4, color: 0xff4630 },
-  napalm:   { name: '궤도 화염 폭격', cat: 'orbital', code: 'ULLDU', cd: 130, delay: 3.5, color: 0xff7a20 },
+  // ─ 공중 지원: 전투기가 조준점 위를 쓸고 지나가며 폭탄을 줄지어 떨굼 (플레이어 쪽 → 조준 방향으로 날아옴). 위험 반경 안이면 나도 다침 ─
+  //   bombs: 폭탄 수, gap: 폭탄 간격(m), jets: 전투기 수(옆으로 나란히), blast: 폭발 종류 (strike.js BLAST)
+  strike:   { name: '공중 정밀 타격', cat: 'air', code: 'ULDU', cd: 75, delay: 3.5, color: 0xff4630, bombs: 3, gap: 7, jets: 1, blast: 'airbomb', danger: 16 },
+  barrage:  { name: '공중 융단 폭격', cat: 'air', code: 'UULDRD', cd: 170, delay: 4.5, color: 0xff4630, bombs: 8, gap: 8, jets: 2, blast: 'carpet', danger: 40 },
+  napalm:   { name: '공중 네이팜 폭격', cat: 'air', code: 'ULLDU', cd: 130, delay: 4, color: 0xff7a20, bombs: 6, gap: 6.5, jets: 1, blast: 'napalm', napalm: true, danger: 22 },
   // ─ 포탑 ─
   sentry:   { name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
   rsentry:  { name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
   supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, delay: 3.5, color: 0x47a8ff, fixed: true },
 };
-// 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·궤도 정밀 포격만, 나머지는 재화로 하나씩.
+// 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·공중 정밀 타격만, 나머지는 재화로 하나씩.
 //   테스트 버전이라 지금은 꺼 둠 (enabled: false → 전부 열림)
 export const UNLOCK = {
   enabled: false,
@@ -27,14 +28,14 @@ export const UNLOCK = {
   cost: { shotgun: 400, dmr: 600, napalm: 500, sentry: 500, launcher: 600, flamer: 700, sniper: 700, minigun: 900, barrage: 900, rocket: 1000, rsentry: 1100 },
 };
 export const PICKABLE = Object.keys(STRATAGEMS).filter(k => !STRATAGEMS[k].fixed);
-export const CAT_NAME = { weapon: '지원 무기', orbital: '궤도 공격', sentry: '포탑', supply: '보급' };
+export const CAT_NAME = { weapon: '지원 무기', air: '공중 지원', sentry: '포탑', supply: '보급' };
 export const ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
 export const arrows = (code) => [...code].map(c => ARROW[c]).join('');
 
 // 아이콘 (작은 그림, 무기는 실루엣)
 export const SICON = {
   weapon: '<svg viewBox="0 0 24 24"><path d="M3 10h12l2-2h4v4h-4l-2 2h-3v5H9v-5H3z"/></svg>',
-  orbital: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2"/></svg>',
+  air: '<svg viewBox="0 0 24 24"><path d="M12 1.5l1.6 6.5 8.4 5v2l-8.4-2.2-.6 5.2 2.6 2v1.5l-3.6-1-3.6 1V20l2.6-2-.6-5.2L2 15v-2l8.4-5z"/></svg>',
   napalm: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
   barrage: '<svg viewBox="0 0 24 24"><circle cx="6" cy="8" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="12" cy="14" r="3"/><circle cx="5" cy="18" r="2"/><circle cx="18" cy="17" r="2.5"/></svg>',
   sentry: '<svg viewBox="0 0 24 24"><path d="M8 8h9v5H8zM17 10h5v1.5h-5zM12 13v3M7 22l5-6 5 6" stroke="currentColor" stroke-width="1.6" fill="currentColor"/></svg>',

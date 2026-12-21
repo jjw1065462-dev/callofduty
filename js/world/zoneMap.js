@@ -13,11 +13,11 @@ export const ZONE = { bound: 300, river: -262 };
 const HALF = ZONE.bound;
 const FH = 3.3;   // 층 높이
 
-export function buildZoneLevel(scene, physics, M, kit) {
+export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN = 0.55 } = {}) {
   const k = new Kit(scene, physics, M);
   const L = kit.lib, P = kit.props;
   const inst = new Instancer(scene, 48);   // 칸을 작게: 먼 곳 숨기기(반경 60m 미만)가 차 묶음에도 걸리게
-  const rand = (() => { let s = 7707; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  const rand = (() => { let s = (seed % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
   const rr = (a, b) => a + rand() * (b - a);
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const W = (name, rep, o = {}) => ({ mat: L.get(name, { repeat: [rep, rep], ...o }), u: 1, v: 1 });
@@ -175,38 +175,76 @@ export function buildZoneLevel(scene, physics, M, kit) {
   const cellsZ = [[ZONE.river + 6, -180], [-180, -90], [-90, 0], [0, 90], [90, 180], [180, 300]];
   const spotsOpen = [];   // 빈터 (좀비 투입·강하 후보)
   const halfRoad = (v) => (v === 0 ? 13 : 7) + 4;
-  for (const [x0, x1] of cellsX) for (const [z0, z1] of cellsZ) {
+  function jersey(x, z, rot) { inst.add('jersey', P.jersey, mat4(x, 0, z, rot)); physics.addStaticBox(x, 0.41, z, 1.0, 0.41, 0.3, rot); }
+  // 섹터(길 사이 블록)를 먼저 다 구하고 판마다 성격을 무작위로 정함 (seed)
+  //   목표 시설 섹터(서로 95m 이상) → 마트 · 버스 차고지 · 병원 · 고층 단지 2 · 공원(폭격 구덩이) · 나머지 일반 폐허
+  const cells = [];
+  cellsX.forEach(([x0, x1], ci) => cellsZ.forEach(([z0, z1], ri) => {
     const ax = x0 + (Math.abs(x0) === 300 ? 8 : halfRoad(x0)), bx = x1 - (Math.abs(x1) === 300 ? 8 : halfRoad(x1));
     const az = z0 + (z0 < -250 ? 8 : halfRoad(z0)), bz = z1 - (z1 === 300 ? 8 : halfRoad(z1));
-    const cx = (ax + bx) / 2, cz = (az + bz) / 2, W = bx - ax, D = bz - az;
-    if (cz > 205) continue;                                    // 고가도로 쪽은 따로
-    // 구역별 성격
-    const zoneB = cx < -90 && cz > 90, zoneC = cx > 90 && cz > 0 && cz < 200, zoneE = cx < -90 && cz < -90, zoneF = cx > 90 && cz < -90;
-    if (zoneC && cx < 180 && cz > 90) {                       // C: 대형마트 (지붕 무너진 넓은 건물) + 주차장
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    if (cz > 205) return;                                       // 고가도로 쪽은 따로
+    cells.push({ ax, bx, az, bz, cx, cz, W: bx - ax, D: bz - az, label: 'ABCDEF'[ci] + '-' + (6 - ri), type: 'gen' });
+  }));
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  const siteCells = [];
+  for (const c of cells) if (siteCells.length < 7 && siteCells.every(o => Math.hypot(o.cx - c.cx, o.cz - c.cz) >= 95)) { siteCells.push(c); c.type = 'site'; }
+  const KINDS = ['nest', 'nest', 'relay', 'jammer', 'nest', 'jammer', 'nest'];
+  siteCells.forEach((c, i) => { c.site = KINDS[i]; });
+  const rest = cells.filter(c => c.type === 'gen');
+  for (const t of ['mart', 'depot', 'hospital', 'tall', 'tall', 'park']) { const c = rest.shift(); if (c) c.type = t; }
+  const sitesOut = [];
+  for (const C of cells) {
+    const { ax, bx, az, bz, cx, cz, W, D } = C;
+    if (C.type === 'mart') {                                    // 대형마트 (지붕 무너진 넓은 건물) + 주차장
       ruin(cx, cz + D * 0.18, W * 0.8, D * 0.5, 2, 0.55, WM.pale);
       for (let i = 0; i < 14; i++) car(cx + rr(-W * 0.4, W * 0.4), cz - D * 0.3 + rr(-6, 6), rand() < 0.5 ? 0 : Math.PI, rand() < 0.4);
       spotsOpen.push([cx, cz - D * 0.3]);
       continue;
     }
-    if (zoneF && cx > 180) {                                  // F: 버스 차고지 (버스 줄 · 정비고 뼈대)
-      for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) if (rand() > 0.2) bus(ax + 10 + i * (W - 20) / 5, az + 12 + r * 14, Math.PI / 2 + rr(-0.06, 0.06), rand() < 0.35);
-      ruin(cx, bz - 16, W * 0.6, 22, 2, 0.7, WM.concrete);
+    if (C.type === 'depot') {                                   // 버스 차고지 (버스 줄 · 정비고 뼈대)
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) if (rand() > 0.2) bus(ax + 10 + i * (W - 20) / 4, az + 12 + r * 14, Math.PI / 2 + rr(-0.06, 0.06), rand() < 0.35);
+      ruin(cx, bz - 14, W * 0.6, 18, 2, 0.7, WM.concrete);
       spotsOpen.push([cx, cz]);
       continue;
     }
-    if (zoneE && cx > -180) {                                 // E: 병원 (드물게 형태가 남은 큰 건물)
+    if (C.type === 'hospital') {                                // 병원 (드물게 형태가 남은 큰 건물)
       ruin(cx, cz, W * 0.7, D * 0.55, 5, 0.18, WM.pale);
       spotsOpen.push([cx, cz - D * 0.42]);
       continue;
     }
-    // 일반 블록: 2×2 칸으로 나눠 건물·잔해·빈터를 섞음 (넓게 트이도록 빈터를 넉넉히)
+    if (C.type === 'park') {                                    // 폭격 맞은 공원: 구덩이 · 불탄 차 · 벽 조각
+      for (let i = 0; i < 7; i++) crater(cx + rr(-W * 0.35, W * 0.35), cz + rr(-D * 0.35, D * 0.35), rr(3, 7));
+      for (let i = 0; i < 3; i++) car(cx + rr(-W * 0.35, W * 0.35), cz + rr(-D * 0.35, D * 0.35), rand() * 6, true);
+      spotsOpen.push([cx, cz], [cx + W / 4, cz + D / 4], [cx - W / 4, cz - D / 4]);
+      continue;
+    }
+    if (C.type === 'site') {                                    // 목표 시설 자리: 가운데를 비우고 둘레만 폐허
+      const kind = C.site;
+      if (kind === 'nest') { for (let i = 0; i < 4; i++) { const a = rand() * 6.28, d = rr(12, 20); crater(cx + Math.cos(a) * d, cz + Math.sin(a) * d, rr(3, 5)); } }
+      else for (let i = 0; i < 14; i++) { if (rand() < 0.25) continue; const a = i / 14 * 6.28; jersey(cx + Math.cos(a) * 16, cz + Math.sin(a) * 16, -a + Math.PI / 2); }   // 격리 검문소 방벽 둘레
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {      // 네 귀퉁이: 바깥쪽에 붙은 폐허 (가운데 22m 는 비움)
+        const px = cx + sx * W * 0.34, pz = cz + sz * D * 0.34, pw = W * 0.26, pd = D * 0.26;
+        const roll = rand();
+        if (roll < 0.45) ruin(px, pz, pw, pd, 2 + Math.floor(rand() * 3), rr(0.5, 0.95), pick(WALLS), rr(-0.1, 0.1));
+        else if (roll < 0.75) rubbleLot(px, pz, pw * 0.9, pd * 0.9);
+        else spotsOpen.push([px, pz]);
+      }
+      const title = kind === 'nest' ? `감염원 둥지 파괴 (${C.label} 구역)` : kind === 'relay' ? `생존자 무전 중계기 파괴 (${C.label} 구역)` : `재밍 장치 파괴 (${C.label} 구역)`;
+      const hp = kind === 'nest' ? 900 : kind === 'relay' ? 520 : 300;
+      sitesOut.push({ id: kind + C.label, title, at: [cx, 0, cz], targets: [{ p: [cx, 0, cz], kind, hp }], guards: [] });
+      continue;
+    }
+    // 일반 블록: 2×2 칸으로 나눠 건물·잔해·빈터를 섞음. 난이도가 높을수록(RUIN) 더 무너지고 막힘
+    const tallCell = C.type === 'tall';
+    const pIntact = 0.03 + 0.18 * (1 - RUIN), pHalf = pIntact + 0.43, pRubble = pHalf + 0.08 + 0.25 * RUIN;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = cx + sx * W / 4, pz = cz + sz * D / 4, pw = W / 2 - 6, pd = D / 2 - 6;
       const roll = rand();
-      const tall = zoneB ? 6 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 4);
-      if (roll < 0.12) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
-      else if (roll < 0.55) ruin(px, pz, pw * rr(0.6, 0.95), pd * rr(0.6, 0.95), tall, rr(0.45, 0.95), pick(WALLS), rr(-0.1, 0.1));   // 반쯤 무너짐
-      else if (roll < 0.75) rubbleLot(px, pz, pw * 0.8, pd * 0.8);                                                                        // 다 무너짐
+      const tall = tallCell ? 6 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 4);
+      if (roll < pIntact) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
+      else if (roll < pHalf) ruin(px, pz, pw * rr(0.6, 0.95), pd * rr(0.6, 0.95), tall, rr(0.45, 0.95), pick(WALLS), rr(-0.1, 0.1));   // 반쯤 무너짐
+      else if (roll < pRubble) rubbleLot(px, pz, pw * 0.8, pd * 0.8);                                                                     // 다 무너짐
       else { spotsOpen.push([px, pz]); if (rand() < 0.5) crater(px + rr(-6, 6), pz + rr(-6, 6), rr(3, 6)); else if (rand() < 0.5) car(px, pz, rand() * 6, true); }   // 빈터
     }
   }
@@ -248,7 +286,6 @@ export function buildZoneLevel(scene, physics, M, kit) {
     car(x, z, (onX ? 0 : Math.PI / 2) + rr(-0.5, 0.5) + (rand() < 0.5 ? Math.PI : 0));
   }
   // 바리케이드 (격리 검문소 흔적): 저지 방벽 · 모래주머니
-  const jersey = (x, z, rot) => { inst.add('jersey', P.jersey, mat4(x, 0, z, rot)); physics.addStaticBox(x, 0.41, z, 1.0, 0.41, 0.3, rot); };
   for (const [x, z, r] of [[0, 60, 0], [0, -60, 0], [60, 0, Math.PI / 2], [-60, 0, Math.PI / 2], [0, 150, 0], [-150, 0, Math.PI / 2], [150, 0, Math.PI / 2], [0, -150, 0]])
     for (let i = -4; i <= 4; i++) if (rand() > 0.25) jersey(x + (r ? 0 : i * 2.3), z + (r ? i * 2.3 : 0), r + rr(-0.15, 0.15));
 
@@ -350,14 +387,8 @@ export function buildZoneLevel(scene, physics, M, kit) {
   // 작전 설정 (strike.js 가 씀): 목표 후보 · 투입·탈출 · 증원 자리
   const S = (id, title, at, targets, extra = {}) => ({ id, title, at, targets, guards: [], ...extra });
   const cfg = {
-    sites: [
-      S('nestB', '감염원 둥지 파괴 (아파트 단지)', [-140, 0, 140], [{ p: [-140, 0, 140], kind: 'nest', hp: 900 }]),
-      S('nestF', '감염원 둥지 파괴 (버스 차고지)', [230, 0, -140], [{ p: [230, 0, -140], kind: 'nest', hp: 900 }]),
-      S('relay', '생존자 무전 중계기 파괴 (병원)', [-140, 0, -140], [{ p: [-128, 0, -178], kind: 'relay', hp: 520 }]),
-      S('jamA', '고가도로 재밍 장치 파괴', [-120, OY + 0.55, OZ], [{ p: [-120, OY + 0.55, OZ], kind: 'jammer', hp: 300 }]),
-      S('nestC', '감염원 둥지 파괴 (마트 주차장)', [135, 0, 115], [{ p: [135, 0, 112], kind: 'nest', hp: 900 }]),
-      S('jamD', '대로 교차로 재밍 장치 파괴', [92, 0, -92], [{ p: [96, 0, -96], kind: 'jammer', hp: 300 }]),
-    ],
+    // 판마다 뽑힌 목표 시설 섹터 + (가끔) 고가도로 위 재밍 장치
+    sites: sitesOut.concat(rand() < 0.4 ? [S('jamA', '고가도로 재밍 장치 파괴', [-120, OY + 0.55, OZ], [{ p: [-120, OY + 0.55, OZ], kind: 'jammer', hp: 300 }])] : []),
     drops: [[0, 30], [-90, -40], [90, 50], [-90, 120], [90, -45], [-180, 40], [180, 30], [30, -180], [0, 150], [-40, -90]],   // 모두 대로 위
     exfil: [[0, RZ + 10], [-150, RZ + 9], [150, RZ + 9]],
     spots: (() => {

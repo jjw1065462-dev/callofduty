@@ -13,7 +13,7 @@ import { setWornLod, wornLodCount, dressWorn } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
-import { settings, device, LITE } from '../settings.js';
+import { settings, device, LITE, PHONE } from '../settings.js';
 
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -157,7 +157,7 @@ export class Soldier {
   // freeze: 쓰러져 있던 몸을 굳은 시체로 남기고 다시 씀 (모드를 바꿀 때는 false)
   reset(freeze = true) {
     if (freeze && !this.alive && this.root.visible && this.deathT > 0 && this.deathT < 1e3 && this.physics && this.onCorpse) {
-      try { this.onCorpse(freezeCorpse(this, (this.tpl.lodDist?.[0] ?? 12) + 4)); } catch (e) { console.warn('corpse', e); }
+      try { this.onCorpse(freezeCorpse(this, 3)); } catch (e) { console.warn('corpse', e); }
     }
     if (this.ragdoll) { this.ragdoll.dispose(); this.ragdoll = null; }
     if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
@@ -622,6 +622,7 @@ export class Soldier {
     if (!this.alive) {
       this.deathT += dt;
       if (this.ragdoll) {
+        this.ragdoll.tick(dt);
         if (this.ragdoll.active(alpha != null)) { this.ragdoll.sync(setWorldQuat, alpha); this.anatDirty = true; }
         if (this.rifleBody && !this.rifleBody.isSleeping()) {
           const t = this.rifleBody.translation(), q = this.rifleBody.rotation();
@@ -751,12 +752,22 @@ export class Soldiers {
   }
   get hitAll() { return this.extra?.list.length ? (this.targets, this._h) : this.hitMeshes; }
   // 굳은 시체: 사라지지 않음. 너무 많으면 가장 오래된 것부터 (그래픽 품질별 개수)
+  //   v0.13: 오래 남기는 대신 품질을 낮춤 (그림자 없음, 3m 밖은 가장 낮은 면 수), 낮은 충돌 상자로 밟고 지나감
   addCorpse(d, c) {
     d.root.parent.add(c.group); this.corpses.push(c);
-    const max = LITE ? 6 : settings.quality === 'high' ? 24 : settings.quality === 'medium' ? (device.isTouch ? 10 : 14) : 6;
-    while (this.corpses.length > max) disposeCorpse(this.corpses.shift());
+    c.group.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const ph = d.physics;
+    if (ph) {
+      const bb = new THREE.Box3().setFromObject(c.group), h = Math.min(0.38, Math.max(0.12, (bb.max.y - bb.min.y) * 0.5));
+      const hx = Math.max(0.2, (bb.max.x - bb.min.x) / 2 * 0.8), hz = Math.max(0.2, (bb.max.z - bb.min.z) / 2 * 0.8);
+      if (isFinite(hx) && isFinite(hz) && hx < 2 && hz < 2) c.col = ph.world.createCollider(R.ColliderDesc.cuboid(hx, h / 2, hz).setTranslation((bb.min.x + bb.max.x) / 2, bb.min.y + h / 2, (bb.min.z + bb.max.z) / 2).setFriction(0.8));
+      c.ph = ph;
+    }
+    const max = PHONE ? 16 : LITE ? 24 : settings.quality === 'high' ? 60 : 40;
+    while (this.corpses.length > max) this.dropCorpse(this.corpses.shift());
   }
-  clearCorpses() { for (const c of this.corpses) disposeCorpse(c); this.corpses = []; }
+  dropCorpse(c) { if (c.col) c.ph.world.removeCollider(c.col, false); disposeCorpse(c); }
+  clearCorpses() { for (const c of this.corpses) this.dropCorpse(c); this.corpses = []; }
   // 교전 모드용 AI 준비 (world: ai.js 의 Brain 참고)
   setupAI(world) {
     world.all = () => this.list;
@@ -860,6 +871,8 @@ export class Soldiers {
         const a = Math.min(d.acc, 0.1); d.acc = 0; d.update(a, playerPos, alpha); continue;
       }
       d.acc = 0; d.update(dt, playerPos, alpha);
+      // 작전(수동 관리) 병사: 래그돌이 멈추고 한참 지나면 싼 굳은 시체로 바꾸고 객체는 비워 둠 (물리·스키닝 부담 제거)
+      if (d.manual && !d.alive && d.root.visible && d.ragdoll && d.deathT > 9 && d.deathT < 1e3 && d.ragdoll.sleeping() && !d.held) this.hide(d);
     }
   }
   afterStep() { for (const d of this.list) d.ragdoll?.snap(); }

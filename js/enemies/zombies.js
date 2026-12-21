@@ -93,7 +93,7 @@ export class Zombie {
   }
   spawn(pos, yaw) {
     const D = this.D;
-    this.alive = true; this.hp = D.hp; this.dormant = false; this.root.visible = true; this.deadT = 0; this.stun = 0; this.burnT = 0;
+    this.alive = true; this.baked = false; this.hp = D.hp * (this.M?.hpMul || 1); this.dormant = false; this.root.visible = true; this.deadT = 0; this.stun = 0; this.burnT = 0;
     const big = this.s > 1.5;
     const sc = big ? rnd(0.97, 1.04) : rnd(0.9, 1.1), mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
     this.root.scale.set(sc * mir, sc, sc); this.sc = sc;
@@ -165,6 +165,12 @@ export class Zombie {
     const M = this.M, D = this.D, R = this.rig;
     if (!this.alive) {
       this.deadT += dt; R.update(dt, 0);
+      // 쓰러짐 동작이 끝나면 싼 정적 시체로 굳혀 오래 남기고 (밟을 수 있음) 이 객체는 다시 씀
+      if (M.corpses && !this.baked && this.deadT > (this.s > 1.5 ? 2.4 : 2.0)) {
+        this.baked = true;
+        let ok = false; try { ok = M.corpses.add(this); } catch (e) { console.warn('corpse bake', e); }
+        if (ok) { this.release(); return; }
+      }
       if (this.deadT > D.corpse) { this.root.position.y -= dt * 0.35 * this.s; if (this.deadT > D.corpse + 3.5) this.release(); }
       return;
     }
@@ -323,7 +329,7 @@ export class Zombies {
   // 총소리·폭발: 반경 안의 잠든 좀비를 깨움
   noise(p, r) { for (const z of this.list) if (z.alive && z.dormant && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
-  clear() { for (const z of this.list) z.release(); this.on = false; }
+  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); }
   update(dt) {
     if (!this.list.length) return;
     const { player } = this.c, p = player.position();
