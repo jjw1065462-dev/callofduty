@@ -222,18 +222,18 @@ export function mortarModel() {
   for (let i = 0; i < 4; i++) { const r = add(g, new THREE.CapsuleGeometry(0.035, 0.22, 4, 8), shell, -0.9 + Math.cos(-0.3) * (-0.18 + i * 0.12), 0.25, 0.8 - Math.sin(-0.3) * (-0.18 + i * 0.12), Math.PI / 2, -0.3, 0); r.rotation.order = 'YXZ'; }
   for (let i = 0; i < 6; i++) cyl(g, 0.04, 0.04, 0.2, mat(0x2b2b22), -0.5 + rnd() * 1.2, 0.04, -0.6 - rnd() * 0.6, Math.PI / 2, rnd() * 3, 0, 8);
   // 위장망 (기둥 4개 위에 늘어진 판)
-  const netT = ctex('net', 256, 256, (c, W, H) => { c.clearRect(0, 0, W, H); for (let i = 0; i < 500; i++) { c.fillStyle = ['#3c4428', '#55603a', '#6b6a44', '#2a3020'][i % 4]; c.beginPath(); const x = rnd() * W, y = rnd() * H; c.moveTo(x, y); for (let k = 0; k < 4; k++) c.lineTo(x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 30); c.fill(); } c.strokeStyle = 'rgba(30,30,20,.8)'; for (let i = 0; i < W; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); } });
-  const net = new THREE.PlaneGeometry(4.6, 4.6, 10, 10); net.rotateX(-Math.PI / 2);
-  { const p = net.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(Math.abs(x), Math.abs(z)) / 2.3; p.setY(i, 2.1 - d * d * 0.9 - Math.sin(x * 1.3) * Math.sin(z * 1.1) * 0.12); } net.computeVertexNormals(); }
-  const nm = add(g, net, mat(0xffffff, { map: netT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), 0.3, 0, -0.2); nm.userData.keep = true; nm.castShadow = true;
-  for (const [x, z] of [[-1.6, -1.6], [1.9, -1.4], [-1.5, 1.7], [2.0, 1.5]]) rod(g, V(x * 0.7, 0, z * 0.7), V(x * 0.62, 1.95, z * 0.62), 0.03, wood, 5);
+  const netT = ctex('net', 256, 256, (c, W, H) => { c.clearRect(0, 0, W, H); for (let i = 0; i < 260; i++) { c.fillStyle = ['#3c4428', '#55603a', '#6b6a44', '#2a3020'][i % 4]; c.beginPath(); const x = rnd() * W, y = rnd() * H; c.moveTo(x, y); for (let k = 0; k < 4; k++) c.lineTo(x + (rnd() - 0.5) * 30, y + (rnd() - 0.5) * 30); c.fill(); } c.strokeStyle = 'rgba(30,30,20,.8)'; for (let i = 0; i < W; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); } });
+  const net = new THREE.PlaneGeometry(3.4, 2.6, 10, 8); net.rotateX(-Math.PI / 2);
+  { const p = net.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(Math.abs(x) / 1.7, Math.abs(z) / 1.3); p.setY(i, 1.9 - d * d * 0.5 - Math.sin(x * 1.3) * Math.sin(z * 1.1) * 0.1 - (z > 0 ? z * 0.25 : 0)); } net.computeVertexNormals(); }
+  const nm = add(g, net, mat(0xffffff, { map: netT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), 0.2, 0, -1.0); nm.userData.keep = true; nm.castShadow = true;
+  for (const [x, z] of [[-1.3, -2.1], [1.7, -2.1], [-1.3, 0.1], [1.7, 0.1]]) rod(g, V(x, 0, z), V(x * 0.95, z > -1 ? 1.7 : 1.85, z * 0.95), 0.03, wood, 5);
   merge(gun); merge(g);
   return { g: shadows(g), mast: gun, tube, lights: [], plant: V(0.95, 0.3, 1.05) };
 }
 
 // 울퉁불퉁한 살덩이 (구에 잡음 변형 + 정점 색: 짙은 고기 → 보라 멍 → 노란 고름)
 function fleshGeo(r, detail, k = 0.28, s0 = 0) {
-  const geo = new THREE.IcosahedronGeometry(r, detail), p = geo.attributes.position, col = [];
+  const geo = new THREE.SphereGeometry(r, 12 * detail, 8 * detail), p = geo.attributes.position, col = [];
   const n3 = (x, y, z) => Math.sin(x * 2.1 + s0) * Math.cos(y * 2.7 - s0) + Math.sin(z * 3.3 + y * 1.4) * 0.6 + Math.sin(x * 6.1 + z * 5.3) * 0.25;
   const v = V();
   for (let i = 0; i < p.count; i++) {
@@ -362,12 +362,13 @@ export function turretModel(rocket = false) {
 }
 
 // ═══ 지원 요청 표지: 땅에 꽂힌 신호기 (깜빡이는 머리) + 땅의 고리 + 하늘로 솟은 빛기둥 ═══
-export function beaconModel(color) {
+export function beaconModel(color, device = true) {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   beam.position.y = 35; g.add(beam);
+  if (!device) return { g, ring, beam };
   const dev = mat(0x2a2d28, { metalness: 0.4, roughness: 0.5 });
   cyl(g, 0.045, 0.05, 0.32, dev, 0, 0.16, 0, 0.08, 0, 0.05, 8); cyl(g, 0.008, 0.008, 0.25, dev, 0.02, 0.42, 0, 0, 0, 0, 4);
   const head = cyl(g, 0.035, 0.035, 0.06, glow(color), 0, 0.34, 0, 0, 0, 0, 8); void head;

@@ -6,6 +6,7 @@
 //   · 목표를 다 끝내면 탈출 지점에서 헬기를 불러 버티다가 탑승 → 성공
 import * as THREE from 'three';
 import { jetModel } from '../assets/aircraft.js';
+import { relayModel, jammerModel, mortarModel, nestModel, bombModel, podModel, turretModel, beaconModel } from '../assets/facilities.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
 import { STRATAGEMS, stratLoadout, arrows, iconOf, ARROW } from './stratagems.js';
@@ -75,107 +76,6 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 const glow = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 function box(g, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; }
 function cyl(g, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; }
-
-function relayModel() {
-  const g = new THREE.Group(), steel = mat(0x6d7278, { metalness: 0.6, roughness: 0.5 }), dark = mat(0x2b2f33);
-  const mast = new THREE.Group(); g.add(mast);
-  const H = 15;
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {   // 다리 네 개 (위로 갈수록 좁아짐)
-    const a = V(sx * 1.1, 0, sz * 1.1), b = V(sx * 0.3, H, sz * 0.3), m = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b);
-    const o = cyl(mast, 0.06, 0.06, len, steel, m.x, m.y, m.z, 0, 0, 0, 6);
-    o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
-  }
-  for (let y = 1.5; y < H; y += 2.2) { const w = 2.2 - y / H * 1.6; box(mast, w, 0.05, 0.05, steel, 0, y, w / 2); box(mast, w, 0.05, 0.05, steel, 0, y, -w / 2); box(mast, 0.05, 0.05, w, steel, w / 2, y, 0); box(mast, 0.05, 0.05, w, steel, -w / 2, y, 0); }
-  for (const [y, ry] of [[11, 0.6], [8.5, 2.6]]) {   // 접시 안테나
-    const d = cyl(mast, 0.75, 0.6, 0.18, mat(0xc9ccd0), Math.sin(ry) * 0.7, y, Math.cos(ry) * 0.7, Math.PI / 2, ry, 0, 16);
-    d.rotation.order = 'YXZ'; d.rotation.set(Math.PI / 2, ry, 0);
-  }
-  cyl(mast, 0.04, 0.02, 3, steel, 0, H + 1.4, 0, 0, 0, 0, 6);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), glow(0xff2020)); lamp.position.y = H + 2.9; mast.add(lamp);
-  box(g, 1.3, 1.7, 0.8, dark, 1.9, 0.85, 0.2);                       // 장비함 (폭약 설치 자리)
-  const scr = box(g, 0.5, 0.3, 0.02, glow(0x40ff90), 1.9, 1.3, 0.61);
-  return { g, mast, lamp, lights: [lamp, scr], plant: V(1.9, 0.6, 1.1) };
-}
-function jammerModel() {
-  const g = new THREE.Group(), dark = mat(0x3a3f35), steel = mat(0x7c8186, { metalness: 0.6, roughness: 0.45 });
-  box(g, 2.4, 0.18, 1.5, steel, 0, 0.09, 0);
-  const body = box(g, 1.9, 1.2, 1.2, dark, 0, 0.8, 0);
-  const scr = box(g, 0.7, 0.35, 0.02, glow(0x40ff90), -0.3, 1.0, 0.61);
-  const ant = new THREE.Group(); ant.position.y = 1.4; g.add(ant);
-  for (let i = 0; i < 4; i++) cyl(ant, 0.025, 0.015, 2.4, steel, -0.7 + i * 0.45, 1.2, -0.3, 0, 0, 0, 6);
-  const dish = cyl(ant, 0.5, 0.42, 0.12, mat(0xbfc3c7), 0.5, 0.35, 0.2, -1.0, 0, 0, 14);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), glow(0xff2020)); lamp.position.set(-0.7, 2.5, -0.3); ant.add(lamp);
-  return { g, mast: ant, lamp, lights: [lamp, scr], plant: V(0, 0.6, 0.9), body, dish };
-}
-function mortarModel() {
-  const g = new THREE.Group(), sand = mat(0x8a7a58, { roughness: 0.95, metalness: 0 }), dark = mat(0x2f3528, { metalness: 0.4 });
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; if (i === 3) continue; box(g, 0.95, 0.45, 0.5, sand, Math.cos(a) * 1.9, 0.22, Math.sin(a) * 1.9, 0, -a + Math.PI / 2, 0); box(g, 0.9, 0.4, 0.48, sand, Math.cos(a + 0.26) * 1.9, 0.64, Math.sin(a + 0.26) * 1.9, 0, -a - 0.26 + Math.PI / 2, 0); }
-  const gun = new THREE.Group(); g.add(gun);
-  box(gun, 0.55, 0.06, 0.55, dark, 0, 0.03, 0);
-  const tube = cyl(gun, 0.06, 0.07, 1.25, dark, 0, 0.55, -0.28, -0.75, 0, 0, 10);
-  cyl(gun, 0.015, 0.015, 0.75, dark, 0.18, 0.33, -0.5, 0.35, 0, 0.35, 5); cyl(gun, 0.015, 0.015, 0.75, dark, -0.18, 0.33, -0.5, 0.35, 0, -0.35, 5);
-  for (const x of [0.8, 1.15]) box(g, 0.3, 0.22, 0.5, mat(0x4a5233), x, 0.11, 0.6);
-  return { g, mast: gun, tube, lights: [], plant: V(0.9, 0.3, 0.9) };
-}
-// 감염원 둥지: 잔해 위에 엉겨 붙은 살덩이 · 맥동하는 노란 주머니 · 뻗어 나간 덩굴 (좀비 작전)
-function nestModel() {
-  const g = new THREE.Group(), flesh = mat(0x5a2a26, { roughness: 0.55, metalness: 0.05 }), dark = mat(0x2a1514, { roughness: 0.8, metalness: 0 });
-  const mast = new THREE.Group(); g.add(mast);
-  const blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, m = flesh) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; mast.add(o); return o; };
-  blob(2.2, 0, 0.4, 0, 1.25, 0.6, 1.1, dark);
-  blob(1.5, 0.3, 1.4, -0.2, 1, 1.2, 0.9);
-  blob(1.0, -0.7, 2.6, 0.3, 0.9, 1.3, 0.9);
-  blob(0.6, -0.4, 3.7, 0.2, 0.8, 1.4, 0.8);
-  for (let i = 0; i < 7; i++) {   // 덩굴 (땅을 따라 뻗음)
-    const a = i / 7 * 6.28 + Math.random() * 0.5, L = 3 + Math.random() * 3;
-    const o = cyl(mast, 0.12, 0.28, L, dark, Math.cos(a) * (1.6 + L / 2), 0.12, Math.sin(a) * (1.6 + L / 2), 0, 0, 0, 6);
-    o.rotation.order = 'YXZ'; o.rotation.set(Math.PI / 2, -a + Math.PI / 2, 0);
-  }
-  const lights = [];
-  for (const [x, y, z, r] of [[1.2, 1.2, 0.9, 0.42], [-1.1, 1.0, -0.9, 0.36], [0.2, 2.3, 0.9, 0.32], [-0.8, 3.0, -0.4, 0.26], [1.5, 0.5, -1.2, 0.3]]) {
-    const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false })); o.position.set(x, y, z); mast.add(o); lights.push(o);
-  }
-  return { g, mast, lights, plant: V(1.9, 0.5, 1.4) };
-}
-function bombModel(napalm = false) {
-  const g = new THREE.Group(), m = mat(napalm ? 0x6a6a52 : 0x3b4237, { metalness: 0.4 });
-  cyl(g, 0.17, 0.17, 1.5, m, 0, 0, 0, Math.PI / 2, 0, 0, 8);
-  cyl(g, 0.01, 0.17, 0.45, m, 0, 0, 0.97, Math.PI / 2, 0, 0, 8);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, 0.3), m); f.position.set(0, 0, -0.75); f.rotation.z = i * Math.PI / 2; f.position.x = Math.cos(i * Math.PI / 2) * 0.15; f.position.y = Math.sin(i * Math.PI / 2) * 0.15; g.add(f); }
-  return g;
-}
-function podModel() {
-  const g = new THREE.Group(), hull = mat(0x30353b, { metalness: 0.55, roughness: 0.45 }), burnt = mat(0x1d1b1a, { roughness: 0.9 });
-  cyl(g, 0.75, 0.95, 2.4, hull, 0, 1.2, 0, 0, 0, 0, 10);
-  cyl(g, 0.2, 0.75, 0.9, hull, 0, 2.85, 0, 0, 0, 0, 10);
-  cyl(g, 1.0, 1.05, 0.35, burnt, 0, 0.17, 0, 0, 0, 0, 10);
-  box(g, 0.12, 1.6, 0.05, glow(0xff9a30), 0, 1.4, 0.86);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; box(g, 0.05, 1.8, 0.7, hull, Math.cos(a) * 1.3, 0.75, Math.sin(a) * 1.3, 0, -a, 0.5).rotation.order = 'YXZ'; }
-  return g;
-}
-function turretModel(rocket = false) {
-  const g = new THREE.Group(), dark = mat(0x2a2f2a, { metalness: 0.5 }), steel = mat(0x5f6468, { metalness: 0.7, roughness: 0.4 });
-  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; cyl(g, 0.035, 0.03, 1.2, steel, Math.cos(a) * 0.38, 0.45, Math.sin(a) * 0.38, Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55, 6); }
-  const head = new THREE.Group(); head.position.y = 1.0; g.add(head);
-  box(head, 0.42, 0.34, 0.62, dark, 0, 0, 0);
-  const pitch = new THREE.Group(); head.add(pitch);
-  if (rocket) {   // 로켓 포탑: 네모난 발사관 뭉치 (구멍 4개)
-    box(pitch, 0.5, 0.36, 0.7, mat(0x3d4330), 0, 0.05, -0.35);
-    for (const [x, y] of [[-0.12, 0.13], [0.12, 0.13], [-0.12, -0.03], [0.12, -0.03]]) cyl(pitch, 0.07, 0.07, 0.02, mat(0x0a0a0a), x, y, -0.71, Math.PI / 2, 0, 0, 10);
-  } else cyl(pitch, 0.045, 0.045, 0.9, steel, 0, 0.03, -0.7, Math.PI / 2, 0, 0, 8);
-  box(head, 0.2, 0.22, 0.3, mat(0x4a5233), 0.3, -0.04, 0.05);
-  const eye = box(head, 0.1, 0.05, 0.02, glow(0x5dff8a), 0, 0.12, -0.32);
-  return { g, head, pitch, eye };
-}
-// 지원 요청 표지: 땅의 고리 + 하늘로 솟은 빛기둥
-function beaconModel(color) {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 70, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  beam.position.y = 35; g.add(beam);
-  return { g, ring, beam };
-}
 
 export class StrikeOps {
   // ctx: { soldiers, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective, explode(type, pos), onEnd(res) }
@@ -884,7 +784,7 @@ export class StrikeOps {
   }
   // 떨어질 자리 경고 (붉은 고리) → t 초 뒤 폭발
   shellAt(q, t) {
-    const b = beaconModel(0xff3020); b.beam.visible = false; b.g.position.copy(q); b.g.scale.setScalar(2.2); this.root.add(b.g);
+    const b = beaconModel(0xff3020, false); b.beam.visible = false; b.g.position.copy(q); b.g.scale.setScalar(2.2); this.root.add(b.g);
     this.beacons.push({ ...b, t: 0, life: t });
     this.events.push({ t: t - 1.4, fn: () => this.c.audio.whistle?.(1.4) });
     this.events.push({ t, fn: () => this.c.explode('mortar', q) });
@@ -963,7 +863,7 @@ export class StrikeOps {
     // 지원 요청 지정
     if (this.aimCall >= 0) {
       const q = this.aimPoint();
-      if (!this.aimMk) { const b = beaconModel(0xffd040); b.beam.scale.set(1, 0.15, 1); b.beam.position.y = 5; this.aimMk = b; this.root.add(b.g); }
+      if (!this.aimMk) { const b = beaconModel(0xffd040, false); b.beam.scale.set(1, 0.15, 1); b.beam.position.y = 5; this.aimMk = b; this.root.add(b.g); }
       this.aimMk.g.visible = !!q; if (q) this.aimMk.g.position.copy(q);
       if (fire && !this.prevFire && q) this.callIn(this.aimCall, q);
     } else if (this.aimMk) this.aimMk.g.visible = false;

@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CITY FRONT · 목표 시설 시트</title>
+<style>html,body{margin:0;height:100%;background:#15130f;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}#ui{position:fixed;left:12px;top:10px;z-index:2}#ui button{margin:0 6px 6px 0;padding:6px 12px;background:#222;color:#eee;border:1px solid #555;border-radius:4px}#ui button.on{border-color:#f0b429;color:#f0b429}</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<body><div id="ui"><b>목표 시설 시트</b> · 드래그: 돌리기 · 휠: 확대<br></div>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const F = await import('./js/assets/facilities.js');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x4a3524); scene.fog = new THREE.Fog(0x4a3524, 60, 200);
+scene.add(new THREE.HemisphereLight(0xc49a74, 0x2a2420, 1.4));
+const sun = new THREE.DirectionalLight(0xffc89a, 2.2); sun.position.set(20, 30, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -12; sc.right = sc.top = 12; scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x4a4236, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1000);
+const mk = {
+  relay: [() => F.relayModel(), [24, 0.6, 0.3, [1, 6, 0]]], jammer: [() => F.jammerModel(), [8, 0.7, 0.3, [0, 1.6, 0]]], mortar: [() => F.mortarModel(), [7, 0.7, 0.55, [0, 0.6, 0]]],
+  nest: [() => F.nestModel(), [13, 0.7, 0.35, [0, 1.5, 0]]], pod: [() => ({ g: F.podModel() }), [6.5, 0.7, 0.25, [0, 1.5, 0]]], turret: [() => F.turretModel(false), [3.2, 2.4, 0.25, [0, 0.9, 0]]],
+  rturret: [() => F.turretModel(true), [3.2, 2.4, 0.25, [0, 0.9, 0]]],
+  bomb: [() => { const g = new THREE.Group(), a = F.bombModel(false), b = F.bombModel(true); a.position.set(-0.4, 1, 0); b.position.set(0.4, 1, 0); g.add(a, b); return { g }; }, [3.5, 0.9, 0.3, [0, 1, 0]]],
+  beacon: [() => F.beaconModel(0x40c0ff), [4, 0.7, 0.3, [0, 0.6, 0]]],
+};
+const M = {}; let cur, yaw, pitch, dist, tgt;
+const ui = document.getElementById('ui');
+for (const k in mk) { M[k] = mk[k][0](); M[k].g.visible = false; scene.add(M[k].g); const b = document.createElement('button'); b.textContent = k; b.dataset.m = k; b.onclick = () => set(k); ui.appendChild(b); }
+function set(m) { cur = m; for (const k in M) M[k].g.visible = k === m; [dist, yaw, pitch, tgt] = mk[m][1]; ui.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
+set(q.get('m') || 'relay'); if (q.has('yaw')) yaw = +q.get('yaw'); if (q.has('pitch')) pitch = +q.get('pitch'); if (q.has('dist')) dist = +q.get('dist');
+let drag = null; addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.006; pitch = Math.max(-1.2, Math.min(1.4, pitch + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; });
+addEventListener('wheel', e => dist *= e.deltaY > 0 ? 1.1 : 0.9);
+r.setAnimationLoop(() => {
+  cam.position.set(tgt[0] + Math.sin(yaw) * Math.cos(pitch) * dist, tgt[1] + Math.sin(pitch) * dist, tgt[2] + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(...tgt);
+  r.render(scene, cam);
+});
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+window.__ready = true;
+</script></body></html>
