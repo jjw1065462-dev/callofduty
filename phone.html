@@ -68,6 +68,7 @@
   <div id="radio"></div>
   <div id="waypoint" hidden><i></i><span id="wpDist"></span></div>
   <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
+  <button id="mapBtn" aria-label="전체 지도"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   <button id="fullBtn" aria-label="전체화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zM15 4h5v5h-2V6h-3zM18 15h2v5h-5v-2h3zM4 15h2v3h3v2H4z"/></svg></button>
 </div>
 
@@ -118,6 +119,7 @@
         <button class="clM" data-panel="ops"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브</span></button>
         <button class="clM" data-panel="gear"><b>LOADOUT</b><span>장비</span></button>
         <button class="clM" data-panel="opr"><b>OPERATORS</b><span>대원</span></button>
+        <button class="clM" id="btnAcct"><b>ACCOUNT</b><span id="acctLabel">계정</span></button>
         <button class="clM" data-open="settings"><b>OPTIONS</b><span>설정</span></button>
         <button class="clM" data-open="help"><b>CONTROLS</b><span>조작법</span></button>
         <button class="clM" id="btnFull"><b>FULLSCREEN</b><span class="fsLabel">전체화면</span></button>
@@ -247,6 +249,37 @@
     </div>
   </div>
 </div>
+
+<!-- 전체 지도 (Tab · M / 지도 버튼) -->
+<div id="bigMap" hidden>
+  <canvas id="bmCanvas"></canvas>
+  <div class="bmHead"><b>전술 지도</b><span id="bmHint">드래그·방향키: 이동 · 휠: 확대 · Tab: 닫기</span></div>
+  <div class="bmLegend"><span><i class="lgObj"></i>목표</span><span><i class="lgEx">H</i>탈출</span><span><i class="lgZ"></i>적 출현 지역</span><span><i class="lgMe"></i>나</span></div>
+  <div class="bmBtns"><button data-z="+" aria-label="확대">+</button><button data-z="-" aria-label="축소">−</button><button id="bmMe" aria-label="내 위치">◎</button><button id="bmX">닫기</button></div>
+</div>
+
+<!-- 계정 (로그인 · 새 계정 · 게스트) -->
+<div id="acct" class="screen dim" hidden>
+  <div class="panel acctBox">
+    <div class="acHead"><div><small>TASK FORCE 09 · 대원 등록</small><h2 id="acTitle">로그인</h2></div><button class="a2x" id="acX" aria-label="닫기" hidden>×</button></div>
+    <form id="acForm" autocomplete="on" novalidate>
+      <div class="acTabs"><button type="button" data-m="in" class="sel">로그인</button><button type="button" data-m="up">새 계정 만들기</button></div>
+      <label>이메일<input id="acEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="name@example.com"></label>
+      <label>비밀번호<input id="acPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
+      <label id="acPw2L" hidden>비밀번호 확인<input id="acPw2" type="password" autocomplete="new-password"></label>
+      <p class="acMsg" id="acMsg"></p>
+      <button class="btn primary" id="acGo" type="submit">로그인</button>
+      <div class="acLinks"><button type="button" class="btn ghost" id="acGuest">게스트로 계속</button><button type="button" class="btn ghost" id="acReset">비밀번호 재설정</button></div>
+      <p class="acNote" id="acNote"></p>
+    </form>
+    <div id="acMe" hidden>
+      <div class="acCard" id="acCard"></div>
+      <div class="col gap"><button class="btn" id="acOut">로그아웃</button><button class="btn primary" id="acClose">닫기</button></div>
+    </div>
+  </div>
+</div>
+<!-- 판이 끝난 뒤 경험치 -->
+<div id="xpPop" hidden></div>
 
 <div id="dead" class="screen dim red" hidden>
   <div class="panel"><h2 id="deadTitle">사망</h2><p id="deadText">자기 수류탄에 당했습니다.</p><p class="note" id="deadNote">잠시 후 다시 시작합니다…</p>

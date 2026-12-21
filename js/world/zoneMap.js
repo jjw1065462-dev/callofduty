@@ -58,18 +58,22 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     b.list.push([new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)), col]);
   };
   const GREYS = [0x8d8a84, 0x9b968c, 0x7b7872, 0xa59e92, 0x6e6a64, 0x8a7a6c];
-  const rubble = (x, z, r, n, hMax = 1.6) => {   // 잔해 더미: 크고 작은 덩어리 + 깔린 판 + 철근
+  // 잔해 언덕 (울퉁불퉁한 반구): 덩어리·판·철근이 모두 이 겉면 위에 얹힘 → 공중에 뜬 조각 없음
+  const domeGeo = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  { const p = domeGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const n = 1 + 0.16 * Math.sin(x * 7.1 + z * 3.3) * Math.cos(z * 5.2 - x * 2.1) * Math.min(1, y * 4 + 0.3); p.setXYZ(i, x * n, y * (0.85 + 0.3 * Math.abs(Math.sin(x * 4.3 + z * 6.7))), z * n); } domeGeo.computeVertexNormals(); }
+  const rubble = (x, z, r, n, hMax = 1.6) => {   // 잔해 더미: 언덕 + 크고 작은 덩어리 + 깔린 판 + 철근
+    const R = r * 0.95, Hm = hMax * 0.5, surf = (d) => Hm * Math.sqrt(Math.max(0, 1 - (d / R) ** 2));
+    scatter(domeGeo, chunkMat, x, -0.04, z, R, Hm, R * rr(0.8, 1), rand() * 6, 0, 0, pick(GREYS));
     for (let i = 0; i < n; i++) {
       const a = rand() * 6.28, d = Math.sqrt(rand()) * r, s = rr(0.35, 1.5) * (1 - d / r * 0.5);
-      const y = Math.max(0, (1 - d / r) * hMax * rand());
-      scatter(chunkGeo, chunkMat, x + Math.cos(a) * d, y + s * 0.2, z + Math.sin(a) * d, s, s * rr(0.6, 1.2), s, rand() * 6, rr(-0.4, 0.4), rr(-0.4, 0.4), pick(GREYS));
+      scatter(chunkGeo, chunkMat, x + Math.cos(a) * d, surf(d) * rr(0.8, 1) + s * 0.08, z + Math.sin(a) * d, s, s * rr(0.6, 1.2), s, rand() * 6, rr(-0.4, 0.4), rr(-0.4, 0.4), pick(GREYS));
     }
     for (let i = 0; i < n / 6; i++) {
       const a = rand() * 6.28, d = rand() * r * 0.8;
-      scatter(slabGeo, chunkMat, x + Math.cos(a) * d, rr(0.1, hMax * 0.6), z + Math.sin(a) * d, rr(1.2, 3), 0.18, rr(1, 2.2), rand() * 6, rr(-0.5, 0.5), rr(-0.5, 0.5), pick(GREYS));
+      scatter(slabGeo, chunkMat, x + Math.cos(a) * d, surf(d) * 0.85 + 0.06, z + Math.sin(a) * d, rr(1.2, 3), 0.18, rr(1, 2.2), rand() * 6, rr(-0.3, 0.3), rr(-0.3, 0.3), pick(GREYS));
     }
-    for (let i = 0; i < n / 8; i++) { const a = rand() * 6.28, d = rand() * r * 0.7; scatter(rebarGeo, rebarMat, x + Math.cos(a) * d, rr(0, hMax * 0.5), z + Math.sin(a) * d, 1, rr(0.6, 1.8), 1, rand() * 6, rr(-0.7, 0.7), rr(-0.7, 0.7)); }
-    if (hMax >= 1.8) blk(x, hMax * 0.2, z, r * 0.9, hMax * 0.4, r * 0.9, WM.slab, [0, rand() * 3, 0], { shadow: false, map: '#6d6a64' }).visible = false;   // 잔해 더미 몸통 (보이지 않는 충돌만 · 엄폐물)
+    for (let i = 0; i < n / 8; i++) { const a = rand() * 6.28, d = rand() * r * 0.7; scatter(rebarGeo, rebarMat, x + Math.cos(a) * d, surf(d) * 0.8, z + Math.sin(a) * d, 1, rr(0.6, 1.8), 1, rand() * 6, rr(-0.7, 0.7), rr(-0.7, 0.7)); }
+    if (hMax >= 1.8) blk(x, Hm * 0.4, z, R * 1.1, Hm * 0.8, R * 1.1, WM.slab, [0, rand() * 3, 0], { shadow: false, map: '#6d6a64' }).visible = false;   // 잔해 언덕 몸통 (보이지 않는 충돌 · 엄폐물)
   };
 
   // ───── 바닥 · 도로 ─────
@@ -130,7 +134,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
           blk(wx, y0 + 0.5, wz, cw, 1.0, 0.3, wallM, [0, wr, 0], { collide: false });
           blk(wx, y0 + FH - 0.4, wz, cw, 0.8, 0.3, wallM, [0, wr, 0], { collide: false });
           blk(wx + along[0] * (cw / 2 - 0.35), y0 + 1.75, wz + along[1] * (cw / 2 - 0.35), 0.7, 1.5, 0.3, wallM, [0, wr, 0], { collide: false });
-          if (dmg < 0.15 && rand() < 0.5) blk(wx, y0 + 1.75, wz, cw - 0.7, 1.5, 0.05, darkM, [0, wr, 0], { collide: false, shadow: false });
+          if (dmg < 0.15 && (dmg < 0.05 || rand() < 0.5)) blk(wx, y0 + 1.75, wz, cw - 0.7, 1.5, 0.05, darkM, [0, wr, 0], { collide: false, shadow: false });
         }
         if (fl > whole) blk(wx, whole * FH + 0.5, wz, cw * rr(0.4, 1), 1.0, 0.3, wallM, [0, wr, 0], { collide: false });   // 반쯤 남은 층: 들쭉날쭉한 윗단
         physics.addStaticBox(wx, h / 2, wz, cw / 2, h / 2, 0.15, wr);
@@ -138,24 +142,27 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
         if (dmg > 0.3 && rand() < 0.35) for (let r = 0; r < 3; r++) scatter(rebarGeo, rebarMat, wx + along[0] * rr(-1.2, 1.2), h, wz + along[1] * rr(-1.2, 1.2), 1, rr(0.4, 1.3), 1, 0, rr(-0.4, 0.4), rr(-0.4, 0.4));
       }
     }
-    // 바닥판: 남은 층의 바닥 (무너진 쪽은 비스듬히 주저앉음)
+    // 바닥판: 남은 층의 바닥 (무너진 쪽은 비스듬히 주저앉음). 안쪽 기둥이 가장 높은 바닥판까지 받쳐 줌
+    let slabTop = 0;
     for (let f = 1; f < floors; f++) {
       const ok = keep(0, 0) > f;
       if (ok) {
+        slabTop = f;
         const [x, z] = P(0, 0), cover = dmg > 0.3 ? rr(0.45, 0.85) : 1;
         blk(x, f * FH - 0.15, z, w * cover, 0.3, d * (dmg > 0.3 ? rr(0.5, 0.9) : 1), WM.slab, [0, ry, 0], { shadow: true });
       } else if (rand() < 0.6) {   // 내려앉은 판 (한쪽이 땅에 닿음) — 비탈로 올라갈 수 있음
-        const tilt = Math.min(0.75, Math.atan2(f * FH, w * 0.7));
+        const Ls = w * 0.75, tilt = Math.min(0.75, Math.asin(Math.min(0.95, f * FH / Ls)));
         const [x, z] = P(rr(-w / 6, w / 6), rr(-d / 6, d / 6));
-        blk(x, f * FH / 2, z, w * 0.75, 0.3, d * 0.6, WM.slab, [0, ry, (rand() < 0.5 ? 1 : -1) * tilt], { shadow: true });
+        blk(x, Math.sin(tilt) * Ls / 2 - 0.08, z, Ls, 0.3, d * 0.6, WM.slab, [0, ry, (rand() < 0.5 ? 1 : -1) * tilt], { shadow: true });   // 낮은 끝이 땅에 닿게
         rubble(x, z, Math.min(w, d) * 0.45, 26, 1.8);
       }
     }
     if (dmg < 0.15) { const [x, z] = P(0, 0); blk(x, H - 0.15, z, w, 0.3, d, WM.slab, [0, ry, 0]); }   // 멀쩡한 건물: 지붕
+    if (dmg < 0.05) for (const [ox, oz, ww, dd] of [[0, -d / 2, w, 0.25], [0, d / 2, w, 0.25], [-w / 2, 0, 0.25, d], [w / 2, 0, 0.25, d]]) { const [x, z] = P(ox, oz); blk(x, H + 0.45, z, ww, 0.9, dd, wallM, [0, ry, 0], { shadow: false }); }   // 옥상 난간
     // 안쪽 기둥 (무너진 쪽은 짧게)
     for (let ix = -1; ix <= 1; ix += 2) for (let iz = -1; iz <= 1; iz += 2) {
-      const lx = ix * w / 4, lz = iz * d / 4, fl = keep(lx, lz); if (fl < 0.5) continue;
-      const [x, z] = P(lx, lz), h = fl * FH * rr(0.7, 1);
+      const lx = ix * w / 4, lz = iz * d / 4, fl = keep(lx, lz); if (fl < 0.5 && !slabTop) continue;
+      const [x, z] = P(lx, lz), h = Math.max(fl * FH * rr(0.7, 1), slabTop * FH);
       blk(x, h / 2, z, 0.5, h, 0.5, WM.concrete, [0, ry, 0]);
     }
     if (dmg > 0.25) { const [x, z] = P(rr(-w / 4, w / 4), rr(-d / 4, d / 4)); rubble(x, z, Math.min(w, d) * 0.5, Math.round(30 * dmg + 10), 1.2 + dmg * 1.8); }
@@ -193,6 +200,8 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   siteCells.forEach((c, i) => { c.site = KINDS[i]; });
   const rest = cells.filter(c => c.type === 'gen');
   for (const t of ['mart', 'depot', 'hospital', 'tall', 'tall', 'park']) { const c = rest.shift(); if (c) c.type = t; }
+  // 상대적으로 멀쩡한 건물 몇 채 (판마다 4~6곳): 일반·고층 블록 한 귀퉁이에
+  cells.filter(c => c.type === 'gen' || c.type === 'tall').slice(0, 4 + Math.floor(rand() * 3)).forEach(c => { c.intact = 1 + (rand() < 0.3 ? 1 : 0); });
   const sitesOut = [];
   for (const C of cells) {
     const { ax, bx, az, bz, cx, cz, W, D } = C;
@@ -238,11 +247,13 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     // 일반 블록: 2×2 칸으로 나눠 건물·잔해·빈터를 섞음. 난이도가 높을수록(RUIN) 더 무너지고 막힘
     const tallCell = C.type === 'tall';
     const pIntact = 0.03 + 0.18 * (1 - RUIN), pHalf = pIntact + 0.43, pRubble = pHalf + 0.08 + 0.25 * RUIN;
+    let qi = 0;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = cx + sx * W / 4, pz = cz + sz * D / 4, pw = W / 2 - 6, pd = D / 2 - 6;
-      const roll = rand();
+      const roll = (C.intact || 0) > qi++ ? -1 : rand();
       const tall = tallCell ? 6 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 4);
-      if (roll < pIntact) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
+      if (roll < 0) ruin(px, pz, pw * rr(0.75, 0.95), pd * rr(0.75, 0.95), tall + 1, rr(0, 0.04), pick(WALLS), rr(-0.05, 0.05));                    // 꼭 세우는 멀쩡한 건물
+      else if (roll < pIntact) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
       else if (roll < pHalf) ruin(px, pz, pw * rr(0.6, 0.95), pd * rr(0.6, 0.95), tall, rr(0.45, 0.95), pick(WALLS), rr(-0.1, 0.1));   // 반쯤 무너짐
       else if (roll < pRubble) rubbleLot(px, pz, pw * 0.8, pd * 0.8);                                                                     // 다 무너짐
       else { spotsOpen.push([px, pz]); if (rand() < 0.5) crater(px + rr(-6, 6), pz + rr(-6, 6), rr(3, 6)); else if (rand() < 0.5) car(px, pz, rand() * 6, true); }   // 빈터

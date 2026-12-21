@@ -39,9 +39,13 @@ import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
+import { Account } from './meta/account.js';
+import { xpFor } from './meta/progress.js';
+import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
+import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -61,6 +65,8 @@ THREE.DefaultLoadingManager.onStart = (u, l, t) => { netLoads.n = t; netLoads.do
 THREE.DefaultLoadingManager.onProgress = (u, l, t) => { netLoads.n = t; netLoads.done = l; };
 THREE.DefaultLoadingManager.onLoad = () => { netLoads.done = netLoads.n; netLoads.wait.splice(0).forEach(f => f()); };
 const loadsIdle = () => netLoads.done >= netLoads.n ? Promise.resolve() : new Promise(r => netLoads.wait.push(r));
+const account = new Account();   // 계정 · 경험치 (로딩과 함께 로그인 상태 확인)
+account.ready = account.init().catch(e => console.warn(e));
 const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
 async function boot() {
@@ -142,6 +148,17 @@ async function boot() {
   const aim = new Aim(physics);
   const input = new Input(canvas);
   const hud = new Hud(level);
+  // 전체 지도: 목표 · 탈출 · 적 출현 지역(뭉뚱그린 붉은 원) · 나
+  const bigMap = new BigMap({ level });
+  bigMap.info = () => {
+    const I = { eye: camera.position, yaw: player.yaw };
+    if (strike.active && gameMode === 'pve') {
+      I.sites = strike.sites.map(st => ({ title: st.title, x: st.at[0], z: st.at[2], done: st.done }));
+      if (strike.exfil) I.exfil = { x: strike.exfil.x, z: strike.exfil.z, on: strike.phase === 'exfil' };
+      I.zones = (strike.zones || []).map(z => ({ ...z, hot: !z.site.done }));
+    }
+    return I;
+  };
   const stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
   const ctx = { scene, physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
   const weapons = new Weapons(kit, ctx);
@@ -240,7 +257,7 @@ async function boot() {
   const lockPointer = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
-    if (!locked && wasLocked && state === 'playing') pause();
+    if (!locked && wasLocked && state === 'playing' && !bigMap.open) pause();
     wasLocked = locked;
   });
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
@@ -392,6 +409,7 @@ async function boot() {
     if (document.pointerLockElement) document.exitPointerLock();
     state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
     audio.siren?.(false);
+    grant('pve', res, res.ok);
   };
   const missionDone = (res, best, prev) => {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
@@ -399,8 +417,19 @@ async function boot() {
     fx.env({}); comms.clearRadio();
     menu.show('result');
     showResult(missionDef, res, prev);
+    if (!res.practice) grant('mission', res, true);
+  };
+  // ───── 경험치: 판이 끝날 때 한 번 (높은 난이도일수록 많이) ─────
+  let awarded = false;
+  const grant = (kind, r, win = false) => {
+    if (awarded) return; awarded = true;
+    const x = xpFor(kind, r);
+    if (x.total <= 0) return;
+    showXp(account.award(x.total, { kills: r.kills, heads: r.heads, win }), x.lines);
+    showBest();
   };
   const start = (mode, pointerType) => {
+    awarded = false;
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
       const want = mode === 'pvez' ? 'zone' : 'campaign';   // ① 병사: 캠페인 항구 · ② 좀비: 격리구역 7지구
       const diff = getDiff();
@@ -470,6 +499,8 @@ async function boot() {
     $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
   };
   const quit = () => {
+    if (gameMode === 'wave' && waves.wave) grant('wave', { kills: stats.kills, heads: stats.heads, wave: waves.wave });
+    else if (gameMode !== 'campaign' && stats.kills) grant(gameMode === 'range' ? 'range' : 'combat', stats);
     saveRecord(); waves.stop(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
@@ -542,10 +573,18 @@ async function boot() {
     $('bestLine').textContent = parts.length ? `이 기기 최고 기록: ${parts.join(' / ')}` : '';
     // 프로필 카드 (이 기기 기록)
     const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
-    $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv">W</i><div><b>TF09_WRAITH</b><span>OPERATOR · TASK FORCE 09</span></div></div>
-      <div class="pfBar"><span style="width:${Math.round(done / MISSIONS.length * 100)}%"></span></div>
+    const L = account.level;
+    $('acctLabel').textContent = account.user ? account.user.email : '게스트 · 로그인';
+    $('clProfile').innerHTML = `<div class="pfTop"><i class="rkIns">${insignia(L.rank.idx)}</i><div><b>${account.callsign}</b><span>${L.rank.name} · ${L.rank.abbr} · TASK FORCE 09</span></div></div>
+      <div class="pfLv"><b>Lv ${L.lv}</b><span>${lvLine(L).replace(/^Lv \d+ · /, '')}</span></div>
+      <div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div>
       <dl><dt>캠페인</dt><dd>${done} / ${MISSIONS.length} 작전 완료</dd><dt>교전 최고</dt><dd>${b ? `처치 ${b.kills} · 명중률 ${b.acc}%` : '—'}</dd><dt>웨이브 최고</dt><dd>${w ? `${w.wave} 웨이브 · ${w.score}점` : '—'}</dd></dl>`;
   };
+  // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
+  const acctUI = setupAccountUI(account, { onClose: () => showBest() });
+  account.onChange = () => showBest();
+  $('btnAcct').addEventListener('click', () => acctUI.open(false));
+  $('clProfile').addEventListener('click', () => acctUI.open(false));
   showBest();
 
   // ───── 로비 (모든 맵 공통): 왼쪽 메뉴 · 오른쪽 위 프로필 · 아래 'PRESS SPACE' ─────
@@ -666,10 +705,24 @@ async function boot() {
     return null;
   }
 
+  // 전체 지도 열기·닫기 (PC: 마우스 잠금을 풀어 끌 수 있게, 닫으면 다시 잠금)
+  let mapRelock = false;
+  const mapShow = (on) => {
+    if (on === bigMap.open) return;
+    if (on && state !== 'playing') return;
+    if (on) { mapRelock = input.locked; bigMap.show(true); $('bmHint').textContent = uiMode === 'touch' ? '손가락으로 끌기: 이동 · 두 손가락: 확대' : '우클릭 드래그·방향키: 이동 · 휠: 확대 · Tab/M: 닫기'; if (document.pointerLockElement) document.exitPointerLock(); }
+    else { bigMap.show(false); if (mapRelock && state === 'playing') lockPointer(); mapRelock = false; }
+  };
+  $('mapBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapShow(!bigMap.open); });
+  $('bmX').addEventListener('click', e => { e.stopPropagation(); mapShow(false); });
+  addEventListener('keydown', e => { if (bigMap.open && (e.code === 'Tab' || e.code === 'KeyM') && state !== 'playing') e.preventDefault(); });
+
   // ───── 입력 → 행동 ─────
   function handleActions(dt) {
     const hitAny = (...c) => c.some(k => input.hit(k));
+    if (bigMap.open && input.hit('Escape')) { mapShow(false); return; }
     if (hitAny('KeyP', 'Escape')) { pause(); return; }
+    if (hitAny('Tab', 'KeyM') && !(strike.active && strike.menu)) mapShow(!bigMap.open);
     const pve = strike.active;   // 강습 작전 · 교전 · 웨이브: 스트라타젬
     if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
     // 스트라타젬 단말기: WASD · 방향키 = 코드 (이동·시점 돌리기 대신)
@@ -832,7 +885,7 @@ async function boot() {
       $('deadText').textContent = wave ? `웨이브 ${waves.wave}에서 전사 · 점수 ${waves.score} · 처치 ${stats.kills}` : camp ? `${cause} 마지막 체크포인트에서 다시 시작할 수 있습니다.` : cause;
       $('deadNote').hidden = btns; $('deadBtns').hidden = !btns;
       $('btnRetry').textContent = camp ? '체크포인트에서 다시' : '다시 하기';
-      if (wave) { saveRecord(); waves.stop(); }
+      if (wave) { grant('wave', { kills: stats.kills, heads: stats.heads, wave: waves.wave }); saveRecord(); waves.stop(); }
       if (btns && document.pointerLockElement) document.exitPointerLock();
       state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
     }
@@ -905,6 +958,7 @@ async function boot() {
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
+    if (bigMap.open) { if (state === 'playing') bigMap.update(dt); else mapShow(false); }
     else if (state === 'title' && !window.__camHold) titleCamera(dt);
     else if (state === 'intro') cineFrame(dt);
     else {
@@ -985,8 +1039,9 @@ async function boot() {
   window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
+  account.ready.then(() => { showBest(); if (account.needsLogin && state === 'title' && !intro) acctUI.open(true); });
   requestAnimationFrame(frame);
-  window.__game = { farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

@@ -309,6 +309,8 @@ export class StrikeOps {
     const pool = this.pickSites(D.sites);
     this.sites = pool.map(def => this.makeSite(def));
     this.cur = null;
+    // 전체 지도의 적 출현 지역: 목표 둘레를 정확한 자리 대신 근처로 뭉뚱그린 원 (중심을 6~16m 비틀고 반경 32~44m)
+    this.zones = this.sites.map(st => { const a = Math.random() * 6.28, d = rnd(6, 16); return { x: st.at[0] + Math.cos(a) * d, z: st.at[2] + Math.sin(a) * d, r: rnd(32, 44), site: st }; });
     // 투입·탈출 지점: 목표에서 먼 곳
     const far = (q) => Math.min(...this.sites.map(s => Math.hypot(s.at[0] - q[0], s.at[2] - q[1])));
     const DR = this.cfg.drops, drops = DR.filter(q => far(q) > 45); const d0 = (drops.length ? drops : DR)[Math.floor(Math.random() * (drops.length || DR.length))];
@@ -806,7 +808,7 @@ export class StrikeOps {
         if (Math.random() < 0.6) { const q = this.zSpot(c, 10); if (q) { const z = Zs.spawn(Math.random() < 0.5 ? 'hunter' : 'walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
       }
       const bs = this.sites[Math.floor(Math.random() * this.sites.length)], bq = bs && this.okSpot(bs.at[0] + rnd(-6, 6), 0, bs.at[2] + rnd(-6, 6));
-      if (bq) { const z = Zs.spawn('bruiser', bq, rnd(0, 6.28)); if (z) z.dormant = true; }
+      if (bq && this.D.n >= 2) { const z = Zs.spawn('bruiser', bq, rnd(0, 6.28)); if (z) z.dormant = true; }
     }
     if (player.dead || this.drop) return;
     for (const k in T) T[k] -= dt;
@@ -827,8 +829,8 @@ export class StrikeOps {
       if (awake < want) this.zHorde(Math.min(want - awake, Math.round(rnd(3, 6 + heat * 4))), null, { minD: 28, maxD: 70 });
     }
     if (T.hunter <= 0) { T.hunter = rnd(35, 55) * (1.2 - heat * 0.5); if (this.t > 40 && Zs.alive('hunter') < Math.round((LITE ? 4 : 6) * this.D.en)) { const n = this.zHorde(2 + (Math.random() < heat ? 1 : 0), null, { kind: 'hunter', minD: 30, maxD: 70 }); if (n) comms.triggerRadioComms('TF-09 HQ', '빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.', 3); } }
-    if (T.bruiser <= 0) { T.bruiser = rnd(80, 110); if (this.t > 80 && Zs.alive('bruiser') < (LITE ? 1 : 2) + (heat > 0.8 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0)) { if (this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 })) comms.triggerRadioComms('TF-09 HQ', '대형 감염체 접근. 등에 빛나는 혹이 약점이다.', 3.5); } }
-    if (T.charger <= 0) { T.charger = rnd(150, 200); if (this.t > 170 && Zs.alive('charger') < 1) { if (this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 })) comms.triggerRadioComms('TF-09 HQ', '차저다! 앞은 뼈 방패라 안 뚫린다. 돌진을 옆으로 피하고 등 주머니를 쏴라.', 4.5); } }
+    if (T.bruiser <= 0) { T.bruiser = rnd(80, 110); if (this.D.n >= 2 && this.t > 80 && Zs.alive('bruiser') < (LITE ? 1 : 2) + (heat > 0.8 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0)) { if (this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 })) comms.triggerRadioComms('TF-09 HQ', '대형 감염체 접근. 등에 빛나는 혹이 약점이다.', 3.5); } }
+    if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.n >= 5 ? 1.5 : 1); if (this.D.n >= 3 && this.t > 170 && Zs.alive('charger') < 1) { if (this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 })) comms.triggerRadioComms('TF-09 HQ', '차저다! 앞은 뼈 방패라 안 뚫린다. 돌진을 옆으로 피하고 등 주머니를 쏴라.', 4.5); } }
     // 기가 워커: 난이도별 (1 없음 · 2 탈출 때 · 3 목표 2개 뒤 · 4~5 목표 1개 뒤, 5단계는 쓰러뜨리면 한 마리 더)
     const gk = this.D.giga, gOk = gk === 'none' ? false : gk === 'exfil' ? this.phase === 'exfil' : (done >= gk || this.phase === 'exfil');
     if (this.giga && !this.giga.alive) this.giga = null;
@@ -849,7 +851,7 @@ export class StrikeOps {
     for (const d of soldiers.list) if (d.alive && d.pvHunter && d.brain.lostT > 40 && d.root.position.distanceTo(pp) > 60) soldiers.hide(d);
     // 신호탄: 플레이어를 보고 교전 중인 병사가 쏨 → 잠시 뒤 그 근처로 증원 분대
     this.flareCd -= dt;
-    if (this.flareCd <= 0 && !player.dead && !this.drop) {
+    if (this.flareCd <= 0 && !player.dead && !this.drop && this.D.n >= 2) {   // 신호탄 증원: 2단계부터
       const d = soldiers.list.find(x => x.alive && x.root.visible && x.brain?.state === 'combat' && x.brain.seen && x.root.position.distanceTo(pp) < 60);
       if (d) {
         this.flareCd = rnd(45, 60) / this.D.en;
@@ -880,12 +882,12 @@ export class StrikeOps {
         d.brain.suspect(pp.clone().add(V(rnd(-10, 10), 0, rnd(-10, 10))), 0.75);
       }
     }
-    // 박격포: 근처에서 교전이 벌어지면 플레이어 주변을 포격 (점점 정확해짐)
+    // 박격포: 근처에서 교전이 벌어지면 플레이어 주변을 포격 (점점 정확해짐). 3단계부터
     const hot = soldiers.list.some(x => x.alive && x.root.visible && x.brain?.state === 'combat');
     for (const s of this.sites) for (const T of s.targets) {
       if (T.kind !== 'mortar' || T.dead) continue;
       const dist = Math.hypot(T.p.x - pp.x, T.p.z - pp.z);
-      if (!hot || player.dead || this.drop || dist > 130 || dist < 12) { T.fireT = Math.max(T.fireT, 3); T.acc = 0; continue; }
+      if (!hot || player.dead || this.drop || dist > 130 || dist < 12 || this.D.n < 3) { T.fireT = Math.max(T.fireT, 3); T.acc = 0; continue; }
       T.fireT -= dt;
       if (T.fireT <= 0) {
         T.fireT = rnd(9, 13); T.acc = Math.min(1, (T.acc || 0) + 0.25);

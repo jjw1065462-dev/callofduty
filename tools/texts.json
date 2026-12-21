@@ -1,0 +1,6435 @@
+[
+{
+"file": "index.html",
+"line": 29,
+"ctx": "HTML div#scopeOv > div#breath > span",
+"text": "Shift 숨 참기",
+"kind": "html",
+"id": "T0001"
+},
+{
+"file": "index.html",
+"line": 34,
+"ctx": "HTML div#hud > div#topLeft > div#modeLabel",
+"text": "사격장 · 베타",
+"kind": "html",
+"id": "T0002"
+},
+{
+"file": "index.html",
+"line": 35,
+"ctx": "HTML div#hud > div#topLeft > div#score",
+"text": "처치 0 · 헤드샷 0 · 명중률 0%",
+"kind": "html",
+"id": "T0003"
+},
+{
+"file": "index.html",
+"line": 44,
+"ctx": "HTML div#vitals > div#vrow st > span#stText",
+"text": "서기",
+"kind": "html",
+"id": "T0004"
+},
+{
+"file": "index.html",
+"line": 47,
+"ctx": "HTML div#hud > div#stealth > span#stealthText",
+"text": "은신",
+"kind": "html",
+"id": "T0005"
+},
+{
+"file": "index.html",
+"line": 50,
+"ctx": "HTML div#hud > div#weaponBox > div#weaponName",
+"text": "돌격소총",
+"kind": "html",
+"id": "T0006"
+},
+{
+"file": "index.html",
+"line": 59,
+"ctx": "HTML body > div#hud > div#reloadHint",
+"text": "R 재장전",
+"kind": "html",
+"id": "T0007"
+},
+{
+"file": "index.html",
+"line": 60,
+"ctx": "HTML body > div#hud > div#nvTag",
+"text": "야간투시",
+"kind": "html",
+"id": "T0008"
+},
+{
+"file": "index.html",
+"line": 61,
+"ctx": "HTML div#hud > div#prompt > span",
+"text": "탄약 보급",
+"kind": "html",
+"id": "T0009"
+},
+{
+"file": "index.html",
+"line": 66,
+"ctx": "HTML div#hud > div#objective > span#lbl",
+"text": "목표",
+"kind": "html",
+"id": "T0010"
+},
+{
+"file": "index.html",
+"line": 69,
+"ctx": "HTML <button> aria-label 속성",
+"text": "일시정지",
+"kind": "html",
+"id": "T0011"
+},
+{
+"file": "index.html",
+"line": 70,
+"ctx": "HTML <button> aria-label 속성",
+"text": "전체 지도",
+"kind": "html",
+"id": "T0012"
+},
+{
+"file": "index.html",
+"line": 71,
+"ctx": "HTML <button> aria-label 속성",
+"text": "전체화면",
+"kind": "html",
+"id": "T0013"
+},
+{
+"file": "index.html",
+"line": 74,
+"ctx": "HTML html > body > div#clickHint",
+"text": "화면을 클릭하면 조작이 시작됩니다",
+"kind": "html",
+"id": "T0014"
+},
+{
+"file": "index.html",
+"line": 80,
+"ctx": "HTML div#intro > div#introCard > span",
+"text": "임무 1 · 검은 밀물",
+"kind": "html",
+"id": "T0015"
+},
+{
+"file": "index.html",
+"line": 81,
+"ctx": "HTML body > div#intro > div#skip",
+"text": "클릭 · 탭 · 아무 키 — 건너뛰기",
+"kind": "html",
+"id": "T0016"
+},
+{
+"file": "index.html",
+"line": 89,
+"ctx": "HTML body > div#touch > button#tFire",
+"text": "사격",
+"kind": "html",
+"id": "T0017"
+},
+{
+"file": "index.html",
+"line": 90,
+"ctx": "HTML body > div#touch > button#tAds",
+"text": "조준",
+"kind": "html",
+"id": "T0018"
+},
+{
+"file": "index.html",
+"line": 91,
+"ctx": "HTML body > div#touch > button#tJump",
+"text": "점프",
+"kind": "html",
+"id": "T0019"
+},
+{
+"file": "index.html",
+"line": 92,
+"ctx": "HTML body > div#touch > button#tCrouch",
+"text": "앉기",
+"kind": "html",
+"id": "T0020"
+},
+{
+"file": "index.html",
+"line": 93,
+"ctx": "HTML body > div#touch > button#tReload",
+"text": "재장전",
+"kind": "html",
+"id": "T0021"
+},
+{
+"file": "index.html",
+"line": 94,
+"ctx": "HTML body > div#touch > button#tWeapon",
+"text": "무기",
+"kind": "html",
+"id": "T0022"
+},
+{
+"file": "index.html",
+"line": 95,
+"ctx": "HTML body > div#touch > button#tInteract",
+"text": "보급",
+"kind": "html",
+"id": "T0023"
+},
+{
+"file": "index.html",
+"line": 96,
+"ctx": "HTML body > div#touch > button#tMelee",
+"text": "대거",
+"kind": "html",
+"id": "T0024"
+},
+{
+"file": "index.html",
+"line": 97,
+"ctx": "HTML body > div#touch > button#tNV",
+"text": "야투",
+"kind": "html",
+"id": "T0025"
+},
+{
+"file": "index.html",
+"line": 104,
+"ctx": "HTML body > div#loading > div#loadText",
+"text": "불러오는 중…",
+"kind": "html",
+"id": "T0026"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML div#title > div#a2hs > b",
+"text": "주소창·탭 줄 없이 화면 전체로:",
+"kind": "html",
+"id": "T0027"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML body > div#title > div#a2hs",
+"text": "위쪽",
+"kind": "html",
+"id": "T0028"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML div#title > div#a2hs > b",
+"text": "공유 버튼",
+"kind": "html",
+"id": "T0029"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML body > div#title > div#a2hs",
+"text": "(네모 위 화살표) →",
+"kind": "html",
+"id": "T0030"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML div#title > div#a2hs > b",
+"text": "홈 화면에 추가",
+"kind": "html",
+"id": "T0031"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML body > div#title > div#a2hs",
+"text": "→ 홈 화면의 CITY FRONT 아이콘으로 실행",
+"kind": "html",
+"id": "T0032"
+},
+{
+"file": "index.html",
+"line": 108,
+"ctx": "HTML <button> aria-label 속성",
+"text": "닫기",
+"kind": "html",
+"id": "T0033"
+},
+{
+"file": "index.html",
+"line": 111,
+"ctx": "HTML header#clHead > div#btLogo > span#clVer",
+"text": "TASK FORCE 09 // 베타",
+"kind": "html",
+"id": "T0034"
+},
+{
+"file": "index.html",
+"line": 116,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "캠페인",
+"kind": "html",
+"id": "T0035"
+},
+{
+"file": "index.html",
+"line": 117,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "준비 중",
+"kind": "html",
+"id": "T0036"
+},
+{
+"file": "index.html",
+"line": 118,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "교전 · 사격장 · 웨이브",
+"kind": "html",
+"id": "T0037"
+},
+{
+"file": "index.html",
+"line": 119,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "장비",
+"kind": "html",
+"id": "T0038"
+},
+{
+"file": "index.html",
+"line": 120,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "대원",
+"kind": "html",
+"id": "T0039"
+},
+{
+"file": "index.html",
+"line": 121,
+"ctx": "HTML nav#clMenu > button#btnAcct > span#acctLabel",
+"text": "계정",
+"kind": "html",
+"id": "T0040"
+},
+{
+"file": "index.html",
+"line": 122,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "설정",
+"kind": "html",
+"id": "T0041"
+},
+{
+"file": "index.html",
+"line": 123,
+"ctx": "HTML nav#clMenu > button#clM > span",
+"text": "조작법",
+"kind": "html",
+"id": "T0042"
+},
+{
+"file": "index.html",
+"line": 124,
+"ctx": "HTML nav#clMenu > button#btnFull > span#fsLabel",
+"text": "전체화면",
+"kind": "html",
+"id": "T0043"
+},
+{
+"file": "index.html",
+"line": 130,
+"ctx": "HTML section#pCamp > div#clPromo > div#clKicker",
+"text": "CAMPAIGN · 캠페인",
+"kind": "html",
+"id": "T0044"
+},
+{
+"file": "index.html",
+"line": 132,
+"ctx": "HTML section#pCamp > div#clPromo > p",
+"text": "북해의 산업 항구 포트 발틱. 무장 용병 조직 카론 PMC가 항구를 점거했다. 태스크포스 09의 단독 침투 요원 WRAITH가 되어 고무보트로 상륙한다.",
+"kind": "html",
+"id": "T0045"
+},
+{
+"file": "index.html",
+"line": 133,
+"ctx": "HTML div#clPromo > ul > li",
+"text": "프롤로그 · 35초 상륙 인트로 → 제1 관제탑 접근",
+"kind": "html",
+"id": "T0046"
+},
+{
+"file": "index.html",
+"line": 133,
+"ctx": "HTML div#clPromo > ul > li",
+"text": "임무 1 · 검은 밀물 (항만운영사무소)",
+"kind": "html",
+"id": "T0047"
+},
+{
+"file": "index.html",
+"line": 133,
+"ctx": "HTML div#clPromo > ul > li",
+"text": "임무 2 · 유령 화물선",
+"kind": "html",
+"id": "T0048"
+},
+{
+"file": "index.html",
+"line": 134,
+"ctx": "HTML section#pCamp > div#clPromo > button#btnCampaign",
+"text": "캠페인 맵 불러오기",
+"kind": "html",
+"id": "T0049"
+},
+{
+"file": "index.html",
+"line": 138,
+"ctx": "HTML div#clBody > section#pOps > div#clKicker",
+"text": "OPERATIONS · 단독 훈련 · 교전 · 강습 작전",
+"kind": "html",
+"id": "T0050"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML section#pOps > div#diffBox > b",
+"text": "강습 작전 난이도",
+"kind": "html",
+"id": "T0051"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML div#diffBox > div#diffRow > button",
+"text": "정찰",
+"kind": "html",
+"id": "T0052"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML div#diffBox > div#diffRow > button",
+"text": "교전",
+"kind": "html",
+"id": "T0053"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML div#diffBox > div#diffRow > button",
+"text": "강습",
+"kind": "html",
+"id": "T0054"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML div#diffBox > div#diffRow > button",
+"text": "섬멸",
+"kind": "html",
+"id": "T0055"
+},
+{
+"file": "index.html",
+"line": 139,
+"ctx": "HTML div#diffBox > div#diffRow > button",
+"text": "지옥",
+"kind": "html",
+"id": "T0056"
+},
+{
+"file": "index.html",
+"line": 141,
+"ctx": "HTML div#opsGrid > button#btnCombat > b",
+"text": "교전",
+"kind": "html",
+"id": "T0057"
+},
+{
+"file": "index.html",
+"line": 141,
+"ctx": "HTML div#opsGrid > button#btnCombat > span",
+"text": "적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서",
+"kind": "html",
+"id": "T0058"
+},
+{
+"file": "index.html",
+"line": 142,
+"ctx": "HTML div#opsGrid > button#btnPlay > b",
+"text": "사격장",
+"kind": "html",
+"id": "T0059"
+},
+{
+"file": "index.html",
+"line": 142,
+"ctx": "HTML div#opsGrid > button#btnPlay > span",
+"text": "가만히 있는 표적으로 사격·조작 연습",
+"kind": "html",
+"id": "T0060"
+},
+{
+"file": "index.html",
+"line": 143,
+"ctx": "HTML div#opsGrid > button#btnWave > b",
+"text": "웨이브 서바이벌",
+"kind": "html",
+"id": "T0061"
+},
+{
+"file": "index.html",
+"line": 143,
+"ctx": "HTML div#opsGrid > button#btnWave > span",
+"text": "점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급",
+"kind": "html",
+"id": "T0062"
+},
+{
+"file": "index.html",
+"line": 144,
+"ctx": "HTML div#opsGrid > button#btnPve > b",
+"text": "강습 작전 ① 병사",
+"kind": "html",
+"id": "T0063"
+},
+{
+"file": "index.html",
+"line": 144,
+"ctx": "HTML div#opsGrid > button#btnPve > span",
+"text": "캠페인 맵 · 수송기에서 낙하산 강하 · 무장 병력 · 난이도별 목표 2~5개 · 스트라타젬(Z · 방향 코드)으로 지원 무기·공중 지원(전투기 폭격)·포탑 · 헬기로 탈출",
+"kind": "html",
+"id": "T0064"
+},
+{
+"file": "index.html",
+"line": 145,
+"ctx": "HTML div#opsGrid > button#btnPvez > b",
+"text": "강습 작전 ② 좀비",
+"kind": "html",
+"id": "T0065"
+},
+{
+"file": "index.html",
+"line": 145,
+"ctx": "HTML div#opsGrid > button#btnPvez > span",
+"text": "새 맵",
+"kind": "html",
+"id": "T0066"
+},
+{
+"file": "index.html",
+"line": 145,
+"ctx": "HTML button#btnPvez > span > b",
+"text": "격리구역 7지구",
+"kind": "html",
+"id": "T0067"
+},
+{
+"file": "index.html",
+"line": 145,
+"ctx": "HTML div#opsGrid > button#btnPvez > span",
+"text": "— 판마다 섹터가 새로 뽑히는 넓은 폐허 들판, 멀리 떠도는 수백 마리 무리. 감염원 둥지 · 재밍 장치 · 무전 중계기 파괴 후 강변 탈출. 워커 · 헌터 · 브루저 · 차저 · 기가 워커 (가끔 색이 다른 변종)",
+"kind": "html",
+"id": "T0068"
+},
+{
+"file": "index.html",
+"line": 147,
+"ctx": "HTML section#pOps > div#opsOther > p",
+"text": "교전 · 사격장 · 웨이브는 기본 항구 맵에서 진행합니다 (스트라타젬 Z 사용 가능).",
+"kind": "html",
+"id": "T0069"
+},
+{
+"file": "index.html",
+"line": 147,
+"ctx": "HTML section#pOps > div#opsOther > button#clOther",
+"text": "기본 맵 불러오기",
+"kind": "html",
+"id": "T0070"
+},
+{
+"file": "index.html",
+"line": 151,
+"ctx": "HTML div#clBody > section#pGear > div#clKicker",
+"text": "LOADOUT · 주무기 선택 (1번)",
+"kind": "html",
+"id": "T0071"
+},
+{
+"file": "index.html",
+"line": 153,
+"ctx": "HTML div#gearGrid > button#gearCard > b",
+"text": "돌격소총",
+"kind": "html",
+"id": "T0072"
+},
+{
+"file": "index.html",
+"line": 153,
+"ctx": "HTML div#gearGrid > button#gearCard > span",
+"text": "5.56mm · 30발 · 연사",
+"kind": "html",
+"id": "T0073"
+},
+{
+"file": "index.html",
+"line": 153,
+"ctx": "HTML div#gearGrid > button#gearCard > em",
+"text": "근·중거리 만능",
+"kind": "html",
+"id": "T0074"
+},
+{
+"file": "index.html",
+"line": 154,
+"ctx": "HTML div#gearGrid > button#gearCard > b",
+"text": "펌프 산탄총",
+"kind": "html",
+"id": "T0075"
+},
+{
+"file": "index.html",
+"line": 154,
+"ctx": "HTML div#gearGrid > button#gearCard > span",
+"text": "12게이지 · 7발 · 한 발씩 장전",
+"kind": "html",
+"id": "T0076"
+},
+{
+"file": "index.html",
+"line": 154,
+"ctx": "HTML div#gearGrid > button#gearCard > em",
+"text": "근거리 일격 · 펌프 장전",
+"kind": "html",
+"id": "T0077"
+},
+{
+"file": "index.html",
+"line": 155,
+"ctx": "HTML div#gearGrid > button#gearCard > b",
+"text": "지정사수소총",
+"kind": "html",
+"id": "T0078"
+},
+{
+"file": "index.html",
+"line": 155,
+"ctx": "HTML div#gearGrid > button#gearCard > span",
+"text": "7.62mm · 20발 · 반자동 · 4배율",
+"kind": "html",
+"id": "T0079"
+},
+{
+"file": "index.html",
+"line": 155,
+"ctx": "HTML div#gearGrid > button#gearCard > em",
+"text": "중·원거리 · 몸통 2발",
+"kind": "html",
+"id": "T0080"
+},
+{
+"file": "index.html",
+"line": 157,
+"ctx": "HTML section#pGear > div#gearFixed > b",
+"text": "항상 휴대",
+"kind": "html",
+"id": "T0081"
+},
+{
+"file": "index.html",
+"line": 157,
+"ctx": "HTML div#clBody > section#pGear > div#gearFixed",
+"text": "2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 ·",
+"kind": "html",
+"id": "T0082"
+},
+{
+"file": "index.html",
+"line": 157,
+"ctx": "HTML section#pGear > div#gearFixed > b",
+"text": "3 지원 무기",
+"kind": "html",
+"id": "T0083"
+},
+{
+"file": "index.html",
+"line": 157,
+"ctx": "HTML div#clBody > section#pGear > div#gearFixed",
+"text": "는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 미니건 · 화염방사기 · 로켓)",
+"kind": "html",
+"id": "T0084"
+},
+{
+"file": "index.html",
+"line": 158,
+"ctx": "HTML div#clBody > section#pGear > div#clKicker sgKick",
+"text": "STRATAGEMS · 강습 작전에서 쓸 4개",
+"kind": "html",
+"id": "T0085"
+},
+{
+"file": "index.html",
+"line": 160,
+"ctx": "HTML section#pGear > div#gearFixed sgHelp > b",
+"text": "쓰는 법",
+"kind": "html",
+"id": "T0086"
+},
+{
+"file": "index.html",
+"line": 160,
+"ctx": "HTML div#clBody > section#pGear > div#gearFixed sgHelp",
+"text": "Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출 · 터치는 목록 탭 → 화살표 버튼 · 보급 투하는 항상 있음",
+"kind": "html",
+"id": "T0087"
+},
+{
+"file": "index.html",
+"line": 165,
+"ctx": "HTML div#oprGrid > div#oprCard on > span",
+"text": "단독 침투 요원 · 현재 출격",
+"kind": "html",
+"id": "T0088"
+},
+{
+"file": "index.html",
+"line": 166,
+"ctx": "HTML div#oprGrid > div#oprCard > b",
+"text": "대원 02",
+"kind": "html",
+"id": "T0089"
+},
+{
+"file": "index.html",
+"line": 166,
+"ctx": "HTML div#oprGrid > div#oprCard > span",
+"text": "3D 모델 준비 중",
+"kind": "html",
+"id": "T0090"
+},
+{
+"file": "index.html",
+"line": 167,
+"ctx": "HTML div#oprGrid > div#oprCard > b",
+"text": "대원 03",
+"kind": "html",
+"id": "T0091"
+},
+{
+"file": "index.html",
+"line": 167,
+"ctx": "HTML div#oprGrid > div#oprCard > span",
+"text": "3D 모델 준비 중",
+"kind": "html",
+"id": "T0092"
+},
+{
+"file": "index.html",
+"line": 168,
+"ctx": "HTML div#oprGrid > div#oprCard > b",
+"text": "대원 04",
+"kind": "html",
+"id": "T0093"
+},
+{
+"file": "index.html",
+"line": 168,
+"ctx": "HTML div#oprGrid > div#oprCard > span",
+"text": "3D 모델 준비 중",
+"kind": "html",
+"id": "T0094"
+},
+{
+"file": "index.html",
+"line": 172,
+"ctx": "HTML button#clStart > b > span#tOnly",
+"text": "탭하여 시작",
+"kind": "html",
+"id": "T0095"
+},
+{
+"file": "index.html",
+"line": 178,
+"ctx": "HTML div#pause > div#panel > h2",
+"text": "일시정지",
+"kind": "html",
+"id": "T0096"
+},
+{
+"file": "index.html",
+"line": 180,
+"ctx": "HTML div#panel > div#col gap > button#btnResume",
+"text": "계속하기",
+"kind": "html",
+"id": "T0097"
+},
+{
+"file": "index.html",
+"line": 181,
+"ctx": "HTML div#panel > div#col gap > button#btn",
+"text": "설정",
+"kind": "html",
+"id": "T0098"
+},
+{
+"file": "index.html",
+"line": 182,
+"ctx": "HTML div#panel > div#col gap > button#btn",
+"text": "조작법",
+"kind": "html",
+"id": "T0099"
+},
+{
+"file": "index.html",
+"line": 183,
+"ctx": "HTML div#panel > div#col gap > button#btnFullP",
+"text": "전체화면",
+"kind": "html",
+"id": "T0100"
+},
+{
+"file": "index.html",
+"line": 184,
+"ctx": "HTML div#panel > div#col gap > button#btnQuit",
+"text": "타이틀로",
+"kind": "html",
+"id": "T0101"
+},
+{
+"file": "index.html",
+"line": 191,
+"ctx": "HTML div#fsHelp > div#panel > h2",
+"text": "전체화면",
+"kind": "html",
+"id": "T0102"
+},
+{
+"file": "index.html",
+"line": 192,
+"ctx": "HTML div#fsHelp > div#panel > p#fsText",
+"text": "이 브라우저는 웹페이지 전체화면을 지원하지 않아요.",
+"kind": "html",
+"id": "T0103"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML br > br > b",
+"text": "아이패드:",
+"kind": "html",
+"id": "T0104"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML p#fsText > br > br",
+"text": "Safari 또는 Chrome의",
+"kind": "html",
+"id": "T0105"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML br > br > b",
+"text": "공유 버튼",
+"kind": "html",
+"id": "T0106"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML p#fsText > br > br",
+"text": "(네모 위 화살표) →",
+"kind": "html",
+"id": "T0107"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML br > br > b",
+"text": "홈 화면에 추가",
+"kind": "html",
+"id": "T0108"
+},
+{
+"file": "index.html",
+"line": 193,
+"ctx": "HTML p#fsText > br > br",
+"text": "를 누르고, 홈 화면에 생긴",
+"kind": "html",
+"id": "T0109"
+},
+{
+"file": "index.html",
+"line": 194,
+"ctx": "HTML p#fsText > br > br",
+"text": "아이콘으로 실행하면 주소창 없이 화면 전체로 열려요.",
+"kind": "html",
+"id": "T0110"
+},
+{
+"file": "index.html",
+"line": 194,
+"ctx": "HTML br > br > br",
+"text": "(아이패드판 페이지에서 추가하면 아이패드판으로 열려요)",
+"kind": "html",
+"id": "T0111"
+},
+{
+"file": "index.html",
+"line": 196,
+"ctx": "HTML div#panel > div#col gap > button#btn primary",
+"text": "닫기",
+"kind": "html",
+"id": "T0112"
+},
+{
+"file": "index.html",
+"line": 202,
+"ctx": "HTML div#panel wide > div#phead > h2",
+"text": "설정",
+"kind": "html",
+"id": "T0113"
+},
+{
+"file": "index.html",
+"line": 202,
+"ctx": "HTML div#panel wide > div#phead > button#btn",
+"text": "닫기",
+"kind": "html",
+"id": "T0114"
+},
+{
+"file": "index.html",
+"line": 204,
+"ctx": "HTML div#panel wide > div#row gap end > button#btnReset",
+"text": "기본값으로",
+"kind": "html",
+"id": "T0115"
+},
+{
+"file": "index.html",
+"line": 204,
+"ctx": "HTML div#panel wide > div#row gap end > button#btn primary",
+"text": "완료",
+"kind": "html",
+"id": "T0116"
+},
+{
+"file": "index.html",
+"line": 210,
+"ctx": "HTML div#panel wide > div#phead > h2",
+"text": "조작법",
+"kind": "html",
+"id": "T0117"
+},
+{
+"file": "index.html",
+"line": 210,
+"ctx": "HTML div#panel wide > div#phead > button#btn",
+"text": "닫기",
+"kind": "html",
+"id": "T0118"
+},
+{
+"file": "index.html",
+"line": 212,
+"ctx": "HTML div#scrollBody helpGrid > section > h3",
+"text": "키보드 (왼손)",
+"kind": "html",
+"id": "T0119"
+},
+{
+"file": "index.html",
+"line": 213,
+"ctx": "HTML table > tr > td",
+"text": "이동",
+"kind": "html",
+"id": "T0120"
+},
+{
+"file": "index.html",
+"line": 214,
+"ctx": "HTML table > tr > td",
+"text": "점프",
+"kind": "html",
+"id": "T0121"
+},
+{
+"file": "index.html",
+"line": 215,
+"ctx": "HTML table > tr > td",
+"text": "달리기",
+"kind": "html",
+"id": "T0122"
+},
+{
+"file": "index.html",
+"line": 216,
+"ctx": "HTML table > tr > td",
+"text": "앉기 / 일어서기 · 빠르게 두 번: 엎드려 포복",
+"kind": "html",
+"id": "T0123"
+},
+{
+"file": "index.html",
+"line": 217,
+"ctx": "HTML table > tr > td",
+"text": "주무기 · 소음 권총 · 지원 무기 · 수류탄 · 섬광탄 · 대거",
+"kind": "html",
+"id": "T0124"
+},
+{
+"file": "index.html",
+"line": 218,
+"ctx": "HTML table > tr > td",
+"text": "스트라타젬 단말기 (강습 작전 · 교전 · 웨이브) — WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출",
+"kind": "html",
+"id": "T0125"
+},
+{
+"file": "index.html",
+"line": 219,
+"ctx": "HTML table > tr > td",
+"text": "대거로 빠르게 찌르기 (뒤에서 / 눈치 못 챈 적은 한 번에)",
+"kind": "html",
+"id": "T0126"
+},
+{
+"file": "index.html",
+"line": 220,
+"ctx": "HTML table > tr > td",
+"text": "직전 무기",
+"kind": "html",
+"id": "T0127"
+},
+{
+"file": "index.html",
+"line": 221,
+"ctx": "HTML table > tr > td",
+"text": "재장전",
+"kind": "html",
+"id": "T0128"
+},
+{
+"file": "index.html",
+"line": 222,
+"ctx": "HTML table > tr > td",
+"text": "상호작용 (탄약 보급 · 지원 무기 줍기)",
+"kind": "html",
+"id": "T0129"
+},
+{
+"file": "index.html",
+"line": 223,
+"ctx": "HTML table > tr > td",
+"text": "야간 투시경 켜기 / 끄기",
+"kind": "html",
+"id": "T0130"
+},
+{
+"file": "index.html",
+"line": 224,
+"ctx": "HTML table > tr > td",
+"text": "일시정지",
+"kind": "html",
+"id": "T0131"
+},
+{
+"file": "index.html",
+"line": 226,
+"ctx": "HTML div#scrollBody helpGrid > section > h3",
+"text": "키보드 (오른손)",
+"kind": "html",
+"id": "T0132"
+},
+{
+"file": "index.html",
+"line": 227,
+"ctx": "HTML table > tr > td",
+"text": "왼쪽으로 회전",
+"kind": "html",
+"id": "T0133"
+},
+{
+"file": "index.html",
+"line": 228,
+"ctx": "HTML table > tr > td",
+"text": "사격 · 투척 (누르고 있으면 연사 / 쿠킹)",
+"kind": "html",
+"id": "T0134"
+},
+{
+"file": "index.html",
+"line": 229,
+"ctx": "HTML table > tr > td",
+"text": "정조준 (누르는 동안)",
+"kind": "html",
+"id": "T0135"
+},
+{
+"file": "index.html",
+"line": 230,
+"ctx": "HTML table > tr > td",
+"text": "오른쪽으로 회전",
+"kind": "html",
+"id": "T0136"
+},
+{
+"file": "index.html",
+"line": 232,
+"ctx": "HTML div#scrollBody helpGrid > section > p#note",
+"text": "위아래 조준은 앞에 있는 표적 높이로 자동 보정됩니다. 정조준을 0.6초 유지하면 머리를 노립니다. 수류탄 각도도 자동입니다.",
+"kind": "html",
+"id": "T0137"
+},
+{
+"file": "index.html",
+"line": 233,
+"ctx": "HTML div#scrollBody helpGrid > section > h3",
+"text": "마우스 (PC)",
+"kind": "html",
+"id": "T0138"
+},
+{
+"file": "index.html",
+"line": 234,
+"ctx": "HTML table > tr > td",
+"text": "이동",
+"kind": "html",
+"id": "T0139"
+},
+{
+"file": "index.html",
+"line": 234,
+"ctx": "HTML table > tr > td",
+"text": "시점",
+"kind": "html",
+"id": "T0140"
+},
+{
+"file": "index.html",
+"line": 235,
+"ctx": "HTML table > tr > td",
+"text": "왼쪽 클릭",
+"kind": "html",
+"id": "T0141"
+},
+{
+"file": "index.html",
+"line": 235,
+"ctx": "HTML table > tr > td",
+"text": "사격",
+"kind": "html",
+"id": "T0142"
+},
+{
+"file": "index.html",
+"line": 236,
+"ctx": "HTML table > tr > td",
+"text": "오른쪽 클릭",
+"kind": "html",
+"id": "T0143"
+},
+{
+"file": "index.html",
+"line": 236,
+"ctx": "HTML table > tr > td",
+"text": "정조준",
+"kind": "html",
+"id": "T0144"
+},
+{
+"file": "index.html",
+"line": 237,
+"ctx": "HTML div#scrollBody helpGrid > section > p#note",
+"text": "마우스로 조준하면 자동 보정이 꺼집니다.",
+"kind": "html",
+"id": "T0145"
+},
+{
+"file": "index.html",
+"line": 238,
+"ctx": "HTML div#scrollBody helpGrid > section > h3",
+"text": "터치",
+"kind": "html",
+"id": "T0146"
+},
+{
+"file": "index.html",
+"line": 239,
+"ctx": "HTML table > tr > td",
+"text": "왼쪽 아래",
+"kind": "html",
+"id": "T0147"
+},
+{
+"file": "index.html",
+"line": 239,
+"ctx": "HTML table > tr > td",
+"text": "이동 조이스틱 (끝까지 밀고 있으면 달리기)",
+"kind": "html",
+"id": "T0148"
+},
+{
+"file": "index.html",
+"line": 240,
+"ctx": "HTML table > tr > td",
+"text": "오른쪽 드래그",
+"kind": "html",
+"id": "T0149"
+},
+{
+"file": "index.html",
+"line": 240,
+"ctx": "HTML table > tr > td",
+"text": "시점 (위아래 드래그 시 자동 보정 1.5초 멈춤)",
+"kind": "html",
+"id": "T0150"
+},
+{
+"file": "index.html",
+"line": 241,
+"ctx": "HTML table > tr > td",
+"text": "사격 버튼",
+"kind": "html",
+"id": "T0151"
+},
+{
+"file": "index.html",
+"line": 241,
+"ctx": "HTML table > tr > td",
+"text": "누른 채로 끌면 시점도 함께 회전",
+"kind": "html",
+"id": "T0152"
+},
+{
+"file": "index.html",
+"line": 242,
+"ctx": "HTML table > tr > td",
+"text": "조준 버튼",
+"kind": "html",
+"id": "T0153"
+},
+{
+"file": "index.html",
+"line": 242,
+"ctx": "HTML table > tr > td",
+"text": "한 번 탭하면 정조준 유지, 다시 탭하면 해제 (달리기·무기 교체 시 자동 해제)",
+"kind": "html",
+"id": "T0154"
+},
+{
+"file": "index.html",
+"line": 243,
+"ctx": "HTML table > tr > td",
+"text": "수류탄 + 위아래 드래그",
+"kind": "html",
+"id": "T0155"
+},
+{
+"file": "index.html",
+"line": 243,
+"ctx": "HTML table > tr > td",
+"text": "던지는 거리 직접 조절",
+"kind": "html",
+"id": "T0156"
+},
+{
+"file": "index.html",
+"line": 244,
+"ctx": "HTML table > tr > td",
+"text": "야투 버튼 (오른쪽 위)",
+"kind": "html",
+"id": "T0157"
+},
+{
+"file": "index.html",
+"line": 244,
+"ctx": "HTML table > tr > td",
+"text": "야간 투시경 켜기 / 끄기",
+"kind": "html",
+"id": "T0158"
+},
+{
+"file": "index.html",
+"line": 245,
+"ctx": "HTML table > tr > td",
+"text": "앉기 버튼",
+"kind": "html",
+"id": "T0159"
+},
+{
+"file": "index.html",
+"line": 245,
+"ctx": "HTML table > tr > td",
+"text": "한 번: 앉기 / 일어서기 · 빠르게 두 번: 엎드리기",
+"kind": "html",
+"id": "T0160"
+},
+{
+"file": "index.html",
+"line": 246,
+"ctx": "HTML table > tr > td",
+"text": "대거 버튼",
+"kind": "html",
+"id": "T0161"
+},
+{
+"file": "index.html",
+"line": 246,
+"ctx": "HTML table > tr > td",
+"text": "대거로 찌르기 (뒤에서 찌르면 한 번에)",
+"kind": "html",
+"id": "T0162"
+},
+{
+"file": "index.html",
+"line": 247,
+"ctx": "HTML div#scrollBody helpGrid > section > p#note",
+"text": "터치 버튼 표시 방식은 설정 → 조작 모드에서 고릅니다.",
+"kind": "html",
+"id": "T0163"
+},
+{
+"file": "index.html",
+"line": 255,
+"ctx": "HTML div#bigMap > div#bmHead > b",
+"text": "전술 지도",
+"kind": "html",
+"id": "T0164"
+},
+{
+"file": "index.html",
+"line": 255,
+"ctx": "HTML div#bigMap > div#bmHead > span#bmHint",
+"text": "드래그·방향키: 이동 · 휠: 확대 · Tab: 닫기",
+"kind": "html",
+"id": "T0165"
+},
+{
+"file": "index.html",
+"line": 256,
+"ctx": "HTML div#bigMap > div#bmLegend > span",
+"text": "목표",
+"kind": "html",
+"id": "T0166"
+},
+{
+"file": "index.html",
+"line": 256,
+"ctx": "HTML div#bigMap > div#bmLegend > span",
+"text": "탈출",
+"kind": "html",
+"id": "T0167"
+},
+{
+"file": "index.html",
+"line": 256,
+"ctx": "HTML div#bigMap > div#bmLegend > span",
+"text": "적 출현 지역",
+"kind": "html",
+"id": "T0168"
+},
+{
+"file": "index.html",
+"line": 256,
+"ctx": "HTML div#bigMap > div#bmLegend > span",
+"text": "나",
+"kind": "html",
+"id": "T0169"
+},
+{
+"file": "index.html",
+"line": 257,
+"ctx": "HTML <button> aria-label 속성",
+"text": "확대",
+"kind": "html",
+"id": "T0170"
+},
+{
+"file": "index.html",
+"line": 257,
+"ctx": "HTML <button> aria-label 속성",
+"text": "축소",
+"kind": "html",
+"id": "T0171"
+},
+{
+"file": "index.html",
+"line": 257,
+"ctx": "HTML <button> aria-label 속성",
+"text": "내 위치",
+"kind": "html",
+"id": "T0172"
+},
+{
+"file": "index.html",
+"line": 257,
+"ctx": "HTML div#bigMap > div#bmBtns > button#bmX",
+"text": "닫기",
+"kind": "html",
+"id": "T0173"
+},
+{
+"file": "index.html",
+"line": 263,
+"ctx": "HTML div#acHead > div > small",
+"text": "TASK FORCE 09 · 대원 등록",
+"kind": "html",
+"id": "T0174"
+},
+{
+"file": "index.html",
+"line": 263,
+"ctx": "HTML div#acHead > div > h2#acTitle",
+"text": "로그인",
+"kind": "html",
+"id": "T0175"
+},
+{
+"file": "index.html",
+"line": 263,
+"ctx": "HTML <button> aria-label 속성",
+"text": "닫기",
+"kind": "html",
+"id": "T0176"
+},
+{
+"file": "index.html",
+"line": 265,
+"ctx": "HTML form#acForm > div#acTabs > button#sel",
+"text": "로그인",
+"kind": "html",
+"id": "T0177"
+},
+{
+"file": "index.html",
+"line": 265,
+"ctx": "HTML form#acForm > div#acTabs > button",
+"text": "새 계정 만들기",
+"kind": "html",
+"id": "T0178"
+},
+{
+"file": "index.html",
+"line": 266,
+"ctx": "HTML div#panel acctBox > form#acForm > label",
+"text": "이메일",
+"kind": "html",
+"id": "T0179"
+},
+{
+"file": "index.html",
+"line": 267,
+"ctx": "HTML div#panel acctBox > form#acForm > label",
+"text": "비밀번호",
+"kind": "html",
+"id": "T0180"
+},
+{
+"file": "index.html",
+"line": 267,
+"ctx": "HTML <input> placeholder 속성",
+"text": "6자 이상",
+"kind": "html",
+"id": "T0181"
+},
+{
+"file": "index.html",
+"line": 268,
+"ctx": "HTML div#panel acctBox > form#acForm > label#acPw2L",
+"text": "비밀번호 확인",
+"kind": "html",
+"id": "T0182"
+},
+{
+"file": "index.html",
+"line": 270,
+"ctx": "HTML div#panel acctBox > form#acForm > button#acGo",
+"text": "로그인",
+"kind": "html",
+"id": "T0183"
+},
+{
+"file": "index.html",
+"line": 271,
+"ctx": "HTML form#acForm > div#acLinks > button#acGuest",
+"text": "게스트로 계속",
+"kind": "html",
+"id": "T0184"
+},
+{
+"file": "index.html",
+"line": 271,
+"ctx": "HTML form#acForm > div#acLinks > button#acReset",
+"text": "비밀번호 재설정",
+"kind": "html",
+"id": "T0185"
+},
+{
+"file": "index.html",
+"line": 276,
+"ctx": "HTML div#acMe > div#col gap > button#acOut",
+"text": "로그아웃",
+"kind": "html",
+"id": "T0186"
+},
+{
+"file": "index.html",
+"line": 276,
+"ctx": "HTML div#acMe > div#col gap > button#acClose",
+"text": "닫기",
+"kind": "html",
+"id": "T0187"
+},
+{
+"file": "index.html",
+"line": 284,
+"ctx": "HTML div#dead > div#panel > h2#deadTitle",
+"text": "사망",
+"kind": "html",
+"id": "T0188"
+},
+{
+"file": "index.html",
+"line": 284,
+"ctx": "HTML div#dead > div#panel > p#deadText",
+"text": "자기 수류탄에 당했습니다.",
+"kind": "html",
+"id": "T0189"
+},
+{
+"file": "index.html",
+"line": 284,
+"ctx": "HTML div#dead > div#panel > p#deadNote",
+"text": "잠시 후 다시 시작합니다…",
+"kind": "html",
+"id": "T0190"
+},
+{
+"file": "index.html",
+"line": 285,
+"ctx": "HTML div#panel > div#deadBtns > button#btnRetry",
+"text": "다시 하기",
+"kind": "html",
+"id": "T0191"
+},
+{
+"file": "index.html",
+"line": 285,
+"ctx": "HTML div#panel > div#deadBtns > button#btnDeadQuit",
+"text": "타이틀로",
+"kind": "html",
+"id": "T0192"
+},
+{
+"file": "index.html",
+"line": 291,
+"ctx": "HTML div#dbHead > div > div#resKicker",
+"text": "결과 보고",
+"kind": "html",
+"id": "T0193"
+},
+{
+"file": "index.html",
+"line": 291,
+"ctx": "HTML div#dbHead > div > h2#resTitle",
+"text": "임무 완료",
+"kind": "html",
+"id": "T0194"
+},
+{
+"file": "index.html",
+"line": 292,
+"ctx": "HTML div#debrief > div#dbHead > div#dbStamp",
+"text": "작전 성공",
+"kind": "html",
+"id": "T0195"
+},
+{
+"file": "index.html",
+"line": 298,
+"ctx": "HTML div#debrief > div#dbFoot > button#btnResQuit",
+"text": "작전 목록",
+"kind": "html",
+"id": "T0196"
+},
+{
+"file": "index.html",
+"line": 298,
+"ctx": "HTML div#debrief > div#dbFoot > button#btn",
+"text": "다음 작전 · 준비 중",
+"kind": "html",
+"id": "T0197"
+},
+{
+"file": "index.html",
+"line": 298,
+"ctx": "HTML div#debrief > div#dbFoot > button#btnResRetry",
+"text": "다시 하기",
+"kind": "html",
+"id": "T0198"
+},
+{
+"file": "index.html",
+"line": 303,
+"ctx": "HTML div#rotate > div#panel > h2",
+"text": "가로로 돌려주세요",
+"kind": "html",
+"id": "T0199"
+},
+{
+"file": "index.html",
+"line": 303,
+"ctx": "HTML div#rotate > div#panel > p",
+"text": "이 게임은 가로 화면에서 플레이합니다.",
+"kind": "html",
+"id": "T0200"
+},
+{
+"file": "js/main.js",
+"line": 73,
+"ctx": "로딩 문구 — `await loadStep(0.1,`",
+"text": "물리 엔진 준비 중…",
+"kind": "js",
+"q": "'",
+"id": "T0201"
+},
+{
+"file": "js/main.js",
+"line": 75,
+"ctx": "로딩 문구 — `await loadStep(0.35,`",
+"text": "그래픽 준비 중…",
+"kind": "js",
+"q": "'",
+"id": "T0202"
+},
+{
+"file": "js/main.js",
+"line": 92,
+"ctx": "로딩 문구 — `await loadStep(0.5,`",
+"text": "텍스처 만드는 중…",
+"kind": "js",
+"q": "'",
+"id": "T0203"
+},
+{
+"file": "js/main.js",
+"line": 96,
+"ctx": "로딩 문구 — `await loadStep(0.7,`",
+"text": "도시 짓는 중…",
+"kind": "js",
+"q": "'",
+"id": "T0204"
+},
+{
+"file": "js/main.js",
+"line": 125,
+"ctx": "로딩 문구 — `await loadStep(0.85,`",
+"text": "병력 배치 중…",
+"kind": "js",
+"q": "'",
+"id": "T0205"
+},
+{
+"file": "js/main.js",
+"line": 215,
+"ctx": "화면 문구 — `$('version').textContent =`",
+"text": "v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}",
+"kind": "js",
+"q": "`",
+"id": "T0206"
+},
+{
+"file": "js/main.js",
+"line": 266,
+"ctx": "문구 — `const MODE_LABEL = { range:`",
+"text": "사격장 · 베타",
+"kind": "js",
+"q": "'",
+"id": "T0207"
+},
+{
+"file": "js/main.js",
+"line": 266,
+"ctx": "문구 — `const MODE_LABEL = { range: '사격장 · 베타', combat:`",
+"text": "교전 · 베타",
+"kind": "js",
+"q": "'",
+"id": "T0208"
+},
+{
+"file": "js/main.js",
+"line": 266,
+"ctx": "문구 — ` = { range: '사격장 · 베타', combat: '교전 · 베타', wave:`",
+"text": "웨이브 서바이벌 · 베타",
+"kind": "js",
+"q": "'",
+"id": "T0209"
+},
+{
+"file": "js/main.js",
+"line": 266,
+"ctx": "문구 — `, combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve:`",
+"text": "강습 작전 1 · 병사 · 베타",
+"kind": "js",
+"q": "'",
+"id": "T0210"
+},
+{
+"file": "js/main.js",
+"line": 266,
+"ctx": "문구 — `'웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez:`",
+"text": "강습 작전 2 · 좀비 · 베타",
+"kind": "js",
+"q": "'",
+"id": "T0211"
+},
+{
+"file": "js/main.js",
+"line": 272,
+"ctx": "문구 — `hud.killLabel =`",
+"text": "적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0212"
+},
+{
+"file": "js/main.js",
+"line": 276,
+"ctx": "화면 알림 — `eout(() => { if (state === 'playing') hud.toast(`",
+"text": "C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)",
+"kind": "js",
+"q": "'",
+"id": "T0213"
+},
+{
+"file": "js/main.js",
+"line": 281,
+"ctx": "제목 — `, load: loadCampaign, upcoming: [{ no: 3, title:`",
+"text": "다음 작전",
+"kind": "js",
+"q": "'",
+"id": "T0214"
+},
+{
+"file": "js/main.js",
+"line": 330,
+"ctx": "제목 — `$('deadTitle').textContent =`",
+"text": "임무 실패",
+"kind": "js",
+"q": "'",
+"id": "T0215"
+},
+{
+"file": "js/main.js",
+"line": 331,
+"ctx": "화면 문구 — `$('deadText').textContent =`",
+"text": "${why} 마지막 체크포인트에서 다시 시작할 수 있습니다.",
+"kind": "js",
+"q": "`",
+"id": "T0216"
+},
+{
+"file": "js/main.js",
+"line": 332,
+"ctx": "화면 문구 — `ns').hidden = false; $('btnRetry').textContent =`",
+"text": "체크포인트에서 다시",
+"kind": "js",
+"q": "'",
+"id": "T0217"
+},
+{
+"file": "js/main.js",
+"line": 405,
+"ctx": "제목 — `$('deadTitle').textContent = res.ok ?`",
+"text": "작전 성공",
+"kind": "js",
+"q": "'",
+"id": "T0218"
+},
+{
+"file": "js/main.js",
+"line": 405,
+"ctx": "제목 — `$('deadTitle').textContent = res.ok ? '작전 성공' :`",
+"text": "작전 실패",
+"kind": "js",
+"q": "'",
+"id": "T0219"
+},
+{
+"file": "js/main.js",
+"line": 406,
+"ctx": "화면 문구 — `$('deadText').textContent =`",
+"text": "${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/${res.total} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초",
+"kind": "js",
+"q": "`",
+"id": "T0220"
+},
+{
+"file": "js/main.js",
+"line": 407,
+"ctx": "화면 문구 — `ns').hidden = false; $('btnRetry').textContent =`",
+"text": "다시 출격",
+"kind": "js",
+"q": "'",
+"id": "T0221"
+},
+{
+"file": "js/main.js",
+"line": 442,
+"ctx": "문구 — `'zombie'; hud.killLabel = variant === 'zombie' ?`",
+"text": "감염체 처치",
+"kind": "js",
+"q": "'",
+"id": "T0222"
+},
+{
+"file": "js/main.js",
+"line": 442,
+"ctx": "문구 — `ud.killLabel = variant === 'zombie' ? '감염체 처치' :`",
+"text": "적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0223"
+},
+{
+"file": "js/main.js",
+"line": 452,
+"ctx": "로딩 문구 — `bar(0.05,`",
+"text": "작전 지역으로 이동 중…",
+"kind": "js",
+"q": "'",
+"id": "T0224"
+},
+{
+"file": "js/main.js",
+"line": 453,
+"ctx": "로딩 문구 — `if (variant === 'zombie') { bar(0.15,`",
+"text": "감염체 정보 받는 중…",
+"kind": "js",
+"q": "'",
+"id": "T0225"
+},
+{
+"file": "js/main.js",
+"line": 454,
+"ctx": "로딩 문구 — `e.root, scene, true]], (k) => bar(0.3 + k * 0.4,`",
+"text": "수송기 준비 중… ",
+"kind": "js",
+"q": "'",
+"id": "T0226"
+},
+{
+"file": "js/main.js",
+"line": 455,
+"ctx": "로딩 문구 — `bar(0.75,`",
+"text": "부대 배치 중…",
+"kind": "js",
+"q": "'",
+"id": "T0227"
+},
+{
+"file": "js/main.js",
+"line": 458,
+"ctx": "로딩 문구 — ` i = 0; i < 12; i++) { bar(0.75 + i / 12 * 0.25,`",
+"text": "강하 준비 중…",
+"kind": "js",
+"q": "'",
+"id": "T0228"
+},
+{
+"file": "js/main.js",
+"line": 459,
+"ctx": "로딩 문구 — `bar(1,`",
+"text": "완료",
+"kind": "js",
+"q": "'",
+"id": "T0229"
+},
+{
+"file": "js/main.js",
+"line": 475,
+"ctx": "문구 — `hud.killLabel = mode === 'range' ?`",
+"text": "표적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0230"
+},
+{
+"file": "js/main.js",
+"line": 475,
+"ctx": "문구 — `hud.killLabel = mode === 'range' ? '표적 처치' :`",
+"text": "적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0231"
+},
+{
+"file": "js/main.js",
+"line": 476,
+"ctx": "문구 — `hud.scoreFn = mode === 'wave' ? () =>`",
+"text": "점수 ${waves.score} · 처치 ${stats.kills} · 헤드샷 ${stats.heads}",
+"kind": "js",
+"q": "`",
+"id": "T0232"
+},
+{
+"file": "js/main.js",
+"line": 533,
+"ctx": "화면 문구 — `ectorAll('.fsLabel')) b.textContent = isFull() ?`",
+"text": "전체화면 끄기",
+"kind": "js",
+"q": "'",
+"id": "T0233"
+},
+{
+"file": "js/main.js",
+"line": 533,
+"ctx": "화면 문구 — `sLabel')) b.textContent = isFull() ? '전체화면 끄기' :`",
+"text": "전체화면",
+"kind": "js",
+"q": "'",
+"id": "T0234"
+},
+{
+"file": "js/main.js",
+"line": 571,
+"ctx": "문구 — `if (w) parts.push(`",
+"text": "웨이브 ${w.wave} · ${w.score}점",
+"kind": "js",
+"q": "`",
+"id": "T0235"
+},
+{
+"file": "js/main.js",
+"line": 572,
+"ctx": "문구 — `if (b) parts.push(`",
+"text": "처치 ${b.kills} · 명중률 ${b.acc}%",
+"kind": "js",
+"q": "`",
+"id": "T0236"
+},
+{
+"file": "js/main.js",
+"line": 573,
+"ctx": "화면 문구 — `$('bestLine').textContent = parts.length ?`",
+"text": "이 기기 최고 기록: ${parts.join(' / ')}",
+"kind": "js",
+"q": "`",
+"id": "T0237"
+},
+{
+"file": "js/main.js",
+"line": 577,
+"ctx": "화면 문구 — `extContent = account.user ? account.user.email :`",
+"text": "게스트 · 로그인",
+"kind": "js",
+"q": "'",
+"id": "T0238"
+},
+{
+"file": "js/main.js",
+"line": 578,
+"ctx": "화면 문구 — `$('clProfile').innerHTML =`",
+"text": "<div class=\"pfTop\"><i class=\"rkIns\">${insignia(L.rank.idx)}</i><div><b>${account.callsign}</b><span>${L.rank.name} · ${L.rank.abbr} · TASK FORCE 09</span></div></div>\n      <div class=\"pfLv\"><b>Lv ${L.lv}</b><span>${lvLine(L).replace(/^Lv \\d+ · /, '')}</span></div>\n      <div class=\"pfBar\"><span style=\"width:${Math.round(L.frac * 100)}%\"></span></div>\n      <dl><dt>캠페인</dt><dd>${done} / ${MISSIONS.length} 작전 완료</dd><dt>교전 최고</dt><dd>${b ? `처치 ${b.kills} · 명중률 ${b.acc}%` : '—'}</dd><dt>웨이브 최고</dt><dd>${w ? `${w.wave} 웨이브 · ${w.score}점` : '—'}</dd></dl>",
+"kind": "js",
+"q": "`",
+"id": "T0239"
+},
+{
+"file": "js/main.js",
+"line": 594,
+"ctx": "화면 문구 — `$('clVer').textContent =`",
+"text": "TASK FORCE 09 // v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}",
+"kind": "js",
+"q": "`",
+"id": "T0240"
+},
+{
+"file": "js/main.js",
+"line": 597,
+"ctx": "화면 문구 — `+b.dataset.d === d); $('diffDesc').textContent =`",
+"text": "${d}단계 ${DIFFS[d].name} — ${DIFFS[d].desc}",
+"kind": "js",
+"q": "`",
+"id": "T0241"
+},
+{
+"file": "js/main.js",
+"line": 601,
+"ctx": "문구 — `'range', 'wave', 'pve', 'pvez'], OPN = { combat:`",
+"text": "교전",
+"kind": "js",
+"q": "'",
+"id": "T0242"
+},
+{
+"file": "js/main.js",
+"line": 601,
+"ctx": "문구 — `e', 'pve', 'pvez'], OPN = { combat: '교전', range:`",
+"text": "사격장",
+"kind": "js",
+"q": "'",
+"id": "T0243"
+},
+{
+"file": "js/main.js",
+"line": 601,
+"ctx": "문구 — `vez'], OPN = { combat: '교전', range: '사격장', wave:`",
+"text": "웨이브 서바이벌",
+"kind": "js",
+"q": "'",
+"id": "T0244"
+},
+{
+"file": "js/main.js",
+"line": 601,
+"ctx": "문구 — `mbat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve:`",
+"text": "강습 작전 ① 병사",
+"kind": "js",
+"q": "'",
+"id": "T0245"
+},
+{
+"file": "js/main.js",
+"line": 601,
+"ctx": "문구 — `사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez:`",
+"text": "강습 작전 ② 좀비",
+"kind": "js",
+"q": "'",
+"id": "T0246"
+},
+{
+"file": "js/main.js",
+"line": 612,
+"ctx": "화면 문구 — `$('clCur').textContent = id === 'ops' ?`",
+"text": "SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}",
+"kind": "js",
+"q": "`",
+"id": "T0247"
+},
+{
+"file": "js/main.js",
+"line": 613,
+"ctx": "문구 — `'0')} — ${m.title}${m.en ? ' · ' + m.en : ''}' :`",
+"text": "OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다",
+"kind": "js",
+"q": "'",
+"id": "T0248"
+},
+{
+"file": "js/main.js",
+"line": 613,
+"ctx": "문구 — `r' ? 'PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}' :`",
+"text": "TASK FORCE 09 · 대원 정보",
+"kind": "js",
+"q": "'",
+"id": "T0249"
+},
+{
+"file": "js/main.js",
+"line": 620,
+"ctx": "화면 문구 — `BLE.map(id => { const S = STRATAGEMS[id]; return`",
+"text": "<button class=\"sgCard${stratLoadout.list.includes(id) ? ' sel' : ''}\" data-sg=\"${id}\" style=\"--c:#${S.color.toString(16).padStart(6, '0')}\"><i class=\"ic\">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small></button>",
+"kind": "js",
+"q": "`",
+"id": "T0250"
+},
+{
+"file": "js/main.js",
+"line": 713,
+"ctx": "화면 문구 — `; $('bmHint').textContent = uiMode === 'touch' ?`",
+"text": "손가락으로 끌기: 이동 · 두 손가락: 확대",
+"kind": "js",
+"q": "'",
+"id": "T0251"
+},
+{
+"file": "js/main.js",
+"line": 713,
+"ctx": "화면 문구 — `iMode === 'touch' ? '손가락으로 끌기: 이동 · 두 손가락: 확대' :`",
+"text": "우클릭 드래그·방향키: 이동 · 휠: 확대 · Tab/M: 닫기",
+"kind": "js",
+"q": "'",
+"id": "T0252"
+},
+{
+"file": "js/main.js",
+"line": 760,
+"ctx": "화면 알림 — `h) { weapons.giveSupport(SUPPORT[i]); hud.toast(`",
+"text": "시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기",
+"kind": "js",
+"q": "`",
+"id": "T0253"
+},
+{
+"file": "js/main.js",
+"line": 761,
+"ctx": "화면 알림 — `else { weapons.clearSupport(); hud.toast(`",
+"text": "지원 무기 반납 · 탄약 보급 완료",
+"kind": "js",
+"q": "'",
+"id": "T0254"
+},
+{
+"file": "js/main.js",
+"line": 763,
+"ctx": "화면 알림 — `; player.armor = 100; audio.pickup(); hud.toast(`",
+"text": "탄약 · 수류탄 · 방탄 보급 완료",
+"kind": "js",
+"q": "'",
+"id": "T0255"
+},
+{
+"file": "js/main.js",
+"line": 830,
+"ctx": "문구 — `if (it || tdTarget) { const t = tdTarget ?`",
+"text": "제압",
+"kind": "js",
+"q": "'",
+"id": "T0256"
+},
+{
+"file": "js/main.js",
+"line": 830,
+"ctx": "문구 — `const t = tdTarget ? '제압' : it.type === 'ammo' ?`",
+"text": "보급",
+"kind": "js",
+"q": "'",
+"id": "T0257"
+},
+{
+"file": "js/main.js",
+"line": 830,
+"ctx": "문구 — ` = tdTarget ? '제압' : it.type === 'ammo' ? '보급' :`",
+"text": "조작",
+"kind": "js",
+"q": "'",
+"id": "T0258"
+},
+{
+"file": "js/main.js",
+"line": 832,
+"ctx": "문구 — `{ const t = [`",
+"text": "앉기",
+"kind": "js",
+"q": "'",
+"id": "T0259"
+},
+{
+"file": "js/main.js",
+"line": 832,
+"ctx": "문구 — `{ const t = ['앉기',`",
+"text": "앉음",
+"kind": "js",
+"q": "'",
+"id": "T0260"
+},
+{
+"file": "js/main.js",
+"line": 832,
+"ctx": "문구 — `{ const t = ['앉기', '앉음',`",
+"text": "엎드림",
+"kind": "js",
+"q": "'",
+"id": "T0261"
+},
+{
+"file": "js/main.js",
+"line": 869,
+"ctx": "상호작용·항목 이름 — `dt, { player, weapons, stats, prompt: tdTarget ?`",
+"text": "맨손 제압",
+"kind": "js",
+"q": "'",
+"id": "T0262"
+},
+{
+"file": "js/main.js",
+"line": 869,
+"ctx": "상호작용·항목 이름 — `, prompt: tdTarget ? '맨손 제압' : it ? (it.label ||`",
+"text": "탄약 보급",
+"kind": "js",
+"q": "'",
+"id": "T0263"
+},
+{
+"file": "js/main.js",
+"line": 874,
+"ctx": "제목 — `$('deadTitle').textContent =`",
+"text": "전사",
+"kind": "js",
+"q": "'",
+"id": "T0264"
+},
+{
+"file": "js/main.js",
+"line": 875,
+"ctx": "화면 문구 — `$('deadText').textContent =`",
+"text": "남은 증원 ${strike.lives}",
+"kind": "js",
+"q": "`",
+"id": "T0265"
+},
+{
+"file": "js/main.js",
+"line": 876,
+"ctx": "화면 문구 — `$('deadNote').textContent =`",
+"text": "잠시 후 수송기에서 낙하산으로 다시 투입합니다…",
+"kind": "js",
+"q": "'",
+"id": "T0266"
+},
+{
+"file": "js/main.js",
+"line": 881,
+"ctx": "화면 문구 — `$('deadNote').textContent =`",
+"text": "잠시 후 다시 시작합니다…",
+"kind": "js",
+"q": "'",
+"id": "T0267"
+},
+{
+"file": "js/main.js",
+"line": 882,
+"ctx": "문구 — `const cause = player.lastCause === 'enemy' ?`",
+"text": "적에게 당했습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0268"
+},
+{
+"file": "js/main.js",
+"line": 882,
+"ctx": "문구 — ` = player.lastCause === 'enemy' ? '적에게 당했습니다.' :`",
+"text": "자기 수류탄에 당했습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0269"
+},
+{
+"file": "js/main.js",
+"line": 884,
+"ctx": "제목 — `$('deadTitle').textContent = btns ?`",
+"text": "전사",
+"kind": "js",
+"q": "'",
+"id": "T0270"
+},
+{
+"file": "js/main.js",
+"line": 884,
+"ctx": "제목 — `$('deadTitle').textContent = btns ? '전사' :`",
+"text": "사망",
+"kind": "js",
+"q": "'",
+"id": "T0271"
+},
+{
+"file": "js/main.js",
+"line": 885,
+"ctx": "화면 문구 — `$('deadText').textContent = wave ?`",
+"text": "웨이브 ${waves.wave}에서 전사 · 점수 ${waves.score} · 처치 ${stats.kills}",
+"kind": "js",
+"q": "`",
+"id": "T0272"
+},
+{
+"file": "js/main.js",
+"line": 885,
+"ctx": "화면 문구 — ` 점수 ${waves.score} · 처치 ${stats.kills}' : camp ?`",
+"text": "${cause} 마지막 체크포인트에서 다시 시작할 수 있습니다.",
+"kind": "js",
+"q": "`",
+"id": "T0273"
+},
+{
+"file": "js/main.js",
+"line": 887,
+"ctx": "화면 문구 — `$('btnRetry').textContent = camp ?`",
+"text": "체크포인트에서 다시",
+"kind": "js",
+"q": "'",
+"id": "T0274"
+},
+{
+"file": "js/main.js",
+"line": 887,
+"ctx": "화면 문구 — `('btnRetry').textContent = camp ? '체크포인트에서 다시' :`",
+"text": "다시 하기",
+"kind": "js",
+"q": "'",
+"id": "T0275"
+},
+{
+"file": "js/main.js",
+"line": 992,
+"ctx": "화면 알림 — `pose(); post.mode = null; resize(); hud.toast?.(`",
+"text": "화면 오류로 빛 번짐 효과를 껐습니다",
+"kind": "js",
+"q": "'",
+"id": "T0276"
+},
+{
+"file": "js/main.js",
+"line": 1008,
+"ctx": "화면 알림 — `hud.toast?.(autoTier === 1 ?`",
+"text": "프레임 유지를 위해 빛 번짐 효과를 껐습니다",
+"kind": "js",
+"q": "'",
+"id": "T0277"
+},
+{
+"file": "js/main.js",
+"line": 1008,
+"ctx": "화면 알림 — `?.(autoTier === 1 ? '프레임 유지를 위해 빛 번짐 효과를 껐습니다' :`",
+"text": "프레임 유지를 위해 그림자를 껐습니다",
+"kind": "js",
+"q": "'",
+"id": "T0278"
+},
+{
+"file": "js/main.js",
+"line": 1026,
+"ctx": "로딩 문구 — `await loadStep(0.9,`",
+"text": "텍스처·소리 받는 중…",
+"kind": "js",
+"q": "'",
+"id": "T0279"
+},
+{
+"file": "js/main.js",
+"line": 1031,
+"ctx": "화면 문구 — ` * 0.1) * 100 + '%'; $('loadText').textContent =`",
+"text": "그래픽 준비 중… ",
+"kind": "js",
+"q": "'",
+"id": "T0280"
+},
+{
+"file": "js/main.js",
+"line": 1037,
+"ctx": "로딩 문구 — `await loadStep(1,`",
+"text": "완료",
+"kind": "js",
+"q": "'",
+"id": "T0281"
+},
+{
+"file": "js/main.js",
+"line": 1092,
+"ctx": "화면 문구 — `$('loadText').textContent =`",
+"text": "불러오기 실패: ",
+"kind": "js",
+"q": "'",
+"id": "T0282"
+},
+{
+"file": "js/main.js",
+"line": 1092,
+"ctx": "화면 문구 — `nt = '불러오기 실패: ' + (err && err.message || err) +`",
+"text": " (Safari 16.4 이상 / 최신 크롬이 필요합니다)",
+"kind": "js",
+"q": "'",
+"id": "T0283"
+},
+{
+"file": "js/ui/menu.js",
+"line": 5,
+"ctx": "문구 — `{ group:`",
+"text": "게임",
+"kind": "js",
+"q": "'",
+"id": "T0284"
+},
+{
+"file": "js/ui/menu.js",
+"line": 6,
+"ctx": "항목 이름 — `{ k: 'difficulty', label:`",
+"text": "적 난이도 (교전 · 웨이브)",
+"kind": "js",
+"q": "'",
+"id": "T0285"
+},
+{
+"file": "js/ui/menu.js",
+"line": 6,
+"ctx": "상호작용·항목 이름 — ` (교전 · 웨이브)', type: 'select', options: [['easy',`",
+"text": "쉬움",
+"kind": "js",
+"q": "'",
+"id": "T0286"
+},
+{
+"file": "js/ui/menu.js",
+"line": 6,
+"ctx": "상호작용·항목 이름 — `: 'select', options: [['easy', '쉬움'], ['normal',`",
+"text": "보통",
+"kind": "js",
+"q": "'",
+"id": "T0287"
+},
+{
+"file": "js/ui/menu.js",
+"line": 6,
+"ctx": "상호작용·항목 이름 — `ons: [['easy', '쉬움'], ['normal', '보통'], ['hard',`",
+"text": "어려움",
+"kind": "js",
+"q": "'",
+"id": "T0288"
+},
+{
+"file": "js/ui/menu.js",
+"line": 7,
+"ctx": "설명 — `note:`",
+"text": "적의 명중률, 반응 속도, 사격 빈도, 시야 거리가 달라집니다.",
+"kind": "js",
+"q": "'",
+"id": "T0289"
+},
+{
+"file": "js/ui/menu.js",
+"line": 9,
+"ctx": "문구 — `{ group:`",
+"text": "조작",
+"kind": "js",
+"q": "'",
+"id": "T0290"
+},
+{
+"file": "js/ui/menu.js",
+"line": 10,
+"ctx": "항목 이름 — `{ k: 'controlMode', label:`",
+"text": "조작 모드",
+"kind": "js",
+"q": "'",
+"id": "T0291"
+},
+{
+"file": "js/ui/menu.js",
+"line": 10,
+"ctx": "상호작용·항목 이름 — `bel: '조작 모드', type: 'select', options: [['auto',`",
+"text": "자동 (입력에 따라)",
+"kind": "js",
+"q": "'",
+"id": "T0292"
+},
+{
+"file": "js/ui/menu.js",
+"line": 10,
+"ctx": "상호작용·항목 이름 — ` options: [['auto', '자동 (입력에 따라)'], ['keyboard',`",
+"text": "키보드 전용",
+"kind": "js",
+"q": "'",
+"id": "T0293"
+},
+{
+"file": "js/ui/menu.js",
+"line": 10,
+"ctx": "상호작용·항목 이름 — `동 (입력에 따라)'], ['keyboard', '키보드 전용'], ['hybrid',`",
+"text": "키보드 + 터치 보조",
+"kind": "js",
+"q": "'",
+"id": "T0294"
+},
+{
+"file": "js/ui/menu.js",
+"line": 10,
+"ctx": "상호작용·항목 이름 — ` '키보드 전용'], ['hybrid', '키보드 + 터치 보조'], ['touch',`",
+"text": "터치 전용",
+"kind": "js",
+"q": "'",
+"id": "T0295"
+},
+{
+"file": "js/ui/menu.js",
+"line": 11,
+"ctx": "설명 — `note:`",
+"text": "자동: 키보드만 쓰면 버튼 숨김, 터치하면 버튼 표시, 둘 다 쓰면 사격·조준 버튼만 표시",
+"kind": "js",
+"q": "'",
+"id": "T0296"
+},
+{
+"file": "js/ui/menu.js",
+"line": 12,
+"ctx": "항목 이름 — `{ k: 'keyTurnSpeed', label:`",
+"text": "키보드 회전 속도 (J / ;)",
+"kind": "js",
+"q": "'",
+"id": "T0297"
+},
+{
+"file": "js/ui/menu.js",
+"line": 13,
+"ctx": "항목 이름 — `{ k: 'touchSens', label:`",
+"text": "터치 시점 감도",
+"kind": "js",
+"q": "'",
+"id": "T0298"
+},
+{
+"file": "js/ui/menu.js",
+"line": 14,
+"ctx": "항목 이름 — `{ k: 'mouseSens', label:`",
+"text": "마우스 감도",
+"kind": "js",
+"q": "'",
+"id": "T0299"
+},
+{
+"file": "js/ui/menu.js",
+"line": 16,
+"ctx": "문구 — `{ group:`",
+"text": "조준 보정",
+"kind": "js",
+"q": "'",
+"id": "T0300"
+},
+{
+"file": "js/ui/menu.js",
+"line": 17,
+"ctx": "항목 이름 — `{ k: 'autoPitch', label:`",
+"text": "자동 상하 조준",
+"kind": "js",
+"q": "'",
+"id": "T0301"
+},
+{
+"file": "js/ui/menu.js",
+"line": 17,
+"ctx": "설명 — `Pitch', label: '자동 상하 조준', type: 'toggle', note:`",
+"text": "정면의 표적 높이로 시점을 자동으로 맞춥니다. 마우스로 조준하면 꺼집니다.",
+"kind": "js",
+"q": "'",
+"id": "T0302"
+},
+{
+"file": "js/ui/menu.js",
+"line": 18,
+"ctx": "항목 이름 — `{ k: 'aimAssist', label:`",
+"text": "조준 자석 강도",
+"kind": "js",
+"q": "'",
+"id": "T0303"
+},
+{
+"file": "js/ui/menu.js",
+"line": 19,
+"ctx": "항목 이름 — `{ k: 'autoFire', label:`",
+"text": "자동 사격",
+"kind": "js",
+"q": "'",
+"id": "T0304"
+},
+{
+"file": "js/ui/menu.js",
+"line": 19,
+"ctx": "설명 — `autoFire', label: '자동 사격', type: 'toggle', note:`",
+"text": "조준점에 표적이 들어오면 자동으로 쏩니다.",
+"kind": "js",
+"q": "'",
+"id": "T0305"
+},
+{
+"file": "js/ui/menu.js",
+"line": 20,
+"ctx": "항목 이름 — `{ k: 'strongRecoil', label:`",
+"text": "반동 강화",
+"kind": "js",
+"q": "'",
+"id": "T0306"
+},
+{
+"file": "js/ui/menu.js",
+"line": 20,
+"ctx": "설명 — `ngRecoil', label: '반동 강화', type: 'toggle', note:`",
+"text": "소총과 권총의 반동이 커집니다. 끄면 기본 반동입니다.",
+"kind": "js",
+"q": "'",
+"id": "T0307"
+},
+{
+"file": "js/ui/menu.js",
+"line": 22,
+"ctx": "문구 — `{ group:`",
+"text": "터치 화면",
+"kind": "js",
+"q": "'",
+"id": "T0308"
+},
+{
+"file": "js/ui/menu.js",
+"line": 23,
+"ctx": "항목 이름 — `{ k: 'joystick', label:`",
+"text": "이동 조이스틱",
+"kind": "js",
+"q": "'",
+"id": "T0309"
+},
+{
+"file": "js/ui/menu.js",
+"line": 23,
+"ctx": "상호작용·항목 이름 — `이동 조이스틱', type: 'select', options: [['floating',`",
+"text": "누른 곳에 나타남",
+"kind": "js",
+"q": "'",
+"id": "T0310"
+},
+{
+"file": "js/ui/menu.js",
+"line": 23,
+"ctx": "상호작용·항목 이름 — `, options: [['floating', '누른 곳에 나타남'], ['fixed',`",
+"text": "고정 위치",
+"kind": "js",
+"q": "'",
+"id": "T0311"
+},
+{
+"file": "js/ui/menu.js",
+"line": 24,
+"ctx": "항목 이름 — `{ k: 'buttonScale', label:`",
+"text": "버튼 크기",
+"kind": "js",
+"q": "'",
+"id": "T0312"
+},
+{
+"file": "js/ui/menu.js",
+"line": 25,
+"ctx": "항목 이름 — `{ k: 'buttonOpacity', label:`",
+"text": "버튼 투명도",
+"kind": "js",
+"q": "'",
+"id": "T0313"
+},
+{
+"file": "js/ui/menu.js",
+"line": 27,
+"ctx": "문구 — `{ group:`",
+"text": "화면",
+"kind": "js",
+"q": "'",
+"id": "T0314"
+},
+{
+"file": "js/ui/menu.js",
+"line": 28,
+"ctx": "항목 이름 — `{ k: 'quality', label:`",
+"text": "그래픽 품질",
+"kind": "js",
+"q": "'",
+"id": "T0315"
+},
+{
+"file": "js/ui/menu.js",
+"line": 28,
+"ctx": "상호작용·항목 이름 — `bel: '그래픽 품질', type: 'select', options: [['low',`",
+"text": "낮음 (그림자 끔)",
+"kind": "js",
+"q": "'",
+"id": "T0316"
+},
+{
+"file": "js/ui/menu.js",
+"line": 28,
+"ctx": "상호작용·항목 이름 — `ct', options: [['low', '낮음 (그림자 끔)'], ['medium',`",
+"text": "중간",
+"kind": "js",
+"q": "'",
+"id": "T0317"
+},
+{
+"file": "js/ui/menu.js",
+"line": 28,
+"ctx": "상호작용·항목 이름 — `'low', '낮음 (그림자 끔)'], ['medium', '중간'], ['high',`",
+"text": "높음",
+"kind": "js",
+"q": "'",
+"id": "T0318"
+},
+{
+"file": "js/ui/menu.js",
+"line": 28,
+"ctx": "설명 — `자 끔)'], ['medium', '중간'], ['high', '높음']], note:`",
+"text": "부드러운 가장자리(안티에일리어싱)는 새로고침 후 적용됩니다. 아이패드가 버벅이거나 튕기면 낮음으로 바꾸세요.",
+"kind": "js",
+"q": "'",
+"id": "T0319"
+},
+{
+"file": "js/ui/menu.js",
+"line": 29,
+"ctx": "항목 이름 — `{ k: 'autoFull', label:`",
+"text": "자동 전체화면",
+"kind": "js",
+"q": "'",
+"id": "T0320"
+},
+{
+"file": "js/ui/menu.js",
+"line": 29,
+"ctx": "설명 — `toFull', label: '자동 전체화면', type: 'toggle', note:`",
+"text": "게임을 시작할 때 전체화면으로 바꿉니다. 아이패드 크롬처럼 지원하지 않는 브라우저는 홈 화면에 추가해 실행하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0321"
+},
+{
+"file": "js/ui/menu.js",
+"line": 30,
+"ctx": "항목 이름 — `{ k: 'fov', label:`",
+"text": "시야각",
+"kind": "js",
+"q": "'",
+"id": "T0322"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "항목 이름 — `{ k: 'crosshair', label:`",
+"text": "조준점 모양",
+"kind": "js",
+"q": "'",
+"id": "T0323"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "상호작용·항목 이름 — `label: '조준점 모양', type: 'select', options: [['0',`",
+"text": "십자",
+"kind": "js",
+"q": "'",
+"id": "T0324"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "상호작용·항목 이름 — `양', type: 'select', options: [['0', '십자'], ['1',`",
+"text": "십자 + 점",
+"kind": "js",
+"q": "'",
+"id": "T0325"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "상호작용·항목 이름 — `', options: [['0', '십자'], ['1', '십자 + 점'], ['2',`",
+"text": "원 + 점",
+"kind": "js",
+"q": "'",
+"id": "T0326"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "상호작용·항목 이름 — `', '십자'], ['1', '십자 + 점'], ['2', '원 + 점'], ['3',`",
+"text": "T자",
+"kind": "js",
+"q": "'",
+"id": "T0327"
+},
+{
+"file": "js/ui/menu.js",
+"line": 31,
+"ctx": "상호작용·항목 이름 — `', '십자 + 점'], ['2', '원 + 점'], ['3', 'T자'], ['4',`",
+"text": "X자",
+"kind": "js",
+"q": "'",
+"id": "T0328"
+},
+{
+"file": "js/ui/menu.js",
+"line": 32,
+"ctx": "항목 이름 — `{ k: 'showFps', label:`",
+"text": "FPS 표시",
+"kind": "js",
+"q": "'",
+"id": "T0329"
+},
+{
+"file": "js/ui/menu.js",
+"line": 34,
+"ctx": "문구 — `{ group:`",
+"text": "소리",
+"kind": "js",
+"q": "'",
+"id": "T0330"
+},
+{
+"file": "js/ui/menu.js",
+"line": 34,
+"ctx": "항목 이름 — `{ group: '소리', items: [{ k: 'volume', label:`",
+"text": "음량",
+"kind": "js",
+"q": "'",
+"id": "T0331"
+},
+{
+"file": "js/ui/hud.js",
+"line": 28,
+"ctx": "문구 — `[`",
+"text": "서기",
+"kind": "js",
+"q": "'",
+"id": "T0332"
+},
+{
+"file": "js/ui/hud.js",
+"line": 29,
+"ctx": "문구 — `[`",
+"text": "앉기",
+"kind": "js",
+"q": "'",
+"id": "T0333"
+},
+{
+"file": "js/ui/hud.js",
+"line": 30,
+"ctx": "문구 — `[`",
+"text": "엎드림",
+"kind": "js",
+"q": "'",
+"id": "T0334"
+},
+{
+"file": "js/ui/hud.js",
+"line": 39,
+"ctx": "문구 — `this.killLabel =`",
+"text": "표적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0335"
+},
+{
+"file": "js/ui/hud.js",
+"line": 68,
+"ctx": "화면 문구 — `d.innerHTML =`",
+"text": "<i class=\"ic\">${ICON[weapon] || ''}</i><i class=\"ic sk\">${ICON.skull}</i>${this.killLabel}${head ? ' <b>헤드샷</b>' : ''}",
+"kind": "js",
+"q": "`",
+"id": "T0336"
+},
+{
+"file": "js/ui/hud.js",
+"line": 119,
+"ctx": "화면 문구 — `den = !v; e.reloadHint.textContent = v === 'r' ?`",
+"text": "재장전 중…",
+"kind": "js",
+"q": "'",
+"id": "T0337"
+},
+{
+"file": "js/ui/hud.js",
+"line": 119,
+"ctx": "화면 문구 — `textContent = v === 'r' ? '재장전 중…' : v === 'e' ?`",
+"text": "탄약 없음 · 보급 상자를 찾으세요",
+"kind": "js",
+"q": "'",
+"id": "T0338"
+},
+{
+"file": "js/ui/hud.js",
+"line": 119,
+"ctx": "화면 문구 — `? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' :`",
+"text": "R 재장전",
+"kind": "js",
+"q": "'",
+"id": "T0339"
+},
+{
+"file": "js/ui/hud.js",
+"line": 137,
+"ctx": "문구 — `const sc = this.scoreFn ? this.scoreFn(acc) :`",
+"text": "처치 ${stats.kills} · 헤드샷 ${stats.heads} · 명중률 ${acc}%",
+"kind": "js",
+"q": "`",
+"id": "T0340"
+},
+{
+"file": "js/ui/hud.js",
+"line": 200,
+"ctx": "문구 — `const txt = { seen:`",
+"text": "발각",
+"kind": "js",
+"q": "'",
+"id": "T0341"
+},
+{
+"file": "js/ui/hud.js",
+"line": 200,
+"ctx": "문구 — `const txt = { seen: '발각', search:`",
+"text": "수색 중",
+"kind": "js",
+"q": "'",
+"id": "T0342"
+},
+{
+"file": "js/ui/hud.js",
+"line": 200,
+"ctx": "문구 — `const txt = { seen: '발각', search: '수색 중', sus:`",
+"text": "의심",
+"kind": "js",
+"q": "'",
+"id": "T0343"
+},
+{
+"file": "js/ui/hud.js",
+"line": 200,
+"ctx": "문구 — `{ seen: '발각', search: '수색 중', sus: '의심', hidden:`",
+"text": "은신",
+"kind": "js",
+"q": "'",
+"id": "T0344"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 5,
+"ctx": "문구 — `export const MEDAL_NAME = { gold:`",
+"text": "금",
+"kind": "js",
+"q": "'",
+"id": "T0345"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 5,
+"ctx": "문구 — `export const MEDAL_NAME = { gold: '금', silver:`",
+"text": "은",
+"kind": "js",
+"q": "'",
+"id": "T0346"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 5,
+"ctx": "문구 — `t MEDAL_NAME = { gold: '금', silver: '은', bronze:`",
+"text": "동",
+"kind": "js",
+"q": "'",
+"id": "T0347"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `labels: [[`",
+"text": "시내",
+"kind": "js",
+"q": "'",
+"id": "T0348"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `labels: [['시내', -50, 87], [`",
+"text": "정문",
+"kind": "js",
+"q": "'",
+"id": "T0349"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `labels: [['시내', -50, 87], ['정문', 24, 46], [`",
+"text": "컨테이너 야적장",
+"kind": "js",
+"q": "'",
+"id": "T0350"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — ` -50, 87], ['정문', 24, 46], ['컨테이너 야적장', 0, 0], [`",
+"text": "항만운영사무소",
+"kind": "js",
+"q": "'",
+"id": "T0351"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `46], ['컨테이너 야적장', 0, 0], ['항만운영사무소', -81, 45], [`",
+"text": "서부 화물창고",
+"kind": "js",
+"q": "'",
+"id": "T0352"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `, ['항만운영사무소', -81, 45], ['서부 화물창고', -129, 48], [`",
+"text": "저장 탱크",
+"kind": "js",
+"q": "'",
+"id": "T0353"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — `5], ['서부 화물창고', -129, 48], ['저장 탱크', 125, 10], [`",
+"text": "제4부두 창고",
+"kind": "js",
+"q": "'",
+"id": "T0354"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 51,
+"ctx": "문구 — ` 48], ['저장 탱크', 125, 10], ['제4부두 창고', 76, 46], [`",
+"text": "바다",
+"kind": "js",
+"q": "'",
+"id": "T0355"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 53,
+"ctx": "문구 — `labels: [[`",
+"text": "화물선 SEA WRAITH",
+"kind": "js",
+"q": "'",
+"id": "T0356"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 53,
+"ctx": "문구 — `labels: [['화물선 SEA WRAITH', 0, -60], [`",
+"text": "선교",
+"kind": "js",
+"q": "'",
+"id": "T0357"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 53,
+"ctx": "문구 — `물선 SEA WRAITH', 0, -60], ['선교', -38.7, -59.8], [`",
+"text": "2번 화물칸",
+"kind": "js",
+"q": "'",
+"id": "T0358"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 53,
+"ctx": "문구 — `, ['선교', -38.7, -59.8], ['2번 화물칸', -4, -48.2], [`",
+"text": "부두",
+"kind": "js",
+"q": "'",
+"id": "T0359"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 53,
+"ctx": "문구 — `-59.8], ['2번 화물칸', -4, -48.2], ['부두', 0, -12], [`",
+"text": "현문 계단",
+"kind": "js",
+"q": "'",
+"id": "T0360"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 99,
+"ctx": "문구 — `e = '#9fd0ff'; c.textAlign = 'left'; c.fillText(`",
+"text": "출발",
+"kind": "js",
+"q": "'",
+"id": "T0361"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 108,
+"ctx": "문구 — `erif'; c.textAlign = 'center'; c.fillText(last ?`",
+"text": "탈",
+"kind": "js",
+"q": "'",
+"id": "T0362"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 128,
+"ctx": "문구 — `const status = sv.cp != null ?`",
+"text": "<span class=\"chip live\">진행 중 · ${sv.cp + 1}단계</span>",
+"kind": "js",
+"q": "`",
+"id": "T0363"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 128,
+"ctx": "문구 — ` live\">진행 중 · ${sv.cp + 1}단계</span>' : sv.best ?`",
+"text": "<span class=\"chip\">최고 ${fmtTime(sv.best.time)}</span>",
+"kind": "js",
+"q": "`",
+"id": "T0364"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 128,
+"ctx": "문구 — `ass=\"chip\">최고 ${fmtTime(sv.best.time)}</span>' :`",
+"text": "<span class=\"chip new\">새 작전</span>",
+"kind": "js",
+"q": "'",
+"id": "T0365"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 136,
+"ctx": "화면 문구 — `b.innerHTML =`",
+"text": "<span class=\"clNo\">${String(u.no).padStart(2, '0')}</span><span class=\"clTxt\"><b>${esc(u.title)}</b><small>준비 중</small></span><span class=\"clLock\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2 0h6V7a3 3 0 0 0-6 0z\" fill=\"currentColor\"/></svg></span>",
+"kind": "js",
+"q": "`",
+"id": "T0366"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 146,
+"ctx": "화면 문구 — `box.innerHTML =`",
+"text": "<div class=\"clScroll\">\n      <div class=\"clKicker\">작전 ${String(m.no).padStart(2, '0')} · 브리핑</div>\n      <h2 class=\"clTitle\">${esc(m.title)}</h2>\n      <div class=\"clMeta\"><span>${icon(I.pin)}${esc(m.place || '')}</span><span>${icon(I.clock)}${esc(m.time || '')}</span><span>${icon(I.rain)}${esc(m.weather || '')}</span></div>\n      <div class=\"clMapWrap\"><canvas id=\"clMap\"></canvas><div class=\"clMapTag\">작전 지도</div></div>\n      <p class=\"clText\">${esc(m.brief)}</p>\n      <div class=\"clCols\">\n        <ol class=\"clObj\">${plan.map((o, i) => `<li class=\"${i === plan.length - 1 ? 'exfil' : ''}\">${esc(o.label)}</li>`).join('')}</ol>\n        <dl class=\"clInfo\">\n          <dt>적 병력</dt><dd>${esc(m.force || '')}</dd>\n          <dt>장비</dt><dd>${esc(m.loadout || '')}</dd>\n          <dt>최고 기록</dt><dd>${sv.best ? `<span class=\"miniMed ${sv.best.medal}\"></span>${MEDAL_NAME[sv.best.medal]} 훈장 · ${fmtTime(sv.best.time)} · 명중률 ${sv.best.acc}%` : '없음'}</dd>\n        </dl>\n      </div></div>\n      <div class=\"clActs\">\n        ${sv.cp != null ? `<button class=\"btn\" id=\"clCont\">이어하기 · ${sv.cp + 1}단계 체크포인트</button>` : ''}\n        <button class=\"btn primary big\" id=\"clGo\">${sv.cp != null ? '처음부터 시작' : '작전 시작'}</button>\n      </div>",
+"kind": "js",
+"q": "`",
+"id": "T0367"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 174,
+"ctx": "화면 문구 — `$('resKicker').textContent =`",
+"text": "작전 ${String(def.no).padStart(2, '0')} · 결과 보고",
+"kind": "js",
+"q": "`",
+"id": "T0368"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 177,
+"ctx": "화면 문구 — `$('resMedalName').innerHTML =`",
+"text": "<b>${MEDAL_NAME[MED]} 훈장</b><span>${{ gold: '완벽한 작전 수행', silver: '임무 완수', bronze: '고전 끝의 임무 완수' }[MED]}</span>",
+"kind": "js",
+"q": "`",
+"id": "T0369"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 179,
+"ctx": "문구 — `[res.retries === 0,`",
+"text": "재시도 없이 완료",
+"kind": "js",
+"q": "'",
+"id": "T0370"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 180,
+"ctx": "문구 — `[res.acc >= 35,`",
+"text": "명중률 35% 이상 (${res.acc}%)",
+"kind": "js",
+"q": "`",
+"id": "T0371"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 181,
+"ctx": "문구 — `[res.retries <= 2,`",
+"text": "재시도 2회 이하 (${res.retries}회)",
+"kind": "js",
+"q": "`",
+"id": "T0372"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 185,
+"ctx": "문구 — `[`",
+"text": "걸린 시간",
+"kind": "js",
+"q": "'",
+"id": "T0373"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 185,
+"ctx": "문구 — ` v => fmtTime(v), prevBest && res !== prevBest ?`",
+"text": "최고 ${fmtTime(prevBest.time)}",
+"kind": "js",
+"q": "`",
+"id": "T0374"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 186,
+"ctx": "문구 — `[`",
+"text": "처치",
+"kind": "js",
+"q": "'",
+"id": "T0375"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 187,
+"ctx": "문구 — `[`",
+"text": "헤드샷",
+"kind": "js",
+"q": "'",
+"id": "T0376"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 187,
+"ctx": "문구 — `헤드샷', res.heads, v => Math.round(v), res.kills ?`",
+"text": "처치의 ${Math.round(res.heads / res.kills * 100)}%",
+"kind": "js",
+"q": "`",
+"id": "T0377"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 188,
+"ctx": "문구 — `[`",
+"text": "명중률",
+"kind": "js",
+"q": "'",
+"id": "T0378"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 188,
+"ctx": "문구 — `['명중률', res.acc, v => Math.round(v) + '%',`",
+"text": "${res.hits ?? 0} / ${res.shots ?? 0}발",
+"kind": "js",
+"q": "`",
+"id": "T0379"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 189,
+"ctx": "문구 — `[`",
+"text": "재시도",
+"kind": "js",
+"q": "'",
+"id": "T0380"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 189,
+"ctx": "문구 — `['재시도', res.retries, v => Math.round(v) +`",
+"text": "회",
+"kind": "js",
+"q": "'",
+"id": "T0381"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 189,
+"ctx": "문구 — `retries, v => Math.round(v) + '회', res.retries ?`",
+"text": "체크포인트에서 다시",
+"kind": "js",
+"q": "'",
+"id": "T0382"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 189,
+"ctx": "문구 — `ath.round(v) + '회', res.retries ? '체크포인트에서 다시' :`",
+"text": "한 번도 쓰러지지 않음",
+"kind": "js",
+"q": "'",
+"id": "T0383"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 200,
+"ctx": "화면 문구 — `$('resBest').innerHTML = !prevBest ?`",
+"text": "<span class=\"newRec\">첫 완료</span> 이 기록이 최고 기록으로 저장됐습니다",
+"kind": "js",
+"q": "'",
+"id": "T0384"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 201,
+"ctx": "문구 — `: isNew ?`",
+"text": "<span class=\"newRec\">신기록</span> 이전 최고 ${MEDAL_NAME[prevBest.medal]} 훈장 · ${fmtTime(prevBest.time)}",
+"kind": "js",
+"q": "`",
+"id": "T0385"
+},
+{
+"file": "js/ui/campaignUI.js",
+"line": 202,
+"ctx": "문구 — `:`",
+"text": "최고 기록 ${MEDAL_NAME[prevBest.medal]} 훈장 · ${fmtTime(prevBest.time)} · 명중률 ${prevBest.acc}%",
+"kind": "js",
+"q": "`",
+"id": "T0386"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 21,
+"ctx": "문구 — `export const lvLine = (L) => L.lv >= MAX_LV ?`",
+"text": "Lv ${L.lv} · 최고 레벨",
+"kind": "js",
+"q": "`",
+"id": "T0387"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 28,
+"ctx": "화면 문구 — `el.innerHTML =`",
+"text": "<div class=\"xpTop\"><i class=\"rkIns\">${insignia(A.rank.idx)}</i><div><b>${A.rank.name}</b><div style=\"color:var(--hud-dim);font-size:12px\">${lvLine(A)}</div></div><div class=\"xpGain\">+${gained.toLocaleString()} XP</div></div>\n    ${lines?.length ? `<ul>${lines.map(l => `<li>${esc(l[0])}<i>${l[1] > 0 ? '+' : ''}${l[1].toLocaleString()}</i></li>`).join('')}</ul>` : ''}\n    <div class=\"xpBar\"><span style=\"width:${up ? 0 : Math.round(B.frac * 100)}%\"></span></div>\n    ${up ? `<div class=\"xpUp\">${rankUp ? `진급! ${A.rank.name}` : 'LEVEL UP'} · Lv ${A.lv}</div>` : ''}",
+"kind": "js",
+"q": "`",
+"id": "T0388"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 44,
+"ctx": "제목 — `$('acTitle').textContent = m === 'up' ?`",
+"text": "새 계정 만들기",
+"kind": "js",
+"q": "'",
+"id": "T0389"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 44,
+"ctx": "제목 — `cTitle').textContent = m === 'up' ? '새 계정 만들기' :`",
+"text": "로그인",
+"kind": "js",
+"q": "'",
+"id": "T0390"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 45,
+"ctx": "화면 문구 — `$('acGo').textContent = m === 'up' ?`",
+"text": "계정 만들기",
+"kind": "js",
+"q": "'",
+"id": "T0391"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 45,
+"ctx": "화면 문구 — `$('acGo').textContent = m === 'up' ? '계정 만들기' :`",
+"text": "로그인",
+"kind": "js",
+"q": "'",
+"id": "T0392"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 51,
+"ctx": "문구 — `?`",
+"text": "계정은 서버에 저장되어 다른 기기에서도 같은 이메일·비밀번호로 로그인할 수 있습니다. 한 번 로그인한 기기에서는 다시 묻지 않습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0393"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 52,
+"ctx": "문구 — `: acc.cloud ?`",
+"text": "로그인 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0394"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 53,
+"ctx": "문구 — `:`",
+"text": "지금은 계정이 이 기기에만 저장됩니다 (서버 연결 준비 중). 비밀번호는 암호화(해시)해서 보관하며, 한 번 로그인하면 이 기기에서는 다시 묻지 않습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0395"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 59,
+"ctx": "제목 — `$('acTitle').textContent =`",
+"text": "내 계정",
+"kind": "js",
+"q": "'",
+"id": "T0396"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 60,
+"ctx": "화면 문구 — `$('acCard').innerHTML =`",
+"text": "<i class=\"rkIns\">${insignia(L.rank.idx)}</i><div><b>${esc(L.rank.name)} ${esc(acc.callsign)}</b><span>${esc(acc.user.email)}</span><span>${lvLine(L)}</span><span>출격 ${p.plays | 0}회 · 처치 ${(p.kills | 0).toLocaleString()} · 작전 성공 ${p.wins | 0}${acc.user.cloud ? ' · 서버 저장' : ' · 이 기기 저장'}</span></div>",
+"kind": "js",
+"q": "`",
+"id": "T0397"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 74,
+"ctx": "문구 — `mode === 'up' && pw !== $('acPw2').value) { msg(`",
+"text": "비밀번호 확인이 다릅니다.",
+"kind": "js",
+"q": "'",
+"id": "T0398"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 75,
+"ctx": "문구 — `; $('acGo').disabled = true; msg(mode === 'up' ?`",
+"text": "계정을 만드는 중…",
+"kind": "js",
+"q": "'",
+"id": "T0399"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 75,
+"ctx": "문구 — `abled = true; msg(mode === 'up' ? '계정을 만드는 중…' :`",
+"text": "로그인 중…",
+"kind": "js",
+"q": "'",
+"id": "T0400"
+},
+{
+"file": "js/ui/accountUI.js",
+"line": 85,
+"ctx": "문구 — `wait acc.resetPassword($('acEmail').value); msg(`",
+"text": "비밀번호 재설정 메일을 보냈습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0401"
+},
+{
+"file": "js/ui/bigMap.js",
+"line": 108,
+"ctx": "문구 — `t = '600 12px system-ui, sans-serif'; label(on ?`",
+"text": "탈출 지점",
+"kind": "js",
+"q": "'",
+"id": "T0402"
+},
+{
+"file": "js/ui/bigMap.js",
+"line": 108,
+"ctx": "문구 — `2px system-ui, sans-serif'; label(on ? '탈출 지점' :`",
+"text": "탈출 지점 (목표 완료 후)",
+"kind": "js",
+"q": "'",
+"id": "T0403"
+},
+{
+"file": "js/meta/account.js",
+"line": 23,
+"ctx": "오류 안내 — `if (!crypto?.subtle) throw new Error(`",
+"text": "이 브라우저는 안전한 비밀번호 저장을 지원하지 않습니다 (https 로 접속하세요).",
+"kind": "js",
+"q": "'",
+"id": "T0404"
+},
+{
+"file": "js/meta/account.js",
+"line": 29,
+"ctx": "문구 — `'auth/email-already-in-use':`",
+"text": "이미 가입된 이메일입니다. 로그인하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0405"
+},
+{
+"file": "js/meta/account.js",
+"line": 30,
+"ctx": "문구 — `'auth/invalid-email':`",
+"text": "이메일 형식이 올바르지 않습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0406"
+},
+{
+"file": "js/meta/account.js",
+"line": 31,
+"ctx": "문구 — `'auth/weak-password':`",
+"text": "비밀번호는 6자 이상이어야 합니다.",
+"kind": "js",
+"q": "'",
+"id": "T0407"
+},
+{
+"file": "js/meta/account.js",
+"line": 32,
+"ctx": "문구 — `'auth/wrong-password':`",
+"text": "이메일 또는 비밀번호가 틀렸습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0408"
+},
+{
+"file": "js/meta/account.js",
+"line": 33,
+"ctx": "문구 — `'auth/user-not-found':`",
+"text": "이메일 또는 비밀번호가 틀렸습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0409"
+},
+{
+"file": "js/meta/account.js",
+"line": 34,
+"ctx": "문구 — `'auth/invalid-credential':`",
+"text": "이메일 또는 비밀번호가 틀렸습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0410"
+},
+{
+"file": "js/meta/account.js",
+"line": 35,
+"ctx": "문구 — `'auth/invalid-login-credentials':`",
+"text": "이메일 또는 비밀번호가 틀렸습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0411"
+},
+{
+"file": "js/meta/account.js",
+"line": 36,
+"ctx": "문구 — `'auth/too-many-requests':`",
+"text": "시도가 너무 많습니다. 잠시 후 다시 해 보세요.",
+"kind": "js",
+"q": "'",
+"id": "T0412"
+},
+{
+"file": "js/meta/account.js",
+"line": 37,
+"ctx": "문구 — `'auth/network-request-failed':`",
+"text": "인터넷 연결을 확인하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0413"
+},
+{
+"file": "js/meta/account.js",
+"line": 39,
+"ctx": "문구 — `const fbMsg = (e) => FB_ERR[e?.code] || (`",
+"text": "로그인 서버 오류: ",
+"kind": "js",
+"q": "'",
+"id": "T0414"
+},
+{
+"file": "js/meta/account.js",
+"line": 80,
+"ctx": "오류 안내 — `if (!EMAIL_RE.test(email)) throw new Error(`",
+"text": "이메일 형식이 올바르지 않습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0415"
+},
+{
+"file": "js/meta/account.js",
+"line": 81,
+"ctx": "오류 안내 — `if (String(pw).length < 6) throw new Error(`",
+"text": "비밀번호는 6자 이상이어야 합니다.",
+"kind": "js",
+"q": "'",
+"id": "T0416"
+},
+{
+"file": "js/meta/account.js",
+"line": 88,
+"ctx": "오류 안내 — `if (users[email]) throw new Error(`",
+"text": "이 기기에 이미 있는 계정입니다. 로그인하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0417"
+},
+{
+"file": "js/meta/account.js",
+"line": 97,
+"ctx": "오류 안내 — `if (!EMAIL_RE.test(email)) throw new Error(`",
+"text": "이메일 형식이 올바르지 않습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0418"
+},
+{
+"file": "js/meta/account.js",
+"line": 103,
+"ctx": "오류 안내 — `if (!u) throw new Error(this.cloud ?`",
+"text": "로그인 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+"kind": "js",
+"q": "'",
+"id": "T0419"
+},
+{
+"file": "js/meta/account.js",
+"line": 103,
+"ctx": "오류 안내 — `s.cloud ? '로그인 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.' :`",
+"text": "이 기기에 없는 계정입니다. (아직 서버 연결 전이라 계정은 만든 기기에서만 쓸 수 있습니다)",
+"kind": "js",
+"q": "'",
+"id": "T0420"
+},
+{
+"file": "js/meta/account.js",
+"line": 104,
+"ctx": "오류 안내 — `64(u.salt), u.iter) !== u.hash) throw new Error(`",
+"text": "이메일 또는 비밀번호가 틀렸습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0421"
+},
+{
+"file": "js/meta/account.js",
+"line": 110,
+"ctx": "오류 안내 — `if (!this.fb) throw new Error(`",
+"text": "비밀번호 재설정 메일은 서버 계정에서만 됩니다. 이 기기 계정은 새로 만들어야 합니다.",
+"kind": "js",
+"q": "'",
+"id": "T0422"
+},
+{
+"file": "js/meta/progress.js",
+"line": 6,
+"ctx": "문구 — `[1,`",
+"text": "훈련병",
+"kind": "js",
+"q": "'",
+"id": "T0423"
+},
+{
+"file": "js/meta/progress.js",
+"line": 6,
+"ctx": "문구 — `[1, '훈련병', 'RCT'], [3,`",
+"text": "이등병",
+"kind": "js",
+"q": "'",
+"id": "T0424"
+},
+{
+"file": "js/meta/progress.js",
+"line": 6,
+"ctx": "문구 — `[1, '훈련병', 'RCT'], [3, '이등병', 'PVT'], [6,`",
+"text": "일등병",
+"kind": "js",
+"q": "'",
+"id": "T0425"
+},
+{
+"file": "js/meta/progress.js",
+"line": 6,
+"ctx": "문구 — `CT'], [3, '이등병', 'PVT'], [6, '일등병', 'PFC'], [10,`",
+"text": "상등병",
+"kind": "js",
+"q": "'",
+"id": "T0426"
+},
+{
+"file": "js/meta/progress.js",
+"line": 6,
+"ctx": "문구 — `T'], [6, '일등병', 'PFC'], [10, '상등병', 'CPL'], [14,`",
+"text": "병장",
+"kind": "js",
+"q": "'",
+"id": "T0427"
+},
+{
+"file": "js/meta/progress.js",
+"line": 7,
+"ctx": "문구 — `[18,`",
+"text": "하사",
+"kind": "js",
+"q": "'",
+"id": "T0428"
+},
+{
+"file": "js/meta/progress.js",
+"line": 7,
+"ctx": "문구 — `[18, '하사', 'SSG'], [22,`",
+"text": "중사",
+"kind": "js",
+"q": "'",
+"id": "T0429"
+},
+{
+"file": "js/meta/progress.js",
+"line": 7,
+"ctx": "문구 — `[18, '하사', 'SSG'], [22, '중사', 'SFC'], [26,`",
+"text": "상사",
+"kind": "js",
+"q": "'",
+"id": "T0430"
+},
+{
+"file": "js/meta/progress.js",
+"line": 7,
+"ctx": "문구 — `SG'], [22, '중사', 'SFC'], [26, '상사', 'MSG'], [30,`",
+"text": "원사",
+"kind": "js",
+"q": "'",
+"id": "T0431"
+},
+{
+"file": "js/meta/progress.js",
+"line": 7,
+"ctx": "문구 — `FC'], [26, '상사', 'MSG'], [30, '원사', 'SGM'], [34,`",
+"text": "준위",
+"kind": "js",
+"q": "'",
+"id": "T0432"
+},
+{
+"file": "js/meta/progress.js",
+"line": 8,
+"ctx": "문구 — `[38,`",
+"text": "소위",
+"kind": "js",
+"q": "'",
+"id": "T0433"
+},
+{
+"file": "js/meta/progress.js",
+"line": 8,
+"ctx": "문구 — `[38, '소위', '2LT'], [42,`",
+"text": "중위",
+"kind": "js",
+"q": "'",
+"id": "T0434"
+},
+{
+"file": "js/meta/progress.js",
+"line": 8,
+"ctx": "문구 — `[38, '소위', '2LT'], [42, '중위', '1LT'], [46,`",
+"text": "대위",
+"kind": "js",
+"q": "'",
+"id": "T0435"
+},
+{
+"file": "js/meta/progress.js",
+"line": 8,
+"ctx": "문구 — `LT'], [42, '중위', '1LT'], [46, '대위', 'CPT'], [51,`",
+"text": "소령",
+"kind": "js",
+"q": "'",
+"id": "T0436"
+},
+{
+"file": "js/meta/progress.js",
+"line": 8,
+"ctx": "문구 — `LT'], [46, '대위', 'CPT'], [51, '소령', 'MAJ'], [56,`",
+"text": "중령",
+"kind": "js",
+"q": "'",
+"id": "T0437"
+},
+{
+"file": "js/meta/progress.js",
+"line": 9,
+"ctx": "문구 — `[61,`",
+"text": "대령",
+"kind": "js",
+"q": "'",
+"id": "T0438"
+},
+{
+"file": "js/meta/progress.js",
+"line": 9,
+"ctx": "문구 — `[61, '대령', 'COL'], [66,`",
+"text": "준장",
+"kind": "js",
+"q": "'",
+"id": "T0439"
+},
+{
+"file": "js/meta/progress.js",
+"line": 9,
+"ctx": "문구 — `[61, '대령', 'COL'], [66, '준장', 'BG'], [70,`",
+"text": "소장",
+"kind": "js",
+"q": "'",
+"id": "T0440"
+},
+{
+"file": "js/meta/progress.js",
+"line": 9,
+"ctx": "문구 — `'COL'], [66, '준장', 'BG'], [70, '소장', 'MG'], [74,`",
+"text": "중장",
+"kind": "js",
+"q": "'",
+"id": "T0441"
+},
+{
+"file": "js/meta/progress.js",
+"line": 9,
+"ctx": "문구 — `'BG'], [70, '소장', 'MG'], [74, '중장', 'LTG'], [78,`",
+"text": "대장",
+"kind": "js",
+"q": "'",
+"id": "T0442"
+},
+{
+"file": "js/meta/progress.js",
+"line": 31,
+"ctx": "문구 — `lines.push([`",
+"text": "작전 참가",
+"kind": "js",
+"q": "'",
+"id": "T0443"
+},
+{
+"file": "js/meta/progress.js",
+"line": 31,
+"ctx": "문구 — `lines.push(['작전 참가', 150], [`",
+"text": "처치",
+"kind": "js",
+"q": "'",
+"id": "T0444"
+},
+{
+"file": "js/meta/progress.js",
+"line": 31,
+"ctx": "문구 — `lines.push(['작전 참가', 150], ['처치', k * 12], [`",
+"text": "헤드샷",
+"kind": "js",
+"q": "'",
+"id": "T0445"
+},
+{
+"file": "js/meta/progress.js",
+"line": 31,
+"ctx": "문구 — `'작전 참가', 150], ['처치', k * 12], ['헤드샷', h * 6], [`",
+"text": "목표 달성",
+"kind": "js",
+"q": "'",
+"id": "T0446"
+},
+{
+"file": "js/meta/progress.js",
+"line": 32,
+"ctx": "문구 — `if (r.ok) lines.push([`",
+"text": "탈출 성공",
+"kind": "js",
+"q": "'",
+"id": "T0447"
+},
+{
+"file": "js/meta/progress.js",
+"line": 34,
+"ctx": "문구 — `if (mul !== 1) lines.push([`",
+"text": "난이도 ${r.diff} 배율 ×${mul}",
+"kind": "js",
+"q": "`",
+"id": "T0448"
+},
+{
+"file": "js/meta/progress.js",
+"line": 36,
+"ctx": "문구 — `lines.push([`",
+"text": "웨이브 참가",
+"kind": "js",
+"q": "'",
+"id": "T0449"
+},
+{
+"file": "js/meta/progress.js",
+"line": 36,
+"ctx": "문구 — `lines.push(['웨이브 참가', 100], [`",
+"text": "처치",
+"kind": "js",
+"q": "'",
+"id": "T0450"
+},
+{
+"file": "js/meta/progress.js",
+"line": 36,
+"ctx": "문구 — `lines.push(['웨이브 참가', 100], ['처치', k * 10], [`",
+"text": "헤드샷",
+"kind": "js",
+"q": "'",
+"id": "T0451"
+},
+{
+"file": "js/meta/progress.js",
+"line": 36,
+"ctx": "문구 — `웨이브 참가', 100], ['처치', k * 10], ['헤드샷', h * 5], [`",
+"text": "도달 웨이브",
+"kind": "js",
+"q": "'",
+"id": "T0452"
+},
+{
+"file": "js/meta/progress.js",
+"line": 38,
+"ctx": "문구 — `lines.push([`",
+"text": "작전 완료",
+"kind": "js",
+"q": "'",
+"id": "T0453"
+},
+{
+"file": "js/meta/progress.js",
+"line": 38,
+"ctx": "문구 — `lines.push(['작전 완료', 800], [`",
+"text": "처치",
+"kind": "js",
+"q": "'",
+"id": "T0454"
+},
+{
+"file": "js/meta/progress.js",
+"line": 38,
+"ctx": "문구 — `lines.push(['작전 완료', 800], ['처치', k * 10], [`",
+"text": "헤드샷",
+"kind": "js",
+"q": "'",
+"id": "T0455"
+},
+{
+"file": "js/meta/progress.js",
+"line": 40,
+"ctx": "문구 — `lines.push([`",
+"text": "처치",
+"kind": "js",
+"q": "'",
+"id": "T0456"
+},
+{
+"file": "js/meta/progress.js",
+"line": 40,
+"ctx": "문구 — `lines.push(['처치', k * 10], [`",
+"text": "헤드샷",
+"kind": "js",
+"q": "'",
+"id": "T0457"
+},
+{
+"file": "js/meta/progress.js",
+"line": 42,
+"ctx": "문구 — `lines.push([`",
+"text": "표적 처치",
+"kind": "js",
+"q": "'",
+"id": "T0458"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 11,
+"ctx": "제목 — `id: 'bt', no: 0, map: 'campaign', title:`",
+"text": "블랙 타이드 · 프롤로그",
+"kind": "js",
+"q": "'",
+"id": "T0459"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 11,
+"ctx": "부제 — `블랙 타이드 · 프롤로그', en: 'OPERATION BLACK TIDE', sub:`",
+"text": "포트 발틱 상륙 · 제1 관제탑 접근",
+"kind": "js",
+"q": "'",
+"id": "T0460"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 12,
+"ctx": "작전 장소 — `place:`",
+"text": "포트 발틱 · 북해",
+"kind": "js",
+"q": "'",
+"id": "T0461"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 12,
+"ctx": "시각 — `place: '포트 발틱 · 북해', time:`",
+"text": "02:40 상륙",
+"kind": "js",
+"q": "'",
+"id": "T0462"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 12,
+"ctx": "날씨 — `place: '포트 발틱 · 북해', time: '02:40 상륙', weather:`",
+"text": "비 · 짙은 해무",
+"kind": "js",
+"q": "'",
+"id": "T0463"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 13,
+"ctx": "적 전력 — `force:`",
+"text": "카론 PMC 경계병 약 10명",
+"kind": "js",
+"q": "'",
+"id": "T0464"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 13,
+"ctx": "장비 — `force: '카론 PMC 경계병 약 10명', loadout:`",
+"text": "소음기 돌격소총 · 소음 권총 · 대거 · 수류탄 2 · 섬광탄 1",
+"kind": "js",
+"q": "'",
+"id": "T0465"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 14,
+"ctx": "브리핑 — `brief:`",
+"text": "무장 용병 조직 카론 PMC가 북해의 산업 항구 포트 발틱을 점거했다. 놈들의 재밍 때문에 위성 시야가 막혀 있다. 태스크포스 09의 WRAITH는 고무보트로 서쪽 외곽 부두에 상륙해, 보초를 피해 컨테이너 사이로 제1 관제탑까지 접근한다. (작전 시작 시 35초 인트로 — Space / Esc 길게 눌러 건너뛰기)",
+"kind": "js",
+"q": "'",
+"id": "T0466"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 36,
+"ctx": "목표 표시 — `obj:`",
+"text": "제1 관제탑 침투",
+"kind": "js",
+"q": "'",
+"id": "T0467"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 39,
+"ctx": "무전 대사 (말하는 사람 OVERLORD) — `{ after: 9, radio: [['OVERLORD',`",
+"text": "보초 둘이 정면에 붙어 있다. 소음기를 써. 시체는 컨테이너 그늘에 남겨.",
+"kind": "js",
+"q": "'",
+"id": "T0468"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 40,
+"ctx": "무전 대사 (말하는 사람 CHARON ACTUAL) — `each: [-100, -12, 14], radio: [['CHARON ACTUAL',`",
+"text": "서쪽 구역 이상 없음. 다음 교대는 0300.",
+"kind": "js",
+"q": "'",
+"id": "T0469"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 42,
+"ctx": "무전 대사 (말하는 사람 OVERLORD) — `done: [['OVERLORD',`",
+"text": "관제탑 도착 확인. 다음 지시를 기다려라, 레이스.",
+"kind": "js",
+"q": "'",
+"id": "T0470"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 47,
+"ctx": "제목 — `id: 'm1', no: 1, map: 'campaign', title:`",
+"text": "검은 밀물",
+"kind": "js",
+"q": "'",
+"id": "T0471"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 47,
+"ctx": "부제 — `1', no: 1, map: 'campaign', title: '검은 밀물', sub:`",
+"text": "항만운영사무소 서버의 화물 기록 확보",
+"kind": "js",
+"q": "'",
+"id": "T0472"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 48,
+"ctx": "작전 장소 — `place:`",
+"text": "제3부두 · 항만운영사무소",
+"kind": "js",
+"q": "'",
+"id": "T0473"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 48,
+"ctx": "시각 — `place: '제3부두 · 항만운영사무소', time:`",
+"text": "02:40 작전 개시",
+"kind": "js",
+"q": "'",
+"id": "T0474"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 48,
+"ctx": "날씨 — ` '제3부두 · 항만운영사무소', time: '02:40 작전 개시', weather:`",
+"text": "비 · 짙은 안개",
+"kind": "js",
+"q": "'",
+"id": "T0475"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 49,
+"ctx": "적 전력 — `force:`",
+"text": "BLACK TIDE 무장대원 약 30명 (증원 포함)",
+"kind": "js",
+"q": "'",
+"id": "T0476"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 49,
+"ctx": "장비 — `force: 'BLACK TIDE 무장대원 약 30명 (증원 포함)', loadout:`",
+"text": "돌격소총 · 소음 권총 · 대거 · 수류탄 2 · 섬광탄 1",
+"kind": "js",
+"q": "'",
+"id": "T0477"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 50,
+"ctx": "브리핑 — `brief:`",
+"text": "불법 무장조직 BLACK TIDE가 밤사이 제3부두를 장악하고 밀수 화물을 빼돌리고 있다. 시가지의 검문소와 항만 정문을 지나 서쪽 끝 항만운영사무소 서버에서 화물 기록을 확보한 뒤, 서쪽 안벽의 보트로 빠져나온다. 들키지 않고 다가가면 훨씬 수월하다.",
+"kind": "js",
+"q": "'",
+"id": "T0478"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 100,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "RED HAWK, 여기는 LIGHTHOUSE. BLACK TIDE가 제3부두를 통째로 장악했다.",
+"kind": "js",
+"q": "'",
+"id": "T0479"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 101,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "정규군이 아니다. 밀수와 무기 거래로 먹고사는 불법 무장조직이다.",
+"kind": "js",
+"q": "'",
+"id": "T0480"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 102,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "항만운영사무소 서버에 놈들 화물 기록이 있다. 그걸 가져와야 한다.",
+"kind": "js",
+"q": "'",
+"id": "T0481"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 103,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "대로를 따라 남쪽으로. 교차로에 검문소가 있다. 소음 권총과 대거로 조용히 처리해도 된다.",
+"kind": "js",
+"q": "'",
+"id": "T0482"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 106,
+"ctx": "목표 표시 — `obj:`",
+"text": "교차로 검문소 제압",
+"kind": "js",
+"q": "'",
+"id": "T0483"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 108,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "검문소 정리 확인. 정문은 대로 끝이다. 초소에 경비가 붙어 있다.",
+"kind": "js",
+"q": "'",
+"id": "T0484"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 113,
+"ctx": "목표 표시 — `obj:`",
+"text": "정문 경비 제거",
+"kind": "js",
+"q": "'",
+"id": "T0485"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 119,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "정문 확보. 사무소는 서쪽 끝, 주차장 뒤 건물이다.",
+"kind": "js",
+"q": "'",
+"id": "T0486"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 120,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "야적장에 순찰조가 돈다. 조용히 지나가든 정리하든 네 판단이다.",
+"kind": "js",
+"q": "'",
+"id": "T0487"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 123,
+"ctx": "목표 표시 — `obj:`",
+"text": "항만운영사무소로 이동",
+"kind": "js",
+"q": "'",
+"id": "T0488"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 127,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "건물 안에 놈들이 있다. 방 하나씩 확실히 정리해.",
+"kind": "js",
+"q": "'",
+"id": "T0489"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 129,
+"ctx": "목표 표시 — `obj:`",
+"text": "사무소 제압",
+"kind": "js",
+"q": "'",
+"id": "T0490"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 134,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "서버실은 북서쪽 구석이다. 단말에 연결해.",
+"kind": "js",
+"q": "'",
+"id": "T0491"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 136,
+"ctx": "목표 표시 — `obj:`",
+"text": "서버실 단말에서 자료 내려받기",
+"kind": "js",
+"q": "'",
+"id": "T0492"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 141,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "연결됐다. 다 받으려면 1분쯤 걸린다.",
+"kind": "js",
+"q": "'",
+"id": "T0493"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 142,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "BLACK TIDE 증원이 몰려온다. 버텨, RED HAWK!",
+"kind": "js",
+"q": "'",
+"id": "T0494"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 144,
+"ctx": "목표 표시 — `obj:`",
+"text": "자료를 받는 동안 사무소 사수",
+"kind": "js",
+"q": "'",
+"id": "T0495"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 145,
+"ctx": "항목 이름 — `until: { hold: { time: 55, label:`",
+"text": "다운로드",
+"kind": "js",
+"q": "'",
+"id": "T0496"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 146,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "자료 확보 확인. 잘했다.",
+"kind": "js",
+"q": "'",
+"id": "T0497"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 150,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "서쪽 안벽 끝에 보트가 기다린다. 컨테이너 사이로 빠져나가.",
+"kind": "js",
+"q": "'",
+"id": "T0498"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 151,
+"ctx": "목표 표시 — `obj:`",
+"text": "탈출 지점으로 이동 (서쪽 안벽 보트)",
+"kind": "js",
+"q": "'",
+"id": "T0499"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 153,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `, 16], spawn: ['ambush'], radio: [['LIGHTHOUSE',`",
+"text": "매복이다! 컨테이너 사이를 조심해.",
+"kind": "js",
+"q": "'",
+"id": "T0500"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 154,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "탑승 확인. 수고했다, RED HAWK.",
+"kind": "js",
+"q": "'",
+"id": "T0501"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 161,
+"ctx": "제목 — `id: 'm2', no: 2, map: 'ship', title:`",
+"text": "유령 화물선",
+"kind": "js",
+"q": "'",
+"id": "T0502"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 161,
+"ctx": "부제 — ` 'm2', no: 2, map: 'ship', title: '유령 화물선', sub:`",
+"text": "밀수선 SEA WRAITH 장악 · 무기 화물 확인",
+"kind": "js",
+"q": "'",
+"id": "T0503"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 162,
+"ctx": "작전 장소 — `place:`",
+"text": "제3부두 남쪽 안벽 · 화물선 SEA WRAITH",
+"kind": "js",
+"q": "'",
+"id": "T0504"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 162,
+"ctx": "시각 — `place: '제3부두 남쪽 안벽 · 화물선 SEA WRAITH', time:`",
+"text": "04:10 작전 개시",
+"kind": "js",
+"q": "'",
+"id": "T0505"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 162,
+"ctx": "날씨 — `· 화물선 SEA WRAITH', time: '04:10 작전 개시', weather:`",
+"text": "비 · 바다 안개",
+"kind": "js",
+"q": "'",
+"id": "T0506"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 163,
+"ctx": "적 전력 — `force:`",
+"text": "BLACK TIDE 무장대원 약 25명 (증원 포함)",
+"kind": "js",
+"q": "'",
+"id": "T0507"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 163,
+"ctx": "장비 — `force: 'BLACK TIDE 무장대원 약 25명 (증원 포함)', loadout:`",
+"text": "돌격소총 · 소음 권총 · 대거 · 수류탄 2 · 섬광탄 1",
+"kind": "js",
+"q": "'",
+"id": "T0508"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 164,
+"ctx": "브리핑 — `brief:`",
+"text": "사무소에서 빼낸 화물 기록이 한 척의 배를 가리킨다. 안벽에 붙은 화물선 SEA WRAITH가 오늘 새벽 무기를 싣고 출항한다. 부두 경비를 지우고 현문 계단으로 올라가 갑판을 제압한 뒤, 선교에서 항해 기록을 받고 2번 화물칸의 화물을 확인해 폭약을 설치한다. 폭약이 자리 잡을 때까지 화물칸을 지키고 배에서 내려 부두 동쪽 차량으로 빠져나온다.",
+"kind": "js",
+"q": "'",
+"id": "T0509"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 216,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "RED HAWK, 사무소 자료가 맞았다. 무기는 안벽의 화물선 SEA WRAITH에 실렸다.",
+"kind": "js",
+"q": "'",
+"id": "T0510"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 217,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "날이 밝기 전에 출항한다. 그 전에 배를 잡아야 한다.",
+"kind": "js",
+"q": "'",
+"id": "T0511"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 218,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `['LIGHTHOUSE',`",
+"text": "현문 계단은 안벽 서쪽이다. 계단 아래와 부두에 경비가 있다.",
+"kind": "js",
+"q": "'",
+"id": "T0512"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 221,
+"ctx": "목표 표시 — `obj:`",
+"text": "부두 경비 제거",
+"kind": "js",
+"q": "'",
+"id": "T0513"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 223,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "부두 정리 확인. 계단으로 올라가.",
+"kind": "js",
+"q": "'",
+"id": "T0514"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 228,
+"ctx": "목표 표시 — `obj:`",
+"text": "현문 계단으로 승선",
+"kind": "js",
+"q": "'",
+"id": "T0515"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 233,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "갑판에 올랐다. 컨테이너와 해치 턱을 엄폐물로 써. 선교에서 내려다보고 있을 수 있다.",
+"kind": "js",
+"q": "'",
+"id": "T0516"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 234,
+"ctx": "목표 표시 — `obj:`",
+"text": "갑판 제압",
+"kind": "js",
+"q": "'",
+"id": "T0517"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 239,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "선교는 선미 거주구 꼭대기다. 바깥 계단으로 올라가 항해 기록을 받아.",
+"kind": "js",
+"q": "'",
+"id": "T0518"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 241,
+"ctx": "목표 표시 — `obj:`",
+"text": "선교에서 항해 기록 내려받기",
+"kind": "js",
+"q": "'",
+"id": "T0519"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 243,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "기록 수신. 목적지가 찍혀 있다… 좋아.",
+"kind": "js",
+"q": "'",
+"id": "T0520"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 247,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `radio: [['LIGHTHOUSE',`",
+"text": "화물은 2번 화물칸. 열린 해치의 북쪽 끝에 내려가는 계단이 있다.",
+"kind": "js",
+"q": "'",
+"id": "T0521"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 249,
+"ctx": "목표 표시 — `obj:`",
+"text": "2번 화물칸으로 내려가기",
+"kind": "js",
+"q": "'",
+"id": "T0522"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 253,
+"ctx": "목표 표시 — `obj:`",
+"text": "화물칸 제압",
+"kind": "js",
+"q": "'",
+"id": "T0523"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 259,
+"ctx": "목표 표시 — `obj:`",
+"text": "밀수 화물 확인",
+"kind": "js",
+"q": "'",
+"id": "T0524"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 261,
+"ctx": "무전 대사 (말하는 사람 RED HAWK) — `done: [['RED HAWK',`",
+"text": "군용 소총이다. 상자 수백 개.",
+"kind": "js",
+"q": "'",
+"id": "T0525"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 261,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `'RED HAWK', '군용 소총이다. 상자 수백 개.'], ['LIGHTHOUSE',`",
+"text": "확인했다. 폭약을 설치해. 놈들이 수밀문으로 몰려온다!",
+"kind": "js",
+"q": "'",
+"id": "T0526"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 264,
+"ctx": "목표 표시 — `obj:`",
+"text": "폭약이 자리 잡을 때까지 화물칸 사수",
+"kind": "js",
+"q": "'",
+"id": "T0527"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 265,
+"ctx": "항목 이름 — `until: { hold: { time: 40, label:`",
+"text": "폭약 설치",
+"kind": "js",
+"q": "'",
+"id": "T0528"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 266,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "폭약 준비 완료. 배에서 내려, 지금!",
+"kind": "js",
+"q": "'",
+"id": "T0529"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 270,
+"ctx": "목표 표시 — `obj:`",
+"text": "하선 후 부두 동쪽 차량으로 탈출",
+"kind": "js",
+"q": "'",
+"id": "T0530"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 273,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `.4], spawn: ['exitDeck'], radio: [['LIGHTHOUSE',`",
+"text": "갑판에 증원! 현문 계단까지 뚫고 나가!",
+"kind": "js",
+"q": "'",
+"id": "T0531"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 274,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `-1, 3], spawn: ['quay2'], radio: [['LIGHTHOUSE',`",
+"text": "부두에도 놈들이다. 차까지 달려!",
+"kind": "js",
+"q": "'",
+"id": "T0532"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 276,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `done: [['LIGHTHOUSE',`",
+"text": "탑승 확인. 3, 2, 1…",
+"kind": "js",
+"q": "'",
+"id": "T0533"
+},
+{
+"file": "js/campaign/missions.js",
+"line": 276,
+"ctx": "무전 대사 (말하는 사람 LIGHTHOUSE) — `'LIGHTHOUSE', '탑승 확인. 3, 2, 1…'], ['LIGHTHOUSE',`",
+"text": "SEA WRAITH는 오늘 아무 데도 못 간다. 수고했다, RED HAWK.",
+"kind": "js",
+"q": "'",
+"id": "T0534"
+},
+{
+"file": "js/campaign/mission.js",
+"line": 84,
+"ctx": "화면 알림 — `this.c.hud.toast(`",
+"text": "체크포인트 · 탄약 보급",
+"kind": "js",
+"q": "'",
+"id": "T0535"
+},
+{
+"file": "js/campaign/mission.js",
+"line": 94,
+"ctx": "타이머 표시 — `el, s.timer.sec, () => this.fail(s.timer.fail ||`",
+"text": "제한 시간 초과",
+"kind": "js",
+"q": "'",
+"id": "T0536"
+},
+{
+"file": "js/campaign/mission.js",
+"line": 226,
+"ctx": "화면 중앙 큰 배너 — `this.c.hud.waveBanner(left ?`",
+"text": "남은 적 ${left}",
+"kind": "js",
+"q": "`",
+"id": "T0537"
+},
+{
+"file": "js/campaign/mission.js",
+"line": 235,
+"ctx": "화면 중앙 큰 배너 — `this.c.hud.waveBanner(`",
+"text": "${u.hold.label || '진행'} ${pct}%",
+"kind": "js",
+"q": "`",
+"id": "T0538"
+},
+{
+"file": "js/campaign/comms.js",
+"line": 57,
+"ctx": "화면 문구 — `this.tag.textContent = r.hostile ?`",
+"text": "적 무전 감청",
+"kind": "js",
+"q": "'",
+"id": "T0539"
+},
+{
+"file": "js/campaign/comms.js",
+"line": 57,
+"ctx": "화면 문구 — `this.tag.textContent = r.hostile ? '적 무전 감청' :`",
+"text": "보안 채널",
+"kind": "js",
+"q": "'",
+"id": "T0540"
+},
+{
+"file": "js/campaign/comms.js",
+"line": 141,
+"ctx": "화면 문구 — `o.innerHTML =`",
+"text": "<span class=\"lbl\">작전 목표</span><div class=\"objLine\"><span id=\"objText\"></span><span id=\"objDist\"></span></div><div class=\"objOld\"></div>",
+"kind": "js",
+"q": "'",
+"id": "T0541"
+},
+{
+"file": "js/campaign/intro.js",
+"line": 33,
+"ctx": "문구 — `[12, OV,`",
+"text": "레이스, 이곳은 오버로드. 포트 발틱 외곽 접안 확인했다. 전파 방해 때문에 위성 시야가 제한적이다.",
+"kind": "js",
+"q": "'",
+"id": "T0542"
+},
+{
+"file": "js/campaign/intro.js",
+"line": 34,
+"ctx": "문구 — `[27, OV,`",
+"text": "제1 관제탑에 침투해 재밍 장치를 무력화해라. 교전은 최소화한다.",
+"kind": "js",
+"q": "'",
+"id": "T0543"
+},
+{
+"file": "js/campaign/intro.js",
+"line": 50,
+"ctx": "화면 문구 — `this.dom.innerHTML =`",
+"text": "<div class=\"lb top\"></div><div class=\"lb bot\"></div><div class=\"cCap\"><small></small><span></span></div><div class=\"cSkip\"><i></i><span>Space / Esc 길게 — 건너뛰기</span></div><div class=\"cFade\"></div>",
+"kind": "js",
+"q": "'",
+"id": "T0544"
+},
+{
+"file": "js/campaign/intro.js",
+"line": 154,
+"ctx": "화면 문구 — `0'; this.cap.querySelector('span').textContent =`",
+"text": "태스크포스 09 · 단독 침투 — WRAITH",
+"kind": "js",
+"q": "'",
+"id": "T0545"
+},
+{
+"file": "js/campaign/intro.js",
+"line": 156,
+"ctx": "문구 — `once('act', 1.8, () => comms.showAct(1,`",
+"text": "침묵의 상륙",
+"kind": "js",
+"q": "'",
+"id": "T0546"
+},
+{
+"file": "js/modes/strike.js",
+"line": 42,
+"ctx": "제목 — `{ id: 'relay', title:`",
+"text": "통신 중계기 파괴",
+"kind": "js",
+"q": "'",
+"id": "T0547"
+},
+{
+"file": "js/modes/strike.js",
+"line": 44,
+"ctx": "제목 — `{ id: 'fuel', title:`",
+"text": "유류 탱크 폭파",
+"kind": "js",
+"q": "'",
+"id": "T0548"
+},
+{
+"file": "js/modes/strike.js",
+"line": 46,
+"ctx": "제목 — `{ id: 'mortar', title:`",
+"text": "박격포 진지 제거",
+"kind": "js",
+"q": "'",
+"id": "T0549"
+},
+{
+"file": "js/modes/strike.js",
+"line": 48,
+"ctx": "제목 — `{ id: 'tower', title:`",
+"text": "관제탑 재밍 장치 파괴",
+"kind": "js",
+"q": "'",
+"id": "T0550"
+},
+{
+"file": "js/modes/strike.js",
+"line": 50,
+"ctx": "제목 — `{ id: 'data', title:`",
+"text": "서버 자료 확보",
+"kind": "js",
+"q": "'",
+"id": "T0551"
+},
+{
+"file": "js/modes/strike.js",
+"line": 213,
+"ctx": "화면 문구 — `box.innerHTML =`",
+"text": "<div class=\"pvHead\"><b>강습 작전</b><span id=\"pvLives\"></span></div><ol id=\"pvObjs\"></ol>",
+"kind": "js",
+"q": "'",
+"id": "T0552"
+},
+{
+"file": "js/modes/strike.js",
+"line": 259,
+"ctx": "문구 — `L.push(`",
+"text": "<li class=\"${this.phase === 'exfil' ? 'cur' : ''}${this.sites.every(s => s.done) ? '' : ' wait'}\">탈출${this.exfilT != null && this.phase === 'exfil' ? ` <em>${this.exfilT > 0 ? Math.ceil(this.exfilT) + '초' : '탑승!'}</em>` : ''}</li>",
+"kind": "js",
+"q": "`",
+"id": "T0553"
+},
+{
+"file": "js/modes/strike.js",
+"line": 262,
+"ctx": "문구 — `const lv =`",
+"text": "증원 ",
+"kind": "js",
+"q": "'",
+"id": "T0554"
+},
+{
+"file": "js/modes/strike.js",
+"line": 330,
+"ctx": "타이머 표시 — `comms.startTimer(`",
+"text": "작전 시간",
+"kind": "js",
+"q": "'",
+"id": "T0555"
+},
+{
+"file": "js/modes/strike.js",
+"line": 330,
+"ctx": "타이머 표시 — `tartTimer('작전 시간', D.time, () => this.end(false,`",
+"text": "작전 시간이 다 됐습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0556"
+},
+{
+"file": "js/modes/strike.js",
+"line": 331,
+"ctx": "무전 대사 — `gerRadioComms('TF-09 HQ', variant === 'zombie' ?`",
+"text": "낙하 투입. 구역 전체가 감염체 천지다. 목표는 ${this.sites.map(s => s.title).join(', ')}. 머리를 노려라.",
+"kind": "js",
+"q": "`",
+"id": "T0557"
+},
+{
+"file": "js/modes/strike.js",
+"line": 331,
+"ctx": "무전 대사 — `sites.map(s => s.title).join(', ')}. 머리를 노려라.' :`",
+"text": "낙하 투입. 목표는 ${this.sites.map(s => s.title).join(', ')}. 스트라타젬은 Z 단말기.",
+"kind": "js",
+"q": "`",
+"id": "T0558"
+},
+{
+"file": "js/modes/strike.js",
+"line": 332,
+"ctx": "목표 표시 — `objective.updateObjective(`",
+"text": "작전 목표 ${this.sites.length}개 처리 · 난이도 ${D.n} ${D.name}",
+"kind": "js",
+"q": "`",
+"id": "T0559"
+},
+{
+"file": "js/modes/strike.js",
+"line": 356,
+"ctx": "상호작용·항목 이름 — `srv.enabled = false; delete srv.pve; srv.label =`",
+"text": "자료 내려받기",
+"kind": "js",
+"q": "'",
+"id": "T0560"
+},
+{
+"file": "js/modes/strike.js",
+"line": 387,
+"ctx": "항목 이름 — `'pv_' + s.id + s.targets.length, pos: pp, label:`",
+"text": "폭약 설치",
+"kind": "js",
+"q": "'",
+"id": "T0561"
+},
+{
+"file": "js/modes/strike.js",
+"line": 393,
+"ctx": "상호작용·항목 이름 — `v.pve = { site: s, kind: 'upload' }; srv.label =`",
+"text": "자료 업로드 시작",
+"kind": "js",
+"q": "'",
+"id": "T0562"
+},
+{
+"file": "js/modes/strike.js",
+"line": 471,
+"ctx": "작전 실패 이유 — `his.lives < 0) { this.lives = 0; this.end(false,`",
+"text": "증원 병력을 모두 잃었습니다.",
+"kind": "js",
+"q": "'",
+"id": "T0563"
+},
+{
+"file": "js/modes/strike.js",
+"line": 485,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `this.c.comms.triggerRadioComms('TF-09 HQ',`",
+"text": "증원 투입. 남은 증원 ${this.lives}.",
+"kind": "js",
+"q": "`",
+"id": "T0564"
+},
+{
+"file": "js/modes/strike.js",
+"line": 495,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `ristTap?.(); comms.triggerRadioComms('TF-09 HQ',`",
+"text": "업로드 시작. 단말기 곁을 지켜라. 적이 몰려온다.",
+"kind": "js",
+"q": "'",
+"id": "T0565"
+},
+{
+"file": "js/modes/strike.js",
+"line": 503,
+"ctx": "화면 알림 — `hud.toast(`",
+"text": "${WEAPONS[T.weapon].name} 장착 · 3번",
+"kind": "js",
+"q": "`",
+"id": "T0566"
+},
+{
+"file": "js/modes/strike.js",
+"line": 511,
+"ctx": "화면 알림 — `hud.toast(`",
+"text": "보급 완료 · 남은 보급품 ${T.uses}",
+"kind": "js",
+"q": "`",
+"id": "T0567"
+},
+{
+"file": "js/modes/strike.js",
+"line": 512,
+"ctx": "상호작용·항목 이름 — `it.label =`",
+"text": "보급품 받기 (${T.uses})",
+"kind": "js",
+"q": "`",
+"id": "T0568"
+},
+{
+"file": "js/modes/strike.js",
+"line": 518,
+"ctx": "화면 알림 — `audio.pin?.(); hud.toast(`",
+"text": "폭약 설치 · 6초 뒤 폭발 — 물러나세요",
+"kind": "js",
+"q": "'",
+"id": "T0569"
+},
+{
+"file": "js/modes/strike.js",
+"line": 552,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `ts.length}'; comms.triggerRadioComms('TF-09 HQ',`",
+"text": "하나 처리. 남은 것도 끝내.",
+"kind": "js",
+"q": "'",
+"id": "T0570"
+},
+{
+"file": "js/modes/strike.js",
+"line": 559,
+"ctx": "무전 대사 — `his.c.comms.triggerRadioComms('TF-09 HQ', left ?`",
+"text": "${s.title} 완료. 남은 목표 ${left}.",
+"kind": "js",
+"q": "`",
+"id": "T0571"
+},
+{
+"file": "js/modes/strike.js",
+"line": 559,
+"ctx": "무전 대사 — `09 HQ', left ? '${s.title} 완료. 남은 목표 ${left}.' :`",
+"text": "모든 목표 완료. 탈출 지점으로 이동, 헬기를 부른다.",
+"kind": "js",
+"q": "'",
+"id": "T0572"
+},
+{
+"file": "js/modes/strike.js",
+"line": 560,
+"ctx": "목표 표시 — `exfilT = null; this.c.objective.updateObjective(`",
+"text": "탈출 지점으로 이동",
+"kind": "js",
+"q": "'",
+"id": "T0573"
+},
+{
+"file": "js/modes/strike.js",
+"line": 585,
+"ctx": "화면 알림 — `if (this.cool[done] > 0) { this.c.hud.toast(`",
+"text": "${C.name} 재사용 대기 ${Math.ceil(this.cool[done])}초",
+"kind": "js",
+"q": "`",
+"id": "T0574"
+},
+{
+"file": "js/modes/strike.js",
+"line": 611,
+"ctx": "무전 대사 — `p?.(); comms.triggerRadioComms(C.cat === 'air' ?`",
+"text": "전투기 HAWK",
+"kind": "js",
+"q": "'",
+"id": "T0575"
+},
+{
+"file": "js/modes/strike.js",
+"line": 611,
+"ctx": "무전 대사 — `ir' ? '전투기 HAWK' : 'TF-09 HQ', C.cat === 'air' ?`",
+"text": "${C.name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.",
+"kind": "js",
+"q": "`",
+"id": "T0576"
+},
+{
+"file": "js/modes/strike.js",
+"line": 611,
+"ctx": "무전 대사 — `name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.' :`",
+"text": "${C.name} 요청 확인. ${delay}초.",
+"kind": "js",
+"q": "`",
+"id": "T0577"
+},
+{
+"file": "js/modes/strike.js",
+"line": 612,
+"ctx": "화면 알림 — `if (C.cat === 'air') this.c.hud.toast(`",
+"text": "⚠ ${C.name} — 위험 반경 ${C.danger}m · 나도 다침",
+"kind": "js",
+"q": "`",
+"id": "T0578"
+},
+{
+"file": "js/modes/strike.js",
+"line": 680,
+"ctx": "항목 이름 — `ndom(), pos: p.clone().add(V(0, 0.5, 0)), label:`",
+"text": "${W.name} 줍기",
+"kind": "js",
+"q": "`",
+"id": "T0579"
+},
+{
+"file": "js/modes/strike.js",
+"line": 687,
+"ctx": "화면 알림 — `if (dropped) this.c.hud.toast(`",
+"text": "${W.name}을(를) 떨어뜨림 · 그 자리에서 다시 주울 수 있음",
+"kind": "js",
+"q": "`",
+"id": "T0580"
+},
+{
+"file": "js/modes/strike.js",
+"line": 704,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `this.c.comms.triggerRadioComms('TF-09 HQ',`",
+"text": "${WEAPONS[key].name} 도착. 포드에서 꺼내.",
+"kind": "js",
+"q": "`",
+"id": "T0581"
+},
+{
+"file": "js/modes/strike.js",
+"line": 707,
+"ctx": "항목 이름 — `, pos: F.pos.clone().add(V(1.2, 0.6, 0)), label:`",
+"text": "보급품 받기 (2)",
+"kind": "js",
+"q": "'",
+"id": "T0582"
+},
+{
+"file": "js/modes/strike.js",
+"line": 709,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `this.c.comms.triggerRadioComms('TF-09 HQ',`",
+"text": "보급품 도착.",
+"kind": "js",
+"q": "'",
+"id": "T0583"
+},
+{
+"file": "js/modes/strike.js",
+"line": 831,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `0 }); if (n) comms.triggerRadioComms('TF-09 HQ',`",
+"text": "빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.",
+"kind": "js",
+"q": "'",
+"id": "T0584"
+},
+{
+"file": "js/modes/strike.js",
+"line": 832,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `maxD: 75 })) comms.triggerRadioComms('TF-09 HQ',`",
+"text": "대형 감염체 접근. 등에 빛나는 혹이 약점이다.",
+"kind": "js",
+"q": "'",
+"id": "T0585"
+},
+{
+"file": "js/modes/strike.js",
+"line": 833,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `maxD: 90 })) comms.triggerRadioComms('TF-09 HQ',`",
+"text": "차저다! 앞은 뼈 방패라 안 뚫린다. 돌진을 옆으로 피하고 등 주머니를 쏴라.",
+"kind": "js",
+"q": "'",
+"id": "T0586"
+},
+{
+"file": "js/modes/strike.js",
+"line": 839,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `s.yawTo(q)); comms.triggerRadioComms('TF-09 HQ',`",
+"text": "초대형 반응... 기가 워커다! 공중 폭격을 아껴 둬. 가슴 핵이 약점.",
+"kind": "js",
+"q": "'",
+"id": "T0587"
+},
+{
+"file": "js/modes/strike.js",
+"line": 861,
+"ctx": "무전 대사 (말하는 사람 TF-09 HQ) — `comms.triggerRadioComms('TF-09 HQ',`",
+"text": "적 신호탄! 증원 병력이 온다.",
+"kind": "js",
+"q": "'",
+"id": "T0588"
+},
+{
+"file": "js/modes/strike.js",
+"line": 970,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(on ?`",
+"text": "자료 업로드 ${s.prog}",
+"kind": "js",
+"q": "`",
+"id": "T0589"
+},
+{
+"file": "js/modes/strike.js",
+"line": 970,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(on ? '자료 업로드 ${s.prog}' :`",
+"text": "업로드 멈춤 — 단말기 곁으로",
+"kind": "js",
+"q": "'",
+"id": "T0590"
+},
+{
+"file": "js/modes/strike.js",
+"line": 993,
+"ctx": "문구 — `const ct = cd > 0 ? Math.ceil(cd) +`",
+"text": "초",
+"kind": "js",
+"q": "'",
+"id": "T0591"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — `const hint = this.aimCall >= 0 ? (touch ?`",
+"text": "같은 줄 탭: 취소",
+"kind": "js",
+"q": "'",
+"id": "T0592"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — `nt = this.aimCall >= 0 ? (touch ? '같은 줄 탭: 취소' :`",
+"text": "Z: 취소",
+"kind": "js",
+"q": "'",
+"id": "T0593"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — `? '같은 줄 탭: 취소' : 'Z: 취소') : this.menu ? (touch ?`",
+"text": "화살표로 코드 입력 · 목록 탭: 닫기",
+"kind": "js",
+"q": "'",
+"id": "T0594"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — `: this.menu ? (touch ? '화살표로 코드 입력 · 목록 탭: 닫기' :`",
+"text": "WASD·방향키로 코드 입력 · Z 닫기",
+"kind": "js",
+"q": "'",
+"id": "T0595"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — ` 목록 탭: 닫기' : 'WASD·방향키로 코드 입력 · Z 닫기') : touch ?`",
+"text": "목록을 탭해 스트라타젬",
+"kind": "js",
+"q": "'",
+"id": "T0596"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1000,
+"ctx": "문구 — `D·방향키로 코드 입력 · Z 닫기') : touch ? '목록을 탭해 스트라타젬' :`",
+"text": "Z 스트라타젬",
+"kind": "js",
+"q": "'",
+"id": "T0597"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1004,
+"ctx": "문구 — `const armTxt = this.aimCall >= 0 ?`",
+"text": "<b>${this.calls[this.aimCall].name}</b> · ${touch ? '사격 버튼' : '사격(K)'}: 조준한 자리에 호출",
+"kind": "js",
+"q": "`",
+"id": "T0598"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1033,
+"ctx": "무전 대사 — `.exfilT = this.D.exfil; comms.triggerRadioComms(`",
+"text": "헬기 KESTREL",
+"kind": "js",
+"q": "'",
+"id": "T0599"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1033,
+"ctx": "무전 대사 — `s.D.exfil; comms.triggerRadioComms('헬기 KESTREL',`",
+"text": "탈출 요청 수신. ${this.D.exfil}초 뒤 도착. 착륙 지점을 지켜라.",
+"kind": "js",
+"q": "`",
+"id": "T0600"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1034,
+"ctx": "목표 표시 — `this.c.objective.updateObjective(`",
+"text": "헬기가 올 때까지 버티기",
+"kind": "js",
+"q": "'",
+"id": "T0601"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1041,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(`",
+"text": "헬기 도착까지 ${Math.ceil(this.exfilT)}초",
+"kind": "js",
+"q": "`",
+"id": "T0602"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1047,
+"ctx": "무전 대사 — `comms.triggerRadioComms(`",
+"text": "헬기 KESTREL",
+"kind": "js",
+"q": "'",
+"id": "T0603"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1047,
+"ctx": "무전 대사 — `comms.triggerRadioComms('헬기 KESTREL',`",
+"text": "접근 중. 옆문 열었다, 바로 타라.",
+"kind": "js",
+"q": "'",
+"id": "T0604"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1049,
+"ctx": "목표 표시 — `exfilT <= 0) { this.c.objective.updateObjective(`",
+"text": "헬기에 탑승",
+"kind": "js",
+"q": "'",
+"id": "T0605"
+},
+{
+"file": "js/modes/strike.js",
+"line": 1061,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(`",
+"text": "헬기에 탑승하라!",
+"kind": "js",
+"q": "'",
+"id": "T0606"
+},
+{
+"file": "js/modes/insertion.js",
+"line": 195,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(this.green ?`",
+"text": "초록 불 · 점프! [점프]",
+"kind": "js",
+"q": "'",
+"id": "T0607"
+},
+{
+"file": "js/modes/insertion.js",
+"line": 195,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(this.green ? '초록 불 · 점프! [점프]' :`",
+"text": "강하 대기 · 빨간 불",
+"kind": "js",
+"q": "'",
+"id": "T0608"
+},
+{
+"file": "js/modes/insertion.js",
+"line": 217,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(`",
+"text": "자유 낙하 · 고도 ${Math.round(alt)}m · [점프] 낙하산",
+"kind": "js",
+"q": "`",
+"id": "T0609"
+},
+{
+"file": "js/modes/insertion.js",
+"line": 247,
+"ctx": "화면 중앙 큰 배너 — `if (this.stage === 'chute') hud.waveBanner(`",
+"text": "낙하산 · 고도 ${Math.round(alt)}m",
+"kind": "js",
+"q": "`",
+"id": "T0610"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 5,
+"ctx": "이름 — `{ n: 1, name:`",
+"text": "정찰",
+"kind": "js",
+"q": "'",
+"id": "T0611"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 5,
+"ctx": "설명 — `* 60, exfil: 60, giga: 'none', ruin: 0.35, desc:`",
+"text": "목표 2개 · 적 적음 · 증원 7 · 25분 · 워커·헌터만 (병사: 신호탄 증원·박격포 없음)",
+"kind": "js",
+"q": "'",
+"id": "T0612"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 6,
+"ctx": "이름 — `{ n: 2, name:`",
+"text": "교전",
+"kind": "js",
+"q": "'",
+"id": "T0613"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 6,
+"ctx": "설명 — `* 60, exfil: 75, giga: 'none', ruin: 0.45, desc:`",
+"text": "목표 3개 · 적 조금 적음 · 증원 6 · 22분 · 브루저 등장 (병사: 신호탄 증원)",
+"kind": "js",
+"q": "'",
+"id": "T0614"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 7,
+"ctx": "이름 — `{ n: 3, name:`",
+"text": "강습",
+"kind": "js",
+"q": "'",
+"id": "T0615"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 7,
+"ctx": "설명 — `* 60, exfil: 90, giga: 'none', ruin: 0.55, desc:`",
+"text": "목표 3개 · 기본 · 증원 5 · 20분 · 차저 등장 (병사: 박격포)",
+"kind": "js",
+"q": "'",
+"id": "T0616"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 8,
+"ctx": "이름 — `{ n: 4, name:`",
+"text": "섬멸",
+"kind": "js",
+"q": "'",
+"id": "T0617"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 8,
+"ctx": "설명 — ` 22 * 60, exfil: 105, giga: 2, ruin: 0.65, desc:`",
+"text": "목표 4개 · 적 많음 · 증원 4 · 22분 · 기가 워커 등장 (목표 2개 뒤)",
+"kind": "js",
+"q": "'",
+"id": "T0618"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 9,
+"ctx": "이름 — `{ n: 5, name:`",
+"text": "지옥",
+"kind": "js",
+"q": "'",
+"id": "T0619"
+},
+{
+"file": "js/modes/difficulty.js",
+"line": 9,
+"ctx": "설명 — ` 25 * 60, exfil: 120, giga: 1, ruin: 0.78, desc:`",
+"text": "목표 5개 · 적 매우 많고 단단함 · 증원 3 · 25분 · 기가 워커 2마리 · 차저 자주",
+"kind": "js",
+"q": "'",
+"id": "T0620"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 6,
+"ctx": "이름 — `sniper:   { name:`",
+"text": "저격소총",
+"kind": "js",
+"q": "'",
+"id": "T0621"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 7,
+"ctx": "이름 — `launcher: { name:`",
+"text": "유탄발사기",
+"kind": "js",
+"q": "'",
+"id": "T0622"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 8,
+"ctx": "이름 — `flamer:   { name:`",
+"text": "화염방사기",
+"kind": "js",
+"q": "'",
+"id": "T0623"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 9,
+"ctx": "이름 — `mg:       { name:`",
+"text": "기관총",
+"kind": "js",
+"q": "'",
+"id": "T0624"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 10,
+"ctx": "이름 — `minigun:  { name:`",
+"text": "미니건",
+"kind": "js",
+"q": "'",
+"id": "T0625"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 11,
+"ctx": "이름 — `rocket:   { name:`",
+"text": "로켓발사기",
+"kind": "js",
+"q": "'",
+"id": "T0626"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 14,
+"ctx": "이름 — `strike:   { name:`",
+"text": "공중 정밀 타격",
+"kind": "js",
+"q": "'",
+"id": "T0627"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 15,
+"ctx": "이름 — `barrage:  { name:`",
+"text": "공중 융단 폭격",
+"kind": "js",
+"q": "'",
+"id": "T0628"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 16,
+"ctx": "이름 — `napalm:   { name:`",
+"text": "공중 네이팜 폭격",
+"kind": "js",
+"q": "'",
+"id": "T0629"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 18,
+"ctx": "이름 — `sentry:   { name:`",
+"text": "기관총 포탑",
+"kind": "js",
+"q": "'",
+"id": "T0630"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 19,
+"ctx": "이름 — `rsentry:  { name:`",
+"text": "로켓 포탑",
+"kind": "js",
+"q": "'",
+"id": "T0631"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 21,
+"ctx": "이름 — `supply:   { name:`",
+"text": "보급 투하",
+"kind": "js",
+"q": "'",
+"id": "T0632"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 31,
+"ctx": "문구 — `export const CAT_NAME = { weapon:`",
+"text": "지원 무기",
+"kind": "js",
+"q": "'",
+"id": "T0633"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 31,
+"ctx": "문구 — `export const CAT_NAME = { weapon: '지원 무기', air:`",
+"text": "공중 지원",
+"kind": "js",
+"q": "'",
+"id": "T0634"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 31,
+"ctx": "문구 — `_NAME = { weapon: '지원 무기', air: '공중 지원', sentry:`",
+"text": "포탑",
+"kind": "js",
+"q": "'",
+"id": "T0635"
+},
+{
+"file": "js/modes/stratagems.js",
+"line": 31,
+"ctx": "문구 — `on: '지원 무기', air: '공중 지원', sentry: '포탑', supply:`",
+"text": "보급",
+"kind": "js",
+"q": "'",
+"id": "T0636"
+},
+{
+"file": "js/modes/waves.js",
+"line": 41,
+"ctx": "화면 중앙 큰 배너 — `this.c.hud.waveBanner(`",
+"text": "웨이브 ${this.wave}",
+"kind": "js",
+"q": "`",
+"id": "T0637"
+},
+{
+"file": "js/modes/waves.js",
+"line": 48,
+"ctx": "화면 알림 — `hud.toast(`",
+"text": "웨이브 ${this.wave} 클리어 · 보너스 +${250 * this.wave} · 탄약·체력 보급",
+"kind": "js",
+"q": "`",
+"id": "T0638"
+},
+{
+"file": "js/modes/waves.js",
+"line": 78,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(`",
+"text": "다음 웨이브까지 ${Math.ceil(this.t)}초",
+"kind": "js",
+"q": "`",
+"id": "T0639"
+},
+{
+"file": "js/modes/waves.js",
+"line": 98,
+"ctx": "화면 중앙 큰 배너 — `hud.waveBanner(`",
+"text": "웨이브 ${this.wave} · 남은 적 ${remain}",
+"kind": "js",
+"q": "`",
+"id": "T0640"
+},
+{
+"file": "js/weapons/config.js",
+"line": 4,
+"ctx": "이름 — `slot: 1, name:`",
+"text": "돌격소총",
+"kind": "js",
+"q": "'",
+"id": "T0641"
+},
+{
+"file": "js/weapons/config.js",
+"line": 4,
+"ctx": "짧은 이름 — `slot: 1, name: '돌격소총', short:`",
+"text": "소총",
+"kind": "js",
+"q": "'",
+"id": "T0642"
+},
+{
+"file": "js/weapons/config.js",
+"line": 11,
+"ctx": "이름 — `slot: 2, name:`",
+"text": "소음 권총",
+"kind": "js",
+"q": "'",
+"id": "T0643"
+},
+{
+"file": "js/weapons/config.js",
+"line": 11,
+"ctx": "짧은 이름 — `slot: 2, name: '소음 권총', short:`",
+"text": "소음권총",
+"kind": "js",
+"q": "'",
+"id": "T0644"
+},
+{
+"file": "js/weapons/config.js",
+"line": 19,
+"ctx": "이름 — `slot: 1, name:`",
+"text": "펌프 산탄총",
+"kind": "js",
+"q": "'",
+"id": "T0645"
+},
+{
+"file": "js/weapons/config.js",
+"line": 19,
+"ctx": "짧은 이름 — `slot: 1, name: '펌프 산탄총', short:`",
+"text": "산탄총",
+"kind": "js",
+"q": "'",
+"id": "T0646"
+},
+{
+"file": "js/weapons/config.js",
+"line": 28,
+"ctx": "이름 — `slot: 1, name:`",
+"text": "지정사수소총",
+"kind": "js",
+"q": "'",
+"id": "T0647"
+},
+{
+"file": "js/weapons/config.js",
+"line": 35,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "저격소총",
+"kind": "js",
+"q": "'",
+"id": "T0648"
+},
+{
+"file": "js/weapons/config.js",
+"line": 35,
+"ctx": "짧은 이름 — `slot: 3, name: '저격소총', short:`",
+"text": "저격",
+"kind": "js",
+"q": "'",
+"id": "T0649"
+},
+{
+"file": "js/weapons/config.js",
+"line": 44,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "유탄발사기",
+"kind": "js",
+"q": "'",
+"id": "T0650"
+},
+{
+"file": "js/weapons/config.js",
+"line": 44,
+"ctx": "짧은 이름 — `slot: 3, name: '유탄발사기', short:`",
+"text": "유탄",
+"kind": "js",
+"q": "'",
+"id": "T0651"
+},
+{
+"file": "js/weapons/config.js",
+"line": 52,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "기관총",
+"kind": "js",
+"q": "'",
+"id": "T0652"
+},
+{
+"file": "js/weapons/config.js",
+"line": 52,
+"ctx": "짧은 이름 — `slot: 3, name: '기관총', short:`",
+"text": "기관총",
+"kind": "js",
+"q": "'",
+"id": "T0653"
+},
+{
+"file": "js/weapons/config.js",
+"line": 60,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "미니건",
+"kind": "js",
+"q": "'",
+"id": "T0654"
+},
+{
+"file": "js/weapons/config.js",
+"line": 60,
+"ctx": "짧은 이름 — `slot: 3, name: '미니건', short:`",
+"text": "미니건",
+"kind": "js",
+"q": "'",
+"id": "T0655"
+},
+{
+"file": "js/weapons/config.js",
+"line": 67,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "화염방사기",
+"kind": "js",
+"q": "'",
+"id": "T0656"
+},
+{
+"file": "js/weapons/config.js",
+"line": 67,
+"ctx": "짧은 이름 — `slot: 3, name: '화염방사기', short:`",
+"text": "화염",
+"kind": "js",
+"q": "'",
+"id": "T0657"
+},
+{
+"file": "js/weapons/config.js",
+"line": 74,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "로켓발사기",
+"kind": "js",
+"q": "'",
+"id": "T0658"
+},
+{
+"file": "js/weapons/config.js",
+"line": 74,
+"ctx": "짧은 이름 — `slot: 3, name: '로켓발사기', short:`",
+"text": "로켓",
+"kind": "js",
+"q": "'",
+"id": "T0659"
+},
+{
+"file": "js/weapons/config.js",
+"line": 81,
+"ctx": "이름 — `nosupport: { slot: 3, name:`",
+"text": "지원 무기 없음",
+"kind": "js",
+"q": "'",
+"id": "T0660"
+},
+{
+"file": "js/weapons/config.js",
+"line": 81,
+"ctx": "짧은 이름 — `nosupport: { slot: 3, name: '지원 무기 없음', short:`",
+"text": "지원",
+"kind": "js",
+"q": "'",
+"id": "T0661"
+},
+{
+"file": "js/weapons/config.js",
+"line": 83,
+"ctx": "이름 — `slot: 3, name:`",
+"text": "세열 수류탄",
+"kind": "js",
+"q": "'",
+"id": "T0662"
+},
+{
+"file": "js/weapons/config.js",
+"line": 83,
+"ctx": "짧은 이름 — `slot: 3, name: '세열 수류탄', short:`",
+"text": "수류탄",
+"kind": "js",
+"q": "'",
+"id": "T0663"
+},
+{
+"file": "js/weapons/config.js",
+"line": 87,
+"ctx": "이름 — `slot: 4, name:`",
+"text": "섬광탄",
+"kind": "js",
+"q": "'",
+"id": "T0664"
+},
+{
+"file": "js/weapons/config.js",
+"line": 87,
+"ctx": "짧은 이름 — `slot: 4, name: '섬광탄', short:`",
+"text": "섬광탄",
+"kind": "js",
+"q": "'",
+"id": "T0665"
+},
+{
+"file": "js/weapons/config.js",
+"line": 91,
+"ctx": "이름 — `slot: 5, name:`",
+"text": "전투 대거",
+"kind": "js",
+"q": "'",
+"id": "T0666"
+},
+{
+"file": "js/weapons/config.js",
+"line": 91,
+"ctx": "짧은 이름 — `slot: 5, name: '전투 대거', short:`",
+"text": "대거",
+"kind": "js",
+"q": "'",
+"id": "T0667"
+},
+{
+"file": "js/weapons/weapons.js",
+"line": 92,
+"ctx": "화면 알림 — `if (w.kind === 'none') { this.ctx.hud.toast(`",
+"text": "지원 무기 없음 · 강습 작전에서 스트라타젬으로 요청",
+"kind": "js",
+"q": "'",
+"id": "T0668"
+},
+{
+"file": "js/weapons/weapons.js",
+"line": 93,
+"ctx": "화면 알림 — `his.state[key].count <= 0) { this.ctx.hud.toast(`",
+"text": "${w.short} 없음",
+"kind": "js",
+"q": "`",
+"id": "T0669"
+},
+{
+"file": "js/enemies/zombies.js",
+"line": 19,
+"ctx": "이름 — `walker: { name:`",
+"text": "워커",
+"kind": "js",
+"q": "'",
+"id": "T0670"
+},
+{
+"file": "js/enemies/zombies.js",
+"line": 20,
+"ctx": "이름 — `hunter: { name:`",
+"text": "헌터 워커",
+"kind": "js",
+"q": "'",
+"id": "T0671"
+},
+{
+"file": "js/enemies/zombies.js",
+"line": 21,
+"ctx": "이름 — `bruiser: { name:`",
+"text": "브루저 워커",
+"kind": "js",
+"q": "'",
+"id": "T0672"
+},
+{
+"file": "js/enemies/zombies.js",
+"line": 22,
+"ctx": "이름 — `charger: { name:`",
+"text": "차저 워커",
+"kind": "js",
+"q": "'",
+"id": "T0673"
+},
+{
+"file": "js/enemies/zombies.js",
+"line": 23,
+"ctx": "이름 — `giga: { name:`",
+"text": "기가 워커",
+"kind": "js",
+"q": "'",
+"id": "T0674"
+},
+{
+"file": "js/assets/forkliftHD.js",
+"line": 46,
+"ctx": "문구 — `lText('LOAD CENTER 500 mm', 22, 82); x.fillText(`",
+"text": "정격하중 2.5 t",
+"kind": "js",
+"q": "'",
+"id": "T0675"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 35,
+"ctx": "문구 — `x.fillText(`",
+"text": "일반 쓰레기 전용",
+"kind": "js",
+"q": "'",
+"id": "T0676"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 37,
+"ctx": "문구 — `x.fillText(`",
+"text": "재활용품 · 대형폐기물 금지",
+"kind": "js",
+"q": "'",
+"id": "T0677"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 37,
+"ctx": "문구 — `illText('재활용품 · 대형폐기물 금지', 128, 62); x.fillText(`",
+"text": "무단투기 적발 시 과태료",
+"kind": "js",
+"q": "'",
+"id": "T0678"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 82,
+"ctx": "문구 — ` Gothic\",\"Noto Sans KR\",sans-serif'; x.fillText(`",
+"text": "현장사무실",
+"kind": "js",
+"q": "'",
+"id": "T0679"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 83,
+"ctx": "문구 — ` Gothic\",\"Noto Sans KR\",sans-serif'; x.fillText(`",
+"text": "관계자 외 출입금지",
+"kind": "js",
+"q": "'",
+"id": "T0680"
+},
+{
+"file": "js/assets/propsHD.js",
+"line": 99,
+"ctx": "문구 — ` Gothic\",\"Noto Sans KR\",sans-serif'; x.fillText(`",
+"text": "탄약 · 취급주의",
+"kind": "js",
+"q": "'",
+"id": "T0681"
+},
+{
+"file": "js/assets/vehicleHD.js",
+"line": 135,
+"ctx": "문구 — `nction sedan(color, { burnt = false, plateText =`",
+"text": "12가 3456",
+"kind": "js",
+"q": "'",
+"id": "T0682"
+},
+{
+"file": "js/world/night.js",
+"line": 134,
+"ctx": "문구 — `[`",
+"text": "부두식당 24시",
+"kind": "js",
+"q": "'",
+"id": "T0683"
+},
+{
+"file": "js/world/night.js",
+"line": 134,
+"ctx": "문구 — `['부두식당 24시', '#ffd84a'], [`",
+"text": "해든마트 24",
+"kind": "js",
+"q": "'",
+"id": "T0684"
+},
+{
+"file": "js/world/night.js",
+"line": 134,
+"ctx": "문구 — `부두식당 24시', '#ffd84a'], ['해든마트 24', '#36ff9a'], [`",
+"text": "동해해운 대리점",
+"kind": "js",
+"q": "'",
+"id": "T0685"
+},
+{
+"file": "js/world/night.js",
+"line": 134,
+"ctx": "문구 — `해든마트 24', '#36ff9a'], ['동해해운 대리점', '#38c8ff'], [`",
+"text": "남항수산 직판장",
+"kind": "js",
+"q": "'",
+"id": "T0686"
+},
+{
+"file": "js/world/night.js",
+"line": 135,
+"ctx": "문구 — `[`",
+"text": "치킨 & 호프",
+"kind": "js",
+"q": "'",
+"id": "T0687"
+},
+{
+"file": "js/world/night.js",
+"line": 135,
+"ctx": "문구 — `['치킨 & 호프', '#ffae1c'], [`",
+"text": "코인노래방",
+"kind": "js",
+"q": "'",
+"id": "T0688"
+},
+{
+"file": "js/world/night.js",
+"line": 135,
+"ctx": "문구 — `['치킨 & 호프', '#ffae1c'], ['코인노래방', '#ff4ed6'], [`",
+"text": "SHIP CHANDLER 선용품",
+"kind": "js",
+"q": "'",
+"id": "T0689"
+},
+{
+"file": "js/world/night.js",
+"line": 135,
+"ctx": "문구 — ` '#ff4ed6'], ['SHIP CHANDLER 선용품', '#7cd8ff'], [`",
+"text": "HOTEL 마리나",
+"kind": "js",
+"q": "'",
+"id": "T0690"
+},
+{
+"file": "js/world/level.js",
+"line": 285,
+"ctx": "문구 — `= 'center'; x.fillStyle = '#1d3f6e'; x.fillText(`",
+"text": "제3부두 물류창고",
+"kind": "js",
+"q": "'",
+"id": "T0691"
+},
+{
+"file": "js/world/level.js",
+"line": 354,
+"ctx": "문구 — `'center'; c2.fillStyle = '#1d3f6e'; c2.fillText(`",
+"text": "경비실",
+"kind": "js",
+"q": "'",
+"id": "T0692"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 66,
+"ctx": "문구 — `[`",
+"text": "해든마트 24",
+"kind": "js",
+"q": "'",
+"id": "T0693"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 66,
+"ctx": "문구 — `fffff', '#1d6e3f', 'HAEDEUN MART · 24H OPEN'], [`",
+"text": "항구약국",
+"kind": "js",
+"q": "'",
+"id": "T0694"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 67,
+"ctx": "문구 — `[`",
+"text": "바다분식",
+"kind": "js",
+"q": "'",
+"id": "T0695"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 67,
+"ctx": "문구 — `['바다분식', '#e2b22a', '#5a1d0e',`",
+"text": "김밥 · 라면 · 떡볶이 · 포장",
+"kind": "js",
+"q": "'",
+"id": "T0696"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 67,
+"ctx": "문구 — `, '#e2b22a', '#5a1d0e', '김밥 · 라면 · 떡볶이 · 포장'], [`",
+"text": "크린세탁",
+"kind": "js",
+"q": "'",
+"id": "T0697"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 67,
+"ctx": "문구 — ` 라면 · 떡볶이 · 포장'], ['크린세탁', '#2350a8', '#ffffff',`",
+"text": "LAUNDRY · 수선 · 드라이클리닝",
+"kind": "js",
+"q": "'",
+"id": "T0698"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 68,
+"ctx": "문구 — `[`",
+"text": "대성철물",
+"kind": "js",
+"q": "'",
+"id": "T0699"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 68,
+"ctx": "문구 — `['대성철물', '#5a1d0e', '#ffe9b0',`",
+"text": "HARDWARE · 공구 · 열쇠",
+"kind": "js",
+"q": "'",
+"id": "T0700"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 68,
+"ctx": "문구 — `, '#5a1d0e', '#ffe9b0', 'HARDWARE · 공구 · 열쇠'], [`",
+"text": "플로라 꽃집",
+"kind": "js",
+"q": "'",
+"id": "T0701"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 69,
+"ctx": "문구 — `['NEXUS PC', '#121418', '#4fd0ff',`",
+"text": "PC방 · 24시간 · 고사양",
+"kind": "js",
+"q": "'",
+"id": "T0702"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 69,
+"ctx": "문구 — `C', '#121418', '#4fd0ff', 'PC방 · 24시간 · 고사양'], [`",
+"text": "항만공인중개사",
+"kind": "js",
+"q": "'",
+"id": "T0703"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 69,
+"ctx": "문구 — ` 24시간 · 고사양'], ['항만공인중개사', '#f1efe9', '#b8321f',`",
+"text": "부동산 · 상가 · 원룸  ☎ 462-0090",
+"kind": "js",
+"q": "'",
+"id": "T0704"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 71,
+"ctx": "문구 — `const SIGN_ROWS = [...SHOPS, [`",
+"text": "한결수학학원",
+"kind": "js",
+"q": "'",
+"id": "T0705"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 71,
+"ctx": "문구 — `WS = [...SHOPS, ['한결수학학원', '#f1efe9', '#1d3f6e',`",
+"text": "3F · 초 · 중 · 고 내신",
+"kind": "js",
+"q": "'",
+"id": "T0706"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 71,
+"ctx": "문구 — `', '#f1efe9', '#1d3f6e', '3F · 초 · 중 · 고 내신'], [`",
+"text": "미소치과",
+"kind": "js",
+"q": "'",
+"id": "T0707"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 71,
+"ctx": "문구 — ` '#1d6e6a', '2F · DENTAL CLINIC 09:30-19:00'], [`",
+"text": "임대 문의",
+"kind": "js",
+"q": "'",
+"id": "T0708"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 104,
+"ctx": "문구 — `); shed(...X(-120, -98), 52, 68, 8, 'S', s < 0 ?`",
+"text": "한빛물류",
+"kind": "js",
+"q": "'",
+"id": "T0709"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 104,
+"ctx": "문구 — `..X(-120, -98), 52, 68, 8, 'S', s < 0 ? '한빛물류' :`",
+"text": "동방해운",
+"kind": "js",
+"q": "'",
+"id": "T0710"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 167,
+"ctx": "문구 — `shed(-146, -112, 14, 44, 9, 'E',`",
+"text": "서부 화물창고",
+"kind": "js",
+"q": "'",
+"id": "T0711"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 195,
+"ctx": "문구 — `shed(56, 96, 18, 44, 10, 'S',`",
+"text": "제4부두 창고",
+"kind": "js",
+"q": "'",
+"id": "T0712"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 196,
+"ctx": "문구 — `shed(104, 144, 18, 44, 10, 'S',`",
+"text": "벌크 화물창고",
+"kind": "js",
+"q": "'",
+"id": "T0713"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 457,
+"ctx": "무전 대사 (말하는 사람 T-101) — `const tanks = [[116, -4, 'T-101',`",
+"text": "경유",
+"kind": "js",
+"q": "'",
+"id": "T0714"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 457,
+"ctx": "무전 대사 (말하는 사람 T-102) — `[[116, -4, 'T-101', '경유', 1], [134, -4, 'T-102',`",
+"text": "벙커C유",
+"kind": "js",
+"q": "'",
+"id": "T0715"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 488,
+"ctx": "문구 — `; cx2.fillStyle = '#b8321f'; cx2.fillText(what +`",
+"text": " · 화기엄금",
+"kind": "js",
+"q": "'",
+"id": "T0716"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 639,
+"ctx": "문구 — `= 'center'; x.fillStyle = '#f1efe9'; x.fillText(`",
+"text": "항만운영사무소",
+"kind": "js",
+"q": "'",
+"id": "T0717"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 700,
+"ctx": "항목 이름 — ` id: 'server', pos: term, enabled: false, label:`",
+"text": "자료 내려받기",
+"kind": "js",
+"q": "'",
+"id": "T0718"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 871,
+"ctx": "문구 — `sans-serif'; x.textAlign = 'center'; x.fillText(`",
+"text": "안내  INFORMATION",
+"kind": "js",
+"q": "'",
+"id": "T0719"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 939,
+"ctx": "문구 — `x.fillText(`",
+"text": "선적 일정",
+"kind": "js",
+"q": "'",
+"id": "T0720"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 957,
+"ctx": "문구 — ` Neo\", \"Malgun Gothic\", sans-serif'; x.fillText(`",
+"text": "제3부두 야적 현황",
+"kind": "js",
+"q": "'",
+"id": "T0721"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 958,
+"ctx": "문구 — `0, 54, 16); x.fillStyle = '#0b2135'; x.fillText(`",
+"text": "정상",
+"kind": "js",
+"q": "'",
+"id": "T0722"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 981,
+"ctx": "문구 — ` Neo\", \"Malgun Gothic\", sans-serif'; x.fillText(`",
+"text": "항만운영사무소",
+"kind": "js",
+"q": "'",
+"id": "T0723"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 982,
+"ctx": "문구 — `ans-serif'; x.fillStyle = '#a9c0dc'; x.fillText(`",
+"text": "PORT OPERATIONS · 제3부두",
+"kind": "js",
+"q": "'",
+"id": "T0724"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 994,
+"ctx": "문구 — `sans-serif'; x.textAlign = 'center'; x.fillText(`",
+"text": "소화기",
+"kind": "js",
+"q": "'",
+"id": "T0725"
+},
+{
+"file": "js/world/campaignMap.js",
+"line": 1001,
+"ctx": "문구 — ` Neo\", \"Malgun Gothic\", sans-serif'; x.fillText(`",
+"text": "비상구",
+"kind": "js",
+"q": "'",
+"id": "T0726"
+},
+{
+"file": "js/world/blackTide.js",
+"line": 124,
+"ctx": "문구 — `s-serif'; sx.fillStyle = '#e8e8e2'; sx.fillText(`",
+"text": "CONTROL TOWER · 제1 관제탑",
+"kind": "js",
+"q": "'",
+"id": "T0727"
+},
+{
+"file": "js/world/blackTide.js",
+"line": 185,
+"ctx": "문구 — `s-serif'; sx.fillStyle = '#ff8a7a'; sx.fillText(`",
+"text": "출입 통제 · RESTRICTED",
+"kind": "js",
+"q": "'",
+"id": "T0728"
+},
+{
+"file": "js/world/blackTide.js",
+"line": 214,
+"ctx": "항목 이름 — ` + 1.4, 1.2, LF.z - 1.2), enabled: false, label:`",
+"text": "화물 승강기 · 지하로",
+"kind": "js",
+"q": "'",
+"id": "T0729"
+},
+{
+"file": "js/world/blackTide.js",
+"line": 215,
+"ctx": "항목 이름 — `4, UG + 1.2, LF.z - 1.2), enabled: false, label:`",
+"text": "화물 승강기 · 지상으로",
+"kind": "js",
+"q": "'",
+"id": "T0730"
+},
+{
+"file": "js/world/blackTide.js",
+"line": 297,
+"ctx": "항목 이름 — `3(99.4, UG + 1.0, -18.5), enabled: false, label:`",
+"text": "발사 저지 · 코드 입력",
+"kind": "js",
+"q": "'",
+"id": "T0731"
+},
+{
+"file": "js/world/ship.js",
+"line": 189,
+"ctx": "항목 이름 — ` 2, Y0 + 1.0, oz1 + 0.5), enabled: false, label:`",
+"text": "화물 확인",
+"kind": "js",
+"q": "'",
+"id": "T0732"
+},
+{
+"file": "js/world/ship.js",
+"line": 306,
+"ctx": "항목 이름 — `(-39.2, BY + 1.0, -45.9), enabled: false, label:`",
+"text": "항해 기록 내려받기",
+"kind": "js",
+"q": "'",
+"id": "T0733"
+},
+{
+"file": "js/world/zoneMap.js",
+"line": 242,
+"ctx": "제목 — `const title = kind === 'nest' ?`",
+"text": "감염원 둥지 파괴 (${C.label} 구역)",
+"kind": "js",
+"q": "`",
+"id": "T0734"
+},
+{
+"file": "js/world/zoneMap.js",
+"line": 242,
+"ctx": "제목 — `'감염원 둥지 파괴 (${C.label} 구역)' : kind === 'relay' ?`",
+"text": "생존자 무전 중계기 파괴 (${C.label} 구역)",
+"kind": "js",
+"q": "`",
+"id": "T0735"
+},
+{
+"file": "js/world/zoneMap.js",
+"line": 242,
+"ctx": "제목 — ` === 'relay' ? '생존자 무전 중계기 파괴 (${C.label} 구역)' :`",
+"text": "재밍 장치 파괴 (${C.label} 구역)",
+"kind": "js",
+"q": "`",
+"id": "T0736"
+},
+{
+"file": "js/world/zoneMap.js",
+"line": 402,
+"ctx": "문구 — `sites: sitesOut.concat(rand() < 0.4 ? [S('jamA',`",
+"text": "고가도로 재밍 장치 파괴",
+"kind": "js",
+"q": "'",
+"id": "T0737"
+}
+]
