@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>좀비 디자인 시트</title>
+<style>
+  :root { --bg: #111417; --panel: #181c20; --ink: #ebe7de; --sub: #98a1a8; --line: #2a3036; --hot: #ff9a3c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 18px; letter-spacing: .02em; } header span { color: var(--sub); font-size: 13px; }
+  #view { position: relative; width: 100%; height: min(64vh, 720px); min-height: 340px; background: #0d1013; overflow: hidden; touch-action: none; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  .lb { position: absolute; transform: translate(-50%, 0); font-size: 12px; color: #dfe3e6; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; text-align: center; }
+  .lb b { display: block; font-size: 13px; } .lb i { font-style: normal; color: var(--sub); font-size: 11px; }
+  .tick { position: absolute; transform: translate(-100%, -50%); font-size: 10.5px; color: #9aa4ac; text-shadow: 0 1px 2px #000; padding-right: 4px; }
+  #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 14px; color: var(--sub); background: #000a; padding: 10px 14px; border-radius: 8px; }
+  #hint { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #7f8a92; }
+  nav { display: flex; gap: 6px; padding: 10px 12px; overflow-x: auto; border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+  nav button, .tg { flex: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav button.on { background: #2b2118; border-color: var(--hot); color: #ffd2a6; }
+  nav .sp { flex: 1; }
+  .tg.on { border-color: #6da0d8; color: #cfe3ff; }
+  main { padding: 14px 16px 40px; max-width: 1100px; }
+  #card h2 { margin: 0 0 2px; font-size: 22px; } #card .en { color: var(--sub); font-size: 12px; letter-spacing: .14em; }
+  #card .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  #card .meta span { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 13px; }
+  #card h3 { margin: 14px 0 4px; font-size: 13px; color: var(--hot); letter-spacing: .04em; }
+  #card p { margin: 0; line-height: 1.6; font-size: 14.5px; color: #d8d4cb; }
+  .common { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: #b9b5ad; line-height: 1.6; }
+  .common b { color: var(--ink); }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+</head>
+<body>
+<header><b>CITY FRONT · 좀비 디자인 시트</b><span>PvE 전용 적 5종 · 회색 마네킹 = 사람 1.8m 기준</span></header>
+<div id="view"><canvas id="gl"></canvas><div id="labels"></div><div id="loading">불러오는 중…</div><div id="hint">드래그: 돌리기 · 휠/두 손가락: 확대</div></div>
+<nav id="tabs">
+  <button data-v="lineup" class="on">크기 비교</button>
+  <button data-v="walker">워커</button><button data-v="hunter">헌터 워커</button><button data-v="bruiser">브루저 워커</button><button data-v="charger">차저 워커</button><button data-v="giga">기가 워커</button>
+  <span class="sp"></span>
+  <button class="tg" id="tNight">밤 조명</button><button class="tg on" id="tSpin">자동 회전</button>
+</nav>
+<main>
+  <section id="card"></section>
+  <div class="common">
+    <b>공통 설정</b> · 항구 도시에 번진 감염. 피부는 잿빛 녹색에 멍 자국과 검게 비치는 핏줄. 감염이 깊을수록 검붉은 종양 덩어리가 자라고 갈라진 틈에서 <b style="color:#ffb26b">호박색 빛</b>이 새어 나옴. 큰 개체일수록 이 빛나는 종양이 약점이라, 멀리서도 어디를 쏴야 할지 보이게 함.<br>
+    <b>크기</b> · 워커·헌터 워커는 사람과 같은 크기, 브루저 약 2배, 차저 약 4.5배(등 혹 꼭대기), 기가 약 7배.
+  </div>
+</main>
+<script type="module" src="./js/zombie-sheet.js"></script>
+</body>
+</html>

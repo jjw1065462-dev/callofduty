@@ -1,0 +1,626 @@
+// 좀비 5종 디자인 (조형 엔진 sculpt.js 로 깎음)
+//   워커 · 헌터 워커 (사람 크기) · 브루저 워커 (약 2배) · 차저 워커 (약 4.5배) · 기가 워커 (약 7배)
+//   공통 설정: 항구 도시에 번진 감염. 피부는 잿빛 녹색에 멍 자국, 감염이 깊어질수록 검붉은 종양 덩어리가 자라고
+//   그 갈라진 틈에서 호박색 빛이 샘 → 큰 개체일수록 이 빛나는 종양이 약점
+// 각 모델은 사람 기준 단위(키 1.75m 안팎)로 만든 뒤 frame 크기로 키움 → 나중에 게임용 뼈대에 붙일 때도 같은 관절 위치를 씀
+import { Sculpt, mesh, add, sub, mul, norm, cross, dot, len, basis, euler, lerp3, rmul, fbm, noise3, ridge, I3 } from './sculpt.js';
+
+// ───── 정보 카드 ─────
+export const ZOMBIES = [
+  { id: 'walker', name: '워커', en: 'WALKER', scale: 1, height: '약 1.75m', role: '기본 무리',
+    look: '항만 노동자였던 감염자. 찢어진 형광 조끼와 회색 티셔츠, 작업 바지, 한쪽만 남은 작업화. 목덜미의 물린 상처, 살점이 떨어져 뼈가 드러난 오른팔, 한쪽 볼이 찢겨 드러난 이빨. 한 팔을 앞으로 뻗고 한 다리를 끌며 걸음',
+    play: '느리게 걷고 무리 지어 몰려옴. 머리를 맞히면 바로 쓰러짐. 붙잡으면 물어뜯음' },
+  { id: 'hunter', name: '헌터 워커', en: 'HUNTER WALKER', scale: 1.05, height: '약 1.85m (달릴 때 1.4m)', role: '속도형',
+    look: '살이 말라붙어 갈비뼈와 척추 마디가 드러난 몸, 길어진 팔과 손가락 끝에 뼈 발톱. 턱이 빠질 만큼 벌어진 입, 털 없는 창백한 머리. 너덜너덜한 검은 후드와 무릎에서 찢긴 트레이닝 바지, 맨발',
+    play: '몸을 낮추고 네 발로 질주하다 도약해 덮침. 체력은 낮지만 빠르고 옆으로 꺾어 달려 맞히기 어려움' },
+  { id: 'bruiser', name: '브루저 워커', en: 'BRUISER WALKER', scale: 2, height: '약 3.4m', role: '중대형 탱커',
+    look: '근육과 지방이 부풀어 터진 거구. 오른팔이 몽둥이처럼 비대해지고 손등·팔뚝에 뼈 판이 솟음, 팔에 계류용 쇠사슬이 감겨 박힘. 어깨 사이에 파묻힌 작은 머리. 살에 파묻힌 벨트와 찢어진 경비원 바지. 등 위쪽에 빛나는 종양 덩어리',
+    play: '정면은 총알을 잘 버팀. 큰 팔로 내려찍어 주변을 날림. 등 종양을 맞히면 큰 피해' },
+  { id: 'charger', name: '차저 워커', en: 'CHARGER WALKER', scale: 4.5, height: '약 7.9m (등 혹 꼭대기)', role: '대형 돌진',
+    look: '고릴라처럼 거대한 앞팔 주먹으로 땅을 짚고 다니는 몸. 머리와 어깨 앞을 여러 겹의 뼈 판이 방패처럼 덮고 앞으로 뼈 가시가 뻗음. 방패 아래 세로로 갈라진 턱. 짧은 뒷다리. 등 혹 뒤쪽에 부풀어 빛나는 주머니, 몸에 꽂힌 철근',
+    play: '플레이어를 향해 일직선으로 돌진, 벽·차에 부딪히면 잠시 멈칫. 앞쪽 뼈 방패는 거의 안 뚫림. 옆으로 피해 등 주머니를 노림' },
+  { id: 'giga', name: '기가 워커', en: 'GIGA WALKER', scale: 7, height: '약 12.3m', role: '초대형',
+    look: '수많은 시체가 한 덩어리로 엉겨 붙은 거인. 몸 곳곳에서 사람 팔과 머리가 튀어나옴. 왼쪽 어깨에 컨테이너 조각이 갑옷처럼 박힘. 등에 뼈 첨탑, 길게 늘어진 팔, 뿔 왕관을 쓴 작은 머리. 열린 가슴 갈비뼈 우리 속에서 고동치는 빛의 핵',
+    play: '느리지만 한 걸음마다 땅이 울리고, 팔을 휘둘러 넓게 쓸어냄. 다리를 공격해 무릎 꿇리면 가슴 핵이 드러남. 궤도 폭격급 지원이 필요' },
+];
+
+// ───── 보조: 선분 방향으로 y축을 맞춘 회전 ─────
+function alongY(dir, hint = [0, 0, 1]) {
+  const y = norm(dir); let x = cross(y, hint); if (len(x) < 1e-5) x = cross(y, [1, 0, 0]); x = norm(x); const z = cross(x, y);
+  return [...x, ...y, ...z];
+}
+const L3 = lerp3;
+// 선분 위 t 지점에 근육 덩어리 (선분 방향으로 길쭉)
+function bulge(B, a, b, t, r, off = [0, 0, 0], o = {}) {
+  const R = alongY(sub(b, a), o.hint || [0, 0, 1]);
+  B.ell(add(L3(a, b, t), rmul(R, off)), r, R, o);
+}
+// 시드 고정 난수
+function rng(seed) { let s = (seed >>> 0) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+
+// ───── 머리 (머리뼈 중심이 원점, 사람 머리 크기) ─────
+//   o.jaw: 턱 벌림(rad), o.gaunt: 0~1 마름, o.tear: 1(왼볼)/-1(오른볼) 찢김, o.nose: false 면 코가 썩어 없음,
+//   o.long: 턱 길이 배율, o.teeth: 'human'|'fang', o.ears, o.brow, o.hair: true
+function head(B, o = {}) {
+  const jaw = o.jaw ?? 0.25, g = o.gaunt ?? 0, longJ = o.long ?? 1;
+  B.with({ mat: 'skin', k: 0.016, tag: 'head' }, () => {
+    B.ell([0, 0.026, -0.014], [0.073, 0.083, 0.094]);                                  // 머리통
+    B.ell([0, 0.034, 0.045], [0.064, 0.058, 0.05]);                                    // 이마
+    B.cap([-0.043, 0.012, 0.076], [0.043, 0.012, 0.076], 0.012 + (o.brow || 0), 0.012 + (o.brow || 0), { k: 0.014 });  // 눈썹뼈
+    for (const s of [1, -1]) {
+      B.ell([s * 0.047, -0.022, 0.057], [0.019 - g * 0.004, 0.017, 0.021]);           // 광대
+      B.ell([s * 0.074, -0.004, -0.004], [0.009, 0.028, 0.018], euler(0, s * 0.3, 0), { k: 0.006, tag: 'ear' });   // 귀
+      if (g > 0.3) B.sph([s * 0.04, -0.045, 0.05], 0.014, { op: 'sub', k: 0.025, mat: 'skin' });                       // 꺼진 볼
+    }
+    B.ell([0, -0.036, 0.058], [0.04, 0.034, 0.034]);                                   // 위턱
+    if (o.nose !== false) { B.cap([0, 0.006, 0.088], [0, -0.022, 0.104], 0.008, 0.011, { k: 0.01 }); B.sph([0, -0.026, 0.098], 0.012, { k: 0.008 }); }
+    else B.ell([0, -0.012, 0.092], [0.012, 0.016, 0.02], I3, { op: 'sub', k: 0.006, mat: 'mouth' });                 // 썩어 없어진 코 구멍
+    // 아래턱: 귀 앞 경첩에서 벌어짐
+    B.frame([0, -0.028, 0.004], euler(jaw, 0, 0), 1, () => {
+      for (const s of [1, -1]) B.cap([s * 0.053, 0.0, -0.012], [s * 0.034, -0.058 * longJ, 0.044], 0.014, 0.012);
+      B.cap([0.034, -0.058 * longJ, 0.044], [-0.034, -0.058 * longJ, 0.044], 0.012, 0.012);
+      B.ell([0, -0.06 * longJ, 0.058], [0.021, 0.016, 0.016]);
+      // 아래 이빨 + 턱 안쪽 (혀 자리)을 파서 U 자 턱으로
+      B.ell([0, -0.046 * longJ, 0.048], [0.026, 0.013, 0.042], I3, { op: 'sub', k: 0.006, mat: 'mouth' });
+      teeth(B, -0.044 * longJ, o.teeth, 1, o.missing);
+    });
+    // 목
+    // 목: 몸통의 목 관절 쪽으로 (없으면 곧장 아래)
+    const nb = o.neckTo ? B.toLocal(o.neckTo) : [0, -0.17, -0.035], nd = norm(sub(nb, [0, -0.04, -0.02]));
+    const ne = add([0, -0.04, -0.02], mul(nd, Math.min(0.14, len(sub(nb, [0, -0.04, -0.02])))));
+    B.cap([0, -0.04, -0.02], ne, 0.048 - g * 0.008, 0.052 - g * 0.006, { tag: 'neck' });
+    if (g > 0.4) for (const s of [1, -1]) B.cap([s * 0.025, -0.06, 0.02], add(ne, [s * 0.012, 0, 0.04]), 0.009, 0.011, { k: 0.01, tag: 'neck' });   // 목 힘줄
+  });
+  // 파냄: 눈구멍 · 입 · 찢긴 볼
+  B.with({ op: 'sub' }, () => {
+    for (const s of [1, -1]) B.ell([s * 0.031, 0.002, 0.08], [0.018, 0.015, 0.014], I3, { k: 0.014, mat: 'socket' });
+    // 입: 위아래 이 사이 (턱이 벌어진 만큼 아래로 깊게)
+    const open = Math.sin(jaw) * 0.075 * longJ;
+    B.ell([0, -0.057, 0.072], [0.027, 0.011, 0.04], I3, { k: 0.006, mat: 'mouth' });                       // 위쪽 (위 이 뒤)
+    B.ell([0, -0.06 - open * 0.4, 0.06], [0.03, 0.005 + open * 0.36, 0.03], euler(jaw * 0.5, 0, 0), { k: 0.006, mat: 'mouth' });   // 벌어진 사이
+    if (o.tear) B.ell([o.tear * 0.033, -0.055 - open * 0.3, 0.066], [0.018, 0.01 + open * 0.4, 0.03], I3, { k: 0.006, mat: 'flesh' });
+  });
+  teeth(B, -0.044, o.teeth, -1, o.missing);
+  // 눈: 푹 꺼진 자리에 탁한 눈알, 처진 윗눈꺼풀
+  for (const s of [1, -1]) {
+    B.extra('eye', { p: [s * 0.031, 0.002, 0.066], r: 0.0112 });
+    B.ell([s * 0.031, 0.0105, 0.071], [0.0165, 0.0072, 0.0115], euler(0.25, 0, s * -0.12), { op: 'add2', mat: 'skin', k: 0.004, tag: 'head' });
+    B.ell([s * 0.031, -0.0085, 0.072], [0.015, 0.0045, 0.009], I3, { op: 'add2', mat: 'skin', k: 0.004, tag: 'head' });
+  }
+  B.detailAround([0, -0.01, 0.0], 0.155, 0.0035);
+}
+// 이빨 한 줄: y 높이, 위(-1: 아래로 자람)/아래(1: 위로 자람)
+function teeth(B, y, kind = 'human', dir = -1, missing = []) {
+  const fang = kind === 'fang';
+  for (let i = 0; i < 10; i++) {
+    if (missing?.includes(i + (dir < 0 ? 0 : 10))) continue;
+    const t = (i - 4.5) / 4.5, x = t * 0.024, z = 0.083 - t * t * 0.022, l = fang ? (i === 2 || i === 7 ? 0.014 : 0.009) : 0.0075;
+    const base = [x, y + (dir < 0 ? 0.002 : -0.002), z - 0.004];
+    B.cap(base, [x * 1.02, y + dir * l, z], 0.0032, fang ? 0.0008 : 0.0026, { op: 'add2', mat: 'teeth', k: 0.001 });
+  }
+}
+
+// ───── 손 (손목이 원점, +z 손가락, +y 손등, side: 1 오른손 / -1 왼손) ─────
+//   o.curl: [관절1, 관절2, 관절3] 굽힘(rad), o.spread, o.len 손가락 길이 배율, o.claw 발톱 길이, o.thick 굵기, o.missing 없는 손가락 번호
+function hand(B, side, o = {}) {
+  const curl = o.curl || [0.35, 0.5, 0.35], th = o.thick || 1, Lm = o.len || 1;
+  B.with({ mat: 'skin', k: 0.009, tag: 'hand' }, () => {
+    B.ell([0, 0, 0.006], [0.03 * th, 0.019 * th, 0.024]);                    // 손목
+    B.ell([0, 0, 0.05], [0.041 * th, 0.015 * th, 0.047]);                    // 손바닥
+    B.ell([side * 0.026, -0.008, 0.035], [0.018 * th, 0.016 * th, 0.03], I3, { k: 0.012 });   // 엄지 두덩
+    const fx = [-0.027, -0.009, 0.009, 0.027], fl = [0.82, 1.0, 1.08, 1.0];  // 새끼 → 검지 (+x 쪽이 검지: side 로 뒤집음)
+    for (let f = 0; f < 4; f++) {
+      if (o.missing?.includes(f)) continue;
+      const x = side * fx[f], spread = side * (f - 1.5) * -0.07 * (o.spread ?? 1);
+      let p = [x, 0.001, 0.092], ang = 0;
+      const pts = [p], seg = [0.042, 0.026, 0.02].map(s => s * fl[f] * Lm);
+      for (let s = 0; s < 3; s++) {
+        ang += curl[s] * (o.curlVar ? 1 + Math.sin(f * 2.3 + s) * o.curlVar : 1);
+        const d = [Math.sin(spread) * Math.cos(ang), -Math.sin(ang), Math.cos(spread) * Math.cos(ang)];
+        p = add(p, mul(d, seg[s])); pts.push(p);
+      }
+      const r = [0.0098, 0.0088, 0.0078, 0.0068].map(v => v * th);
+      B.chain(pts, r, { k: 0.004 });
+      for (let s = 1; s < 3; s++) B.sph(pts[s], r[s] * 1.08, { k: 0.004 });   // 마디
+      if (o.claw) {
+        const d = norm(sub(pts[3], pts[2]));
+        B.cap(sub(pts[3], mul(d, 0.008)), add(pts[3], add(mul(d, o.claw), [0, -o.claw * 0.25, 0])), 0.0055 * th, 0.0007, { mat: 'nail', k: 0.003 });
+      } else B.ell(add(pts[3], [0, 0.004, -0.004]), [0.006, 0.002, 0.007], I3, { mat: 'nail', k: 0.002 });
+    }
+    // 엄지
+    let p = [side * 0.03, -0.006, 0.022], ang = 0;
+    const pts = [p], seg = [0.034, 0.028, 0.024].map(s => s * Lm);
+    for (let s = 0; s < 3; s++) {
+      ang += (o.thumbCurl ?? 0.3);
+      const d = norm([side * (0.75 - ang * 0.5), -0.35 - ang * 0.3, 0.6 + ang * 0.2]);
+      p = add(p, mul(d, seg[s])); pts.push(p);
+    }
+    B.chain(pts, [0.013, 0.011, 0.0095, 0.008].map(v => v * th), { k: 0.005 });
+    if (o.claw) { const d = norm(sub(pts[3], pts[2])); B.cap(pts[3], add(pts[3], mul(d, o.claw * 0.8)), 0.006 * th, 0.0008, { mat: 'nail', k: 0.003 }); }
+  });
+  B.detailAround([0, 0, 0.075], 0.1 * Math.max(1, Lm * 0.9 + (o.claw || 0) * 3), 0.0028);
+}
+
+// ───── 발 (발목이 원점, +z 앞) ─────
+function foot(B, o = {}) {
+  const boot = o.boot, long = o.long || 1;
+  B.with({ mat: boot ? 'boot' : 'skin', k: 0.012, tag: 'foot' }, () => {
+    B.sph([0, -0.045, -0.035], boot ? 0.04 : 0.034);                       // 뒤꿈치
+    B.ell([0, -0.045, 0.06 * long], boot ? [0.046, 0.036, 0.112 * long] : [0.041, 0.028, 0.095 * long]);
+    B.ell([0, -0.062, 0.14 * long], boot ? [0.047, 0.027, 0.058] : [0.045, 0.022, 0.045]);
+    if (boot) { B.cap([0, -0.01, -0.005], [0, 0.1, -0.01], 0.047, 0.043); B.box([0, -0.083, 0.07], [0.054, 0.012, 0.15], I3, 0.01, { k: 0.004, mat: 'sole' }); }
+    else for (let t = 0; t < 5; t++) {
+      const x = (t - 1.6) * 0.0165, r = t === 0 ? 0.012 : 0.0085 - t * 0.0006, l = (t === 0 ? 0.04 : 0.032 - t * 0.003) * (o.toeLen || 1);
+      const z0 = 0.165 * long - Math.abs(t - 0.4) * 0.008;
+      B.cap([x, -0.064, z0], [x * 1.08, -0.07 - (o.toeCurl || 0) * 0.01, z0 + l], r, r * 0.85, { k: 0.005 });
+      if (o.claw) B.cap([x * 1.08, -0.07, z0 + l], [x * 1.1, -0.078, z0 + l + o.claw], r * 0.6, 0.0008, { mat: 'nail', k: 0.002 });
+    }
+  });
+}
+
+// ───── 몸통 + 팔다리 (관절 좌표는 세계 기준) ─────
+//   J: pelvis waist chest neck shL shR elL elR wrL wrR hipL hipR knL knR anL anR toeL toeR
+//   o: r 굵기, w 몸 폭, belly 배, chestD 가슴 두께, mus 근육, thin 마름(갈비·척추 드러남), arm{L,R} 팔 굵기 배율
+function body(B, J, o = {}) {
+  const r = o.r || 1, w = o.w || 1, mus = o.mus ?? 1, thin = o.thin || 0, fw = o.fwd || [0, 0, 1];
+  const Rpel = alongY(sub(J.waist, J.pelvis), fw), Rab = alongY(sub(J.chest, J.pelvis), fw), Rch = alongY(sub(J.neck, J.waist), fw);
+  const P = (base, R, v) => add(base, rmul(R, v));
+  B.with({ mat: 'skin', k: 0.04 * r, tag: 'pelvis' }, () => {
+    B.ell(J.pelvis, [0.155 * w * r, 0.105 * r, 0.11 * r], Rpel);
+    for (const s of [1, -1]) B.ell(P(J.pelvis, Rpel, [s * 0.07 * w, -0.035, -0.06]), [0.078 * r, 0.09 * r, 0.075 * r], Rpel);   // 엉덩이
+  });
+  B.with({ mat: 'skin', k: 0.05 * r, tag: 'torso' }, () => {
+    B.ell(P(J.waist, Rab, [0, 0, (o.belly || 0) * 0.5]), [(0.13 + (o.belly || 0) * 0.6) * w * r, 0.12 * r, (0.1 + (o.belly || 0)) * r], Rab);   // 배
+    B.ell(J.chest, [0.155 * w * r, 0.17 * r, (0.112 + (o.chestD || 0)) * r], Rch);                     // 가슴통
+    B.chain([J.pelvis, J.waist, J.chest, J.neck], [0.075 * r, 0.075 * r, 0.08 * r, 0.055 * r]);
+    for (const s of [1, -1]) {
+      const sh = s > 0 ? J.shL : J.shR;
+      B.ell(P(J.chest, Rch, [s * 0.07 * w, 0.045, 0.082 + (o.chestD || 0) * 0.7]), [0.072 * mus * r, 0.056 * mus * r, 0.034 * mus * r], Rch, { k: 0.03 * r });   // 가슴 근육
+      B.cap(P(J.neck, Rch, [s * 0.02, 0.0, -0.02]), sh, 0.05 * mus * r, 0.045 * mus * r, { k: 0.05 * r });   // 승모근
+      B.ell(P(J.chest, Rch, [s * 0.1 * w, -0.02, -0.06]), [0.06 * mus * r, 0.12 * r, 0.045 * mus * r], Rch, { k: 0.04 * r });   // 광배근
+    }
+  });
+  // 마른 몸: 갈비뼈 · 척추 마디
+  if (thin > 0) B.with({ mat: 'skin', k: 0.012 * r, tag: 'torso' }, () => {
+    for (let i = 0; i < 6; i++) for (const s of [1, -1]) {
+      const y = 0.09 - i * 0.032, sp = 0.15 - i * 0.004;
+      const pts = [[s * 0.03, y + 0.01, 0.105], [s * sp * 0.8 * w, y, 0.07], [s * sp * w, y - 0.012, -0.01]];
+      B.chain(pts.map(v => P(J.chest, Rch, v)), [0.008 * thin * r, 0.01 * thin * r, 0.008 * thin * r]);
+    }
+    for (let i = 0; i < 9; i++) { const t = i / 8; B.sph(add(L3(J.waist, J.neck, t), rmul(Rch, [0, 0, -0.085 - 0.02 * Math.sin(t * 3)])), 0.016 * thin * r, { k: 0.012 * r }); }
+  });
+  // 팔
+  for (const s of [1, -1]) {
+    const sh = s > 0 ? J.shL : J.shR, el = s > 0 ? J.elL : J.elR, wr = s > 0 ? J.wrL : J.wrR;
+    const ar = (s > 0 ? o.armL : o.armR) || 1, R = r * ar;
+    B.with({ mat: 'skin', k: 0.025 * R, tag: 'uarm' }, () => {
+      B.ell(add(sh, [s * 0.01, 0.005, 0]), [0.056 * mus * R, 0.06 * R, 0.056 * mus * R], I3, { k: 0.035 * R });   // 어깨 세모근
+      B.cap(sh, el, 0.046 * R, 0.037 * R);
+      bulge(B, sh, el, 0.5, [0.04 * mus * R, 0.085 * R, 0.044 * mus * R], [0, 0, 0.008], { k: 0.02 * R });
+    });
+    B.with({ mat: 'skin', k: 0.02 * R, tag: 'farm' }, () => {
+      B.sph(el, 0.04 * R);
+      B.cap(el, wr, 0.038 * R, 0.026 * R);
+      bulge(B, el, wr, 0.28, [0.04 * mus * R, 0.08 * R, 0.035 * mus * R], [0, 0, 0], { k: 0.02 * R });
+    });
+  }
+  // 다리
+  for (const s of [1, -1]) {
+    const hp = s > 0 ? J.hipL : J.hipR, kn = s > 0 ? J.knL : J.knR, an = s > 0 ? J.anL : J.anR;
+    const lr = (s > 0 ? o.legL : o.legR) || 1, R = r * lr;
+    B.with({ mat: 'skin', k: 0.03 * R, tag: 'thigh' }, () => {
+      B.cap(hp, kn, 0.083 * R, 0.052 * R);
+      bulge(B, hp, kn, 0.42, [0.072 * mus * R, 0.17 * R, 0.07 * mus * R], [0, 0, 0.01], { k: 0.03 * R });
+      B.sph(kn, 0.048 * R, { k: 0.02 * R });
+    });
+    B.with({ mat: 'skin', k: 0.022 * R, tag: 'calf' }, () => {
+      B.cap(kn, an, 0.048 * R, 0.031 * R);
+      const legF = norm(sub(kn, hp));
+      bulge(B, kn, an, 0.3, [0.047 * mus * R, 0.1 * R, 0.048 * mus * R], [0, 0, -0.022], { k: 0.025 * R, hint: o.legHint || [0, 0, 1] });
+      void legF;
+    });
+  }
+}
+// 발: 발목에서 발끝 방향으로
+function feet(B, J, oL = {}, oR = {}) {
+  for (const s of [1, -1]) {
+    const an = s > 0 ? J.anL : J.anR, toe = s > 0 ? J.toeL : J.toeR, o = s > 0 ? oL : oR;
+    const d = sub(toe, an), hor = norm([d[0], 0, d[2]]);
+    const pitch = Math.atan2(-(d[1] + 0.07), Math.hypot(d[0], d[2]));     // 발끝이 내려가면 + (끌거나 까치발)
+    const R = basis([hor[0] * Math.cos(pitch), -Math.sin(pitch), hor[2] * Math.cos(pitch)], [0, 1, 0]);
+    B.frame(an, R, o.s || 1, () => foot(B, o));
+  }
+}
+// 손: 손목에서 fwd 방향, up(손등) 방향
+function hands(B, J, oL, oR) {
+  for (const s of [1, -1]) {
+    const el = s > 0 ? J.elL : J.elR, wr = s > 0 ? J.wrL : J.wrR, o = s > 0 ? oL : oR;
+    if (!o) continue;
+    const fwd = o.fwd || norm(sub(wr, el)), R = basis(fwd, o.up || [0, 1, 0]);
+    B.frame(wr, R, o.s || 1, () => hand(B, s > 0 ? -1 : 1, o));
+  }
+}
+// 목 위에 머리 붙이기
+function putHead(B, J, R, s, o) { B.frame(J.head, R, s, () => head(B, { neckTo: J.neck, ...o })); }
+
+// 종양 덩어리 (빛나는 틈은 칠할 때 'growth' 위 능선 잡음으로)
+function growth(B, c, r, n, seed, o = {}) {
+  const R = rng(seed);
+  B.with({ mat: 'growth', k: r * 0.35, tag: 'growth' }, () => {
+    B.sph(c, r * 0.75);
+    for (let i = 0; i < n; i++) {
+      const a = R() * 6.283, b = Math.acos(R() * 2 - 1), d = r * (0.55 + R() * 0.5);
+      const p = add(c, [Math.sin(b) * Math.cos(a) * d * (o.sx || 1), Math.cos(b) * d * (o.sy || 1), Math.sin(b) * Math.sin(a) * d * (o.sz || 1)]);
+      B.sph(p, r * (0.22 + R() * 0.35));
+    }
+  });
+}
+// 뼈 가시
+function spike(B, a, dir, l, r, o = {}) { B.cap(a, add(a, mul(norm(dir), l)), r, r * 0.08, { mat: 'bone', k: r * 0.6, tag: 'spike', ...o }); }
+
+// ═════ 1. 워커 ═════
+function walker(B) {
+  const J = {
+    pelvis: [0, 0.97, 0], waist: [0, 1.11, 0.025], chest: [0, 1.3, 0.06], neck: [0.01, 1.46, 0.1], head: [0.035, 1.575, 0.14],
+    shL: [0.175, 1.405, 0.06], shR: [-0.17, 1.37, 0.075],
+    elL: [0.22, 1.29, 0.34], wrL: [0.18, 1.29, 0.6], elR: [-0.24, 1.08, 0.07], wrR: [-0.255, 0.82, 0.12],
+    hipL: [0.09, 0.93, 0], knL: [0.11, 0.52, 0.09], anL: [0.11, 0.095, 0.0], toeL: [0.12, 0.02, 0.17],
+    hipR: [-0.09, 0.93, 0], knR: [-0.11, 0.5, -0.05], anR: [-0.12, 0.115, -0.22], toeR: [-0.125, 0.015, -0.07],
+  };
+  body(B, J, { r: 1, w: 1.02, belly: 0.02, mus: 0.95 });
+  putHead(B, J, euler(0.12, 0.1, 0.2), 1, { jaw: 0.32, tear: 1, missing: [3, 14], hair: true });
+  hands(B, J, { curl: [0.25, 0.45, 0.35], curlVar: 0.4, up: [0, 1, 0] }, { curl: [0.15, 0.3, 0.2], up: [-1, 0, 0], missing: [0] });
+  feet(B, J, { boot: true }, {});
+  // 상처: 왼쪽 목덜미 물린 자리 · 오른팔 뜯겨 드러난 뼈
+  B.sph([0.1, 1.45, 0.075], 0.042, { op: 'sub', k: 0.02, mat: 'flesh' });
+  B.cap([0.04, 1.43, 0.11], [0.15, 1.42, 0.07], 0.009, 0.009, { op: 'add2', mat: 'bone', k: 0.004 });
+  const fa = L3(J.elR, J.wrR, 0.5);
+  B.ell(add(fa, [-0.03, 0, 0.012]), [0.03, 0.075, 0.03], alongY(sub(J.wrR, J.elR)), { op: 'sub', k: 0.012, mat: 'flesh' });
+  B.cap(L3(J.elR, J.wrR, 0.15), L3(J.elR, J.wrR, 0.85), 0.011, 0.01, { op: 'add2', mat: 'bone', k: 0.003 });
+  // 배 옆구리 뜯김
+  B.ell([0.12, 1.12, 0.07], [0.045, 0.05, 0.04], I3, { op: 'sub', k: 0.02, mat: 'flesh' });
+  return { J, clothes: walkerClothes(J) };
+}
+function walkerClothes(J) {
+  return (x, y, z, own) => {
+    if (!own || own.mat !== 'skin') return null;
+    const t = own.tag, tear = fbm(x * 9, y * 9, z * 9);
+    if (t === 'pelvis' || t === 'thigh' || (t === 'calf' && y > 0.2)) {
+      if (Math.hypot(x - J.knR[0], y - J.knR[1], z - J.knR[2] - 0.04) < 0.075 + tear * 0.05) return null;   // 오른 무릎 찢김
+      if (y < 0.24 && tear > 0.12) return null;
+      return { mat: 'pants', off: 0.006 };
+    }
+    if (t === 'torso' || (t === 'uarm' && segT(own, x, y, z) < 0.45) || (t === 'neck' && y < 1.47)) {
+      if (y > 1.49 || (t === 'neck' && y > 1.455)) return null;
+      const vest = t === 'torso' && y > 1.0 && !(Math.abs(x) < 0.035 && z > 0.05) && tear < 0.22;
+      if (vest && x > 0.06 && y < 1.2 && z > 0.02 && tear > 0.05) return { mat: 'shirt', off: 0.006 };   // 조끼 앞자락 뜯김
+      if (vest) return { mat: (Math.abs(y - 1.17) < 0.018 || Math.abs(y - 1.25) < 0.018) ? 'reflect' : 'vest', off: 0.011 };
+      if (tear > 0.28) return null;
+      return { mat: 'shirt', off: 0.006 };
+    }
+    return null;
+  };
+}
+// 캡슐 위에서 a→b 비율
+function segT(P, x, y, z) { if (P.kind !== 'cap') return 0.5; const ba = sub(P.b, P.a); return dot(sub([x, y, z], P.a), ba) / P.l2; }
+
+// ═════ 2. 헌터 워커 ═════
+function hunter(B) {
+  const J = {
+    pelvis: [0, 0.8, -0.12], waist: [0, 0.93, 0.03], chest: [0, 1.06, 0.2], neck: [0, 1.15, 0.34], head: [0, 1.22, 0.44],
+    shL: [0.17, 1.1, 0.26], shR: [-0.17, 1.1, 0.26],
+    elL: [0.25, 0.84, 0.43], wrL: [0.23, 0.52, 0.62], elR: [-0.27, 0.97, 0.02], wrR: [-0.3, 0.86, -0.27],
+    hipL: [0.085, 0.77, -0.1], knL: [0.13, 0.55, 0.3], anL: [0.12, 0.13, 0.17], toeL: [0.13, 0.02, 0.35],
+    hipR: [-0.085, 0.77, -0.12], knR: [-0.12, 0.43, -0.4], anR: [-0.12, 0.2, -0.77], toeR: [-0.12, 0.02, -0.66],
+  };
+  body(B, J, { r: 0.88, w: 0.94, mus: 0.8, thin: 0.85, belly: -0.02, armL: 0.95, armR: 0.95, legL: 1.05, legR: 1.05 });
+  putHead(B, J, euler(-0.35, 0, -0.08), 1.0, { jaw: 0.6, gaunt: 1, long: 1.25, teeth: 'fang', nose: false, tear: -1, brow: 0.004 });
+  hands(B, J, { curl: [0.15, 0.35, 0.45], len: 1.35, claw: 0.035, spread: 1.6, up: [0, 0.3, 1], thick: 0.85 },
+    { curl: [0.4, 0.6, 0.5], len: 1.35, claw: 0.035, spread: 1.2, up: [0, 1, 0], thick: 0.85 });
+  feet(B, J, { long: 1.15, toeLen: 1.5, claw: 0.012 }, { long: 1.15, toeLen: 1.5, claw: 0.012 });
+  // 등뼈 가시처럼 솟은 척추
+  for (let i = 0; i < 7; i++) { const t = 0.15 + i * 0.12, p = add(L3(J.waist, J.neck, t), [0, 0.045, -0.06]); spike(B, p, [0, 0.7, -0.5], 0.018 + 0.006 * Math.sin(i), 0.011); }
+  // 후드 (목 뒤에 뭉친 천)
+  B.with({ mat: 'hood', k: 0.03, tag: 'cloth' }, () => {
+    B.ell(add(J.neck, [0, 0.02, -0.09]), [0.1, 0.06, 0.06], euler(-0.6, 0, 0));
+    B.ell(add(J.neck, [0, 0.0, -0.05]), [0.13, 0.045, 0.09], euler(-0.4, 0, 0));
+  });
+  // 옆구리 뜯김
+  B.ell([-0.11, 0.97, 0.12], [0.04, 0.05, 0.05], I3, { op: 'sub', k: 0.015, mat: 'flesh' });
+  return {
+    J, clothes: (x, y, z, own) => {
+      if (!own || own.mat !== 'skin') return null;
+      const t = own.tag, tear = fbm(x * 11 + 3, y * 11, z * 11);
+      if ((t === 'torso' && z < 0.22 + (y - 0.9) * 0.4 && tear < 0.15) || (t === 'uarm' && segT(own, x, y, z) < 0.55 && tear < 0.18)) return { mat: 'hoodie', off: 0.006 };
+      if ((t === 'pelvis' || (t === 'thigh' && segT(own, x, y, z) < 0.85)) && tear < 0.3) return { mat: 'track', off: 0.006 };
+      return null;
+    },
+  };
+}
+
+// ═════ 3. 브루저 워커 (사람 단위로 만들고 2배) ═════
+function bruiser(B) {
+  const J = {
+    pelvis: [0, 0.86, -0.06], waist: [0, 1.02, 0.03], chest: [0, 1.2, 0.15], neck: [0, 1.31, 0.29], head: [0, 1.35, 0.39],
+    shL: [0.34, 1.33, 0.14], shR: [-0.37, 1.31, 0.12],
+    elL: [0.47, 0.99, 0.24], wrL: [0.46, 0.68, 0.36], elR: [-0.55, 0.96, 0.2], wrR: [-0.58, 0.58, 0.33],
+    hipL: [0.16, 0.82, -0.06], knL: [0.22, 0.47, 0.1], anL: [0.22, 0.1, 0.0], toeL: [0.23, 0.02, 0.2],
+    hipR: [-0.16, 0.82, -0.06], knR: [-0.21, 0.46, -0.02], anR: [-0.22, 0.1, -0.13], toeR: [-0.23, 0.02, 0.06],
+  };
+  body(B, J, { r: 1.5, w: 1.18, belly: 0.1, mus: 1.4, chestD: 0.04, armR: 1.2, armL: 1.2, legL: 1.25, legR: 1.25 });
+  // 어깨 사이로 솟은 승모근 혹 (머리가 그 안에 파묻힘)
+  B.with({ mat: 'skin', k: 0.09, tag: 'torso' }, () => {
+    B.ell([0, 1.39, 0.12], [0.33, 0.15, 0.2], euler(-0.35, 0, 0));
+    B.ell([0, 1.3, -0.04], [0.3, 0.2, 0.2], euler(-0.5, 0, 0));
+    B.ell([-0.36, 1.36, 0.1], [0.17, 0.15, 0.17]); B.ell([0.33, 1.36, 0.1], [0.15, 0.13, 0.15]);
+    B.ell([0, 0.98, 0.2], [0.22, 0.17, 0.15], euler(0.3, 0, 0));          // 늘어진 배
+  });
+  putHead(B, J, euler(-0.3, 0.12, 0.05), 0.95, { jaw: 0.42, brow: 0.01, missing: [1, 5, 12] });
+  // 몽둥이 팔 (오른쪽): 부푼 팔뚝 + 덩어리 주먹 + 뼈 판 + 너클 뼈 돌기
+  const fa = norm(sub(J.wrR, J.elR)), RA = alongY(fa, [0, 0, 1]);
+  B.with({ mat: 'skin', k: 0.06, tag: 'farm' }, () => {
+    B.ell(L3(J.elR, J.wrR, 0.45), [0.13, 0.25, 0.12], RA);
+    B.ell(add(J.wrR, [-0.01, -0.12, 0.03]), [0.13, 0.12, 0.14], RA);
+    B.ell(add(J.elR, [0, 0.05, 0]), [0.12, 0.14, 0.12]);
+  });
+  for (let i = 0; i < 6; i++) {
+    const t = 0.12 + i * 0.14, side = i % 2 ? 1 : -1;
+    const p = add(L3(J.elR, J.wrR, t), rmul(RA, [-0.11 + side * 0.03, 0, -0.03 + side * 0.04]));
+    B.ell(p, [0.05, 0.08, 0.015], rcomp3(RA, euler(0, 0.9 + side * 0.5, side * 0.2)), { mat: 'bone', k: 0.03, tag: 'plate' });
+  }
+  for (let f = 0; f < 4; f++) spike(B, add(J.wrR, rmul(RA, [-0.07 + f * 0.045, 0.2, 0.09])), add(fa, [0, 0, 0.6]), 0.05, 0.022);
+  hands(B, J, { curl: [0.5, 0.75, 0.55], thick: 1.35, s: 1.25, up: [1, 0.3, 0.2] }, null);
+  feet(B, J, { s: 1.3 }, { s: 1.3 });
+  // 등 종양 (약점)
+  growth(B, [0.02, 1.4, -0.12], 0.12, 14, 7, { sy: 0.8 });
+  growth(B, [-0.2, 1.26, -0.14], 0.07, 7, 11);
+  // 살에 파묻힌 벨트 · 팔에 감긴 쇠사슬
+  B.extra('belt', { p: [0, 0.93, 0.0], rx: 0.3, rz: 0.27, h: 0.045 });
+  B.extra('chainWrap', { a: L3(J.elR, J.wrR, 0.1), b: L3(J.elR, J.wrR, 0.75), r: 0.12, turns: 3.4, link: 0.032 });
+  B.extra('chainHang', { a: L3(J.elR, J.wrR, 0.75), pts: [[-0.66, 0.5, 0.36], [-0.65, 0.3, 0.3], [-0.6, 0.14, 0.36], [-0.55, 0.03, 0.46]], link: 0.032 });
+  // 상처
+  B.ell([0.22, 1.1, 0.27], [0.07, 0.06, 0.05], I3, { op: 'sub', k: 0.03, mat: 'flesh' });
+  return {
+    J, clothes: (x, y, z, own) => {
+      if (!own || own.mat !== 'skin') return null;
+      const t = own.tag, tear = fbm(x * 6, y * 6, z * 6);
+      if ((t === 'pelvis' || t === 'thigh' || (t === 'calf' && y > 0.3)) && tear < 0.25) return { mat: 'uniform', off: 0.006 };
+      return null;
+    },
+  };
+}
+const rcomp3 = (A, B2) => { const x = rmul(A, B2.slice(0, 3)), y = rmul(A, B2.slice(3, 6)), z = rmul(A, B2.slice(6, 9)); return [...x, ...y, ...z]; };
+
+// ═════ 4. 차저 워커 (사람 단위로 만들고 4.5배) ═════
+function charger(B) {
+  const J = {
+    pelvis: [0, 0.82, -0.55], waist: [0, 1.0, -0.22], chest: [0, 1.2, 0.18], neck: [0, 1.08, 0.48], head: [0, 0.96, 0.62],
+    shL: [0.4, 1.28, 0.28], shR: [-0.4, 1.28, 0.28],
+    elL: [0.56, 0.78, 0.4], wrL: [0.52, 0.28, 0.55], elR: [-0.56, 0.78, 0.36], wrR: [-0.52, 0.28, 0.5],
+    hipL: [0.2, 0.78, -0.62], knL: [0.28, 0.5, -0.36], anL: [0.27, 0.14, -0.72], toeL: [0.28, 0.02, -0.55],
+    hipR: [-0.2, 0.78, -0.62], knR: [-0.28, 0.48, -0.42], anR: [-0.27, 0.14, -0.8], toeR: [-0.28, 0.02, -0.63],
+  };
+  body(B, J, { r: 2.0, w: 1.2, mus: 1.25, chestD: 0.05, armL: 1.45, armR: 1.45, legL: 0.95, legR: 0.95, fwd: [0, 0, 1] });
+  // 등 혹 (어깨 위로 솟은 근육 덩어리)
+  B.with({ mat: 'skin', k: 0.12, tag: 'torso' }, () => {
+    B.ell([0, 1.42, 0.05], [0.42, 0.28, 0.4], euler(-0.15, 0, 0));
+    B.ell([0, 1.3, -0.25], [0.33, 0.22, 0.35], euler(-0.35, 0, 0));
+    for (const s of [1, -1]) B.ell([s * 0.38, 1.3, 0.22], [0.2, 0.2, 0.22]);
+  });
+  // 앞팔 끝: 땅을 짚는 뼈 주먹 (손가락이 엉겨 붙은 덩어리 + 굳은 뼈 발굽)
+  for (const s of [1, -1]) {
+    const wr = s > 0 ? J.wrL : J.wrR;
+    B.with({ mat: 'skin', k: 0.05, tag: 'fist' }, () => {
+      B.ell(add(wr, [0, -0.1, 0.06]), [0.17, 0.13, 0.17]);
+      for (let f = 0; f < 4; f++) B.cap(add(wr, [(f - 1.5) * 0.075, -0.06, 0.13]), add(wr, [(f - 1.5) * 0.08, -0.2, 0.18]), 0.05, 0.045, { k: 0.03 });
+    });
+    for (let f = 0; f < 4; f++) B.ell(add(wr, [(f - 1.5) * 0.08, -0.235, 0.17]), [0.042, 0.025, 0.05], I3, { mat: 'bone', k: 0.02, tag: 'hoof' });
+  }
+  feet(B, J, { s: 1.8, toeLen: 1.2, claw: 0.02, long: 1.1 }, { s: 1.8, toeLen: 1.2, claw: 0.02, long: 1.1 });
+  // 머리 (방패 아래로 숙인, 세로로 갈라지는 턱)
+  B.frame(J.head, euler(0.35, 0, 0), 2.1, () => {
+    head(B, { jaw: 0.9, long: 1.4, teeth: 'fang', nose: false, gaunt: 0.6 });
+    // 턱이 옆으로도 갈라짐: 양 볼을 길게 파냄
+    for (const s of [1, -1]) B.ell([s * 0.03, -0.07, 0.06], [0.012, 0.045, 0.04], euler(0, 0, s * 0.3), { op: 'sub', k: 0.008, mat: 'flesh' });
+  });
+  // 뼈 방패: 이마·어깨 앞을 덮는 겹친 판 + 앞으로 뻗은 가시
+  const plates = [
+    [[0, 1.25, 0.62], [0.36, 0.05, 0.22], euler(-0.9, 0, 0)],
+    [[0, 1.05, 0.74], [0.3, 0.045, 0.16], euler(-1.25, 0, 0)],
+    [[0.28, 1.32, 0.48], [0.22, 0.045, 0.2], euler(-0.75, 0.4, -0.35)],
+    [[-0.28, 1.32, 0.48], [0.22, 0.045, 0.2], euler(-0.75, -0.4, 0.35)],
+    [[0.5, 1.22, 0.36], [0.16, 0.04, 0.22], euler(-0.5, 0.7, -0.8)],
+    [[-0.5, 1.22, 0.36], [0.16, 0.04, 0.22], euler(-0.5, -0.7, 0.8)],
+    [[0, 1.45, 0.42], [0.3, 0.045, 0.18], euler(-0.55, 0, 0)],
+  ];
+  for (const [c, h, R] of plates) { B.ell(c, [h[0] * 1.15, h[1] * 1.2, h[2] * 1.2], R, { mat: 'bone', k: 0.035, tag: 'plate' }); B.ell(add(c, rmul(R, [0, -h[1] * 1.6, 0])), [h[0] * 0.95, h[1] * 0.9, h[2] * 0.95], R, { op: 'sub', k: 0.02, mat: 'bone' }); }
+  for (const [p, d, l] of [[[0.12, 1.2, 0.8], [0.15, 0.25, 1], 0.32], [[-0.12, 1.2, 0.8], [-0.15, 0.25, 1], 0.32], [[0.32, 1.38, 0.62], [0.4, 0.5, 0.8], 0.26],
+    [[-0.32, 1.38, 0.62], [-0.4, 0.5, 0.8], 0.26], [[0, 1.55, 0.5], [0, 0.8, 0.6], 0.3], [[0.55, 1.3, 0.48], [0.9, 0.3, 0.6], 0.2], [[-0.55, 1.3, 0.48], [-0.9, 0.3, 0.6], 0.2]])
+    spike(B, p, d, l, 0.055);
+  // 등 뒤 주머니 (약점)
+  growth(B, [0, 1.34, -0.42], 0.26, 22, 3, { sx: 1.2, sy: 0.8 });
+  growth(B, [0.22, 1.12, -0.62], 0.12, 8, 5);
+  growth(B, [-0.25, 1.48, -0.18], 0.1, 7, 9);
+  // 몸에 박힌 철근
+  for (const [a, b] of [[[0.3, 1.5, -0.1], [0.45, 1.85, -0.25]], [[-0.15, 1.6, 0.1], [-0.3, 1.95, 0.0]], [[0.55, 0.9, 0.3], [0.8, 1.05, 0.15]]]) B.extra('rebar', { a, b, r: 0.012 });
+  // 옆구리 상처
+  B.ell([0.42, 0.95, -0.25], [0.08, 0.1, 0.12], I3, { op: 'sub', k: 0.05, mat: 'flesh' });
+  return { J, clothes: () => null };
+}
+
+// ═════ 5. 기가 워커 (사람 단위로 만들고 7배) ═════
+function giga(B) {
+  const J = {
+    pelvis: [0, 0.92, 0], waist: [0, 1.1, 0.03], chest: [0, 1.33, 0.07], neck: [0, 1.53, 0.15], head: [0, 1.63, 0.22],
+    shL: [0.28, 1.46, 0.05], shR: [-0.28, 1.46, 0.07],
+    elL: [0.42, 1.08, 0.1], wrL: [0.46, 0.66, 0.2], elR: [-0.4, 1.1, 0.2], wrR: [-0.42, 0.72, 0.38],
+    hipL: [0.13, 0.88, 0], knL: [0.17, 0.5, 0.1], anL: [0.17, 0.09, 0.02], toeL: [0.18, 0.02, 0.19],
+    hipR: [-0.13, 0.88, 0], knR: [-0.16, 0.5, -0.06], anR: [-0.17, 0.1, -0.16], toeR: [-0.18, 0.02, 0.0],
+  };
+  body(B, J, { r: 1.3, w: 1.1, mus: 1.3, chestD: 0.04, armL: 1.15, armR: 1.15, legL: 1.35, legR: 1.35 });
+  // 덩어리진 몸: 엉겨 붙은 살덩이 혹
+  const R = rng(42);
+  B.with({ mat: 'skin', k: 0.06, tag: 'mass' }, () => {
+    for (let i = 0; i < 16; i++) {
+      const t = R(), a = R() * 6.28, p = add(L3(J.pelvis, J.neck, 0.15 + t * 0.75), [Math.cos(a) * 0.16, 0, Math.sin(a) * 0.12]);
+      B.sph(p, 0.05 + R() * 0.05);
+    }
+  });
+  // 길게 늘어진 손 (갈고리 손가락)
+  hands(B, J, { curl: [0.45, 0.6, 0.5], claw: 0.04, len: 1.3, s: 1.45, up: [1, 0.2, 0.3], thick: 1.15 }, { curl: [0.3, 0.45, 0.4], claw: 0.04, len: 1.3, s: 1.45, up: [-1, 0.3, 0.3], thick: 1.15 });
+  feet(B, J, { s: 1.4, toeLen: 1.1, claw: 0.015 }, { s: 1.4, toeLen: 1.1, claw: 0.015 });
+  // 작은 머리 + 뿔 왕관
+  B.frame(J.head, euler(0.05, 0, 0), 0.82, () => {
+    head(B, { jaw: 0.45, long: 1.3, teeth: 'fang', nose: false, gaunt: 0.8, brow: 0.008 });
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.6; spike(B, [Math.sin(a) * 0.065, 0.075, -0.01 + Math.cos(a) * 0.03], [Math.sin(a) * 0.6, 1, -0.25], 0.07 + (i === 3 ? 0.03 : 0), 0.012); }
+  });
+  // 열린 가슴: 갈비뼈 우리 + 고동치는 핵 (약점)
+  const C = add(J.chest, [0, -0.02, 0.06]);
+  B.ell(add(C, [0, 0, 0.09]), [0.11, 0.13, 0.09], I3, { op: 'sub', k: 0.04, mat: 'flesh' });
+  for (let i = 0; i < 5; i++) for (const s of [1, -1]) {
+    const y = 0.09 - i * 0.042;
+    B.chain([add(C, [s * 0.015, y + 0.02, 0.04]), add(C, [s * 0.075, y + 0.01, 0.15]), add(C, [s * 0.12, y - 0.01, 0.1])], [0.012, 0.014, 0.012], { op: 'add2', mat: 'bone', k: 0.008 });
+  }
+  B.cap(add(C, [0, 0.11, 0.06]), add(C, [0, -0.11, 0.07]), 0.014, 0.012, { op: 'add2', mat: 'bone', k: 0.006 });   // 흉골
+  B.sph(add(C, [0, 0, 0.07]), 0.055, { op: 'add2', mat: 'core', k: 0.02 });
+  // 몸에서 튀어나온 사람 팔·머리 (작은 크기: 거인 기준 1/7)
+  const mini = 1 / 7 * 1.05;
+  const limbs = [
+    [[0.13, 1.05, 0.12], [0.6, -0.2, 0.8]], [[-0.15, 1.18, 0.12], [-0.7, 0.3, 0.6]], [[0.2, 0.75, 0.1], [0.8, -0.3, 0.5]],
+    [[-0.08, 1.38, -0.15], [-0.3, 0.6, -0.8]], [[0.18, 1.25, -0.12], [0.6, 0.2, -0.8]], [[-0.21, 0.7, 0.06], [-0.6, -0.5, 0.7]],
+    [[0.02, 0.92, 0.14], [0.1, -0.6, 0.8]], [[-0.1, 1.3, 0.13], [-0.4, 0.5, 0.8]], [[0.22, 1.08, 0.0], [0.9, 0.1, 0.3]], [[-0.22, 1.0, -0.06], [-0.9, -0.2, -0.3]],
+    [[0.12, 0.62, -0.08], [0.5, -0.3, -0.8]], [[-0.15, 0.55, 0.08], [-0.3, -0.6, 0.8]], [[0.05, 1.45, -0.16], [0.1, 0.8, -0.6]], [[-0.27, 1.43, 0.1], [-0.8, 0.5, 0.4]],
+  ];
+  for (const [p, d] of limbs) B.frame(p, basis(d, [0, 1, 0]), mini, () => { B.plain(() => miniArm(B)); B.detailAround([0, 0, 0.3], 0.42, 0.02); });
+  for (const [p, d] of [[[0.05, 1.0, 0.13], [0.2, -0.1, 1]], [[-0.18, 1.42, 0.0], [-0.8, 0.4, 0.4]], [[0.1, 1.15, -0.16], [0.2, 0, -1]], [[0.24, 1.32, 0.12], [0.7, 0.1, 0.7]], [[-0.12, 0.85, 0.11], [-0.3, -0.2, 1]], [[0.16, 0.75, 0.05], [0.7, -0.2, 0.6]], [[-0.1, 1.2, -0.15], [-0.3, 0.2, -1]]])
+    B.frame(p, basis(d, [0, 1, 0]), mini * 1.05, () => { B.plain(() => miniHead(B)); B.detailAround([0, -0.02, 0.07], 0.16, 0.012); });
+  // 등 뼈 첨탑 + 종양
+  for (const [p, d, l] of [[[0.08, 1.48, -0.13], [0.3, 1, -0.4], 0.32], [[-0.1, 1.5, -0.12], [-0.35, 1, -0.35], 0.36], [[0.0, 1.35, -0.17], [0, 0.6, -1], 0.22],
+    [[0.17, 1.3, -0.15], [0.6, 0.6, -0.6], 0.2], [[-0.2, 1.28, -0.14], [-0.6, 0.6, -0.6], 0.22], [[0.0, 1.2, -0.17], [0, 0.3, -1], 0.16]])
+    spike(B, p, d, l, 0.032);
+  growth(B, [0.0, 1.4, -0.15], 0.07, 12, 21);
+  growth(B, [-0.24, 1.5, 0.0], 0.05, 8, 23);
+  growth(B, [0.14, 0.62, 0.05], 0.045, 7, 25);
+  // 왼쪽 어깨: 박힌 컨테이너 조각 (둘레를 살이 감쌈)
+  const cp = [0.3, 1.55, 0.04], cR = euler(0.15, 0.25, -0.38);
+  B.extra('container', { p: cp, R: cR, w: 0.16, h: 0.022, d: 0.15 });
+  B.with({ mat: 'skin', k: 0.04, tag: 'mass' }, () => { for (const o of [[0.13, -0.03, 0.1], [-0.12, -0.03, -0.09], [0.1, -0.04, -0.1], [-0.13, -0.03, 0.08], [0, -0.05, 0]]) B.sph(add(cp, rmul(cR, o)), 0.055); });
+  // 오른팔에 늘어진 계류 사슬
+  B.extra('chainHang', { a: L3(J.elR, J.wrR, 0.3), pts: [[-0.47, 0.85, 0.3], [-0.5, 0.6, 0.25], [-0.46, 0.4, 0.3], [-0.42, 0.28, 0.36]], link: 0.012 });
+  return { J, clothes: () => null };
+}
+function miniArm(B) {   // 사람 팔 (어깨가 원점, +z 로 뻗음)
+  B.with({ mat: 'skin', k: 0.03, tag: 'mini' }, () => {
+    B.cap([0, 0, -0.1], [0, -0.02, 0.28], 0.05, 0.04);
+    B.cap([0, -0.02, 0.28], [0.02, 0.06, 0.52], 0.04, 0.03);
+  });
+  B.frame([0.02, 0.06, 0.52], basis([0.05, 0.3, 1], [0, 1, 0]), 1.1, () => hand(B, 1, { curl: [0.5, 0.7, 0.5], curlVar: 0.5 }));
+}
+function miniHead(B) {
+  B.frame([0, 0, 0.05], I3, 1, () => head(B, { jaw: 0.6, gaunt: 0.7, nose: false }));
+}
+
+// ───── 기준 사람 (1.8m, 무표정 마네킹) ─────
+function human(B) {
+  const J = {
+    pelvis: [0, 1.0, 0], waist: [0, 1.16, 0.01], chest: [0, 1.36, 0.0], neck: [0, 1.52, 0.0], head: [0, 1.66, 0.02],
+    shL: [0.19, 1.46, 0], shR: [-0.19, 1.46, 0], elL: [0.27, 1.17, -0.02], wrL: [0.3, 0.92, 0.03], elR: [-0.27, 1.17, -0.02], wrR: [-0.3, 0.92, 0.03],
+    hipL: [0.095, 0.96, 0], knL: [0.105, 0.53, 0.01], anL: [0.11, 0.09, -0.01], toeL: [0.12, 0.02, 0.17],
+    hipR: [-0.095, 0.96, 0], knR: [-0.105, 0.53, 0.01], anR: [-0.11, 0.09, -0.01], toeR: [-0.12, 0.02, 0.17],
+  };
+  B.with({ mat: 'ref' }, () => {
+    body(B, J, { r: 1.0, w: 1.0, mus: 1.0 });
+    B.with({ mat: 'ref', k: 0.03 }, () => { B.ell([0, 1.67, 0.01], [0.075, 0.105, 0.09]); B.cap([0, 1.6, 0], [0, 1.5, -0.01], 0.05, 0.055); });
+    for (const s of [1, -1]) B.ell([s * 0.305, 0.86, 0.035], [0.03, 0.08, 0.045], I3, { k: 0.03 });
+    feet(B, J, { boot: true }, { boot: true });
+  });
+  return { J, clothes: () => ({ mat: 'ref' }) };
+}
+
+// ───── 재질 · 색 ─────
+const SKIN = {   // 피부 기본색 · 멍 · 누런 기
+  walker: [[0.36, 0.39, 0.34], [0.3, 0.22, 0.27], [0.45, 0.42, 0.3]],
+  hunter: [[0.37, 0.4, 0.41], [0.29, 0.23, 0.3], [0.4, 0.4, 0.34]],
+  bruiser: [[0.37, 0.36, 0.32], [0.34, 0.2, 0.22], [0.46, 0.4, 0.28]],
+  charger: [[0.3, 0.29, 0.27], [0.33, 0.17, 0.18], [0.4, 0.34, 0.24]],
+  giga: [[0.33, 0.31, 0.29], [0.32, 0.16, 0.18], [0.42, 0.36, 0.26]],
+  human: [[0.55, 0.56, 0.58], [0.55, 0.56, 0.58], [0.55, 0.56, 0.58]],
+};
+const CLOTH = {
+  pants: [0.2, 0.24, 0.32], shirt: [0.44, 0.44, 0.42], vest: [0.95, 0.45, 0.08], reflect: [0.78, 0.8, 0.78], boot: [0.24, 0.18, 0.13], sole: [0.1, 0.09, 0.08],
+  hoodie: [0.13, 0.13, 0.14], hood: [0.13, 0.13, 0.14], track: [0.34, 0.35, 0.38], uniform: [0.15, 0.18, 0.26], uShirt: [0.38, 0.45, 0.55], ref: [0.62, 0.63, 0.65],
+};
+const ROUGH = { skin: 0.6, ref: 0.55, flesh: 0.25, mouth: 0.4, socket: 0.5, teeth: 0.45, bone: 0.5, nail: 0.4, growth: 0.26, glow: 0.4, core: 0.3, vest: 0.8, reflect: 0.3, boot: 0.65, sole: 0.85 };
+const EMIT = { glow: 2.4, core: 3.6 };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+const BUILD = { walker, hunter, bruiser, charger, giga, human };
+const SCALE = { walker: 1, hunter: 1.05, bruiser: 2, charger: 4.5, giga: 7, human: 1 };
+const STEP = { walker: 1.15, hunter: 1.15, bruiser: 1.0, charger: 0.85, giga: 0.6, human: 1.5 };   // 큰 것은 상대적으로 더 촘촘히
+
+// 조형 + 메시화 (무거움: 미리 구워 두는 것이 좋음). 반환: { regions, extras, scale }
+export function sculptZombie(id, { quality = 1 } = {}) {
+  const B = new Sculpt(), s = SCALE[id];
+  let info;
+  B.frame([0, 0, 0], I3, s, () => { info = BUILD[id](B); });
+  const U = s, pal = SKIN[id];
+  const clothes = info.clothes;
+  B.bump = (x, y, z, own) => {
+    if (!own) return 0;
+    const lx = x / U, ly = y / U, lz = z / U;
+    if (own.layer !== 1 && own.mat === 'skin') {
+      const c = clothes(lx, ly, lz, own);
+      if (c && c.mat !== 'ref') return -(c.off || 0.005) * U - 0.0025 * U * fbm(lx * 22, ly * 22, lz * 22);   // 옷: 살짝 떠 있고 구김
+      if (c?.mat === 'ref') return 0;
+      return U * (0.0011 * fbm(lx * 90, ly * 90, lz * 90) + 0.0016 * fbm(lx * 26, ly * 26, lz * 26));   // 피부 주름·울퉁불퉁
+    }
+    if (own.mat === 'growth') return -U * 0.006 * fbm(lx * 40, ly * 40, lz * 40, 2);
+    if (own.mat === 'flesh') return U * 0.0025 * (ridge(lx * 70, ly * 25, lz * 70) - 0.5);
+    if (own.mat === 'bone' && own.tag === 'plate') return U * 0.003 * fbm(lx * 30, ly * 30, lz * 30);
+    return 0;
+  };
+  B.paint = (x, y, z, nx, ny, nz, own) => {
+    if (!own) return 'skin';
+    if (own.mat === 'skin') { const c = clothes(x / U, y / U, z / U, own); if (c) return c.mat; return id === 'human' ? 'ref' : 'skin'; }
+    if (own.mat === 'growth') return ridge(x / U * 34, y / U * 34, z / U * 34) > 0.9 ? 'glow' : 'growth';
+    return own.mat;
+  };
+  B.color = (mat, x, y, z, nx, ny, nz, own, ao = 1) => {
+    const lx = x / U, ly = y / U, lz = z / U;
+    let c;
+    if (mat === 'skin') {
+      const m = fbm(lx * 6, ly * 6, lz * 6), b = fbm(lx * 3 + 7, ly * 3, lz * 3), v = ridge(lx * 18, ly * 18, lz * 18);
+      c = mix3(pal[0], pal[1], clamp01(m * 1.6 + 0.2));
+      c = mix3(c, pal[2], clamp01(b * 1.5));
+      const v2 = ridge(lx * 9 + fbm(lx * 4, ly * 4, lz * 4) * 2, ly * 9, lz * 9);
+      if (v2 > 0.965) c = mix3(c, [0.2, 0.15, 0.2], (v2 - 0.965) * 14);               // 비치는 핏줄 (가늘게)
+      void v;
+      if (own?.tag === 'hand' || own?.tag === 'foot') c = mix3(c, [0.2, 0.17, 0.16], 0.25);   // 손발 끝은 더 거무죽죽
+      const blood = fbm(lx * 7 + 31, ly * 7, lz * 7);
+      if (blood > 0.36) c = mix3(c, [0.2, 0.05, 0.04], clamp01((blood - 0.36) * 4) * 0.8);
+    } else if (mat === 'flesh') { const f = ridge(lx * 70, ly * 25, lz * 70); c = mix3([0.22, 0.03, 0.04], [0.45, 0.12, 0.1], f); }
+    else if (mat === 'mouth') c = [0.08, 0.02, 0.025];
+    else if (mat === 'socket') c = [0.16, 0.09, 0.09];
+    else if (mat === 'teeth') c = mix3([0.62, 0.55, 0.38], [0.35, 0.28, 0.16], clamp01(fbm(lx * 200, ly * 200, lz * 200) + 0.3));
+    else if (mat === 'bone' || mat === 'nail') { const n = fbm(lx * 25, ly * 25, lz * 25); c = mix3([0.66, 0.6, 0.48], [0.38, 0.3, 0.22], clamp01(n + 0.35)); if (mat === 'nail') c = mul(c, 0.6); }
+    else if (mat === 'growth') { const n = fbm(lx * 30, ly * 30, lz * 30); c = mix3([0.12, 0.03, 0.04], [0.28, 0.06, 0.05], clamp01(n + 0.5)); }
+    else if (mat === 'glow') c = [1.0, 0.55, 0.15];
+    else if (mat === 'core') c = [1.0, 0.6, 0.2];
+    else {
+      c = CLOTH[mat] || [0.5, 0.5, 0.5];
+      if (mat !== 'ref') {
+        const d = fbm(lx * 10 + 5, ly * 10, lz * 10), grime = clamp01(0.5 - ly * 0.6 / (id === 'walker' ? 1 : 1));
+        c = mix3(c, [0.14, 0.11, 0.08], clamp01(d * 0.8 + 0.25) * 0.5 + grime * 0.3);   // 때
+        const blood = fbm(lx * 9 + 51, ly * 9, lz * 9);
+        if (blood > 0.32) c = mix3(c, [0.15, 0.04, 0.03], clamp01((blood - 0.32) * 4) * 0.8);
+      }
+    }
+    if (mat !== 'glow' && mat !== 'core') c = mul(c, 0.35 + 0.65 * ao);
+    const L = c.map(v => Math.pow(Math.max(0, v), 2.2));   // 위 색은 sRGB 기준 → 선형으로
+    return [L[0], L[1], L[2], ROUGH[mat] ?? 0.9, EMIT[mat] || 0];
+  };
+  const step = 0.0115 * s * STEP[id] / Math.sqrt(quality);
+  const regions = mesh(B, { step, bumpMax: 0.012 * s, ao: [0.02 * s, 0.06 * s] });
+  return { id, regions, extras: B.extras, scale: s, joints: info.J };
+}

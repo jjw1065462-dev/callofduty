@@ -1,0 +1,133 @@
+// 좀비 조형 결과 → three.js 메시 (재질 · 부속: 눈알 · 사슬 · 철근 · 벨트 · 컨테이너 조각)
+//   미리 구운 파일(assets/models/zombies/<id>.bin)을 읽거나, 없으면 그 자리에서 조형 (느림)
+import * as THREE from 'three';
+import { unpackZombie } from './zombiePack.js';
+export { unpackZombie };
+
+let MATS = null;
+function mats() {
+  if (MATS) return MATS;
+  const S = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, ...o });
+  const cloth = S({ roughness: 0.95 });
+  MATS = {
+    skin: S({ roughness: 0.6 }), ref: S({ roughness: 0.55 }),
+    flesh: S({ roughness: 0.25 }), mouth: S({ roughness: 0.45 }), socket: S({ roughness: 0.6 }),
+    teeth: S({ roughness: 0.45 }), bone: S({ roughness: 0.5 }), nail: S({ roughness: 0.4 }),
+    growth: S({ roughness: 0.28 }),
+    glow: S({ roughness: 0.4, emissive: 0xff7a1e, emissiveIntensity: 2.2 }),
+    core: S({ roughness: 0.3, emissive: 0xff8a2a, emissiveIntensity: 3.2 }),
+    pants: cloth, shirt: cloth, hoodie: cloth, hood: cloth, track: cloth, uniform: cloth, uShirt: cloth,
+    vest: S({ roughness: 0.8 }), reflect: S({ roughness: 0.3, metalness: 0.6 }),
+    boot: S({ roughness: 0.7 }), sole: S({ roughness: 0.85 }),
+    // 부속
+    eye: new THREE.MeshStandardMaterial({ color: 0x8f8a6a, roughness: 0.12, emissive: 0x2a2610, emissiveIntensity: 0.5 }),
+    eyeGlow: new THREE.MeshStandardMaterial({ color: 0xffb060, roughness: 0.2, emissive: 0xff8a2a, emissiveIntensity: 2.5 }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x3a3631, roughness: 0.55, metalness: 0.75 }),
+    rust: new THREE.MeshStandardMaterial({ color: 0x5a3422, roughness: 0.85, metalness: 0.3 }),
+    leather: new THREE.MeshStandardMaterial({ color: 0x1c1612, roughness: 0.6 }),
+    container: new THREE.MeshStandardMaterial({ color: 0x7c2a1c, roughness: 0.75, metalness: 0.45 }),
+  };
+  return MATS;
+}
+const FALLBACK = () => mats().skin;
+
+// 조형 몸: 재질 하나 (꼭짓점 색 + 꼭짓점 거칠기 + 꼭짓점 발광)
+let BODY = null;
+export function bodyMaterial() {
+  if (BODY) return BODY;
+  BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  BODY.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rough;\nattribute float emit;\nvarying float vRough;\nvarying float vEmit;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough; vEmit = emit;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRough;\nvarying float vEmit;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * vRough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vEmit;');
+  };
+  BODY.customProgramCacheKey = () => 'zombieBody1';
+  return BODY;
+}
+function regionMesh(r) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(r.col, 3));
+  g.setAttribute('rough', new THREE.BufferAttribute(r.rough, 1));
+  g.setAttribute('emit', new THREE.BufferAttribute(r.emit, 1));
+  g.setIndex(new THREE.BufferAttribute(r.idx, 1));
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, bodyMaterial()); mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}
+
+// 부속 도형
+function extraMesh(e, glowEyes) {
+  const M = mats(), s = e.s, V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+  const R = new THREE.Matrix4().set(e.R[0], e.R[3], e.R[6], 0, e.R[1], e.R[4], e.R[7], 0, e.R[2], e.R[5], e.R[8], 0, 0, 0, 0, 1);
+  if (e.type === 'eye') {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(e.r * s, 16, 12), glowEyes ? M.eyeGlow : M.eye);
+    m.position.copy(V(e.t)); return m;
+  }
+  if (e.type === 'rebar') {
+    const a = V(e.a), b = V(e.b), l = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(e.r * s, e.r * s, l * 1.0, 8), M.rust);
+    m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); m.castShadow = true; return m;
+  }
+  if (e.type === 'belt') {
+    const g = new THREE.Group(), band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, e.h * s, 40, 1, true), M.leather);
+    band.scale.set(e.rx * s, 1, e.rz * s); band.material = M.leather; band.material.side = THREE.DoubleSide; g.add(band);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.07 * s, 0.055 * s, 0.015 * s), M.iron); buckle.position.set(0, 0, e.rz * s + 0.004 * s); g.add(buckle);
+    g.position.copy(V(e.t)); return g;
+  }
+  if (e.type === 'chainWrap' || e.type === 'chainHang') {
+    const g = new THREE.Group(), link = e.link * s;
+    const geo = new THREE.TorusGeometry(link * 0.5, link * 0.14, 6, 12); geo.scale(1, 1.5, 1);
+    const pts = [];
+    if (e.type === 'chainWrap') {
+      const a = V(e.a), b = V(e.b), ax = b.clone().sub(a), L = ax.length(); ax.normalize();
+      const u = new THREE.Vector3(1, 0, 0).cross(ax); if (u.lengthSq() < 1e-4) u.set(0, 0, 1).cross(ax); u.normalize(); const w = ax.clone().cross(u);
+      const n = Math.ceil(e.turns * 2 * Math.PI * e.r * s / (link * 1.2) + L / (link * 1.2));
+      for (let i = 0; i <= n; i++) { const t = i / n, ang = t * e.turns * Math.PI * 2; pts.push(a.clone().addScaledVector(ax, t * L).addScaledVector(u, Math.cos(ang) * e.r * s).addScaledVector(w, Math.sin(ang) * e.r * s)); }
+    } else {
+      const curve = new THREE.CatmullRomCurve3([V(e.a), ...e.pts.map(V)]), L = curve.getLength(), n = Math.ceil(L / (link * 1.15));
+      for (let i = 0; i <= n; i++) pts.push(curve.getPointAt(i / n));
+    }
+    const im = new THREE.InstancedMesh(geo, M.iron, pts.length - 1), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = pts[i + 1].clone().sub(pts[i]).normalize();
+      q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); q2.setFromAxisAngle(d, i % 2 ? Math.PI / 2 : 0); q.premultiply(q2);
+      m4.compose(pts[i].clone().lerp(pts[i + 1], 0.5), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4);
+    }
+    im.castShadow = true; g.add(im); return g;
+  }
+  if (e.type === 'container') {
+    // 골판 강판 조각 (찢긴 모서리), 안쪽이 살에 묻힘
+    const g = new THREE.Group(), w = e.w * s, h = e.h * s, d = e.d * s;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(w * 2, h * 0.5, d * 2), M.container); g.add(plate);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(w * 2 / n * 0.45, h * 0.9, d * 2 * (0.75 + 0.25 * Math.sin(i * 2.7))), M.container);
+      rib.position.set(-w + (i + 0.5) * w * 2 / n, h * 0.45, 0); g.add(rib);
+    }
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(w * 2, h * 1.6, h * 0.8), M.rust); lip.position.set(0, h * 0.2, d); g.add(lip);
+    g.position.copy(V(e.t)); g.setRotationFromMatrix(R);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return g;
+  }
+  return null;
+}
+
+export function zombieObject(z) {
+  const root = new THREE.Group(); root.name = 'zombie:' + z.id;
+  for (const r of z.regions) root.add(regionMesh(r));
+  const glow = z.id === 'charger' || z.id === 'giga' || z.id === 'bruiser';
+  for (const e of z.extras) { const m = extraMesh(e, glow); if (m) root.add(m); }
+  return root;
+}
+
+export async function loadZombie(id, base = './assets/models/zombies/') {
+  const r = await fetch(base + id + '.bin.gz');
+  if (!r.ok) throw new Error('no baked ' + id);
+  let ab = await r.arrayBuffer();
+  const u = new Uint8Array(ab, 0, 2);
+  if (u[0] === 0x1f && u[1] === 0x8b) ab = await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();   // 서버가 안 풀어 줬으면 직접
+  return unpackZombie(ab);
+}
