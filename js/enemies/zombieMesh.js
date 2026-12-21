@@ -40,6 +40,10 @@ export const VARIANTS = {
   toxic:   { name: '독성', tint: [0.72, 1.2, 0.55], emissive: 0x0b2406, eye: 0x8aff3a },        // 녹색 고름 + 형광 눈
   blood:   { name: '피범벅', tint: [1.3, 0.52, 0.48], emissive: 0x000000, eye: 0xffd040 },       // 피에 젖은 몸
   drowned: { name: '익사체', tint: [0.72, 0.88, 1.25], emissive: 0x020812, eye: 0x7ad8ff },     // 강에서 올라온 퍼렇게 불은 몸
+  // 화염방사기에 타는 단계 (변종 목록에는 없음): 그을림 → 검게 탐 → 숯 (잔불이 은은히)
+  char1:   { name: '그을림', tint: [0.6, 0.43, 0.34], emissive: 0x0a0200, eye: 0xff7a1e },
+  char2:   { name: '탐', tint: [0.27, 0.2, 0.16], emissive: 0x140400, eye: 0xff7a1e },
+  char3:   { name: '숯', tint: [0.1, 0.085, 0.075], emissive: 0x220700, eye: 0xff5a10 },
 };
 const EYES = {};
 export function variantEyeMaterial(v) {

@@ -45,7 +45,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.16.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -537,6 +537,14 @@ async function boot() {
   if (device.isIOS && !standalone && !a2hsOff) $('a2hs').hidden = false;
   $('a2hsX').addEventListener('click', () => { $('a2hs').hidden = true; try { localStorage.setItem('cityfront.a2hs.off', '1'); } catch (e) {} });
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
+  // 터치 플레이 중 전체화면이 저절로 풀리면 (시스템 끌기 동작 · 화면 위쪽 버튼 실수 등): 다음 터치 때 조용히 다시 켬
+  let fsLost = false;
+  const fsWatch = () => { if (!isFull() && !fsOptOut && settings.autoFull && uiMode === 'touch' && state === 'playing') fsLost = true; };
+  document.addEventListener('fullscreenchange', fsWatch); document.addEventListener('webkitfullscreenchange', fsWatch);
+  const fsBack = () => { if (fsLost && state === 'playing') { fsLost = false; tryFull(); } };
+  $('touch').addEventListener('pointerup', fsBack, true); $('touch').addEventListener('touchend', fsBack, true);
+  // 플레이 중 손가락 끌기가 브라우저 동작(전체화면 끄기·뒤로 가기·당겨서 새로고침)으로 넘어가지 않게
+  $('touch').addEventListener('touchmove', e => { if (state === 'playing' && e.cancelable) e.preventDefault(); }, { passive: false });
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }
     else if (gameMode === 'pve') start(strike.variant === 'zombie' ? 'pvez' : 'pve', pt);

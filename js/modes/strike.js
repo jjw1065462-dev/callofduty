@@ -36,7 +36,7 @@ const LIVES = 5;                  // 증원(재투입) 횟수
 const MAX_ALIVE = LITE ? 18 : 28; // 한꺼번에 나와 있는 적 최대 수 (병사)
 const GUARDS = LITE ? 6 : 8;      // 목표마다 경계병
 // 좀비 작전: 한꺼번에 나와 있는 수 (워커 기준, 큰 것은 따로 제한)
-const Z_ALIVE = LITE ? 22 : 34;
+const Z_ALIVE = LITE ? 30 : 52;
 const DROP_H = 38;                // 강하 시작 높이
 
 // 목표 후보 (x 동쪽, z 북쪽). guards: 경계병 자리 [x, z] 또는 [x, y, z]
@@ -170,7 +170,7 @@ export class StrikeOps {
   // variant: 'soldier' (1 · 무장 병력) | 'zombie' (2 · 감염체 무리)
   start(variant = 'soldier', diff = 3) {
     const D = this.D = DIFFS[diff] || DIFFS[3];
-    this.maxAlive = Math.round(MAX_ALIVE * Math.min(1.35, D.en)); this.guardsN = Math.max(3, Math.round(GUARDS * D.en)); this.zAlive = Math.min(LITE ? 32 : 50, Math.round(Z_ALIVE * D.en));
+    this.maxAlive = Math.round(MAX_ALIVE * Math.min(1.35, D.en)); this.guardsN = Math.max(3, Math.round(GUARDS * D.en)); this.zAlive = Math.min(LITE ? 44 : 78, Math.round(Z_ALIVE * D.en));
     this.gigaLeft = D.giga === 'none' ? 0 : D.n === 5 ? 2 : 1;
     if (this.c.zombies) this.c.zombies.hpMul = D.hp;
     const { soldiers, level, comms, objective, weapons, player } = this.c;
@@ -660,8 +660,14 @@ export class StrikeOps {
   //   목표마다 잠든 떼(가까이 가거나 총소리에 깨어남) + 시간이 갈수록 늘어나는 떠도는 떼, 헌터 무리, 브루저 · 차저, 후반에 기가 워커 한 마리
   zStart() {
     const Zs = this.c.zombies; Zs.load(); Zs.on = true;
-    this.zt = { horde: 4, hunter: rnd(40, 60), bruiser: rnd(75, 100), charger: rnd(160, 210), nest: 0 };
-    this.giga = null; this.nested = false;
+    this.zt = { horde: 3, hunter: rnd(40, 60), bruiser: rnd(40, 60), charger: rnd(160, 210), nest: 0 };
+    this.giga = null; this.nested = false; this.gigaSaid = {};
+    // 기가: 손이 터지면 · 처음 던질 때 무전
+    Zs.onGiga = (z, ev) => {
+      const say = (k, t, d) => { if (!this.gigaSaid[k]) { this.gigaSaid[k] = 1; this.c.comms.triggerRadioComms('TF-09 HQ', t, d); } };
+      if (ev === 'hand') say(z.lost[1] && z.lost[-1] ? 'hand2' : 'hand1', z.lost[1] && z.lost[-1] ? '두 손 다 날아갔다! 이제 핵을 못 가린다. 가슴을 집중 사격해!' : '손이 터져 나갔다! 남은 손도 날려 버리면 핵을 못 가린다.', 4);
+      if (ev === 'throw') say('throw', '기가 워커가 잔해를 던진다! 떨어지는 그림자를 보고 옆으로 피해!', 4);
+    };
   }
   zSpot(p, r) {   // p 둘레 r 안의 설 수 있는 자리
     for (let k = 0; k < 6; k++) { const a = rnd(0, 6.28), d = rnd(r * 0.4, r), q = this.okSpot(p.x + Math.cos(a) * d, p.y || 0, p.z + Math.sin(a) * d); if (q) return q; }
@@ -673,6 +679,7 @@ export class StrikeOps {
     if (!Zs.ready(kind)) return 0;
     const p0 = opts.at || this.pickSpot(opts.minD || 22, opts.maxD || 65, from); if (!p0) return 0;
     let k = 0;
+    this.lastHordeAt = p0;
     for (let i = 0; i < n && Zs.alive() < this.zAlive + 16; i++) {
       const q = (ZBIG[kind] ? p0.clone() : this.zSpot(p0, 3.5) || p0.clone());
       const z = Zs.spawn(kind, q, this.yawTo(q) + rnd(-0.4, 0.4)); if (!z) break;
@@ -680,6 +687,7 @@ export class StrikeOps {
     }
     return k;
   }
+  bruiserCap(heat) { return (LITE ? 2 : 3) + (heat > 0.6 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0) + (this.D.n >= 5 ? 1 : 0); }
   updateZombies(dt) {
     const Zs = this.c.zombies, { player, comms, camera } = this.c, T = this.zt, pp = player.position();
     if (!Zs.ready('walker')) return;
@@ -687,7 +695,8 @@ export class StrikeOps {
       this.nested = true;
       for (const s of this.sites) {
         const c = V(s.at[0], s.at[1], s.at[2]);
-        for (let i = 0; i < Math.round((LITE ? 4 : 6) * this.D.en); i++) { const q = this.zSpot(c, 14); if (q) { const z = Zs.spawn('walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
+        for (let i = 0; i < Math.round((LITE ? 6 : 10) * this.D.en); i++) { const q = this.zSpot(c, 16); if (q) { const z = Zs.spawn('walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
+        if (this.D.n >= 2 && Math.random() < 0.55) { const q = this.zSpot(c, 12); if (q) { const z = Zs.spawn('bruiser', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         if (Math.random() < 0.6) { const q = this.zSpot(c, 10); if (q) { const z = Zs.spawn(Math.random() < 0.5 ? 'hunter' : 'walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
       }
       const bs = this.sites[Math.floor(Math.random() * this.sites.length)], bq = bs && this.okSpot(bs.at[0] + rnd(-6, 6), 0, bs.at[2] + rnd(-6, 6));
@@ -707,12 +716,16 @@ export class StrikeOps {
     const awake = Zs.list.filter(z => z.alive && !z.dormant).length;
     // 떠도는 떼: 점점 많이
     if (T.horde <= 0) {
-      T.horde = rnd(3, 6) * (1.2 - heat * 0.5) / this.D.en;
-      const want = Math.round(((LITE ? 7 : 10) + heat * (Z_ALIVE - (LITE ? 7 : 10))) * this.D.en);
-      if (awake < want) this.zHorde(Math.min(want - awake, Math.round(rnd(3, 6 + heat * 4))), null, { minD: 28, maxD: 70 });
+      T.horde = rnd(2.5, 5) * (1.2 - heat * 0.5) / this.D.en;
+      const base = LITE ? 12 : 18, want = Math.round((base + heat * (Z_ALIVE - base)) * this.D.en);
+      if (awake < want) {
+        const n = this.zHorde(Math.min(want - awake, Math.round(rnd(5, 9 + heat * 6))), null, { minD: 28, maxD: 70 });
+        // 무리에 브루저가 섞여 옴
+        if (n && this.D.n >= 2 && Math.random() < 0.2 + heat * 0.15 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(1, null, { kind: 'bruiser', at: this.lastHordeAt });
+      }
     }
     if (T.hunter <= 0) { T.hunter = rnd(35, 55) * (1.2 - heat * 0.5); if (this.t > 40 && Zs.alive('hunter') < Math.round((LITE ? 4 : 6) * this.D.en)) { const n = this.zHorde(2 + (Math.random() < heat ? 1 : 0), null, { kind: 'hunter', minD: 30, maxD: 70 }); if (n) comms.triggerRadioComms('TF-09 HQ', '빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.', 3); } }
-    if (T.bruiser <= 0) { T.bruiser = rnd(80, 110); if (this.D.n >= 2 && this.t > 80 && Zs.alive('bruiser') < (LITE ? 1 : 2) + (heat > 0.8 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0)) { if (this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 })) comms.triggerRadioComms('TF-09 HQ', '대형 감염체 접근. 등에 빛나는 혹이 약점이다.', 3.5); } }
+    if (T.bruiser <= 0) { T.bruiser = rnd(40, 60); if (this.D.n >= 2 && this.t > 50 && Zs.alive('bruiser') < this.bruiserCap(heat)) { if (this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 })) comms.triggerRadioComms('TF-09 HQ', '대형 감염체 접근. 등에 빛나는 혹이 약점이다.', 3.5); } }
     if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.n >= 5 ? 1.5 : 1); if (this.D.n >= 3 && this.t > 170 && Zs.alive('charger') < 1) { if (this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 })) comms.triggerRadioComms('TF-09 HQ', '차저다! 앞은 뼈 방패라 안 뚫린다. 돌진을 옆으로 피하고 등 주머니를 쏴라.', 4.5); } }
     // 기가 워커: 난이도별 (1 없음 · 2 탈출 때 · 3 목표 2개 뒤 · 4~5 목표 1개 뒤, 5단계는 쓰러뜨리면 한 마리 더)
     const gk = this.D.giga, gOk = gk === 'none' ? false : gk === 'exfil' ? this.phase === 'exfil' : (done >= gk || this.phase === 'exfil');

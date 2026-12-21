@@ -12,15 +12,15 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const _v = V(), _w = V(), _c = V(), DOWN = { x: 0, y: -1, z: 0 };
+const _v = V(), _w = V(), _c = V(), _r = V(), DOWN = { x: 0, y: -1, z: 0 }, UPV = V(0, 1, 0);
 
 // 종류별 값 (거리 m · 속도 m/s · 피해). r: 몸 반지름(서로 밀어내기·벽), reach: 공격 거리
 export const ZDEF = {
-  walker: { name: '워커', hp: 80, speed: [0.75, 1.4], r: 0.35, reach: 1.25, dmg: 16, hitAt: 0.62, atkT: 1.45, cd: 1.2, headKill: true, corpse: 9, groan: [150, 70], turn: 3 },
-  hunter: { name: '헌터 워커', hp: 60, speed: [5.0, 6.4], r: 0.4, reach: 1.5, dmg: 14, hitAt: 0.8, atkT: 1.25, cd: 1.0, headKill: true, leap: [3.5, 9], corpse: 9, groan: [260, 120], turn: 7 },
+  walker: { name: '워커', hp: 42, speed: [0.75, 1.4], r: 0.35, reach: 1.25, dmg: 16, hitAt: 0.62, atkT: 1.45, cd: 1.2, headKill: true, corpse: 9, groan: [150, 70], turn: 3 },
+  hunter: { name: '헌터 워커', hp: 36, speed: [5.0, 6.4], r: 0.4, reach: 1.5, dmg: 14, hitAt: 0.8, atkT: 1.25, cd: 1.0, headKill: true, leap: [3.5, 9], corpse: 9, groan: [260, 120], turn: 7 },
   bruiser: { name: '브루저 워커', hp: 750, speed: [1.7, 2.05], r: 0.85, reach: 3.0, dmg: 42, aoe: 3.4, hitAt: 0.72, atkT: 1.6, cd: 1.8, blastMul: 1.4, corpse: 14, groan: [90, 40], turn: 1.8, shake: 0.5 },
   charger: { name: '차저 워커', hp: 2000, speed: [2.4, 2.7], r: 2.0, reach: 5.2, dmg: 38, aoe: 5, hitAt: 0.62, atkT: 1.4, cd: 2, charge: 13, chargeDmg: 70, blastMul: 1.5, corpse: 18, groan: [60, 28], turn: 1.4, shake: 0.8 },
-  giga: { name: '기가 워커', hp: 5200, speed: [2.0, 2.3], r: 3.2, reach: 10.5, dmg: 60, aoe: 7, hitAt: 0.92, atkT: 2.2, cd: 2.4, blastMul: 1.6, corpse: 25, groan: [42, 22], turn: 0.7, shake: 1.2, noWalls: true },
+  giga: { name: '기가 워커', hp: 7200, armHp: 1100, speed: [2.0, 2.3], r: 3.2, reach: 10.5, dmg: 60, aoe: 7, hitAt: 0.92, atkT: 2.2, cd: 2.4, blastMul: 1.6, corpse: 25, groan: [42, 22], turn: 0.7, shake: 1.2, noWalls: true },
 };
 export const KINDS = Object.keys(ZDEF);
 // 개체마다 피부 톤 (꼭짓점 색에 곱함)
@@ -84,7 +84,8 @@ export class Zombie {
     this.hitMeshes = [];
     for (const P of spec) {
       const m = new THREE.Mesh(P.geo, HITMAT); m.position.copy(P.local); m.quaternion.copy(P.q);
-      m.userData.dummy = this; m.userData.zone = P.zone; m.name = 'hit'; m.layers.set(31);
+      m.userData.dummy = this; m.userData.zone = P.zone; m.userData.bone = P.bone; m.name = 'hit'; m.layers.set(31);
+      const ab = /^(uarm|farm|hand)([LR])$/.exec(P.bone); if (ab) m.userData.arm = ab[2] === 'L' ? 1 : -1;
       this.rig.bone[P.bone].add(m); this.hitMeshes.push(m);
     }
     this.alive = false; this.held = false; this.ragdoll = null; this.stun = 0; this.burnT = 0;
@@ -93,7 +94,9 @@ export class Zombie {
   }
   spawn(pos, yaw) {
     const D = this.D;
-    this.alive = true; this.baked = false; this.hp = D.hp * (this.M?.hpMul || 1); this.dormant = false; this.root.visible = true; this.deadT = 0; this.stun = 0; this.burnT = 0;
+    const hm = this.M?.hpMul || 1, big0 = this.s > 1.5;
+    this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
+    this.deadT = 0; this.stun = 0; this.burnT = 0;
     const big = this.s > 1.5;
     const sc = big ? rnd(0.97, 1.04) : rnd(0.9, 1.1), mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
     this.root.scale.set(sc * mir, sc, sc); this.sc = sc;
@@ -107,6 +110,12 @@ export class Zombie {
     this.mode = 'chase'; this.modeT = 0; this.atkCd = rnd(0.5, 1.5); this.leapCd = rnd(1, 3); this.chargeCd = rnd(4, 8);
     this.rayT = 0; this.groundT = 0; this.groanT = rnd(1, 8); this.staggerT = 0; this.hitDone = false; this.alt = ''; this.stepPh = 0;
     this.rig.play('walk'); this.rig.hitT = 9;
+    // 타기 · 피 · 쓰러짐 · 기가 상태
+    this.charE = 0; this.charS = 0; this.lastDir = null; this.lastHit = null; this.impactDone = false; this.bleedT = 0; this.rigAcc = 0; this.rigN = 0;
+    for (const b of ['head', 'handL', 'handR']) this.rig.bone[b].scale.setScalar(1);
+    for (const e of this.rig.eyes || []) e.visible = true;
+    this.armHp = { 1: (D.armHp || 0) * hm, [-1]: (D.armHp || 0) * hm }; this.lost = { 1: false, [-1]: false }; this.stumpT = { 1: 0, [-1]: 0 };
+    this.dmgRate = 0; this.coreRate = 0; this.guardCd = rnd(2, 4); this.throwCd = rnd(7, 11); this.rock = null; this.thrown = false;
     for (const h of this.hitMeshes) h.layers.set(0);
     this.root.updateMatrixWorld(true);
   }
@@ -132,41 +141,115 @@ export class Zombie {
     if (info.blast) mul *= D.blastMul || 1;
     if (info.melee) dmg = D.hp < 200 ? Math.max(dmg, 999) : Math.min(dmg, 140);
     if (zone === 'head' && D.headKill && !info.burn && !info.blast) dmg = Math.max(dmg, this.hp + 1);
+    // 맞은 방향 (모델 좌표, 좌우 뒤집힘 반영): 움찔 · 쓰러지는 쪽
+    if (info.dir) {
+      const d = (this.lastDir ||= V()); d.copy(info.dir).setY(0); if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+      d.normalize().applyAxisAngle(UPV, -this.yaw); d.x *= Math.sign(this.root.scale.x);
+    }
+    if (this.kind === 'giga' && !info.burn) mul *= this.gigaHit(dmg, mul, zone, info);
     this.hp -= dmg * mul;
+    this.lastHit = { zone, dmg: dmg * mul, blast: !!info.blast, burn: !!info.burn, melee: !!info.melee };
     // 피격 반응: 무기 충격 vs 버팀 (큰 좀비는 일반 총에 꿈쩍 않음 · 차저 뼈 방패는 반응 없음)
     const power = info.blast ? blastPower(info.k || 0, D.hp > 1000) : info.burn ? 0 : (info.stagger ?? 1);
     const lv = reaction(this.kind, power, zone);
-    if (lv && info.dir) {
-      _w.copy(info.dir).setY(0); if (_w.lengthSq() < 1e-6) _w.set(0, 0, 1);
-      _w.normalize().applyAxisAngle(V(0, 1, 0), -this.yaw); _w.x *= Math.sign(this.root.scale.x);
-      this.rig.hit(_w, lv === 2 ? 1.6 : 1);
+    if (lv && this.lastDir) {
+      this.rig.hit(_w.copy(this.lastDir), lv === 2 ? 1.6 : 1);
       if (lv === 2) this.staggerT = Math.max(this.staggerT, this.s > 1.5 ? 0.9 : 0.5);
     }
     if (info.point && zone !== 'plate') info.surf = info.point.clone ? info.point.clone() : V(info.point.x, info.point.y, info.point.z);
     if (zone === 'plate' && info.point) this.M.c.effects?.impact(info.point.clone ? info.point.clone() : V(info.point.x, info.point.y, info.point.z), info.dir ? info.dir.clone().negate() : V(0, 1, 0));
+    // 피 튀김 (불·뼈 방패 제외)
+    if (info.surf && !info.burn) this.M.bleed(this, info.surf, info.dir, zone, this.hp <= 0);
     if (this.hp <= 0) { this.die(); return true; }
     return false;
   }
-  die() {
-    this.alive = false; this.hp = 0; this.deadT = 0; this.mode = 'dead';
-    this.rig.play('dead');
-    for (const h of this.hitMeshes) h.layers.set(31);
-    const { effects, camera, audio } = this.M.c, d = this.root.position.distanceTo(camera.position);
-    if (this.s > 1.5) {
-      this.M.dust(this.root.position, this.s * 0.9, 10);
-      effects.shake = Math.max(effects.shake, (this.D.shake || 0) * clamp(1 - d / (40 * this.s / 4), 0, 1));
-      audio.actHit?.();
+  // 기가: 많이 맞으면 팔로 가림 → 앞에서 몸·머리·핵을 노린 총알은 팔뚝이 받음. 손에 체력이 따로 있어 다 닳으면 터져 나감
+  gigaHit(dmg, mul, zone, info) {
+    const arm = info.proxy?.userData.arm, raw = dmg * mul;
+    this.dmgRate += raw; if (zone === 'weak') this.coreRate += 1;
+    let k = 1, side = 0;
+    if (arm && !this.lost[arm]) { side = arm; k = 0.35; }
+    else if (this.mode === 'guard') {
+      if (info.blast) k = 0.55;
+      else if (this.lastDir && this.lastDir.z < -0.2 && zone !== 'limb') {
+        let sd = 1;
+        if (info.point) { _r.set(info.point.x, info.point.y, info.point.z); this.root.worldToLocal(_r); sd = _r.x >= 0 ? 1 : -1; }
+        if (this.lost[sd]) sd = -sd;
+        if (!this.lost[sd]) { side = sd; k = 0.12; }
+      }
     }
+    if (side) {
+      this.armHp[side] -= dmg * (info.blast ? 0.5 : 1);
+      if (this.armHp[side] <= 0) this.burstHand(side, info.dir);
+    }
+    return k;
+  }
+  burstHand(sd, dir) {
+    if (this.lost[sd]) return;
+    this.lost[sd] = true;
+    const bn = sd > 0 ? 'handL' : 'handR', b = this.rig.bone[bn], p = b.getWorldPosition(V());
+    b.scale.setScalar(0.02);
+    for (const h of this.hitMeshes) if (h.userData.bone === bn) h.layers.set(31);
+    this.M.gore(p, dir || V(0, 0.3, 0), this.s, 1.4);
+    this.stumpT[sd] = 9;
+    if (this.rock && this.throwSide === sd && !this.thrown) { this.M.dropRock(this.rock); this.rock = null; this.thrown = true; }
+    if (this.mode !== 'dead') { this.mode = 'stun'; this.modeT = 0.8; this.rig.play('stun'); this.curV = 0; }
+    this.M.groan(this, 2.4, true); this.M.shakeAt(p, 0.7);
+    if (this.lost[1] && this.lost[-1]) this.speed *= 1.3;   // 두 손 다 잃으면 분노 (더 빨라짐)
+    this.M.onGiga?.(this, 'hand', sd);
+  }
+  die() {
+    this.alive = false; this.hp = 0; this.deadT = 0; this.mode = 'dead'; this.impactDone = false;
+    this.rig.play('dead', this.deathPlan());
+    for (const h of this.hitMeshes) h.layers.set(31);
+    if (this.rock && !this.thrown) { this.M.dropRock(this.rock); this.rock = null; this.thrown = true; }
+    // 머리 맞고 죽은 사람 크기: 가끔 머리가 터짐
+    const H = this.lastHit || {};
+    if (this.s < 1.5 && H.zone === 'head' && !H.burn && (H.dmg > 60 || Math.random() < 0.45)) {
+      const hb = this.rig.bone.head, p = hb.getWorldPosition(V()); p.y += 0.08 * this.s;
+      hb.scale.setScalar(0.02); for (const e of this.rig.eyes || []) e.visible = false;
+      this.M.gore(p, this.lastDir ? _w.copy(this.lastDir).applyAxisAngle(UPV, this.yaw) : V(0, 0.5, 0), 1, 1);
+    }
+    if (this.s > 1.5) this.M.c.audio.actHit?.();
     this.M.groan(this, 1.6, true);
     this.M.onKill?.(this);
   }
-
+  // 쓰러지는 모양: 마지막에 맞은 방향 · 부위 · 세기 · 달리던 속도로 고름
+  deathPlan() {
+    const H = this.lastHit || {}, L = this.lastDir, K = this.kind, r = Math.random();
+    const dirOf = () => !L ? 'f' : Math.abs(L.x) > Math.abs(L.z) * 1.2 ? (L.x > 0 ? 'l' : 'r') : L.z > 0 ? 'f' : 'b';
+    let P;
+    if (K === 'giga') P = { kind: 'kneel', dir: r < 0.7 ? 'f' : r < 0.85 ? 'l' : 'r' };
+    else if (K === 'charger') P = { kind: 'crumple', mom: this.curV * 0.5 };
+    else if (K === 'hunter') P = { kind: 'tumble', dir: r < 0.5 ? 'l' : 'r', mom: this.curV * 0.32 };
+    else if (H.burn) P = { kind: 'crumple', dir: r < 0.6 ? 'f' : dirOf() };
+    else if ((H.blast || H.dmg >= 70) && dirOf() === 'b') P = { kind: 'blown', dir: 'b' };
+    else if (H.zone === 'head') P = { kind: 'limp', dir: r < 0.55 ? dirOf() : 'f' };
+    else if (this.curV > 0.5 && r < 0.45) P = { kind: 'topple', dir: 'f', mom: this.curV * 0.25 };
+    else P = { kind: Math.random() < 0.5 ? 'crumple' : 'topple', dir: Math.random() < 0.7 ? dirOf() : 'f' };
+    if (K === 'bruiser' && P.kind === 'limp') P.kind = 'crumple';
+    return P;
+  }
+  // 화염: 타는 시간만큼 그을림 → 검게 탐 → 숯 (죽은 뒤에도 불이 남아 있으면 계속)
+  char(dt) {
+    if (!(this.burnT > 0) || this.charS >= 3) return;
+    this.charE += dt;
+    const st = this.charE > 3 ? 3 : this.charE > 1.5 ? 2 : this.charE > 0.35 ? 1 : 0;
+    if (st > this.charS) {
+      this.charS = st; this.body.material = bodyMaterial(null, 'char' + st);
+      if (st >= 2) { const em = variantEyeMaterial('char3'); for (const e of this.rig.eyes || []) e.material = em; }
+    }
+  }
   update(dt) {
     const M = this.M, D = this.D, R = this.rig;
+    this.char(dt);
+    if (this.kind === 'giga') this.stumps(dt);
     if (!this.alive) {
       this.deadT += dt; R.update(dt, 0);
-      // 쓰러짐 동작이 끝나면 싼 정적 시체로 굳혀 오래 남기고 (밟을 수 있음) 이 객체는 다시 씀
-      if (M.corpses && !this.baked && this.deadT > (this.s > 1.5 ? 2.4 : 2.0)) {
+      const dP = R.dP;
+      if (dP && !this.impactDone && R.stateT >= dP.ti) { this.impactDone = true; M.thud(this); }
+      // 쓰러짐 동작이 끝나면 싼 정적 시체로 굳혀 오래 남기고 (밟을 수 있음) 이 객체는 다시 씀 · 타는 중이면 숯이 될 때까지 기다림
+      if (M.corpses && !this.baked && this.deadT > (dP ? dP.end + 0.2 : 2.2) && !(this.burnT > 0 && this.charS < 3)) {
         this.baked = true;
         let ok = false; try { ok = M.corpses.add(this); } catch (e) { console.warn('corpse bake', e); }
         if (ok) { this.release(); return; }
@@ -175,6 +258,7 @@ export class Zombie {
       return;
     }
     this.modeT += dt; this.atkCd -= dt; this.leapCd -= dt; this.chargeCd -= dt; this.staggerT -= dt;
+    if (this.kind === 'giga') { this.dmgRate *= Math.exp(-dt * 1.2); this.coreRate *= Math.exp(-dt * 1.5); this.guardCd -= dt; this.throwCd -= dt; }
     if (this.s > 1.5) this.stun = 0;   // 섬광탄은 사람 크기만
     if (this.stun > 0) this.stun -= dt;
     const pp = M.tgt, P = this.root.position;
@@ -199,7 +283,13 @@ export class Zombie {
         else L.h = 0;
       }
       this.turn(toYaw, dt, this.kind === 'giga' ? 0.25 : 0.5);
-      if (this.kind === 'giga' && this.alt !== 'stomp') {   // 쓸기: 판정 구간 동안 앞쪽 넓게
+      if (this.alt === 'throwL' || this.alt === 'throwR') {   // 기가 던지기: 0.72초에 잔해를 쥐고 1.72초에 놓음
+        if (!this.rock && !this.thrown && T > 0.72) { this.rock = M.makeRock(this); }
+        if (this.rock && !this.thrown) {
+          M.holdRock(this.rock, this, this.throwSide);
+          if (T >= 1.72) { this.thrown = true; M.throwRock(this.rock, this, pp); this.rock = null; }
+        }
+      } else if (this.kind === 'giga' && this.alt !== 'stomp') {   // 쓸기: 판정 구간 동안 앞쪽 넓게
         if (!this.hitDone && T > 0.8 && T < 1.15 && dist < D.reach * 1.1 && face < 1.9 && dy < 8) { this.hitDone = true; M.hurtPlayer(D.dmg, P); M.shakeAt(P, 0.6); }
       } else if (!this.hitDone && T >= hitAt) {
         this.hitDone = true;
@@ -210,7 +300,8 @@ export class Zombie {
           M.dust(c, aoe * 0.5, 8); M.shakeAt(c, D.shake || 0.4); M.c.audio.thump?.(c.distanceTo(M.c.camera.position) * 0.5);
         } else if (dist < D.reach * 1.3 && face < 1.1 && Math.abs(dy) < 1.6) M.hurtPlayer(D.dmg, P);
       }
-      if (T >= (this.alt === 'stomp' ? 2.0 : D.atkT)) { this.mode = 'chase'; this.leap = null; R.play('walk'); this.atkCd = D.cd * rnd(0.8, 1.3); }
+      const thr = this.alt === 'throwL' || this.alt === 'throwR';
+      if (T >= (this.alt === 'stomp' ? 2.0 : thr ? 2.6 : D.atkT)) { this.mode = 'chase'; this.leap = null; R.play('walk'); this.atkCd = D.cd * rnd(0.8, 1.3); if (thr) this.throwCd = rnd(9, 14); }
     } else if (this.mode === 'charge') {
       // 차저 돌진: 0.6초 숨 고르기 → 거의 일직선으로 질주. 벽 → 멍함, 플레이어를 지나치면 멈춤
       const C = this.chg;
@@ -228,20 +319,30 @@ export class Zombie {
         }
         if (this.modeT > 4.5 || (dx * f.x + dz * f.z) < -8) { this.mode = 'chase'; this.chargeCd = rnd(7, 11); }
       }
+    } else if (this.mode === 'guard') {
+      // 기가 막기: 팔로 가슴을 가리고 천천히 다가옴. 계속 맞으면 더 오래 (최대 4.5초)
+      this.turn(toYaw, dt, 0.6); want = dist > 6 ? this.speed * 0.4 : 0;
+      const keep = this.dmgRate > 160 && this.modeT < 4.5;
+      if ((this.modeT > 2.2 && !keep) || (this.lost[1] && this.lost[-1])) { this.mode = 'chase'; this.guardCd = rnd(2.5, 4); R.play('walk'); if (Math.random() < 0.5) this.throwCd = Math.min(this.throwCd, 0.4); }
     } else if (this.mode === 'stun') {
       want = 0;
       if (this.modeT > 2.6) { this.mode = 'chase'; R.play('walk'); this.chargeCd = rnd(6, 10); }
     } else {
       // 쫓기
       if (!busy) {
-        const reach = D.reach;
-        if (this.kind === 'hunter' && this.leapCd <= 0 && dist > D.leap[0] && dist < D.leap[1] && Math.abs(dy) < 1.5 && face < 0.5 && M.clearTo(this, pp)) {
+        const reach = D.reach, gk = this.kind === 'giga', hand = gk && (!this.lost[1] || !this.lost[-1]);
+        if (gk && hand && this.guardCd <= 0 && (this.dmgRate > 320 || this.coreRate > 3.5)) {
+          this.mode = 'guard'; this.modeT = 0; R.play('guard'); M.groan(this, 1.4, true);
+        } else if (this.kind === 'hunter' && this.leapCd <= 0 && dist > D.leap[0] && dist < D.leap[1] && Math.abs(dy) < 1.5 && face < 0.5 && M.clearTo(this, pp)) {
           this.startAttack(''); const a = P.clone(), b = V(pp.x, P.y, pp.z).addScaledVector(V(-dx, 0, -dz).normalize(), 0.9);
           this.leap = { a, b, top: 0.6 + dist * 0.08, h: 0 }; this.leapCd = rnd(3, 5);
         } else if (this.kind === 'charger' && this.chargeCd <= 0 && dist > 12 && dist < 55 && Math.abs(dy) < 3 && M.clearTo(this, pp)) {
           this.mode = 'charge'; this.modeT = 0; this.chg = { yaw0: this.yaw, hit: false }; M.groan(this, 2, true);
         } else if (this.atkCd <= 0 && dist < reach && face < (this.kind === 'giga' ? 0.9 : 0.6) && Math.abs(dy) < (this.s > 1.5 ? 4 : 1.6)) {
           this.startAttack(this.kind === 'giga' && dist < 5.5 ? 'stomp' : '');
+        } else if (hand && this.throwCd <= 0 && dist > 16 && dist < 85 && Math.abs(dy) < 15 && face < 0.6) {
+          this.throwSide = !this.lost[-1] ? -1 : 1; this.rock = null; this.thrown = false;
+          this.startAttack(this.throwSide > 0 ? 'throwL' : 'throwR'); M.groan(this, 1.8, true); M.onGiga?.(this, 'throw');
         }
       }
       if (this.mode === 'chase') {
@@ -292,8 +393,22 @@ export class Zombie {
     const lift = this.leap?.h || 0;
     this.root.position.y = P.y; this.rig.root.position.y = P.y;
     this.root.rotation.y = this.yaw;
-    this.rig.update(dt, this.curV);
-    if (lift) this.rig.bone.hips.position.y += lift;
+    // 멀리 있는 사람 크기 좀비는 뼈 자세를 2~3 프레임에 한 번만 (무리가 많아도 가볍게)
+    this.rigAcc += dt;
+    const d2 = this.s < 1.5 ? P.distanceToSquared(M.c.camera.position) : 0, every = d2 > 3600 ? 3 : d2 > 900 ? 2 : 1;
+    if (++this.rigN % every === 0) { this.rig.update(this.rigAcc, this.curV); this.rigAcc = 0; if (lift) this.rig.bone.hips.position.y += lift; }
+  }
+  // 기가: 터져 나간 손목에서 피가 쏟아짐
+  stumps(dt) {
+    for (const sd of [1, -1]) {
+      if (!(this.stumpT[sd] > 0)) continue;
+      this.stumpT[sd] -= dt;
+      if (Math.random() < dt * 30) {
+        const p = this.rig.bone[sd > 0 ? 'handL' : 'handR'].getWorldPosition(_r), k = Math.min(1, this.stumpT[sd] / 4) + 0.3;
+        this.M.c.effects.emit(p, { vel: [(Math.random() - 0.5) * 2, -1 - Math.random() * 2, (Math.random() - 0.5) * 2], life: 0.9, size: [0.25 * k, 0.12 * k], color: 0x3e0302, opacity: 1, gravity: 9.8, drag: 0.2 });
+        if (Math.random() < 0.3) this.M.c.effects.emit(p, { vel: [(Math.random() - 0.5) * 1.5, -0.5, (Math.random() - 0.5) * 1.5], life: 0.5, size: [0.6 * k, 1.6 * k], color: 0x6a0806, opacity: 0.6, drag: 3, gravity: 3 });
+      }
+    }
   }
 }
 
@@ -303,7 +418,7 @@ export class Zombies {
   constructor(ctx) {
     this.c = ctx; this.list = []; this.hitMeshes = []; this.version = 0;
     this.Z = {}; this.spec = {}; this.loading = null; this.tgt = V(); this.on = false;
-    this.groanCd = 0; this.onKill = null;
+    this.groanCd = 0; this.onKill = null; this.onGiga = null; this.rocks = [];
   }
   // 구운 뼈대 모델 불러오기 (한 번만)
   load(kinds = KINDS) {
@@ -329,7 +444,7 @@ export class Zombies {
   // 총소리·폭발: 반경 안의 잠든 좀비를 깨움
   noise(p, r) { for (const z of this.list) if (z.alive && z.dormant && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
-  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); }
+  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } }
   update(dt) {
     if (!this.list.length) return;
     const { player } = this.c, p = player.position();
@@ -337,6 +452,7 @@ export class Zombies {
     if (player.dead) this.tgt.y += 1e4;   // 쓰러진 플레이어는 노리지 않음 (높이 차이로 공격 안 함)
     this.groanCd -= dt;
     for (const z of this.list) if (z.root.visible) z.update(dt);
+    if (this.rocks.length) this.updateRocks(dt);
     // 서로 밀어내기 (겹치지 않게)
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
@@ -380,6 +496,127 @@ export class Zombies {
   hurtPlayer(dmg, from) { this.c.onPlayerHit?.(dmg, from); }
   shakeAt(p, k) { const { effects, camera } = this.c, d = p.distanceTo(camera.position); effects.shake = Math.max(effects.shake, k * clamp(1 - d / 45, 0, 1)); }
   dust(p, r, n) { const { effects } = this.c; for (let i = 0; i < n; i++) { const a = i / n * 6.28; effects.emit(V(p.x + Math.cos(a) * r * 0.3, p.y + 0.3, p.z + Math.sin(a) * r * 0.3), { vel: [Math.cos(a) * r * 1.6, 0.8, Math.sin(a) * r * 1.6], life: 1.3, size: [0.6 * Math.sqrt(r), 2.6 * Math.sqrt(r)], tex: 'dust', color: 0x8d8576, opacity: 0.55, drag: 2.2 }); } }
+  // ───── 피 ─────
+  // 맞을 때: 총 쪽으로 튀는 붉은 분무 + 몸 뒤로 뿜는 분무 + 포물선 방울 + 바닥 자국 (독성 변종은 녹색). 한 마리당 0.055초에 한 번만 크게
+  bleed(z, p, dir, zone, kill) {
+    const fx = this.c.effects; if (!fx) return;
+    const now = performance.now(); if (!kill && now - z.bleedT < 55) return; z.bleedT = now;
+    const k = Math.min(2.4, Math.sqrt(z.s)) * (kill ? 1.35 : 1) * (zone === 'head' ? 1.15 : 1), tox = z.variant === 'toxic';
+    const C1 = tox ? 0x4f6e16 : 0x7c0d08, C2 = tox ? 0x2d420a : 0x420403;
+    const R = () => Math.random() - 0.5, dx = dir ? dir.x : 0, dz = dir ? dir.z : 0;
+    for (let i = 0; i < 2; i++) fx.emit(p, { vel: [-dx * 1.5 + R() * 0.8, 0.5 + R() * 0.6, -dz * 1.5 + R() * 0.8], life: 0.3 + Math.random() * 0.15, size: [0.1 * k, 0.55 * k], color: C1, opacity: 0.85, drag: 5, gravity: 2.5 });
+    for (let i = 0; i < 2; i++) fx.emit(p, { vel: [dx * 3.2 + R(), 0.4 + R() * 0.8, dz * 3.2 + R()], life: 0.4, size: [0.12 * k, 0.8 * k], color: C1, opacity: 0.75, drag: 4, gravity: 3 });
+    for (let i = 0, n = kill ? 16 : 9; i < n; i++) {
+      const sp = 1 + Math.random() * 3.4, big = Math.random() < 0.3;
+      fx.emit(p, { vel: [dx * sp + R() * 2.4, 0.8 + Math.random() * 2.4, dz * sp + R() * 2.4], life: 0.5 + Math.random() * 0.45, size: big ? [0.055 * k, 0.045 * k] : [0.03 * k, 0.024 * k], color: C2, opacity: 1, gravity: 9.8, drag: 0.3 });
+    }
+    if (fx.physics && (kill || Math.random() < 0.45)) {
+      const f = 0.3 + Math.random() * 1.3 * Math.min(2, z.s);
+      const g = fx.physics.ray({ x: p.x + dx * f + R() * 0.4, y: p.y + 0.3, z: p.z + dz * f + R() * 0.4 }, DOWN, 4 + z.s, null, PLAYER_QUERY);
+      if (g) fx.bloodDecal(g.point, g.normal, (0.2 + Math.random() * 0.28) * k);
+    }
+  }
+  // 터짐 (머리 · 기가 손): 큰 피 분무 + 살점 + 바닥 자국 여러 개. k = 크기 (기가 손 ≈ 7)
+  gore(p, dir, k = 1, amt = 1) {
+    const fx = this.c.effects; if (!fx) return;
+    const R = () => Math.random() - 0.5, s = Math.sqrt(k);
+    for (let i = 0; i < 6; i++) fx.emit(p, { vel: [dir.x * 2 * s + R() * 3 * s, 0.6 * s + Math.random() * 2 * s, dir.z * 2 * s + R() * 3 * s], life: 0.5 + Math.random() * 0.3, size: [0.15 * k, 0.9 * k], color: 0x6e0a06, opacity: 0.85, drag: 3.5, gravity: 3 });
+    for (let i = 0; i < Math.round(26 * amt); i++) {
+      const sp = (2 + Math.random() * 4) * s, sz = (0.03 + Math.random() * 0.05) * k;
+      fx.emit(p, { vel: [dir.x * sp + R() * 4 * s, 1 + Math.random() * 3 * s, dir.z * sp + R() * 4 * s], life: 0.7 + Math.random() * 0.6, size: [sz, sz * 0.8], color: Math.random() < 0.5 ? 0x4a0605 : 0x7a1a12, opacity: 1, gravity: 9.8, drag: 0.3 });
+    }
+    if (k < 2) fx.chunks?.(p, dir, 10);
+    if (fx.physics) for (let i = 0; i < 4; i++) {
+      const g = fx.physics.ray({ x: p.x + R() * 2.5 * s, y: p.y + 0.5, z: p.z + R() * 2.5 * s }, DOWN, 6 + k * 2, null, PLAYER_QUERY);
+      if (g) fx.bloodDecal(g.point, g.normal, (0.3 + Math.random() * 0.4) * s);
+    }
+    this.c.audio.noiseHit?.({ f0: 700, f1: 160, type: 'lowpass', q: 1, peak: 0.25, dec: 0.25 });
+  }
+  // 쓰러져 땅에 닿는 순간: 먼지 · 흔들림 · (사람 크기) 피 웅덩이
+  thud(z) {
+    const P = z.root.position, { effects, camera } = this.c;
+    if (z.s > 1.5) {
+      this.dust(P, z.s * 0.9, 12);
+      effects.shake = Math.max(effects.shake, (z.D.shake || 0) * clamp(1 - P.distanceTo(camera.position) / (40 * z.s / 4), 0, 1));
+      this.c.audio.thump?.(P.distanceTo(camera.position) * 0.5);
+    } else {
+      this.dust(P, 0.6, 4);
+      if (!(z.burnT > 0) && Math.random() < 0.55) effects.bloodPool?.(z.chest(_r));
+    }
+  }
+
+  // ───── 기가가 던지는 잔해 ─────
+  newRock() {
+    const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position, seen = new Map();
+    for (let i = 0; i < P.count; i++) {   // 같은 꼭짓점은 같은 만큼 울퉁불퉁하게
+      const key = P.getX(i).toFixed(3) + ',' + P.getY(i).toFixed(3) + ',' + P.getZ(i).toFixed(3);
+      let f = seen.get(key); if (f === undefined) { f = 0.7 + Math.random() * 0.45; seen.set(key, f); }
+      P.setXYZ(i, P.getX(i) * f * 1.15, P.getY(i) * f * 0.8, P.getZ(i) * f);
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, this.rockMat ||= new THREE.MeshStandardMaterial({ color: 0x7a746b, roughness: 0.95, flatShading: true }));
+    const bar = this.barMat ||= new THREE.MeshStandardMaterial({ color: 0x4a2c1c, roughness: 0.7, metalness: 0.4 });
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.4 + Math.random()), bar); b.position.set(rnd(-0.4, 0.4), rnd(-0.2, 0.4), rnd(-0.4, 0.4)); b.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.add(b); }
+    m.castShadow = true; m.visible = false; this.c.scene.add(m);
+    const R = { m, on: false, state: '', vel: V(), spin: V(), t: 0, r: 1 };
+    this.rocks.push(R); return R;
+  }
+  makeRock(z) {
+    const R = this.rocks.find(r => !r.on) || this.newRock();
+    R.on = true; R.state = 'held'; R.t = 0; R.r = rnd(0.9, 1.2) * z.s / 7; R.m.scale.setScalar(R.r); R.m.visible = true; R.m.rotation.set(rnd(0, 6), rnd(0, 6), 0);
+    this.holdRock(R, z, z.throwSide);
+    this.dust(R.m.position, 3, 8); this.c.audio.thump?.(R.m.position.distanceTo(this.c.camera.position) * 0.6);
+    return R;
+  }
+  holdRock(R, z, sd) {
+    const hk = sd > 0 ? 'handL' : 'handR', I = z.rig.info[hk];
+    R.m.position.copy(z.rig.bone[hk].localToWorld(_r.copy(I.dir).multiplyScalar(I.len * 0.7)));
+  }
+  // 목표(플레이어 발 + 조금 흩어짐)까지 포물선. 날아가는 시간은 거리에 비례 (피할 틈)
+  throwRock(R, z, tgt) {
+    const p = R.m.position, aim = V(tgt.x + rnd(-1.5, 1.5), tgt.y + 0.3, tgt.z + rnd(-1.5, 1.5));
+    const d = Math.hypot(aim.x - p.x, aim.z - p.z), t = clamp(d / 30, 0.9, 2.1), G = 18;
+    R.vel.set((aim.x - p.x) / t, (aim.y - p.y) / t + 0.5 * G * t, (aim.z - p.z) / t); R.g = G;
+    R.spin.set(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)); R.state = 'fly'; R.t = 0;
+    this.c.audio.noiseHit?.({ f0: 380, f1: 110, type: 'bandpass', q: 1.2, peak: 0.35, dec: 0.7 });
+    this.shakeAt(p, 0.35);
+  }
+  dropRock(R) { R.vel.set(0, -1, 0); R.g = 18; R.spin.set(rnd(-1, 1), 0, rnd(-1, 1)); R.state = 'fly'; R.t = 0; }
+  updateRocks(dt) {
+    const { effects, physics, player } = this.c;
+    for (const R of this.rocks) {
+      if (!R.on) continue;
+      R.t += dt;
+      if (R.state === 'fly') {
+        const p = R.m.position;
+        R.vel.y -= R.g * dt;
+        const step = R.vel.length() * dt, dir = _w.copy(R.vel).normalize();
+        const h = physics.ray({ x: p.x, y: p.y, z: p.z }, { x: dir.x, y: dir.y, z: dir.z }, step + R.r * 0.6, player.collider, PLAYER_QUERY);
+        const pc = player.position(), hitP = Math.hypot(pc.x - p.x, pc.z - p.z) < R.r + 0.7 && Math.abs(pc.y - p.y) < R.r + 1.2;
+        if (h || hitP || R.t > 6) { if (h) p.set(h.point.x, h.point.y, h.point.z).addScaledVector(dir, -R.r * 0.5); this.rockImpact(R, hitP); continue; }
+        p.addScaledVector(R.vel, dt);
+        R.m.rotation.x += R.spin.x * dt; R.m.rotation.y += R.spin.y * dt; R.m.rotation.z += R.spin.z * dt;
+        if (Math.random() < dt * 25) effects.emit(p, { vel: [0, 0.2, 0], life: 0.8, size: [0.4 * R.r, 1.4 * R.r], tex: 'dust', color: 0x8d8576, opacity: 0.4, drag: 2 });
+      } else if (R.state === 'rest') {
+        if (R.t > 8) R.m.position.y -= dt * 0.4 * R.r;
+        if (R.t > 11) { R.on = false; R.m.visible = false; }
+      }
+    }
+  }
+  rockImpact(R, direct) {
+    const p = R.m.position, { effects, camera, audio } = this.c;
+    R.state = 'rest'; R.t = 0;
+    const g = this.ray({ x: p.x, y: p.y + 1, z: p.z }, DOWN, 120); if (g) p.y = g.point.y + R.r * 0.45;   // 벽에 맞았어도 바닥까지 떨어뜨림
+    this.dust(p, 5 * R.r, 16); this.shakeAt(p, 1.1);
+    for (let i = 0; i < 14; i++) effects.emit(p, { vel: [(Math.random() - 0.5) * 12, 2 + Math.random() * 7, (Math.random() - 0.5) * 12], life: 0.8 + Math.random() * 0.5, size: [0.12, 0.1], tex: 'dust', color: 0x4a463f, gravity: 14 });
+    audio.thump?.(p.distanceTo(camera.position) * 0.4); audio.actHit?.();
+    const tp = this.tgt, d = Math.hypot(tp.x - p.x, tp.z - p.z), RR = 5.5 * R.r;
+    if (direct) this.hurtPlayer(75, p);
+    else if (d < RR && Math.abs(tp.y - p.y) < 3) this.hurtPlayer(Math.max(12, 60 * (1 - d / RR)), p);
+    // 떨어진 자리의 작은 좀비들도 깔림
+    for (const z of this.list) if (z.alive && z.s < 1.5 && z.root.position.distanceTo(p) < 3.2 * R.r) z.hit(400, { blast: true, k: 1, dir: _w.copy(z.root.position).sub(p).setY(0.3).normalize() });
+  }
+
   // 신음·포효 (합성음): 종류마다 음높이, 멀면 작게. 너무 자주 겹치지 않게
   groan(z, loud = 1, force = false) {
     const { audio, camera } = this.c; if (!audio.ok) return;
