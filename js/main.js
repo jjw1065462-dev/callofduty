@@ -197,7 +197,7 @@ async function boot() {
   // ───── 웨이브 서바이벌 ─────
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
-  const strike = new StrikeOps({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
+  const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p) => explode(t, p), launch: (t, o, v) => projectiles.launch(t, o, v), onEnd: (res) => pveEnd(res) });
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from) => playerHit(dmg, from) });

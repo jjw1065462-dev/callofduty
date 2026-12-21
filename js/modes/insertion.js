@@ -5,6 +5,7 @@
 //   · 탈출: 다목적 헬기 (주 회전날개·꼬리 회전날개·스키드·열린 옆문)
 import * as THREE from 'three';
 import { planeModel, heliModel } from '../assets/aircraft.js';
+import { makeArms } from '../assets/arms.js';
 export { planeModel, heliModel };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -14,28 +15,95 @@ function box(g, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THR
 function cyl(g, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
 const noShadow = (g) => { g.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); return g; };
 
-// ── 낙하산 (램에어 날개형) · 줄은 어깨 높이(원점)로 모임 ──
+// ── 낙하산 (램에어 9칸 날개): 아래로 휜 날개 · 부푼 윗면 · 앞쪽 공기 입구 · 칸막이 · 끝 안정판 · 줄 4단 → 슬라이더 → 라이저 → 어깨 ──
+//   wing 의 크기를 바꾼 뒤 sync() 를 부르면 줄이 날개를 따라감
+const CELLS = 9, SPAN = 7.4, CHORD = 2.7, ARC_R = 5.2, WY = 5.0, WZ = -1.8;
+const airfoil = (u) => 0.13 * CHORD * (1.48 * Math.sqrt(u) - 0.63 * u - 1.76 * u * u + 1.42 * u ** 3 - 0.5 * u ** 4);   // 두께 (앞 0 → 뒤 1)
+let canopyRes = null;
+function canopyParts() {
+  if (canopyRes) return canopyRes;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256);
+  c.strokeStyle = 'rgba(0,0,0,.09)'; c.lineWidth = 1; for (let i = 0; i < 256; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 256); c.moveTo(0, i); c.lineTo(256, i); c.stroke(); }   // 립스톱 격자
+  c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 2); c.lineTo(256, 2); c.moveTo(2, 0); c.lineTo(2, 256); c.stroke();   // 박음질 솔기
+  for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(60,50,30,${Math.random() * 0.06})`; c.beginPath(); c.ellipse(Math.random() * 256, Math.random() * 256, 10 + Math.random() * 30, 6 + Math.random() * 20, Math.random() * 3, 0, 7); c.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
+  // 날개 위 점: s = -1..1 (폭), u = 0..1 (앞→뒤), up = 윗면/아랫면
+  const NS = CELLS * 6, NC = 18;
+  const P = (s, u, up, puff = true) => {
+    const ph = s * (SPAN / 2) / ARC_R, cellF = ((s + 1) / 2 * CELLS) % 1;
+    const bulge = puff ? Math.sin(Math.PI * cellF) * (up ? 0.07 : -0.03) * Math.sin(Math.PI * Math.min(1, u * 1.2)) : 0;
+    const th = airfoil(u), yy = up ? th * 0.78 + bulge : -th * 0.22 + bulge, r = ARC_R - yy;
+    return [Math.sin(ph) * r, Math.cos(ph) * r - ARC_R, (u - 0.5) * CHORD];   // z: 앞(-) → 뒤(+)
+  };
+  const surf = (up) => {
+    const pos = [], uv = [], col = [], idx = [], u0 = up ? 0 : 0.09;   // 아랫면은 앞쪽 공기 입구만큼 비움
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NC; j++) {
+      const s = i / NS * 2 - 1, u = u0 + (1 - u0) * (j / NC) ** 1.4;
+      pos.push(...P(s, u, up)); uv.push(i / NS * CELLS, u * 3);
+      const cell = Math.min(CELLS - 1, Math.floor(i / NS * CELLS)), base = new THREE.Color(cell === 4 ? 0x5c6440 : cell % 2 ? 0x7d875a : 0x6c7650);
+      if (!up) base.multiplyScalar(0.72);
+      col.push(base.r, base.g, base.b);
+    }
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) { const a = i * (NC + 1) + j, b = a + NC + 1; if (up) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  };
+  // 칸막이 (날개꼴 판) — 끝 두 장은 아래로 늘어진 안정판까지
+  const ribs = [];
+  for (let k = 0; k <= CELLS; k++) {
+    const s = k / CELLS * 2 - 1, pos = [], idx = [], N = 14;
+    for (let j = 0; j <= N; j++) { const u = j / N; pos.push(...P(s, u, true, false), ...P(s, Math.max(u, 0.09), false, false)); }
+    for (let j = 0; j < N; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    if (k === 0 || k === CELLS) {   // 안정판: 아랫면에서 아래로 늘어진 삼각 천
+      const n = pos.length / 3, A = P(s, 0.2, false, false), B = P(s, 0.85, false, false), C = P(s, 0.55, false, false);
+      const out = Math.sign(s) * 0.05; pos.push(A[0], A[1], A[2], B[0], B[1], B[2], C[0] + out, C[1] - 0.75, C[2]); idx.push(n, n + 1, n + 2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); ribs.push(g);
+  }
+  // 줄 붙는 점 (아랫면, 하중 칸막이마다 A·B·C·D 4단) + 뒤끝 조종줄
+  const att = [];
+  for (let k = 0; k <= CELLS; k += 1) { if (k % 2 && k !== CELLS) continue; const s = k / CELLS * 2 - 1; for (const [u, grp] of [[0.12, 0], [0.33, 0], [0.58, 1], [0.85, 1]]) att.push({ p: P(s, u, false, false), side: s < 0 ? -1 : 1, grp }); }
+  for (const s of [-1, -0.82, -0.62, 0.62, 0.82, 1]) att.push({ p: P(s, 1, false, false), side: s < 0 ? -1 : 1, grp: 2 });
+  canopyRes = {
+    top: surf(true), bot: surf(false), ribs, att,
+    mTop: new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.92, emissive: 0x23251a, side: THREE.DoubleSide }),
+    mRib: new THREE.MeshStandardMaterial({ color: 0x5f6844, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x15160e }),
+    mLine: new THREE.LineBasicMaterial({ color: 0x24241f, transparent: true, opacity: 0.85 }),
+    mStrap: new THREE.MeshStandardMaterial({ color: 0x2d3024, roughness: 0.9 }),
+    mSlider: new THREE.MeshStandardMaterial({ color: 0x6c7650, emissive: 0x1a1c12, roughness: 0.95, side: THREE.DoubleSide }),
+  };
+  return canopyRes;
+}
 function canopyModel() {
-  const g = new THREE.Group(), wing = new THREE.Group(); wing.position.set(0, 5.0, -1.8); g.add(wing);
-  const geo = new THREE.BoxGeometry(7.2, 0.5, 2.6, 14, 1, 2), p = geo.attributes.position, col = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, p.getY(i) * (0.5 + 0.5 * (1 - Math.abs(x) / 3.6)) - (x * x) * 0.075 + (z > 0 ? 0.08 : 0));
-    const cell = Math.floor((x + 3.6) / 7.2 * 7);
-    const c = new THREE.Color(cell % 2 ? 0x8a9460 : 0x6e7a48); col.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  wing.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x3a3a26 })));
-  // 줄: 날개 밑 앞·뒤 7곳씩 → 좌우 어깨
-  const pts = [];
-  for (const z of [-1.1, 1.0]) for (let k = 0; k < 7; k++) {
-    const x = -3.3 + k * 1.1, y = 5.0 - 0.2 - x * x * 0.075, sx = x < 0 ? -0.24 : 0.24;
-    pts.push(x, y, -1.8 + z, sx, 0.05, 0);
-  }
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2b2b26, transparent: true, opacity: 0.8 })));
+  const R = canopyParts(), g = new THREE.Group(), wing = new THREE.Group(); wing.position.set(0, WY, WZ); g.add(wing);
+  for (const geo of [R.top, R.bot]) wing.add(new THREE.Mesh(geo, R.mTop));
+  for (const r of R.ribs) wing.add(new THREE.Mesh(r, R.mRib));
+  // 라이저 (어깨 → 1m 위) · 슬라이더 (줄 중간, 날개 쪽으로 내려온 상태)
+  const RT = [[-0.26, 1.05, -0.12], [-0.3, 1.02, 0.08], [0.26, 1.05, -0.12], [0.3, 1.02, 0.08]];   // 앞·뒤 라이저 끝 (좌·우)
+  for (const [x, y, z] of RT) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.0, 0.012), R.mStrap); m.position.set(x * 0.85, y / 2, z * 0.5); m.rotation.z = -x * 0.1; g.add(m); }
+  const slider = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45, 4, 3), R.mSlider); slider.rotation.x = -Math.PI / 2; slider.position.set(0, 1.55, -0.05); g.add(slider);
+  const n = R.att.length, lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 6 + 8 * 6), 3));
+  const lines = new THREE.LineSegments(lg, R.mLine); lines.frustumCulled = false; g.add(lines);
+  const v = new THREE.Vector3();
+  const sync = () => {
+    wing.updateMatrix();
+    const a = lg.attributes.position.array; let o = 0;
+    // 캐스케이드: 각 줄은 날개 → 슬라이더 높이의 모임점(라이저 방향) 으로 모임
+    for (const A of R.att) {
+      v.set(...A.p).applyMatrix4(wing.matrix);
+      const rt = RT[(A.side > 0 ? 2 : 0) + (A.grp ? 1 : 0)];
+      const cx = rt[0] + (v.x - rt[0]) * 0.18, cy = 1.55 + (v.y - 1.55) * 0.12, cz = rt[2] + (v.z - rt[2]) * 0.15;
+      a[o++] = v.x; a[o++] = v.y; a[o++] = v.z; a[o++] = cx; a[o++] = cy; a[o++] = cz;
+    }
+    // 슬라이더 아래: 모임점 → 라이저 끝 (8줄)
+    for (let i = 0; i < 4; i++) for (const d of [-0.04, 0.04]) { const rt = RT[i]; a[o++] = rt[0] * 1.18 + d; a[o++] = 1.55; a[o++] = rt[2] * 1.3; a[o++] = rt[0]; a[o++] = rt[1]; a[o++] = rt[2] * 0.5; }
+    lg.attributes.position.needsUpdate = true;
+    slider.scale.set(Math.min(1.6, 0.6 + wing.scale.x), 1, 1);
+  };
+  sync();
   noShadow(g);
-  return { g, wing };
+  return { g, wing, sync };
 }
 
 // ── 1인칭 팔 (낙하 중에만): 어깨·손 위치만 주면 팔꿈치를 굽혀 두 토막으로 그림 ──
@@ -56,6 +124,27 @@ function armRig() {
   noShadow(g); g.visible = false;
   return { g, arms, lines };
 }
+// ── 1인칭 팔 (실제 손 모델: 장갑 · 손가락 마디 · 걷은 소매) — 손 위치·방향·손 모양·팔꿈치를 목표로 부드럽게 따라감 ──
+function realArms(L) {
+  const A = makeArms(L), g = new THREE.Group();
+  const gripM = mat(0x2a2b24, { roughness: 0.7 }), handleM = mat(0xb8a640, { roughness: 0.5 });
+  const arms = [-1, 1].map(side => {
+    const api = A.arm(side); g.add(api.group);
+    const tog = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), gripM); tog.rotation.z = Math.PI / 2; tog.position.set(0, -0.025, -0.045); api.hand.add(tog);
+    return { side, api, tog, p: V(side * 0.5, -0.4, -0.5), q: new THREE.Quaternion(), pose: A.poses.relaxed, el: V(side * 0.4, -0.5, 0.1), tp: V(), tq: new THREE.Quaternion(), tel: V() };
+  });
+  // 오른손 개방 손잡이 (당기는 동안 쥐고, 당긴 뒤 놓침)
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.09, 8), handleM); handle.rotation.z = Math.PI / 2; handle.position.set(0, -0.025, -0.045); arms[1].api.hand.add(handle);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
+  const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2b2b26 })); g.add(lines);
+  g.traverse(o => { o.frustumCulled = false; });
+  noShadow(g); g.visible = false;
+  return { g, arms, lines, handle, A, real: true };
+}
+// 손가락 방향 F(손 -z) · 손등 방향 B(손 +y) → 회전
+const _m4 = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
+function handQ(q, F, B) { _z.copy(F).normalize().negate(); _y.copy(B).addScaledVector(_z, -B.dot(_z)).normalize(); _x.crossVectors(_y, _z); return q.setFromRotationMatrix(_m4.makeBasis(_x, _y, _z)); }
+
 const _a = V(), _b = V(), _e = V(), _d = V(), _q = new THREE.Quaternion(), UP = V(0, 1, 0);
 function limb(m, a, b, r) { _d.subVectors(b, a); const L = _d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(UP, _d.normalize()); m.scale.set(r, L, r); }
 
@@ -68,7 +157,7 @@ export class Insertion {
     this.root = new THREE.Group(); ctx.scene.add(this.root);
     this.plane = planeModel(); this.plane.g.visible = false; this.root.add(this.plane.g);
     this.canopy = canopyModel(); this.canopy.g.visible = false; this.root.add(this.canopy.g);
-    this.rig = armRig(); this.root.add(this.rig.g);
+    this.rig = ctx.kit ? realArms(ctx.kit.lib) : armRig(); this.root.add(this.rig.g);
     this.heli = heliModel(); this.heli.g.visible = false; this.root.add(this.heli.g);
     this.dead = [];   // 착지 뒤 무너지는 낙하산들
     this.tmp = V(); this.cp = V();
@@ -116,7 +205,7 @@ export class Insertion {
     }
     for (let i = this.dead.length - 1; i >= 0; i--) {   // 무너진 낙하산: 앞으로 쓰러지며 땅에 깔림 → 몇 초 뒤 치움
       const D = this.dead[i]; D.t += dt; const k = Math.min(1, D.t / 1.6), e = k * k * (3 - 2 * k);
-      D.g.rotation.x = -1.45 * e; D.g.position.y = D.y - 0.6 * e; D.wing.scale.set(1, 1 - 0.7 * e, 1 - 0.3 * e);
+      D.g.rotation.x = -1.45 * e; D.g.position.y = D.y - 0.6 * e; D.wing.scale.set(1, 1 - 0.7 * e, 1 - 0.3 * e); D.sync();
       if (D.t > 7) { this.root.remove(D.g); this.dead.splice(i, 1); }
     }
     if (!this.on) return null;
@@ -170,7 +259,7 @@ export class Insertion {
           player.vel.y = Math.max(player.vel.y, -16); this.kickV = 0.5;
         }
         const s = Math.max(0, Math.min(1, (this.st - 0.25) / 0.6)), o = 1 + Math.sin(s * Math.PI) * 0.12;
-        this.canopy.wing.scale.set((0.15 + 0.85 * s) * o, 0.4 + 0.6 * s, 0.3 + 0.7 * s);
+        this.canopy.wing.scale.set((0.15 + 0.85 * s) * o, 0.4 + 0.6 * s, 0.3 + 0.7 * s); this.canopy.sync();
         this.fovAdd *= 1 - Math.min(1, dt * 4);
         if (this.st > 0.9) this.pose = 'chute';
         if (k >= 1) { this.stage = 'chute'; this.p0p = null; }
@@ -223,7 +312,7 @@ export class Insertion {
     this.stage = 'open'; this.st = 0; this.pose = 'pull'; this.p0p = null;
     player.chute = 'open';
     audio.windRush?.(0);
-    const C = this.canopy.g; C.rotation.set(0, player.yaw, 0); this.canopy.wing.scale.set(0.15, 0.4, 0.3);
+    const C = this.canopy.g; C.rotation.set(0, player.yaw, 0); this.canopy.wing.scale.set(0.15, 0.4, 0.3); this.canopy.sync();
     void audio;
   }
   landed() {
@@ -233,7 +322,7 @@ export class Insertion {
     const C = this.canopy.g;
     if (C.visible) {   // 무너질 사본을 남기고 원래 것은 숨김
       const D = canopyModel(); D.g.position.copy(C.position).setY(player.feetY()); D.g.rotation.y = C.rotation.y; this.root.add(D.g);
-      this.dead.push({ g: D.g, wing: D.wing, t: 0, y: player.feetY() });
+      this.dead.push({ g: D.g, wing: D.wing, sync: D.sync, t: 0, y: player.feetY() });
       C.visible = false;
     }
     const p = player.position(); p.y = player.feetY();
@@ -259,6 +348,7 @@ export class Insertion {
     const { camera, player } = this.c, R = this.rig;
     R.g.position.copy(camera.position); R.g.quaternion.copy(camera.quaternion);
     const st = this.st || 0, ln = [];
+    if (R.real) return this.animReal(dt, R, st);
     for (const A of R.arms) {
       const s = A.side;
       if (this.pose === 'free') A.tgt.set(s * 0.78, 0.02 + Math.sin(st * 7 + s) * 0.02, -0.85);
@@ -282,5 +372,35 @@ export class Insertion {
     const pa = R.lines.geometry.attributes.position; pa.array.set(ln); pa.needsUpdate = true;
     R.lines.visible = this.pose === 'chute';
     void _q;
+  }
+  animReal(dt, R, st) {
+    const { player } = this.c, P = R.A.poses, kk = (r) => 1 - Math.exp(-dt * r);
+    const ln = [], pull = this.pose === 'pull', reach = pull && st < 0.25;
+    R.handle.visible = pull && st < 0.6;
+    for (const A of R.arms) {
+      const s = A.side; let pose, rate = 8;
+      if (this.pose === 'free') {   // 아치 자세: 팔을 옆으로 벌리고 손바닥은 아래, 바람에 손가락이 떨림
+        const w = Math.sin(st * 9 + s * 2) * 0.015;
+        A.tp.set(s * 0.48, -0.04 + w, -0.66); handQ(A.tq, _a.set(s * 0.4, 0.1, -1), _b.set(-s * 0.2, 1, 0.15)); A.tel.set(s * 0.78, -0.36, -0.1);
+        pose = R.A.lerpPose(P.open, P.relaxed, 0.35 + 0.25 * Math.sin(st * 13 + s));
+      } else if (pull && s > 0) {   // 오른손: 가슴 손잡이를 쥠 → 바깥 위로 확 뽑음
+        if (reach) { A.tp.set(0.1, -0.4, -0.4); handQ(A.tq, _a.set(-0.7, -0.35, -0.6), _b.set(0.2, 0.7, -0.6)); A.tel.set(0.42, -0.55, -0.05); pose = P.fist; rate = 22; }
+        else { A.tp.set(0.5, -0.02, -0.72); handQ(A.tq, _a.set(0.35, 0.6, -1), _b.set(0.6, 0.5, 0.4)); A.tel.set(0.55, -0.45, -0.2); pose = st < 0.6 ? P.fist : P.open; rate = 14; }
+      } else if (pull) {   // 왼손: 균형
+        A.tp.set(-0.48, -0.04, -0.66); handQ(A.tq, _a.set(-0.4, 0.1, -1), _b.set(0.2, 1, 0.15)); A.tel.set(-0.78, -0.36, -0.1); pose = P.open;
+      } else {   // 조종줄 손잡이: 머리 위, 손등이 나를 향함. 도는 쪽 · 브레이크 때 아래로
+        const d = Math.min(0.5, (Math.max(0, -s * (this.steer || 0)) + (player.chuteFlare || 0)) * 0.5);
+        A.tp.set(s * 0.33, 0.34 - d, -0.7 + d * 0.25); handQ(A.tq, _a.set(-s * 0.1, 1, -0.35 + d), _b.set(s * 0.2, 0.15, 1)); A.tel.set(s * 0.45, -0.38 - d * 0.6, -0.25);
+        pose = P.fist;
+      }
+      A.tog.visible = this.pose === 'chute';
+      const k = kk(rate);
+      A.p.lerp(A.tp, k); A.q.slerp(A.tq, k); A.el.lerp(A.tel, k); A.pose = R.A.lerpPose(A.pose, pose, Math.min(1, k * 1.5));
+      A.api.hand.position.copy(A.p); A.api.hand.quaternion.copy(A.q); A.api.elbow.copy(A.el); A.api.setPose(A.pose); A.api.update();
+      if (this.pose === 'chute') { _e.set(0, -0.025, -0.045).applyQuaternion(A.q).add(A.p); ln.push(_e.x, _e.y, _e.z, _e.x * 1.5 + s * 0.4, _e.y + 3.2, _e.z - 1.6); }
+      else ln.push(0, 0, 0, 0, 0, 0);
+    }
+    const pa = R.lines.geometry.attributes.position; pa.array.set(ln); pa.needsUpdate = true;
+    R.lines.visible = this.pose === 'chute';
   }
 }
