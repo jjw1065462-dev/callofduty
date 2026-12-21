@@ -29,7 +29,7 @@ addEventListener('wheel', e => dist *= e.deltaY > 0 ? 1.1 : 0.9);
 const t0 = performance.now();
 r.setAnimationLoop(() => {
   const t = (performance.now() - t0) / 1000;
-  if (cur === 'inside') { const p = M.plane.g.position; cam.position.set(p.x, p.y + 1.62, p.z - 3.6 + 8.5 * 0); cam.position.set(p.x + 0.3, p.y + 1.62, p.z + 2.5); cam.lookAt(p.x - Math.sin(yaw) * 5, p.y + 1.2 + pitch * 3, p.z - 10); }
+  if (cur === 'inside') { const p = M.plane.g.position; cam.position.set(p.x, p.y + 1.62, p.z - 3.6 + 8.5 * 0); const cz = +(q.get('cz') ?? 2.5); cam.position.set(p.x + 0.3, p.y + 1.62, p.z + cz); cam.lookAt(p.x + 0.3 - Math.sin(yaw) * 5, p.y + 1.62 + pitch * 3, p.z + cz - Math.cos(yaw) * 5); }
   else { cam.position.set(tgt[0] + Math.sin(yaw) * Math.cos(pitch) * dist, tgt[1] + Math.sin(pitch) * dist, tgt[2] + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(...tgt); }
   if (M.heli.rotor) { M.heli.rotor.rotation.y = t * 2; }
   M.plane.spin?.(1 / 60);

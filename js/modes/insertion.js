@@ -97,8 +97,7 @@ export class Insertion {
   setLight(go) {
     const P = this.plane; this.green = go;
     P.red.material.color.setHex(go ? 0x2a0a08 : 0xff2a1a); P.green.material.color.setHex(go ? 0x30ff50 : 0x0a1a0c);
-    P.inner.emissive.setHex(go ? 0x062a0a : 0x2a0606); P.floor.emissive.setHex(go ? 0x041a06 : 0x1a0404);
-    P.lamp?.color.setHex(go ? 0x30ff50 : 0xff2a1a);
+    if (P.tint) P.tint(go); else { P.inner.emissive.setHex(go ? 0x062a0a : 0x2a0606); P.floor.emissive.setHex(go ? 0x041a06 : 0x1a0404); }
   }
   // 수송기 안: 화물칸 바닥 위, 뒷문 쪽을 보고 섬. 몸통도 같이 옮김 (적·소리 기준점)
   local(lx, ly, lz, out) { const P = this.plane.g; return out.set(lx, ly, lz).applyEuler(P.rotation).add(P.position); }
