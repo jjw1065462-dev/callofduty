@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>좀비 애니메이션 시험</title>
+<style>
+  :root { --bg: #111417; --panel: #181c20; --ink: #ebe7de; --sub: #98a1a8; --line: #2a3036; --hot: #ff9a3c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 18px; } header span { color: var(--sub); font-size: 13px; }
+  #view { position: relative; width: 100%; height: min(66vh, 740px); min-height: 340px; background: #0d1013; overflow: hidden; touch-action: none; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 14px; color: var(--sub); background: #000a; padding: 10px 14px; border-radius: 8px; }
+  #stat { position: absolute; left: 10px; top: 8px; font-size: 12px; color: #9aa4ac; text-shadow: 0 1px 2px #000; }
+  #hint { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #7f8a92; }
+  nav { display: flex; gap: 6px; padding: 10px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  nav button { flex: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav button.on { background: #2b2118; border-color: var(--hot); color: #ffd2a6; }
+  nav .tg.on { background: #18222c; border-color: #6da0d8; color: #cfe3ff; }
+  nav .sp { flex: 1; }
+  main { padding: 14px 16px 40px; max-width: 900px; font-size: 14px; line-height: 1.65; color: #cfcac0; }
+  main b { color: var(--ink); }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js" } }
+</script>
+</head>
+<body>
+<header><b>CITY FRONT · 워커 뼈대 · 애니메이션</b><span>게임용 저면수 모델 (약 1.8만 삼각형) · 뼈 18개</span></header>
+<div id="view"><canvas id="gl"></canvas><div id="stat"></div><div id="loading">불러오는 중…</div><div id="hint">드래그: 돌리기 · 휠/두 손가락: 확대 · 화면 탭(걷기 중이 아닐 때): 그쪽에서 총을 맞음</div></div>
+<nav>
+  <button data-a="idle" class="on">대기</button><button data-a="walk">걷기</button><button data-a="attack">공격 (물기)</button>
+  <button data-a="hit">피격 · 움찔</button><button data-a="stagger">피격 · 휘청</button><button data-a="dead">쓰러짐</button><button data-a="horde">무리 20마리</button>
+  <span class="sp"></span><button class="tg" id="tBones">뼈대 보기</button><button class="tg" id="tSlow">느리게</button>
+</nav>
+<main>
+  <b>뼈대</b> · 엉덩이 · 허리 · 가슴 · 목 · 머리 · 아래턱, 팔(위팔·아래팔·손) 2개, 다리(허벅지·종아리·발) 2개. 조형은 똑바로 선 자세로 다시 깎아서 뼈에 붙였고, 살마다 가까운 뼈에 무게를 나눠 관절이 부드럽게 접힘.<br>
+  <b>걷기</b> · 왼발은 보통 걸음, 오른발은 발끝을 끌며 짧게 (디딜 때 몸이 털썩 내려앉음). 왼팔은 앞으로 뻗고, 뼈가 드러난 오른팔은 늘어져 흔들림. 다리는 IK로 발이 땅에 붙어 미끄러지지 않음.<br>
+  <b>공격</b> · 움츠렸다가 두 팔로 덮쳐 잡고 턱을 벌려 물어뜯음 (약 1.4초).<br>
+  <b>피격</b> · 총알 방향으로 몸이 젖혀졌다 돌아옴. 움찔(작게) / 휘청(크게·길게). 걷거나 공격하는 중에도 겹쳐서 나옴.<br>
+  <b>쓰러짐</b> · 무릎이 꺾이고 앞으로 엎어짐. 게임에서는 이후 래그돌로 바꿀 수 있음.
+</main>
+<script type="module" src="./js/zombie-rig.js"></script>
+</body>
+</html>

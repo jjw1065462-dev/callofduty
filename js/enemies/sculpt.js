@@ -99,7 +99,7 @@ export class Sculpt {
     this.prims = []; this.extras = []; this.detail = [];
     this.st = [{ R: I3, s: 1, t: [0, 0, 0] }];
     this.def = { k: 0.02, mat: 'skin', op: 'add' };
-    this.bump = null; this.paint = null;
+    this.bump = null; this.paint = null; this.marks = {};
   }
   get F() { return this.st[this.st.length - 1]; }
   P(p) { const F = this.F; return add(F.t, mul(rmul(F.R, p), F.s)); }   // 지역 → 세계 점
@@ -276,7 +276,7 @@ function region(sc, prims, lo, hi, h, bumpMax, keep, AO, ao) {
   }
   // 한 덩어리 메시: 재질은 꼭짓점마다 (색 · 거칠기 · 발광) → 경계가 계단 없이 섞임
   const remap = new Int32Array(nv).fill(-1);
-  const pos = [], nor = [], col = [], rough = [], emit = [], idx = [];
+  const pos = [], nor = [], col = [], rough = [], emit = [], idx = [], skin = sc.skin ? [] : null;
   const vid = (n) => {
     if (remap[n] >= 0) return remap[n];
     const id = pos.length / 3; remap[n] = id;
@@ -290,6 +290,7 @@ function region(sc, prims, lo, hi, h, bumpMax, keep, AO, ao) {
     }
     const c = sc.color ? sc.color(Mat[n], x, y, z, Nrm[n * 3], Nrm[n * 3 + 1], Nrm[n * 3 + 2], Own[n], occ) : [0.6, 0.6, 0.6, 0.6, 0];
     col.push(c[0], c[1], c[2]); rough.push(c[3] ?? 0.6); emit.push(c[4] || 0);
+    if (skin) skin.push(...sc.skin(x, y, z, Own[n]));   // 뼈 번호 4개 + 무게 4개 (0~255)
     return id;
   };
   for (let q = 0; q < quads.length; q += 4) {
@@ -305,6 +306,6 @@ function region(sc, prims, lo, hi, h, bumpMax, keep, AO, ao) {
     const T = dist2(P, a, c) <= dist2(P, b, d) ? [[A, B, Cc], [A, Cc, D]] : [[A, B, D], [B, Cc, D]];
     for (const t of T) flip ? idx.push(t[0], t[2], t[1]) : idx.push(t[0], t[1], t[2]);
   }
-  return { step: h, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), rough: new Float32Array(rough), emit: new Float32Array(emit), idx: new Uint32Array(idx) };
+  return { step: h, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), rough: new Float32Array(rough), emit: new Float32Array(emit), idx: new Uint32Array(idx), skin: skin && new Uint8Array(skin) };
 }
 const dist2 = (P, a, b) => (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2;

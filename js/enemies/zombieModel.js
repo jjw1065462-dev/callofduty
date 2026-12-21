@@ -3,6 +3,7 @@
 //   공통 설정: 항구 도시에 번진 감염. 피부는 잿빛 녹색에 멍 자국, 감염이 깊어질수록 검붉은 종양 덩어리가 자라고
 //   그 갈라진 틈에서 호박색 빛이 샘 → 큰 개체일수록 이 빛나는 종양이 약점
 // 각 모델은 사람 기준 단위(키 1.75m 안팎)로 만든 뒤 frame 크기로 키움 → 나중에 게임용 뼈대에 붙일 때도 같은 관절 위치를 씀
+import { rigFromJoints, skinWeights } from './zombieRigDef.js';
 import { Sculpt, mesh, add, sub, mul, norm, cross, dot, len, basis, euler, lerp3, rmul, fbm, noise3, ridge, I3 } from './sculpt.js';
 
 // ───── 정보 카드 ─────
@@ -56,14 +57,15 @@ function head(B, o = {}) {
     if (o.nose !== false) { B.cap([0, 0.006, 0.088], [0, -0.022, 0.104], 0.008, 0.011, { k: 0.01 }); B.sph([0, -0.026, 0.098], 0.012, { k: 0.008 }); }
     else B.ell([0, -0.012, 0.092], [0.012, 0.016, 0.02], I3, { op: 'sub', k: 0.006, mat: 'mouth' });                 // 썩어 없어진 코 구멍
     // 아래턱: 귀 앞 경첩에서 벌어짐
-    B.frame([0, -0.028, 0.004], euler(jaw, 0, 0), 1, () => {
+    B.frame([0, -0.028, 0.004], euler(jaw, 0, 0), 1, () => B.with({ tag: 'jaw' }, () => {
+      B.marks.jaw = B.P([0, 0, 0]); B.marks.chin = B.P([0, -0.06 * longJ, 0.058]);   // 뼈대용: 턱 경첩 · 턱끝
       for (const s of [1, -1]) B.cap([s * 0.053, 0.0, -0.012], [s * 0.034, -0.058 * longJ, 0.044], 0.014, 0.012);
       B.cap([0.034, -0.058 * longJ, 0.044], [-0.034, -0.058 * longJ, 0.044], 0.012, 0.012);
       B.ell([0, -0.06 * longJ, 0.058], [0.021, 0.016, 0.016]);
       // 아래 이빨 + 턱 안쪽 (혀 자리)을 파서 U 자 턱으로
       B.ell([0, -0.046 * longJ, 0.048], [0.026, 0.013, 0.042], I3, { op: 'sub', k: 0.006, mat: 'mouth' });
       teeth(B, -0.044 * longJ, o.teeth, 1, o.missing);
-    });
+    }));
     // 목
     // 목: 몸통의 목 관절 쪽으로 (없으면 곧장 아래)
     const nb = o.neckTo ? B.toLocal(o.neckTo) : [0, -0.17, -0.035], nd = norm(sub(nb, [0, -0.04, -0.02]));
@@ -259,26 +261,37 @@ function growth(B, c, r, n, seed, o = {}) {
 function spike(B, a, dir, l, r, o = {}) { B.cap(a, add(a, mul(norm(dir), l)), r, r * 0.08, { mat: 'bone', k: r * 0.6, tag: 'spike', ...o }); }
 
 // ═════ 1. 워커 ═════
-function walker(B) {
-  const J = {
+// 뼈대용 기본 자세 (똑바로 서서 팔을 비스듬히 내림): 게임에서는 이 자세로 조형해 뼈에 붙이고 애니메이션으로 움직임
+const WALKER_REST = {
+  pelvis: [0, 0.99, 0], waist: [0, 1.13, 0.012], chest: [0, 1.32, 0.022], neck: [0, 1.48, 0.03], head: [0, 1.597, 0.062],
+  shL: [0.172, 1.415, 0.03], shR: [-0.172, 1.415, 0.03],
+  elL: [0.315, 1.158, 0.058], wrL: [0.43, 0.932, 0.138], elR: [-0.315, 1.158, 0.058], wrR: [-0.43, 0.932, 0.138],
+  hipL: [0.09, 0.955, 0], knL: [0.1, 0.53, 0.03], anL: [0.105, 0.1, 0], toeL: [0.118, 0.025, 0.17],
+  hipR: [-0.09, 0.955, 0], knR: [-0.1, 0.53, 0.03], anR: [-0.105, 0.1, 0], toeR: [-0.118, 0.025, 0.17],
+};
+function walker(B, o = {}) {
+  if (o.rest) return walkerBody(B, WALKER_REST, true);
+  return walkerBody(B, {
     pelvis: [0, 0.97, 0], waist: [0, 1.11, 0.025], chest: [0, 1.3, 0.06], neck: [0.01, 1.46, 0.1], head: [0.035, 1.575, 0.14],
     shL: [0.175, 1.405, 0.06], shR: [-0.17, 1.37, 0.075],
     elL: [0.22, 1.29, 0.34], wrL: [0.18, 1.29, 0.6], elR: [-0.24, 1.08, 0.07], wrR: [-0.255, 0.82, 0.12],
     hipL: [0.09, 0.93, 0], knL: [0.11, 0.52, 0.09], anL: [0.11, 0.095, 0.0], toeL: [0.12, 0.02, 0.17],
     hipR: [-0.09, 0.93, 0], knR: [-0.11, 0.5, -0.05], anR: [-0.12, 0.115, -0.22], toeR: [-0.125, 0.015, -0.07],
-  };
+  }, false);
+}
+function walkerBody(B, J, rest) {
   body(B, J, { r: 1, w: 1.02, belly: 0.02, mus: 0.95 });
-  putHead(B, J, euler(0.12, 0.1, 0.2), 1, { jaw: 0.32, tear: 1, missing: [3, 14], hair: true });
-  hands(B, J, { curl: [0.25, 0.45, 0.35], curlVar: 0.4, up: [0, 1, 0] }, { curl: [0.15, 0.3, 0.2], up: [-1, 0, 0], missing: [0] });
+  putHead(B, J, rest ? euler(0.06, 0, 0) : euler(0.12, 0.1, 0.2), 1, { jaw: 0.32, tear: 1, missing: [3, 14], hair: true });
+  hands(B, J, { curl: [0.25, 0.45, 0.35], curlVar: 0.4, up: rest ? [1, 0, 0.3] : [0, 1, 0] }, { curl: [0.15, 0.3, 0.2], up: rest ? [-1, 0, 0.3] : [-1, 0, 0], missing: [0] });
   feet(B, J, { boot: true }, {});
-  // 상처: 왼쪽 목덜미 물린 자리 · 오른팔 뜯겨 드러난 뼈
-  B.sph([0.1, 1.45, 0.075], 0.042, { op: 'sub', k: 0.02, mat: 'flesh' });
-  B.cap([0.04, 1.43, 0.11], [0.15, 1.42, 0.07], 0.009, 0.009, { op: 'add2', mat: 'bone', k: 0.004 });
+  // 상처: 왼쪽 목덜미 물린 자리 · 오른팔 뜯겨 드러난 뼈 (목 관절 기준)
+  B.sph(add(J.neck, [0.09, -0.01, -0.025]), 0.042, { op: 'sub', k: 0.02, mat: 'flesh' });
+  B.cap(add(J.neck, [0.03, -0.03, 0.01]), add(J.neck, [0.14, -0.04, -0.03]), 0.009, 0.009, { op: 'add2', mat: 'bone', k: 0.004 });
   const fa = L3(J.elR, J.wrR, 0.5);
   B.ell(add(fa, [-0.03, 0, 0.012]), [0.03, 0.075, 0.03], alongY(sub(J.wrR, J.elR)), { op: 'sub', k: 0.012, mat: 'flesh' });
   B.cap(L3(J.elR, J.wrR, 0.15), L3(J.elR, J.wrR, 0.85), 0.011, 0.01, { op: 'add2', mat: 'bone', k: 0.003 });
   // 배 옆구리 뜯김
-  B.ell([0.12, 1.12, 0.07], [0.045, 0.05, 0.04], I3, { op: 'sub', k: 0.02, mat: 'flesh' });
+  B.ell(add(J.waist, [0.12, 0.01, 0.045]), [0.045, 0.05, 0.04], I3, { op: 'sub', k: 0.02, mat: 'flesh' });
   return { J, clothes: walkerClothes(J) };
 }
 function walkerClothes(J) {
@@ -560,10 +573,13 @@ const SCALE = { walker: 1, hunter: 1.05, bruiser: 2, charger: 4.5, giga: 7, huma
 const STEP = { walker: 1.15, hunter: 1.15, bruiser: 1.0, charger: 0.85, giga: 0.6, human: 1.5 };   // 큰 것은 상대적으로 더 촘촘히
 
 // 조형 + 메시화 (무거움: 미리 구워 두는 것이 좋음). 반환: { regions, extras, scale }
-export function sculptZombie(id, { quality = 1 } = {}) {
+//   rig: 뼈대용 기본 자세로 조형하고 꼭짓점마다 뼈 무게를 붙임 (지금은 워커만)
+export function sculptZombie(id, { quality = 1, rig = false, detail = true } = {}) {
   const B = new Sculpt(), s = SCALE[id];
   let info;
-  B.frame([0, 0, 0], I3, s, () => { info = BUILD[id](B); });
+  B.frame([0, 0, 0], I3, s, () => { info = BUILD[id](B, { rest: rig }); });
+  const R = rig ? rigFromJoints(info.J, B.marks, s) : null;
+  if (R) B.skin = skinWeights(R);
   const U = s, pal = SKIN[id];
   const clothes = info.clothes;
   B.bump = (x, y, z, own) => {
@@ -621,6 +637,7 @@ export function sculptZombie(id, { quality = 1 } = {}) {
     return [L[0], L[1], L[2], ROUGH[mat] ?? 0.9, EMIT[mat] || 0];
   };
   const step = 0.0115 * s * STEP[id] / Math.sqrt(quality);
+  if (!detail) for (const d of B.detail) d.step = Math.max(d.step, step * 0.62);   // 게임용: 얼굴·손 상세 구역을 덜 촘촘히
   const regions = mesh(B, { step, bumpMax: 0.012 * s, ao: [0.02 * s, 0.06 * s] });
-  return { id, regions, extras: B.extras, scale: s, joints: info.J };
+  return { id, regions, extras: B.extras, scale: s, joints: info.J, rig: R };
 }
