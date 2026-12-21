@@ -1,0 +1,40 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CITY FRONT · 항공기 시트</title>
+<style>html,body{margin:0;height:100%;background:#15130f;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}#ui{position:fixed;left:12px;top:10px;z-index:2}#ui button{margin-right:6px;padding:6px 12px;background:#222;color:#eee;border:1px solid #555;border-radius:4px}#ui button.on{border-color:#f0b429;color:#f0b429}</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script></head>
+<body><div id="ui"><b>항공기 시트</b> · 드래그: 돌리기 · 휠: 확대<br><button data-m="plane">수송기</button><button data-m="inside">수송기 안</button><button data-m="heli">헬기</button><button data-m="jet">전투기</button></div>
+<script type="module">
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search);
+const A = await import('./js/assets/aircraft.js');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x4a3524); scene.fog = new THREE.Fog(0x4a3524, 80, 260);
+scene.add(new THREE.HemisphereLight(0xc49a74, 0x2a2420, 1.4));
+const sun = new THREE.DirectionalLight(0xffc89a, 2.2); sun.position.set(30, 40, 20); sun.castShadow = true; sun.shadow.camera.left = sun.shadow.camera.bottom = -20; sun.shadow.camera.right = sun.shadow.camera.top = 20; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1000);
+const M = { plane: A.planeModel(), heli: A.heliModel(), jet: A.jetModel() };
+M.plane.g.position.y = 6; M.jet.g.position.y = 4;
+for (const k in M) { scene.add(M.k = M[k].g); M[k].g.visible = false; }
+const VIEW = { plane: [42, 0.5, 0.25, [0, 7, 0]], inside: [0, 0, 0, null], heli: [17, 0.7, 0.2, [0, 1.8, -2]], jet: [22, 0.7, 0.25, [0, 4, 0]] };
+let cur, yaw, pitch, dist, tgt;
+const set = (m) => { cur = m; for (const k of ['plane', 'heli', 'jet']) M[k].g.visible = k === (m === 'inside' ? 'plane' : m);
+  [dist, yaw, pitch, tgt] = VIEW[m]; document.querySelectorAll('#ui button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); };
+document.querySelectorAll('#ui button').forEach(b => b.onclick = () => set(b.dataset.m));
+set(q.get('m') || 'plane'); if (q.has('yaw')) yaw = +q.get('yaw'); if (q.has('pitch')) pitch = +q.get('pitch'); if (q.has('dist')) dist = +q.get('dist');
+let drag = null; addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.006; pitch = Math.max(-1.2, Math.min(1.4, pitch + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; });
+addEventListener('wheel', e => dist *= e.deltaY > 0 ? 1.1 : 0.9);
+const t0 = performance.now();
+r.setAnimationLoop(() => {
+  const t = (performance.now() - t0) / 1000;
+  if (cur === 'inside') { const p = M.plane.g.position; cam.position.set(p.x, p.y + 1.62, p.z - 3.6 + 8.5 * 0); cam.position.set(p.x + 0.3, p.y + 1.62, p.z + 2.5); cam.lookAt(p.x - Math.sin(yaw) * 5, p.y + 1.2 + pitch * 3, p.z - 10); }
+  else { cam.position.set(tgt[0] + Math.sin(yaw) * Math.cos(pitch) * dist, tgt[1] + Math.sin(pitch) * dist, tgt[2] + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(...tgt); }
+  if (M.heli.rotor) { M.heli.rotor.rotation.y = t * 2; }
+  M.plane.spin?.(1 / 60);
+  r.render(scene, cam);
+});
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+window.__ready = true;
+</script></body></html>

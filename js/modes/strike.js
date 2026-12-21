@@ -5,6 +5,7 @@
 //   · 스트라타젬 (Z 로 단말기 → 방향 코드 ↑↓←→ 입력 → 사격(K)으로 조준한 곳에 호출): 지원 무기 · 공중 지원(전투기 폭격) · 포탑 · 보급 (stratagems.js)
 //   · 목표를 다 끝내면 탈출 지점에서 헬기를 불러 버티다가 탑승 → 성공
 import * as THREE from 'three';
+import { jetModel } from '../assets/aircraft.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
 import { STRATAGEMS, stratLoadout, arrows, iconOf, ARROW } from './stratagems.js';
@@ -135,24 +136,6 @@ function nestModel() {
     const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false })); o.position.set(x, y, z); mast.add(o); lights.push(o);
   }
   return { g, mast, lights, plant: V(1.9, 0.5, 1.4) };
-}
-// 전투기 (공중 지원): 길이 약 15m, +z 가 앞
-function jetModel() {
-  const g = new THREE.Group(), hull = mat(0x5d6670, { metalness: 0.55, roughness: 0.42 }), dark = mat(0x2a2f35, { metalness: 0.5 }), glass = mat(0x1a2a36, { metalness: 0.9, roughness: 0.08 });
-  cyl(g, 0.75, 0.85, 11, hull, 0, 0, -0.5, Math.PI / 2, 0, 0, 10);
-  cyl(g, 0.02, 0.75, 3.6, hull, 0, 0, 6.8, Math.PI / 2, 0, 0, 10);            // 기수
-  const cp = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), glass); cp.scale.set(0.85, 0.7, 2.2); cp.position.set(0, 0.62, 3.4); g.add(cp);
-  for (const sx of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 3.6), hull); w.position.set(sx * 3.2, -0.1, -1.4); w.rotation.y = sx * -0.42; g.add(w);   // 뒤로 젖힌 날개
-    const t = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.6), hull); t.position.set(sx * 1.9, 0, -5.4); t.rotation.y = sx * -0.4; g.add(t);         // 꼬리 날개
-    const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, 1.9), hull); f.position.set(sx * 0.7, 1.2, -4.9); f.rotation.z = sx * -0.35; g.add(f);       // 수직 꼬리 (기울어진 두 장)
-    const pod = cyl(g, 0.16, 0.16, 2.2, dark, sx * 2.4, -0.45, -0.6, Math.PI / 2, 0, 0, 8);   // 날개 밑 폭탄
-    void pod;
-  }
-  cyl(g, 0.62, 0.55, 0.6, dark, 0, 0, -6.2, Math.PI / 2, 0, 0, 10);              // 배기구
-  const burn = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), glow(0xffa040)); burn.scale.set(1, 1, 2.4); burn.position.set(0, 0, -7.1); g.add(burn);
-  for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), glow(sx < 0 ? 0xff3030 : 0x30ff60)); l.position.set(sx * 5.4, -0.05, -2.2); g.add(l); }
-  return { g, burn };
 }
 function bombModel(napalm = false) {
   const g = new THREE.Group(), m = mat(napalm ? 0x6a6a52 : 0x3b4237, { metalness: 0.4 });

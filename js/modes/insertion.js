@@ -4,6 +4,8 @@
 //   · 낙하산 조종 (양손이 조종줄을 쥠, 도는 쪽 손이 내려감) → 착지하면 낙하산이 앞으로 무너지고 총을 다시 듦
 //   · 탈출: 다목적 헬기 (주 회전날개·꼬리 회전날개·스키드·열린 옆문)
 import * as THREE from 'three';
+import { planeModel, heliModel } from '../assets/aircraft.js';
+export { planeModel, heliModel };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15, ...o });
@@ -11,74 +13,6 @@ const glow = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false }
 function box(g, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
 function cyl(g, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
 const noShadow = (g) => { g.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); return g; };
-
-// ── 수송기 (앞 = +z). 화물칸 바닥 y 0, 뒷문 경첩 z -6.5 ──
-export function planeModel() {
-  const g = new THREE.Group();
-  const skin = mat(0x4b5247, { roughness: 0.8 }), inner = mat(0x3a3f3a, { roughness: 0.95, emissive: 0x2a0606 }), floor = mat(0x2a2c2a, { roughness: 0.95, emissive: 0x1a0404 });
-  const dark = mat(0x1d1f1e), glass = mat(0x10181e, { metalness: 0.9, roughness: 0.15 });
-  const W = 3.4, H = 2.7, L = 14, z0 = -6.5, zc = z0 + L / 2;
-  box(g, W, 0.12, L, floor, 0, -0.06, zc);                                 // 바닥
-  box(g, 0.12, H, L, inner, -W / 2, H / 2, zc); box(g, 0.12, H, L, inner, W / 2, H / 2, zc);   // 옆벽
-  box(g, W, 0.12, L, inner, 0, H, zc);                                      // 천장
-  box(g, W, H, 0.12, inner, 0, H / 2, z0 + L);                              // 앞 칸막이
-  for (let z = z0 + 1; z < z0 + L; z += 1.3) for (const sx of [-1, 1]) box(g, 0.12, H, 0.14, dark, sx * (W / 2 - 0.1), H / 2, z);   // 늑골
-  for (const sx of [-1, 1]) { box(g, 0.45, 0.08, L - 2.5, dark, sx * 1.35, 0.45, zc + 1); box(g, 0.06, 0.45, L - 2.5, dark, sx * 1.12, 0.65, zc + 1); }   // 양쪽 의자
-  cyl(g, 0.02, 0.02, L, mat(0x9a9a90, { metalness: 0.7 }), 0.6, H - 0.25, zc, Math.PI / 2, 0, 0, 6);   // 고정줄 케이블
-  // 겉모습: 둥근 동체 위아래 덮개, 코, 날개, 엔진, 꼬리
-  box(g, W + 0.3, 0.5, L, skin, 0, H + 0.25, zc); box(g, W + 0.3, 0.5, L, skin, 0, -0.35, zc);
-  for (const sx of [-1, 1]) box(g, 0.2, H + 1, L, skin, sx * (W / 2 + 0.15), H / 2 - 0.1, zc);
-  const nose = cyl(g, 0.4, 1.9, 4.2, skin, 0, 1.2, z0 + L + 2.1, Math.PI / 2, 0, 0, 14); nose.scale.z = 0.8;
-  box(g, 1.8, 0.5, 0.9, glass, 0, 2.1, z0 + L + 0.9, 0.5, 0, 0);
-  box(g, 34, 0.35, 3.6, skin, 0, H + 0.55, zc + 2);                          // 높은 날개
-  for (const sx of [-1, 1]) for (const ex of [5.5, 10.5]) {
-    cyl(g, 0.55, 0.5, 3.2, skin, sx * ex, H + 0.1, zc + 3.2, Math.PI / 2, 0, 0, 10);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), new THREE.MeshBasicMaterial({ color: 0x8a9096, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
-    disc.position.set(sx * ex, H + 0.1, zc + 4.85); g.add(disc);
-  }
-  // 꼬리: 뒷문 위로 올라가는 동체 + 수직·수평 꼬리날개
-  box(g, W + 0.3, 0.4, 7, skin, 0, H + 0.4, z0 - 3.2, -0.12, 0, 0);
-  box(g, 0.3, 5, 3.6, skin, 0, H + 3, z0 - 5.6, 0.25, 0, 0);
-  box(g, 11, 0.25, 2.6, skin, 0, H + 1.2, z0 - 5.8);
-  // 뒷문 경사로 (내려가 있음) + 문 위 신호등
-  const ramp = box(g, W - 0.2, 0.12, 3.4, floor, 0, -0.9, z0 - 1.6, -0.55, 0, 0);
-  const red = box(g, 0.22, 0.22, 0.08, glow(0xff2a1a), -0.9, H - 0.35, z0 + 0.15);
-  const green = box(g, 0.22, 0.22, 0.08, glow(0x1a2a1a), 0.9, H - 0.35, z0 + 0.15);
-  box(g, 0.5, 0.4, 0.06, dark, 0, H - 0.35, z0 + 0.2);
-  noShadow(g);
-  return { g, red, green, inner, floor, ramp };
-}
-
-// ── 다목적 헬기 (앞 = +z, 스키드 밑 y 0) ──
-export function heliModel() {
-  const g = new THREE.Group();
-  const skin = mat(0x3e4a3c, { roughness: 0.7, metalness: 0.25 }), dark = mat(0x1b1e1c), glass = mat(0x13202a, { metalness: 0.9, roughness: 0.1, transparent: true, opacity: 0.85 });
-  const steel = mat(0x5b6066, { metalness: 0.6, roughness: 0.45 }), inside = mat(0x262a27, { emissive: 0x0c0d0c });
-  box(g, 2.3, 1.9, 4.2, skin, 0, 1.75, 0);                     // 객실
-  box(g, 2.12, 1.72, 3.6, inside, 0, 1.75, -0.1);              // 열린 문 안쪽
-  for (const sx of [-1, 1]) box(g, 0.04, 1.5, 2.2, dark, sx * 1.16, 1.7, -0.3);   // 문 틈 (열린 문 자리)
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glass); nose.rotation.x = Math.PI / 2; nose.scale.set(0.95, 1.5, 0.85); nose.position.set(0, 1.75, 2.1); g.add(nose);
-  box(g, 2.0, 0.5, 1.0, skin, 0, 0.95, 2.5);
-  box(g, 1.6, 0.7, 2.2, skin, 0, 2.95, -0.3);                 // 엔진 덮개
-  cyl(g, 0.55, 0.22, 6.5, skin, 0, 2.35, -5.2, Math.PI / 2 - 0.06, 0, 0, 10);   // 꼬리 붐
-  box(g, 0.14, 1.7, 1.0, skin, 0, 3.0, -8.2, -0.3, 0, 0);      // 수직 꼬리
-  box(g, 2.2, 0.08, 0.6, skin, 0, 2.3, -7.4);                  // 수평 꼬리
-  for (const sx of [-1, 1]) {   // 스키드
-    cyl(g, 0.06, 0.06, 4.4, steel, sx * 1.25, 0.05, 0.2, Math.PI / 2, 0, 0, 6);
-    for (const z of [-0.9, 1.2]) cyl(g, 0.05, 0.05, 1.0, steel, sx * 1.1, 0.5, z, 0, 0, sx * 0.35, 6);
-  }
-  cyl(g, 0.12, 0.12, 0.6, steel, 0, 3.5, -0.3, 0, 0, 0, 8);    // 마스트
-  const rotor = new THREE.Group(); rotor.position.set(0, 3.82, -0.3); g.add(rotor);
-  for (let i = 0; i < 4; i++) box(rotor, 0.28, 0.04, 7.6, dark, Math.sin(i * Math.PI / 2) * 3.8, 0, Math.cos(i * Math.PI / 2) * 3.8, 0, i * Math.PI / 2, 0);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(7.6, 32), new THREE.MeshBasicMaterial({ color: 0x8f989e, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2; disc.position.copy(rotor.position); g.add(disc);
-  const tail = new THREE.Group(); tail.position.set(0.2, 3.2, -8.3); g.add(tail);
-  for (let i = 0; i < 2; i++) box(tail, 0.03, 1.5, 0.12, dark, 0, 0, 0, i * Math.PI / 2, 0, 0);
-  box(g, 0.1, 0.1, 0.1, glow(0xff3030), -1.2, 2.2, 1.0); box(g, 0.1, 0.1, 0.1, glow(0x30ff60), 1.2, 2.2, 1.0);
-  const strobe = box(g, 0.12, 0.08, 0.12, glow(0xffffff), 0, 3.1, -1.4);
-  noShadow(g);
-  return { g, rotor, tail, strobe };
-}
 
 // ── 낙하산 (램에어 날개형) · 줄은 어깨 높이(원점)로 모임 ──
 function canopyModel() {
@@ -164,6 +98,7 @@ export class Insertion {
     const P = this.plane; this.green = go;
     P.red.material.color.setHex(go ? 0x2a0a08 : 0xff2a1a); P.green.material.color.setHex(go ? 0x30ff50 : 0x0a1a0c);
     P.inner.emissive.setHex(go ? 0x062a0a : 0x2a0606); P.floor.emissive.setHex(go ? 0x041a06 : 0x1a0404);
+    P.lamp?.color.setHex(go ? 0x30ff50 : 0xff2a1a);
   }
   // 수송기 안: 화물칸 바닥 위, 뒷문 쪽을 보고 섬. 몸통도 같이 옮김 (적·소리 기준점)
   local(lx, ly, lz, out) { const P = this.plane.g; return out.set(lx, ly, lz).applyEuler(P.rotation).add(P.position); }
@@ -177,7 +112,7 @@ export class Insertion {
   update(dt, fire = false) {
     const P = this.plane;
     if (P.g.visible) {   // 수송기는 뛰어내린 뒤에도 계속 날아감
-      this.pt += dt; P.g.position.copy(this.p0).addScaledVector(this.dir, PLANE_SPD * this.pt);
+      this.pt += dt; P.g.position.copy(this.p0).addScaledVector(this.dir, PLANE_SPD * this.pt); P.spin?.(dt);
       if (this.pt > 24) P.g.visible = false;
     }
     for (let i = this.dead.length - 1; i >= 0; i--) {   // 무너진 낙하산: 앞으로 쓰러지며 땅에 깔림 → 몇 초 뒤 치움
