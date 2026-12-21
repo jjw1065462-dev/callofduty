@@ -1,0 +1,387 @@
+// 격리구역 7지구 (좀비 강습 작전 전용 맵, ?map=zone)
+//   봉쇄된 도시 외곽 — 넓은 들판처럼 트인 폐허. 건물은 대부분 무너지고(벽 몇 장·기둥·잔해 더미), 멀쩡한 건 드묾
+//   북쪽: 고가도로 (한 칸이 무너져 비탈로 올라갈 수 있음) · 남쪽: 강과 끊긴 다리(탈출 지점) · 가운데: 6차선 대로 십자
+//   구역: A 고가 · B 아파트 단지(북서) · C 마트·주차장(북동) · D 대로 · E 병원(남서) · F 버스 차고지(남동) · G 강변
+//   멀리까지 보이도록 안개를 옅게 하고, 맵 밖 둘레에 무너진 도시 실루엣을 둠
+import * as THREE from 'three';
+import { Kit, boxGeo } from './kit.js';
+import { R } from '../physics.js';
+import { Instancer, mat4 } from './instancer.js';
+import { LITE } from '../settings.js';
+
+export const ZONE = { bound: 300, river: -262 };
+const HALF = ZONE.bound;
+const FH = 3.3;   // 층 높이
+
+export function buildZoneLevel(scene, physics, M, kit) {
+  const k = new Kit(scene, physics, M);
+  const L = kit.lib, P = kit.props;
+  const inst = new Instancer(scene, 48);   // 칸을 작게: 먼 곳 숨기기(반경 60m 미만)가 차 묶음에도 걸리게
+  const rand = (() => { let s = 7707; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  const rr = (a, b) => a + rand() * (b - a);
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const W = (name, rep, o = {}) => ({ mat: L.get(name, { repeat: [rep, rep], ...o }), u: 1, v: 1 });
+  const WM = {
+    asphalt: W('asphalt', 1 / 4), dirt: W('gravel', 1 / 5, { tint: 0xa89a82 }), concrete: W('concrete', 0.5), stained: W('stainedConcrete', 0.5),
+    brick: W('brick', 0.8), tiles: W('tiles', 1.25), slab: W('concrete', 0.4, { tint: 0x9d978c }), curb: W('concrete', 0.6),
+    burnt: W('concrete', 0.5, { tint: 0x4a4540 }), pale: W('stainedConcrete', 0.5, { tint: 0xc9bfae }),
+  };
+  const WALLS = [WM.concrete, WM.stained, WM.brick, WM.pale, WM.brick, WM.stained];
+  const roads = [], interactables = [], lamps = [];
+  const q = new THREE.Quaternion(), e = new THREE.Euler();
+
+  // 상자 하나 (가운데 기준). r: [rx, ry, rz]. 기울어진 것도 충돌 상자가 같이 기울어짐
+  const blk = (cx, cy, cz, w, h, d, m, r = null, { collide = true, shadow = true, map = null } = {}) => {
+    const mesh = new THREE.Mesh(boxGeo(w, h, d, m), m.mat);
+    mesh.position.set(cx, cy, cz); if (r) mesh.rotation.set(r[0], r[1], r[2]);
+    mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    scene.add(mesh);
+    if (collide) {
+      const dsc = R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(cx, cy, cz);
+      if (r) { q.setFromEuler(e.set(r[0], r[1], r[2])); dsc.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }); }
+      physics.world.createCollider(dsc);
+    }
+    if (map) k.footprints.push({ x: cx, z: cz, w, d, rot: r ? r[1] : 0, c: map });
+    return mesh;
+  };
+
+  // ───── 잔해 조각 · 철근: 칸(100m)마다 인스턴싱 (화면 밖 칸은 통째로 안 그림) ─────
+  const scat = new Map();
+  const chunkGeo = new THREE.DodecahedronGeometry(0.5, 0); chunkGeo.scale(1, 0.55, 0.8);
+  const slabGeo = new THREE.BoxGeometry(1, 1, 1);
+  const rebarGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 4); rebarGeo.translate(0, 0.5, 0);
+  const chunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, map: L.get('concrete', { repeat: [0.5, 0.5] }).map || null });
+  const rebarMat = new THREE.MeshStandardMaterial({ color: 0x5a3a26, roughness: 0.7, metalness: 0.5 });
+  const scatter = (geo, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, col = null) => {
+    const key = geo.uuid + ':' + Math.floor(x / 100) + ',' + Math.floor(z / 100);
+    let b = scat.get(key); if (!b) scat.set(key, b = { geo, mat, list: [] });
+    b.list.push([new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)), col]);
+  };
+  const GREYS = [0x8d8a84, 0x9b968c, 0x7b7872, 0xa59e92, 0x6e6a64, 0x8a7a6c];
+  const rubble = (x, z, r, n, hMax = 1.6) => {   // 잔해 더미: 크고 작은 덩어리 + 깔린 판 + 철근
+    for (let i = 0; i < n; i++) {
+      const a = rand() * 6.28, d = Math.sqrt(rand()) * r, s = rr(0.35, 1.5) * (1 - d / r * 0.5);
+      const y = Math.max(0, (1 - d / r) * hMax * rand());
+      scatter(chunkGeo, chunkMat, x + Math.cos(a) * d, y + s * 0.2, z + Math.sin(a) * d, s, s * rr(0.6, 1.2), s, rand() * 6, rr(-0.4, 0.4), rr(-0.4, 0.4), pick(GREYS));
+    }
+    for (let i = 0; i < n / 6; i++) {
+      const a = rand() * 6.28, d = rand() * r * 0.8;
+      scatter(slabGeo, chunkMat, x + Math.cos(a) * d, rr(0.1, hMax * 0.6), z + Math.sin(a) * d, rr(1.2, 3), 0.18, rr(1, 2.2), rand() * 6, rr(-0.5, 0.5), rr(-0.5, 0.5), pick(GREYS));
+    }
+    for (let i = 0; i < n / 8; i++) { const a = rand() * 6.28, d = rand() * r * 0.7; scatter(rebarGeo, rebarMat, x + Math.cos(a) * d, rr(0, hMax * 0.5), z + Math.sin(a) * d, 1, rr(0.6, 1.8), 1, rand() * 6, rr(-0.7, 0.7), rr(-0.7, 0.7)); }
+    if (hMax >= 1.8) blk(x, hMax * 0.2, z, r * 0.9, hMax * 0.4, r * 0.9, WM.slab, [0, rand() * 3, 0], { shadow: false, map: '#6d6a64' }).visible = false;   // 잔해 더미 몸통 (보이지 않는 충돌만 · 엄폐물)
+  };
+
+  // ───── 바닥 · 도로 ─────
+  blk(0, -0.5, (ZONE.river + HALF + 20) / 2, HALF * 2 + 40, 1, HALF + 20 - ZONE.river, WM.dirt, null, { shadow: false });
+  const road = (x, z, w, d) => { blk(x, 0.01, z, w, 0.04, d, WM.asphalt, null, { collide: false, shadow: false }); roads.push({ x, z, w, d }); };
+  const AV = [-180, -90, 0, 90, 180], ST = [-180, -90, 0, 90, 180];
+  for (const x of AV) road(x, (ZONE.river + 6 + HALF) / 2, x === 0 ? 26 : 14, HALF - ZONE.river - 6);
+  for (const z of ST) road(0, z, HALF * 2, z === 0 ? 26 : 14);
+  // 노면 표시 (가운데 노란 점선 · 흰 실선) — 인스턴싱
+  const stripeGeo = new THREE.PlaneGeometry(1, 1); stripeGeo.rotateX(-Math.PI / 2);
+  const lineMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const stripes = (arr, mat) => { const im = new THREE.InstancedMesh(stripeGeo, mat, arr.length), m4 = new THREE.Matrix4(); arr.forEach(([x, z, w, d], i) => { m4.makeScale(w, 1, d); m4.setPosition(x, 0.04, z); im.setMatrixAt(i, m4); }); im.receiveShadow = true; scene.add(im); };
+  const yl = [], wl = [];
+  for (let t = ZONE.river + 8; t < HALF; t += 7) if (rand() > 0.12) yl.push([0, t, 0.2, 3.5]);
+  for (let t = -HALF; t < HALF; t += 7) if (rand() > 0.12) yl.push([t, 0, 3.5, 0.2]);
+  for (const s of [-1, 1]) { wl.push([s * 12, (ZONE.river + 6 + HALF) / 2, 0.15, HALF - ZONE.river - 6], [0, s * 12, HALF * 2, 0.15]); }
+  stripes(yl, lineMat(0x9c7c2a)); stripes(wl, lineMat(0x9a9890));
+  // 인도 연석 (대로 양쪽)
+  for (const s of [-1, 1]) {
+    blk(s * 14.5, 0.08, (ZONE.river + 6 + HALF) / 2, 3, 0.16, HALF - ZONE.river - 6, WM.tiles, null, { collide: false, shadow: false });
+    blk(0, 0.08, s * 14.5, HALF * 2, 0.16, 3, WM.tiles, null, { collide: false, shadow: false });
+  }
+  // 폭격 구덩이 (어두운 그을린 원판 + 둘레 잔해)
+  const scorchMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, depthWrite: false });
+  const crater = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), scorchMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); scene.add(m); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rr(-0.2, 0.2); scatter(chunkGeo, chunkMat, x + Math.cos(a) * r * rr(0.8, 1.15), 0.15, z + Math.sin(a) * r * rr(0.8, 1.15), rr(0.4, 1), rr(0.3, 0.7), rr(0.4, 1), rand() * 6, 0, 0, 0x5d5953); } };
+
+  // ───── 무너진 건물 ─────
+  //   dmg 0 = 멀쩡한 껍데기 (드묾), 1 = 거의 다 무너짐. 벽은 3m 칸마다: 남은 높이가 들쭉날쭉, 일부는 통째로 빠져 들어갈 수 있음
+  const darkM = { mat: new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 1 }), u: 1, v: 1 };
+  function ruin(cx, cz, w, d, floors, dmg, wallM = pick(WALLS), ry = 0) {
+    const cs = Math.cos(ry), sn = Math.sin(ry);
+    const P = (lx, lz) => [cx + lx * cs + lz * sn, cz - lx * sn + lz * cs];
+    const H = floors * FH;
+    k.footprints.push({ x: cx, z: cz, w, d, rot: ry, c: dmg > 0.6 ? '#57534d' : '#6f6b66' });
+    blk(cx, 0.1, cz, w + 0.6, 0.2, d + 0.6, WM.slab, [0, ry, 0], { collide: false, shadow: false });
+    // 남은 높이 윤곽: 한쪽 모서리부터 무너진 모양 (낮은 주파수 + 들쭉날쭉)
+    const fall = rand() * 6.28, fx = Math.cos(fall), fz = Math.sin(fall);
+    const keep = (lx, lz) => {
+      const t = (lx / w * fx + lz / d * fz) + 0.5;                     // 0~1 (무너진 쪽이 0)
+      const base = Math.min(1, Math.max(0, 1 - dmg * 1.25 + t * dmg * 0.9));
+      return Math.max(0, Math.min(floors, Math.round((base * floors + rr(-0.9, 0.6) * dmg) * 2) / 2));
+    };
+    const sides = [[-w / 2, -d / 2, 1, 0, w, 0], [-w / 2, d / 2, 1, 0, w, Math.PI], [-w / 2, -d / 2, 0, 1, d, -Math.PI / 2], [w / 2, -d / 2, 0, 1, d, Math.PI / 2]];
+    const tops = [];
+    for (const [ox, oz, dx, dz, len] of sides) {
+      const n = Math.max(1, Math.round(len / 3)), cw = len / n;
+      for (let i = 0; i < n; i++) {
+        const lx = ox + dx * (i + 0.5) * cw, lz = oz + dz * (i + 0.5) * cw;
+        let fl = keep(lx, lz);
+        if (dmg > 0 && rand() < dmg * 0.28) fl = 0;                      // 벽이 통째로 빠진 칸 (드나드는 구멍)
+        if (fl <= 0) { if (dmg > 0.2 && rand() < 0.6) rubble(...P(lx, lz), 2.2, 10, 1.1); continue; }
+        const h = fl * FH, [wx, wz] = P(lx, lz), wr = ry + (dx ? 0 : Math.PI / 2);
+        // 칸마다: 아래 띠 + 층마다 (창틀 아래 · 위 · 기둥) → 창 구멍이 뚫린 벽
+        const along = [dx * cs + dz * sn, -dx * sn + dz * cs];
+        const whole = Math.floor(fl);
+        for (let f = 0; f < whole; f++) {
+          const y0 = f * FH;
+          blk(wx, y0 + 0.5, wz, cw, 1.0, 0.3, wallM, [0, wr, 0], { collide: false });
+          blk(wx, y0 + FH - 0.4, wz, cw, 0.8, 0.3, wallM, [0, wr, 0], { collide: false });
+          blk(wx + along[0] * (cw / 2 - 0.35), y0 + 1.75, wz + along[1] * (cw / 2 - 0.35), 0.7, 1.5, 0.3, wallM, [0, wr, 0], { collide: false });
+          if (dmg < 0.15 && rand() < 0.5) blk(wx, y0 + 1.75, wz, cw - 0.7, 1.5, 0.05, darkM, [0, wr, 0], { collide: false, shadow: false });
+        }
+        if (fl > whole) blk(wx, whole * FH + 0.5, wz, cw * rr(0.4, 1), 1.0, 0.3, wallM, [0, wr, 0], { collide: false });   // 반쯤 남은 층: 들쭉날쭉한 윗단
+        physics.addStaticBox(wx, h / 2, wz, cw / 2, h / 2, 0.15, wr);
+        tops.push([wx, h, wz]);
+        if (dmg > 0.3 && rand() < 0.35) for (let r = 0; r < 3; r++) scatter(rebarGeo, rebarMat, wx + along[0] * rr(-1.2, 1.2), h, wz + along[1] * rr(-1.2, 1.2), 1, rr(0.4, 1.3), 1, 0, rr(-0.4, 0.4), rr(-0.4, 0.4));
+      }
+    }
+    // 바닥판: 남은 층의 바닥 (무너진 쪽은 비스듬히 주저앉음)
+    for (let f = 1; f < floors; f++) {
+      const ok = keep(0, 0) > f;
+      if (ok) {
+        const [x, z] = P(0, 0), cover = dmg > 0.3 ? rr(0.45, 0.85) : 1;
+        blk(x, f * FH - 0.15, z, w * cover, 0.3, d * (dmg > 0.3 ? rr(0.5, 0.9) : 1), WM.slab, [0, ry, 0], { shadow: true });
+      } else if (rand() < 0.6) {   // 내려앉은 판 (한쪽이 땅에 닿음) — 비탈로 올라갈 수 있음
+        const tilt = Math.min(0.75, Math.atan2(f * FH, w * 0.7));
+        const [x, z] = P(rr(-w / 6, w / 6), rr(-d / 6, d / 6));
+        blk(x, f * FH / 2, z, w * 0.75, 0.3, d * 0.6, WM.slab, [0, ry, (rand() < 0.5 ? 1 : -1) * tilt], { shadow: true });
+        rubble(x, z, Math.min(w, d) * 0.45, 26, 1.8);
+      }
+    }
+    if (dmg < 0.15) { const [x, z] = P(0, 0); blk(x, H - 0.15, z, w, 0.3, d, WM.slab, [0, ry, 0]); }   // 멀쩡한 건물: 지붕
+    // 안쪽 기둥 (무너진 쪽은 짧게)
+    for (let ix = -1; ix <= 1; ix += 2) for (let iz = -1; iz <= 1; iz += 2) {
+      const lx = ix * w / 4, lz = iz * d / 4, fl = keep(lx, lz); if (fl < 0.5) continue;
+      const [x, z] = P(lx, lz), h = fl * FH * rr(0.7, 1);
+      blk(x, h / 2, z, 0.5, h, 0.5, WM.concrete, [0, ry, 0]);
+    }
+    if (dmg > 0.25) { const [x, z] = P(rr(-w / 4, w / 4), rr(-d / 4, d / 4)); rubble(x, z, Math.min(w, d) * 0.5, Math.round(30 * dmg + 10), 1.2 + dmg * 1.8); }
+    return { tops, H };
+  }
+  // 아주 무너진 자리: 기초판 + 잔해 더미 + 벽 한두 장
+  function rubbleLot(cx, cz, w, d) {
+    blk(cx, 0.1, cz, w, 0.2, d, WM.slab, null, { collide: false, shadow: false });
+    k.footprints.push({ x: cx, z: cz, w, d, rot: 0, c: '#4f4c47' });
+    rubble(cx, cz, Math.min(w, d) * 0.55, 60, 2.6);
+    for (let i = 0; i < 2; i++) { const h = rr(2, 7), wm = pick(WALLS), r = rand() < 0.5 ? 0 : Math.PI / 2; const x = cx + rr(-w / 3, w / 3), z = cz + rr(-d / 3, d / 3); blk(x, h / 2, z, rr(3, 7), h, 0.3, wm, [0, r, 0]); }
+  }
+
+  // ───── 구역 배치 ─────
+  // 길 사이 블록 (중심, 폭, 깊이): 대로 x 0·±90·±180, 길 z 0·±90·±180 사이
+  const cellsX = [[-300, -180], [-180, -90], [-90, 0], [0, 90], [90, 180], [180, 300]];
+  const cellsZ = [[ZONE.river + 6, -180], [-180, -90], [-90, 0], [0, 90], [90, 180], [180, 300]];
+  const spotsOpen = [];   // 빈터 (좀비 투입·강하 후보)
+  const halfRoad = (v) => (v === 0 ? 13 : 7) + 4;
+  for (const [x0, x1] of cellsX) for (const [z0, z1] of cellsZ) {
+    const ax = x0 + (Math.abs(x0) === 300 ? 8 : halfRoad(x0)), bx = x1 - (Math.abs(x1) === 300 ? 8 : halfRoad(x1));
+    const az = z0 + (z0 < -250 ? 8 : halfRoad(z0)), bz = z1 - (z1 === 300 ? 8 : halfRoad(z1));
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2, W = bx - ax, D = bz - az;
+    if (cz > 205) continue;                                    // 고가도로 쪽은 따로
+    // 구역별 성격
+    const zoneB = cx < -90 && cz > 90, zoneC = cx > 90 && cz > 0 && cz < 200, zoneE = cx < -90 && cz < -90, zoneF = cx > 90 && cz < -90;
+    if (zoneC && cx < 180 && cz > 90) {                       // C: 대형마트 (지붕 무너진 넓은 건물) + 주차장
+      ruin(cx, cz + D * 0.18, W * 0.8, D * 0.5, 2, 0.55, WM.pale);
+      for (let i = 0; i < 14; i++) car(cx + rr(-W * 0.4, W * 0.4), cz - D * 0.3 + rr(-6, 6), rand() < 0.5 ? 0 : Math.PI, rand() < 0.4);
+      spotsOpen.push([cx, cz - D * 0.3]);
+      continue;
+    }
+    if (zoneF && cx > 180) {                                  // F: 버스 차고지 (버스 줄 · 정비고 뼈대)
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) if (rand() > 0.2) bus(ax + 10 + i * (W - 20) / 5, az + 12 + r * 14, Math.PI / 2 + rr(-0.06, 0.06), rand() < 0.35);
+      ruin(cx, bz - 16, W * 0.6, 22, 2, 0.7, WM.concrete);
+      spotsOpen.push([cx, cz]);
+      continue;
+    }
+    if (zoneE && cx > -180) {                                 // E: 병원 (드물게 형태가 남은 큰 건물)
+      ruin(cx, cz, W * 0.7, D * 0.55, 5, 0.18, WM.pale);
+      spotsOpen.push([cx, cz - D * 0.42]);
+      continue;
+    }
+    // 일반 블록: 2×2 칸으로 나눠 건물·잔해·빈터를 섞음 (넓게 트이도록 빈터를 넉넉히)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const px = cx + sx * W / 4, pz = cz + sz * D / 4, pw = W / 2 - 6, pd = D / 2 - 6;
+      const roll = rand();
+      const tall = zoneB ? 6 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 4);
+      if (roll < 0.12) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
+      else if (roll < 0.55) ruin(px, pz, pw * rr(0.6, 0.95), pd * rr(0.6, 0.95), tall, rr(0.45, 0.95), pick(WALLS), rr(-0.1, 0.1));   // 반쯤 무너짐
+      else if (roll < 0.75) rubbleLot(px, pz, pw * 0.8, pd * 0.8);                                                                        // 다 무너짐
+      else { spotsOpen.push([px, pz]); if (rand() < 0.5) crater(px + rr(-6, 6), pz + rr(-6, 6), rr(3, 6)); else if (rand() < 0.5) car(px, pz, rand() * 6, true); }   // 빈터
+    }
+  }
+
+  // ───── 자동차 · 버스 (버려지고 불탄 것) ─────
+  function car(x, z, rot, burnt = rand() < 0.5) {
+    const paint = pick(['carWhite', 'carRed', 'carGrey', 'carBlue', 'carBlack', 'carWhite', 'carGrey'].filter(p => k.M[p]));
+    const key = 'car:' + paint + (burnt ? ':b' : '');
+    inst.add(key, () => (kit.vehiclesOld || kit.vehicles).sedan(k.M[paint].mat.color.getHex(), { burnt }), mat4(x, 0, z, rot));
+    k.footprints.push({ x, z, w: 1.82, d: 4.3, rot, c: burnt ? '#3a3c3e' : '#' + k.M[paint].mat.color.getHexString() });
+    physics.addStaticBox(x, 0.62, z, 0.91, 0.42, 2.18, rot);
+    physics.addStaticBox(x, 1.3, z, 0.8, 0.3, 1.1, rot);
+  }
+  function busT(burnt) {
+    return () => {
+      const g = new THREE.Group();
+      const body = new THREE.MeshStandardMaterial({ color: burnt ? 0x2b2826 : pick([0x3f7a4a, 0xc8a12c, 0x2f5f9a]), roughness: burnt ? 0.95 : 0.6, metalness: 0.3 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.2, metalness: 0.5 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 });
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
+      add(new THREE.BoxGeometry(2.5, 2.4, 11.5), body, 0, 1.75, 0);
+      add(new THREE.BoxGeometry(2.52, 0.9, 10.6), glass, 0, 2.3, -0.2);
+      add(new THREE.BoxGeometry(2.3, 1.0, 0.05), glass, 0, 2.2, 5.76);
+      for (const z of [-3.8, 3.6]) for (const x of [-1.15, 1.15]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 12), dark); w.rotation.z = Math.PI / 2; w.position.set(x, burnt ? 0.32 : 0.5, z); g.add(w); }
+      g.userData.collider = [1.25, 1.45, 5.75];
+      return g;
+    };
+  }
+  function bus(x, z, rot, burnt) {
+    inst.add('bus:' + (burnt ? 'b' : rand() < 0.5 ? 0 : 1), busT(burnt), mat4(x, burnt ? -0.15 : 0, z, rot));
+    physics.addStaticBox(x, 1.45, z, 1.25, 1.45, 5.75, rot);
+    k.footprints.push({ x, z, w: 2.5, d: 11.5, rot, c: '#3d4a3f' });
+  }
+  // 길 위 버려진 차들 (대로에 많이, 줄지어 막힌 곳도)
+  for (let i = 0; i < (LITE ? 40 : 64); i++) {
+    const onX = rand() < 0.5, lane = rr(-10, 10), t = rr(-HALF + 10, HALF - 10);
+    const x = onX ? lane : t, z = onX ? Math.max(ZONE.river + 12, t) : lane;
+    if (z > 205 && z < 260) continue;
+    car(x, z, (onX ? 0 : Math.PI / 2) + rr(-0.5, 0.5) + (rand() < 0.5 ? Math.PI : 0));
+  }
+  // 바리케이드 (격리 검문소 흔적): 저지 방벽 · 모래주머니
+  const jersey = (x, z, rot) => { inst.add('jersey', P.jersey, mat4(x, 0, z, rot)); physics.addStaticBox(x, 0.41, z, 1.0, 0.41, 0.3, rot); };
+  for (const [x, z, r] of [[0, 60, 0], [0, -60, 0], [60, 0, Math.PI / 2], [-60, 0, Math.PI / 2], [0, 150, 0], [-150, 0, Math.PI / 2], [150, 0, Math.PI / 2], [0, -150, 0]])
+    for (let i = -4; i <= 4; i++) if (rand() > 0.25) jersey(x + (r ? 0 : i * 2.3), z + (r ? i * 2.3 : 0), r + rr(-0.15, 0.15));
+
+  // ───── A: 고가도로 (z 240, 높이 9m). 가운데 한 칸이 무너져 비탈 → 위로 올라갈 수 있음 ─────
+  const OZ = 240, OY = 9, OW = 16;
+  const deckM = W('concrete', 0.3, { tint: 0xa39e94 });
+  const gapX0 = 30, gapX1 = 78;   // 고가 칸(24m) 경계에 맞춤
+  for (let x = -HALF - 30; x < HALF + 30; x += 24) {
+    const x1 = Math.min(x + 24, HALF + 30);
+    if (x1 > gapX0 && x < gapX1) continue;
+    blk((x + x1) / 2, OY, OZ, x1 - x, 1.1, OW, deckM);
+    for (const s of [-1, 1]) blk((x + x1) / 2, OY + 1.0, OZ + s * (OW / 2 - 0.2), x1 - x, 0.9, 0.35, WM.concrete);   // 난간 벽
+    k.footprints.push({ x: (x + x1) / 2, z: OZ, w: x1 - x, d: OW, rot: 0, c: '#8a8780' });
+  }
+  for (let x = -HALF - 24; x < HALF + 30; x += 24) if (x < gapX0 - 4 || x > gapX1 + 4) { blk(x, (OY - 0.5) / 2, OZ, 1.6, OY - 0.5, 5, WM.concrete); blk(x, OY - 1.0, OZ, 1.8, 0.9, OW * 0.8, WM.concrete); }
+  // 무너진 칸: 한쪽 끝은 데크에, 다른 끝은 땅에 (기울기 약 15°)
+  const sl = Math.hypot(gapX1 - gapX0, OY), ang = Math.atan2(OY, gapX1 - gapX0);
+  blk((gapX0 + gapX1) / 2, OY / 2 - 0.2, OZ - 1, sl, 1.0, OW - 2, deckM, [0, 0, ang]);
+  rubble(gapX0 + 6, OZ + 14, 6, 40, 2.4); rubble(gapX1 - 6, OZ - 14, 6, 30, 2);
+  // 고가 위 정체된 차들
+  for (let i = 0; i < (LITE ? 12 : 22); i++) { const x = rr(-HALF + 6, HALF - 6); if (x > gapX0 - 6 && x < gapX1 + 6) continue; const z = OZ + rr(-5.5, 5.5), rot = Math.PI / 2 + rr(-0.3, 0.3); const burnt = rand() < 0.4; const paint = pick(['carWhite', 'carRed', 'carGrey'].filter(p => k.M[p])); inst.add('car:' + paint + (burnt ? ':b' : ''), () => (kit.vehiclesOld || kit.vehicles).sedan(k.M[paint].mat.color.getHex(), { burnt }), mat4(x, OY + 0.55, z, rot)); physics.addStaticBox(x, OY + 0.55 + 0.62, z, 0.91, 0.42, 2.18, rot); }
+  // 고가 북쪽: 공터와 잔해 (기가가 다니는 넓은 곳)
+  for (let i = 0; i < 10; i++) rubble(rr(-HALF + 20, HALF - 20), rr(262, 292), rr(3, 7), 24, 2);
+  for (let i = 0; i < 6; i++) ruin(rr(-260, 260), rr(205, 222), rr(12, 20), rr(8, 12), 2 + Math.floor(rand() * 3), rr(0.5, 0.9));
+
+  // ───── G: 강변 · 끊긴 다리 (탈출 지점) ─────
+  const RZ = ZONE.river;
+  blk(0, -3.5, RZ - 40, HALF * 2 + 40, 1, 70, WM.dirt, null, { shadow: false });   // 강바닥
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 400, 120), new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.08, metalness: 0.6 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, -1.6, RZ - 60); scene.add(water);
+  // 둑 (높이 0) + 난간 벽 (떨어지지 않게)
+  blk(0, -1.4, RZ - 1, HALF * 2 + 40, 2.8, 2, WM.concrete, null, { shadow: false });
+  for (let x = -HALF; x < HALF; x += 12) if (Math.abs(x) > 14) blk(x + 6, 0.55, RZ + 0.2, 12, 1.1, 0.35, WM.concrete);
+  for (const s of [-1, 1]) physics.addStaticBox(s * (11 + (HALF + 9) / 2), 3, RZ - 0.5, (HALF + 9) / 2, 3, 0.4);   // 보이지 않는 벽 (난간 위로 넘어가지 않게, 다리 자리는 비움)
+  // 다리: 강 위로 45m 뻗다가 끊김
+  blk(0, -0.3, RZ - 22, 22, 0.6, 46, deckM);
+  for (const s of [-1, 1]) blk(s * 10.8, 0.5, RZ - 22, 0.4, 1.0, 46, WM.concrete);
+  for (const z of [RZ - 14, RZ - 34]) blk(0, -3, z, 4, 5, 3, WM.concrete);
+  blk(0, -1.6, RZ - 50, 20, 0.6, 14, deckM, [0.35, 0, 0.1], { collide: false });   // 끊어져 물에 잠긴 조각
+  physics.addStaticBox(0, 3, RZ - 45.5, 11, 3, 0.4);
+  roads.push({ x: 0, z: RZ - 22, w: 22, d: 46 });
+
+  // ───── 맵 끝: 격리 장벽 (T자 방벽 + 철조망 기둥) + 보이지 않는 벽 ─────
+  const wallM = W('concrete', 0.5, { tint: 0x8f8a80 });
+  for (const s of [-1, 1]) {
+    for (let t = -HALF; t < HALF; t += 6) {
+      if (t + 3 > RZ) blk(s * (HALF + 2), 1.9, t + 3, 0.6, 3.8, 5.8, wallM, null, { collide: false });
+      if (s > 0) blk(t + 3, 1.9, HALF + 2, 5.8, 3.8, 0.6, wallM, null, { collide: false });
+    }
+    physics.addStaticBox(s * (HALF + 2), 10, 0, 1, 10, HALF + 40);
+  }
+  physics.addStaticBox(0, 10, HALF + 2, HALF + 40, 10, 1);
+
+  // ───── 멀리 보이는 무너진 도시 실루엣 (맵 밖, 충돌 없음, 그림자 없음) ─────
+  const skyM = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 1 });
+  const skyGeo = [];
+  for (let i = 0; i < (LITE ? 70 : 120); i++) {
+    const a = rand() * 6.28, r = rr(340, 520), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (z < RZ - 60 && z > RZ - 200) continue;
+    const w = rr(14, 40), d = rr(14, 30), h = rr(18, 70);
+    const n = 1 + Math.floor(rand() * 3);   // 윗단이 부서진 계단 모양
+    for (let j = 0; j < n; j++) {
+      const hh = h * (1 - j * rr(0.2, 0.35)), ww = w * (1 - j * 0.25);
+      const g = new THREE.BoxGeometry(ww, hh, d); g.translate(x + (j ? rr(-w / 4, w / 4) : 0), hh / 2, z); skyGeo.push(g);
+    }
+  }
+  const mergedSky = new THREE.Mesh(mergeBoxes(skyGeo), skyM); mergedSky.matrixAutoUpdate = false; scene.add(mergedSky);
+  // 맵 밖 땅 (실루엣 건물이 떠 보이지 않게): 맵 둘레 네 조각, 강 자리는 남쪽 조각이 강 너머부터
+  const farM = new THREE.MeshLambertMaterial({ color: 0x3a342c });
+  const FG = [], E = 1100, B = HALF + 20;
+  const strip = (x0, x1, z0, z1) => { const g = new THREE.BoxGeometry(x1 - x0, 1, z1 - z0); g.translate((x0 + x1) / 2, -0.52, (z0 + z1) / 2); FG.push(g); };
+  strip(-E, E, B, E); strip(-E, E, -E, RZ - 74); strip(-E, -B, RZ - 74, B); strip(B, E, RZ - 74, B);
+  const farGround = new THREE.Mesh(mergeBoxes(FG), farM); farGround.matrixAutoUpdate = false; farGround.receiveShadow = false; scene.add(farGround);
+
+  // ───── 가로등 (거의 다 꺼짐: 대로에 몇 개만) ─────
+  for (const [x, z, rot] of [[-14, 30, 0], [14, -40, Math.PI], [-14, -120, 0], [14, 110, Math.PI], [40, -14, Math.PI / 2], [-70, 14, -Math.PI / 2], [-130, -14, Math.PI / 2], [120, 14, -Math.PI / 2], [-14, RZ + 14, 0], [14, RZ + 14, Math.PI]]) {
+    inst.add('streetLight', P.streetLight, mat4(x, 0, z, rot));
+    lamps.push({ head: new THREE.Vector3(x + Math.cos(rot) * 1.65, 7.775, z - Math.sin(rot) * 1.65), shadow: false });
+  }
+  // 탄약 상자 (네 귀퉁이 + 가운데)
+  for (const [x, z] of [[18, 18], [-150, 130], [150, -130], [-150, -150], [140, 140], [6, RZ + 10]]) {
+    inst.add('ammo', P.ammoCrate, mat4(x, 0, z, rand() * 6));
+    physics.addStaticBox(x, 0.3, z, 0.5, 0.3, 0.3);
+    k.footprints.push({ x, z, w: 1, d: 0.6, rot: 0, c: '#e0b021' });
+    interactables.push({ type: 'ammo', pos: new THREE.Vector3(x, 0.5, z) });
+  }
+
+  // ───── 인스턴싱 마무리 ─────
+  inst.build();
+  for (const b of scat.values()) {
+    const im = new THREE.InstancedMesh(b.geo, b.mat, b.list.length);
+    b.list.forEach(([m, c], i) => { im.setMatrixAt(i, m); if (c != null) im.setColorAt(i, new THREE.Color(c)); });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = b.geo !== rebarGeo; im.receiveShadow = true;
+    im.computeBoundingSphere(); im.computeBoundingBox();
+    scene.add(im);
+  }
+
+  // 작전 설정 (strike.js 가 씀): 목표 후보 · 투입·탈출 · 증원 자리
+  const S = (id, title, at, targets, extra = {}) => ({ id, title, at, targets, guards: [], ...extra });
+  const cfg = {
+    sites: [
+      S('nestB', '감염원 둥지 파괴 (아파트 단지)', [-140, 0, 140], [{ p: [-140, 0, 140], kind: 'nest', hp: 900 }]),
+      S('nestF', '감염원 둥지 파괴 (버스 차고지)', [230, 0, -140], [{ p: [230, 0, -140], kind: 'nest', hp: 900 }]),
+      S('relay', '생존자 무전 중계기 파괴 (병원)', [-140, 0, -140], [{ p: [-128, 0, -178], kind: 'relay', hp: 520 }]),
+      S('jamA', '고가도로 재밍 장치 파괴', [-120, OY + 0.55, OZ], [{ p: [-120, OY + 0.55, OZ], kind: 'jammer', hp: 300 }]),
+      S('nestC', '감염원 둥지 파괴 (마트 주차장)', [135, 0, 115], [{ p: [135, 0, 112], kind: 'nest', hp: 900 }]),
+      S('jamD', '대로 교차로 재밍 장치 파괴', [92, 0, -92], [{ p: [96, 0, -96], kind: 'jammer', hp: 300 }]),
+    ],
+    drops: [[0, 30], [-90, -40], [90, 50], [-90, 120], [90, -45], [-180, 40], [180, 30], [30, -180], [0, 150], [-40, -90]],   // 모두 대로 위
+    exfil: [[0, RZ + 10], [-150, RZ + 9], [150, RZ + 9]],
+    spots: (() => {
+      const s = [];
+      for (let t = -280; t <= 280; t += 20) { s.push([t, 0], [0, t > RZ + 8 ? t : RZ + 10]); }
+      for (const v of [-180, -90, 90, 180]) for (let t = -280; t <= 280; t += 30) { s.push([v, Math.max(RZ + 10, t)], [t, v]); }
+      return s.concat(spotsOpen);
+    })(),
+    inPlay: (x, z) => Math.abs(x) < HALF - 2 && z < HALF - 2 && z > RZ + 2,
+  };
+
+  const spawn = { x: 0, y: 0, z: 24, yaw: 0 };
+  return {
+    spawn, footprints: k.footprints, roads, interactables, dynamic: [], bound: HALF, lamps, signs: [], ground: () => 0, zone: cfg,
+    // 적 병사 보관 자리 (이 맵은 좀비 전용: 병사는 맵 구석에 숨겨 둠)
+    dummySpots: Array.from({ length: LITE ? 8 : 12 }, (_, i) => ({ p: [-290 + (i % 6) * 1.5, 0, 290 - Math.floor(i / 6) * 1.5], yaw: 0 })),
+  };
+}
+
+function mergeBoxes(list) {
+  let n = 0, ni = 0; for (const g of list) { n += g.attributes.position.count; ni += g.index.count; }
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new Uint32Array(ni);
+  let vo = 0, io = 0;
+  for (const g of list) { P.set(g.attributes.position.array, vo * 3); N.set(g.attributes.normal.array, vo * 3); const idx = g.index.array; for (let i = 0; i < idx.length; i++) I[io + i] = idx[i] + vo; vo += g.attributes.position.count; io += idx.length; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setIndex(new THREE.BufferAttribute(I, 1));
+  return out;
+}

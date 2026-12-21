@@ -95,7 +95,8 @@ export class RiggedZombie {
     const G = geometry(z);
     const body = new THREE.SkinnedMesh(G.body, bodyMaterial()); body.castShadow = true; body.receiveShadow = true;
     root.add(body); body.bind(this.skeleton); this.meshes = [body];
-    for (const bn in G.eyes) B[bn].add(new THREE.Mesh(G.eyes[bn], GLOW[z.id] ? glowEyeMat() : eyeMat()));
+    this.eyes = []; this.eyeBase = GLOW[z.id] ? glowEyeMat() : eyeMat();
+    for (const bn in G.eyes) { const m = new THREE.Mesh(G.eyes[bn], this.eyeBase); B[bn].add(m); this.eyes.push(m); }
     // 부속 (사슬·철근·벨트·컨테이너 조각): 가까운 뼈에 붙임
     for (const e of z.extras) {
       if (e.type === 'eye') continue;

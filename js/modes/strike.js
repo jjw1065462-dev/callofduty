@@ -61,6 +61,8 @@ const SPOTS = (() => {
 
 // 플레이 구역 안인지: 항구(울타리 z 46.8 남쪽) 또는 북쪽 시가지(x ±76, z 126 까지). 그 밖은 배경 건물·막힌 땅
 const inPlay = (x, z) => Math.abs(x) < 149.5 && z > -36 && (z < 46.4 || (Math.abs(x) < 76 && z < 126));
+// 맵별 작전 설정: 캠페인 항구(기본) · 격리구역 7지구(level.zone)
+const CAMP_CFG = { sites: SITES, drops: DROPS, exfil: EXFIL, spots: SPOTS, inPlay };
 
 
 // ───── 모형 (간단한 기본 도형) ─────
@@ -109,6 +111,26 @@ function mortarModel() {
   cyl(gun, 0.015, 0.015, 0.75, dark, 0.18, 0.33, -0.5, 0.35, 0, 0.35, 5); cyl(gun, 0.015, 0.015, 0.75, dark, -0.18, 0.33, -0.5, 0.35, 0, -0.35, 5);
   for (const x of [0.8, 1.15]) box(g, 0.3, 0.22, 0.5, mat(0x4a5233), x, 0.11, 0.6);
   return { g, mast: gun, tube, lights: [], plant: V(0.9, 0.3, 0.9) };
+}
+// 감염원 둥지: 잔해 위에 엉겨 붙은 살덩이 · 맥동하는 노란 주머니 · 뻗어 나간 덩굴 (좀비 작전)
+function nestModel() {
+  const g = new THREE.Group(), flesh = mat(0x5a2a26, { roughness: 0.55, metalness: 0.05 }), dark = mat(0x2a1514, { roughness: 0.8, metalness: 0 });
+  const mast = new THREE.Group(); g.add(mast);
+  const blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, m = flesh) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; mast.add(o); return o; };
+  blob(2.2, 0, 0.4, 0, 1.25, 0.6, 1.1, dark);
+  blob(1.5, 0.3, 1.4, -0.2, 1, 1.2, 0.9);
+  blob(1.0, -0.7, 2.6, 0.3, 0.9, 1.3, 0.9);
+  blob(0.6, -0.4, 3.7, 0.2, 0.8, 1.4, 0.8);
+  for (let i = 0; i < 7; i++) {   // 덩굴 (땅을 따라 뻗음)
+    const a = i / 7 * 6.28 + Math.random() * 0.5, L = 3 + Math.random() * 3;
+    const o = cyl(mast, 0.12, 0.28, L, dark, Math.cos(a) * (1.6 + L / 2), 0.12, Math.sin(a) * (1.6 + L / 2), 0, 0, 0, 6);
+    o.rotation.order = 'YXZ'; o.rotation.set(Math.PI / 2, -a + Math.PI / 2, 0);
+  }
+  const lights = [];
+  for (const [x, y, z, r] of [[1.2, 1.2, 0.9, 0.42], [-1.1, 1.0, -0.9, 0.36], [0.2, 2.3, 0.9, 0.32], [-0.8, 3.0, -0.4, 0.26], [1.5, 0.5, -1.2, 0.3]]) {
+    const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false })); o.position.set(x, y, z); mast.add(o); lights.push(o);
+  }
+  return { g, mast, lights, plant: V(1.9, 0.5, 1.4) };
 }
 function podModel() {
   const g = new THREE.Group(), hull = mat(0x30353b, { metalness: 0.55, roughness: 0.45 }), burnt = mat(0x1d1b1a, { roughness: 0.9 });
@@ -172,6 +194,7 @@ export class StrikeOps {
     this.c = ctx; this.active = false; this.over = false;
     this.v = V(); this.tmp = V();
     this.spots = null;
+    this.cfg = ctx.level.zone || CAMP_CFG;
     this.buildUi();
     this.root = new THREE.Group(); this.root.visible = false; ctx.scene.add(this.root);
   }
@@ -236,6 +259,7 @@ export class StrikeOps {
   // ───── 시작 · 끝 ─────
   okSpot(x, y, z) {
     const { physics } = this.c;
+    const inPlay = this.cfg.inPlay;
     if (!inPlay(x, z)) return null;
     const h = physics.ray({ x, y: y + 1.2, z }, { x: 0, y: -1, z: 0 }, 2.2);
     if (!h || h.normal.y < 0.7) return null;
@@ -246,7 +270,7 @@ export class StrikeOps {
   // variant: 'soldier' (1 · 무장 병력) | 'zombie' (2 · 감염체 무리)
   start(variant = 'soldier') {
     const { soldiers, level, comms, objective, weapons, player } = this.c;
-    if (!this.spots) this.spots = SPOTS.map(([x, z]) => this.okSpot(x, 0, z)).filter(Boolean);
+    if (!this.spots) this.spots = this.cfg.spots.map(([x, z]) => this.okSpot(x, 0, z)).filter(Boolean);
     this.stop(true);
     this.variant = variant; this.support = false;
     this.active = true; this.over = false; this.t = 0;
@@ -261,14 +285,14 @@ export class StrikeOps {
     this.root.visible = true;
     soldiers.setCampaign();
     // 목표 3곳 (박격포와 탱크처럼 가까운 곳끼리도 섞일 수 있음)
-    const pool = SITES.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    const pool = this.cfg.sites.slice().sort(() => Math.random() - 0.5).slice(0, 3);
     this.sites = pool.map(def => this.makeSite(def));
     this.cur = null;
     // 투입·탈출 지점: 목표에서 먼 곳
     const far = (q) => Math.min(...this.sites.map(s => Math.hypot(s.at[0] - q[0], s.at[2] - q[1])));
-    const drops = DROPS.filter(q => far(q) > 45); const d0 = (drops.length ? drops : DROPS)[Math.floor(Math.random() * (drops.length || DROPS.length))];
+    const DR = this.cfg.drops, drops = DR.filter(q => far(q) > 45); const d0 = (drops.length ? drops : DR)[Math.floor(Math.random() * (drops.length || DR.length))];
     this.insert = d0;
-    const ex = EXFIL.slice().sort((a, b) => Math.hypot(b[0] - d0[0], b[1] - d0[1]) - Math.hypot(a[0] - d0[0], a[1] - d0[1]))[0];
+    const ex = this.cfg.exfil.slice().sort((a, b) => Math.hypot(b[0] - d0[0], b[1] - d0[1]) - Math.hypot(a[0] - d0[0], a[1] - d0[1]))[0];
     this.exfil = this.okSpot(ex[0], 0, ex[1]) || V(ex[0], 0, ex[1]);
     // 경계병 (좀비 작전: 목표 둘레에 잠든 무리)
     if (variant === 'zombie') this.zStart();
@@ -329,8 +353,8 @@ export class StrikeOps {
       const p = V(...t.p);
       const T = { site: s, kind: t.kind, hp: t.hp, p, dead: false, charge: -1 };
       if (t.kind !== 'tank') {
-        const m = t.kind === 'relay' ? relayModel() : t.kind === 'jammer' ? jammerModel() : mortarModel();
-        const at = this.okSpot(p.x, 0, p.z) || p; at.y = Math.max(at.y, p.y);
+        const m = t.kind === 'relay' ? relayModel() : t.kind === 'jammer' ? jammerModel() : t.kind === 'nest' ? nestModel() : mortarModel();
+        const at = this.okSpot(p.x, p.y, p.z) || p; at.y = Math.max(at.y, p.y);
         m.g.position.copy(at); m.g.rotation.y = Math.random() * 6.28; this.root.add(m.g); T.m = m; T.p = at;
         if (t.kind === 'mortar') T.fireT = rnd(4, 12);
       }
@@ -737,6 +761,14 @@ export class StrikeOps {
     }
     if (player.dead || this.drop) return;
     for (const k in T) T[k] -= dt;
+    // 살아 있는 둥지: 가까이 오면 주기적으로 감염체를 토해 냄
+    if (T.nest <= 0) {
+      T.nest = rnd(14, 22);
+      for (const s of this.sites) for (const N of s.targets) {
+        if (N.kind !== 'nest' || N.dead || Math.hypot(N.p.x - pp.x, N.p.z - pp.z) > 90) continue;
+        for (let i = 0, n = Math.round(rnd(2, 4)); i < n && Zs.alive() < Z_ALIVE + 10; i++) { const q = this.zSpot(N.p, 6); if (q) Zs.spawn(Math.random() < 0.2 ? 'hunter' : 'walker', q, this.yawTo(q)); }
+      }
+    }
     const done = this.sites.filter(s => s.done).length, heat = Math.min(1, this.t / 480) + done * 0.15 + (this.phase === 'exfil' ? 0.3 : 0);
     const awake = Zs.list.filter(z => z.alive && !z.dormant).length;
     // 떠도는 떼: 점점 많이
@@ -876,8 +908,10 @@ export class StrikeOps {
           const lim = T.kind === 'relay' ? 1.35 : 0.7;
           T.m.mast.rotation.x = T.fall.ax * lim * e; T.m.mast.rotation.z = T.fall.az * lim * e;
           if (T.kind === 'mortar') T.m.mast.position.y = -0.3 * e;
+          if (T.kind === 'nest') { T.m.mast.rotation.set(0, 0, 0); T.m.mast.scale.set(1 + 0.25 * e, 1 - 0.75 * e, 1 + 0.25 * e); }
         }
         if (T.m?.lamp && !T.dead) T.m.lamp.visible = Math.sin(this.t * 3) > 0;
+        if (T.kind === 'nest' && !T.dead) { const b = Math.sin(this.t * 2.4 + T.p.x) * 0.5 + 0.5; T.m.mast.scale.set(1 + b * 0.05, 1 + b * 0.08, 1 + b * 0.05); for (const l of T.m.lights) l.material.color.setRGB(0.9 + b * 0.6, 0.55 + b * 0.5, 0.1); }
       }
       const H = s.hold;
       if (H && !s.done) {

@@ -582,7 +582,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
 // 넓은 캠페인 맵: 안개에 거의 다 묻히는 거리(100m+)의 낮은 정적 물체는 아예 그리지 않음
 // (높은 건물·크레인·창고는 하늘에 비치는 실루엣이라 남김). 움직이는 물리 물체는 제외.
 const FAR_D = 100, FAR_TOP = 12;
-export function makeFarCull(scene) {
+export function makeFarCull(scene, { dist = FAR_D, top = FAR_TOP } = {}) {
   scene.updateMatrixWorld(true);
   const list = [], box = new THREE.Box3();
   const visit = o => {
@@ -591,10 +591,10 @@ export function makeFarCull(scene) {
       if (!o.frustumCulled || o.material?.blending === THREE.AdditiveBlending) return;   // 밤 조명 효과(반사 띠·불빛 원뿔)는 밤 쪽에서 따로 관리
       if (o.isInstancedMesh) { o.computeBoundingBox(); box.copy(o.boundingBox).applyMatrix4(o.matrixWorld); }
       else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
-      if (box.max.y < FAR_TOP) {
+      if (box.max.y < top) {
         const x = (box.min.x + box.max.x) / 2, z = (box.min.z + box.max.z) / 2;
         const r = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
-        if (r < 60) { list.push({ o, x, z, r: FAR_D + r }); return; }
+        if (r < 60) { list.push({ o, x, z, r: dist + r }); return; }
       }
     }
     for (const c of o.children) visit(c);

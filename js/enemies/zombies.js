@@ -3,7 +3,7 @@
 //   종류: 워커(무리) · 헌터(네 발 질주 + 도약) · 브루저(내려찍기) · 차저(돌진, 앞 뼈 방패) · 기가(쓸기 · 발 구르기)
 import * as THREE from 'three';
 import { RiggedZombie, loadRigged } from './zombieRig.js';
-import { bodyMaterial } from './zombieMesh.js';
+import { bodyMaterial, variantEyeMaterial } from './zombieMesh.js';
 import { reaction, blastPower } from './stagger.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
@@ -24,6 +24,9 @@ export const ZDEF = {
 };
 export const KINDS = Object.keys(ZDEF);
 // 개체마다 피부 톤 (꼭짓점 색에 곱함)
+// 드문 변종: 약 7% (종류별로 어울리는 것만) — 창백 · 탄화 · 독성 · 피범벅 · 익사체
+const VAR_P = 0.07;
+const VAR_OF = { walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
 const TINTS = [[1, 1, 1], [0.9, 0.95, 1.05], [1.08, 1.0, 0.88], [0.82, 0.85, 0.85], [1.02, 0.9, 0.9], [0.95, 1.02, 0.92]];
 const HITMAT = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -94,7 +97,10 @@ export class Zombie {
     const big = this.s > 1.5;
     const sc = big ? rnd(0.97, 1.04) : rnd(0.9, 1.1), mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
     this.root.scale.set(sc * mir, sc, sc); this.sc = sc;
-    this.body.material = bodyMaterial(TINTS[(Math.random() * TINTS.length) | 0]);
+    const vl = VAR_OF[this.kind] || [], vr = Math.random() < VAR_P && vl.length ? vl[(Math.random() * vl.length) | 0] : null;
+    this.variant = vr;
+    this.body.material = bodyMaterial(TINTS[(Math.random() * TINTS.length) | 0], vr);
+    const em = vr ? variantEyeMaterial(vr) : this.rig.eyeBase; for (const e of this.rig.eyes || []) e.material = em;
     this.root.position.copy(pos); this.yaw = yaw; this.goalYaw = yaw; this.root.rotation.set(0, yaw, 0);
     this.gy = pos.y; this.vy = 0;
     this.speed = rnd(D.speed[0], D.speed[1]); this.curV = 0; this.side = Math.random() < 0.5 ? -1 : 1;

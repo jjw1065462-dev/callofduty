@@ -44,15 +44,18 @@ function patchHeightFog() {
   #endif`;
 }
 
-export async function setupLighting(scene, quality, renderer) {
+// map 'zone': 격리구역 7지구 — 해 질 녘 매연 낀 하늘, 옅은 갈색 안개 (넓은 들판 끝까지 실루엣이 보이게)
+export async function setupLighting(scene, quality, renderer, map = null) {
+  const Z = map === 'zone';
   patchHeightFog();
   // 하늘: 빛 공해로 밑이 주황·갈색으로 밝은 흐린 밤하늘 (크레인·건물 실루엣이 하늘에 비쳐 보임)
   // 안개: 하늘 지평선보다 어둡게 → 먼 물체가 하늘보다 어두운 실루엣으로 남음
-  const hor = new THREE.Color(0x1d2430), glow = new THREE.Color(0x3a2615);
-  const fogCol = new THREE.Color(0x222733);
-  scene.fog = new THREE.FogExp2(fogCol, 0.0135);
+  const hor = new THREE.Color(Z ? 0x5a4a3c : 0x1d2430), glow = new THREE.Color(Z ? 0x8a4a22 : 0x3a2615);
+  const fogCol = new THREE.Color(Z ? 0x4a4038 : 0x222733);
+  scene.fog = new THREE.FogExp2(fogCol, Z ? (LITE ? 0.0052 : 0.0044) : 0.0135);
   scene.background = fogCol;
-  const sunDir = new THREE.Vector3(-0.42, 0.78, 0.46).normalize();
+  const sunDir = (Z ? new THREE.Vector3(-0.62, 0.42, 0.66) : new THREE.Vector3(-0.42, 0.78, 0.46)).normalize();
+  const SUN = Z ? MOON * 2.2 : MOON, SKY = Z ? HEMI * 1.25 : HEMI;
 
   const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(HDR);   // 반정밀도: iOS 는 32비트 실수 텍스처를 부드럽게 거르지 못함(검게 나옴)
   window.__diag?.add('단계', '도시: 하늘 HDR 받음');
@@ -67,8 +70,8 @@ export async function setupLighting(scene, quality, renderer) {
   scene.environment = env;
 
   // 하늘 돔 (카메라를 따라다님, 항상 가장 먼 곳에 그려짐)
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(0x07090e) }, uGlow: { value: glow }, uMoon: { value: sunDir } },
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(Z ? 900 : 400, 32, 16), new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(Z ? 0x1a1a22 : 0x07090e) }, uGlow: { value: glow }, uMoon: { value: sunDir } },
     vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `uniform float uTime, uFlash; uniform vec3 uHor, uZen, uGlow, uMoon; varying vec3 vDir;
       ${NOISE_GLSL}
@@ -92,9 +95,9 @@ export async function setupLighting(scene, quality, renderer) {
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0x5b6f8e, 0x2a241b, HEMI);
+  const hemi = new THREE.HemisphereLight(Z ? 0x9a8a78 : 0x5b6f8e, Z ? 0x3a3024 : 0x2a241b, SKY);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xa9c0e4, MOON); // 달빛 (번개 칠 때 번쩍)
+  const sun = new THREE.DirectionalLight(Z ? 0xffb27a : 0xa9c0e4, SUN); // 달빛 (번개 칠 때 번쩍)
   sun.position.copy(sunDir).multiplyScalar(80);
   scene.add(sun); scene.add(sun.target);
   const sc = sun.shadow.camera;
@@ -110,7 +113,7 @@ export async function setupLighting(scene, quality, renderer) {
     }
   };
   apply(quality);
-  const flash = (f) => { sun.intensity = MOON + f * 7; hemi.intensity = HEMI + f * 2.2; };
+  const flash = (f) => { sun.intensity = SUN + f * 7; hemi.intensity = SKY + f * 2.2; };
   // 넓은 맵: 달빛 그림자 범위(±62m)를 플레이어 주변으로 옮김 (그림자 칸 크기 단위로 맞춰 흔들림 방지)
   const follow = (p) => {
     const step = 124 / sun.shadow.mapSize.x * 4;

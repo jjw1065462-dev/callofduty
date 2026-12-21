@@ -33,11 +33,27 @@ const FALLBACK = () => mats().skin;
 
 // 조형 몸: 재질 하나 (꼭짓점 색 + 꼭짓점 거칠기 + 꼭짓점 발광)
 const BODY = {};
-export function bodyMaterial(tint = null) {   // tint: [r,g,b] 꼭짓점 색에 곱함 (개체마다 피부 톤 다르게)
-  const key = tint ? tint.join(',') : '';
+// 드문 변종 색 (같은 종류라도 가끔 다른 겉모습): 몸 색 배율 · 은은한 발광 · 눈 색
+export const VARIANTS = {
+  pale:    { name: '창백', tint: [1.45, 1.38, 1.3], emissive: 0x000000, eye: 0xff2a1a },        // 핏기 없는 흰 피부 + 붉은 눈
+  charred: { name: '탄화', tint: [0.32, 0.28, 0.26], emissive: 0x2a0c02, eye: 0xff7a1e },       // 새카맣게 탄 살 + 잔불 눈
+  toxic:   { name: '독성', tint: [0.72, 1.2, 0.55], emissive: 0x0b2406, eye: 0x8aff3a },        // 녹색 고름 + 형광 눈
+  blood:   { name: '피범벅', tint: [1.3, 0.52, 0.48], emissive: 0x000000, eye: 0xffd040 },       // 피에 젖은 몸
+  drowned: { name: '익사체', tint: [0.72, 0.88, 1.25], emissive: 0x020812, eye: 0x7ad8ff },     // 강에서 올라온 퍼렇게 불은 몸
+};
+const EYES = {};
+export function variantEyeMaterial(v) {
+  const V = VARIANTS[v]; if (!V) return null;
+  return EYES[v] ||= new THREE.MeshStandardMaterial({ color: V.eye, roughness: 0.2, emissive: V.eye, emissiveIntensity: 2.4 });
+}
+export function bodyMaterial(tint = null, variant = null) {   // tint: [r,g,b] 꼭짓점 색에 곱함 (개체마다 피부 톤 다르게) · variant: VARIANTS 이름
+  const VV = VARIANTS[variant];
+  if (VV) tint = VV.tint;
+  const key = (tint ? tint.join(',') : '') + (VV ? ':' + variant : '');
   if (BODY[key]) return BODY[key];
   const M = BODY[key] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   if (tint) M.color.setRGB(tint[0], tint[1], tint[2]);
+  if (VV) M.emissive.setHex(VV.emissive);
   M.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rough;\nattribute float emit;\nvarying float vRough;\nvarying float vEmit;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough; vEmit = emit;');
