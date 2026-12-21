@@ -570,17 +570,35 @@ body.camp #topLeft #score { display: none; }
 #pvObjs li.done::before { background: #7fdc9a; border-color: #7fdc9a; }
 #pvObjs li.wait { opacity: .45; }
 #pvObjs em { font-style: normal; color: var(--accent); font-variant-numeric: tabular-nums; }
-#pvCalls { position: absolute; left: 50%; bottom: calc(14px + var(--sab)); transform: translateX(-50%); display: flex; gap: 5px; align-items: flex-end; pointer-events: auto; }
-#pvCalls .pvCall { position: relative; overflow: hidden; width: 74px; padding: 4px 6px 5px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.42); border-radius: 4px; font-size: 11px; text-align: center; color: var(--hud); transition: transform .12s, border-color .12s; }
-#pvCalls .pvCall i { display: block; font-style: normal; font-weight: 800; font-size: 12px; color: var(--accent); }
-#pvCalls .pvCall b { font-weight: 600; white-space: nowrap; }
-#pvCalls .pvCall s { position: absolute; left: 0; bottom: 0; height: 100%; width: 0; background: rgba(0,0,0,.55); text-decoration: none; pointer-events: none; }
-#pvCalls .pvCall.cd { color: var(--hud-dim); }
-#pvCalls .pvCall.sel { border-color: #ffd040; background: rgba(255,208,64,.25); }
-#pvCalls.open .pvCall { border-color: rgba(93,210,255,.8); transform: translateY(-6px); background: rgba(10,40,60,.7); }
-#pvCalls .pvHint { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); white-space: nowrap; font-size: 11px; color: var(--hud-dim); text-shadow: 0 1px 2px #000; }
+/* 스트라타젬: 키보드는 왼쪽 세로 목록, 터치는 아래 가운데 줄. 열면(Z) 방향 코드가 보이고 입력한 만큼 밝아짐 */
+#pvCalls { position: absolute; left: calc(16px + var(--sal)); bottom: calc(112px + var(--sab)); display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+#pvCalls .pvCall { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; min-width: 150px; padding: 3px 8px 3px 4px; border-left: 3px solid rgba(255,255,255,.25); background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.15)); font-size: 11px; color: var(--hud); transition: transform .12s, opacity .12s; }
+#pvCalls .pvCall .ic { width: 22px; height: 22px; flex: none; display: grid; place-items: center; background: rgba(255,255,255,.08); border-radius: 3px; color: var(--c, #47a8ff); }
+#pvCalls .pvCall .ic svg { width: 17px; height: 17px; fill: currentColor; }
+#pvCalls .pvCall b { display: block; font-weight: 700; white-space: nowrap; }
+#pvCalls .pvCall .code { display: none; letter-spacing: .08em; font-size: 14px; line-height: 1.05; color: rgba(255,255,255,.4); font-weight: 800; }
+#pvCalls .pvCall .code em { font-style: normal; }
+#pvCalls .pvCall .code em.on { color: #ffd040; }
+#pvCalls .pvCall .cdt { margin-left: auto; padding-left: 6px; font-variant-numeric: tabular-nums; color: var(--hud-dim); font-size: 11px; }
+#pvCalls .pvCall s { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: rgba(0,0,0,.5); text-decoration: none; pointer-events: none; }
+#pvCalls .pvCall.cd { opacity: .55; }
+#pvCalls .pvCall.sel { border-left-color: #ffd040; background: linear-gradient(90deg, rgba(255,208,64,.35), rgba(0,0,0,.15)); }
+#pvCalls.open .pvCall { border-left-color: var(--c, #47a8ff); }
+#pvCalls.open .pvCall .code { display: block; }
+#pvCalls.open .pvCall.miss { opacity: .3; }
+#pvCalls.open .pvCall.part { transform: translateX(4px); }
+#pvCalls.bad .pvCall { animation: pvBad .25s; }
+@keyframes pvBad { 30% { transform: translateX(-5px); } 60% { transform: translateX(4px); } }
+#pvCalls .pvHint { order: -1; white-space: nowrap; font-size: 11px; color: var(--hud-dim); text-shadow: 0 1px 2px #000; margin-bottom: 2px; }
 body.pvMenu #pvCalls .pvHint { color: #ffd040; font-weight: 700; }
 body.pvMenu #crosshair { filter: drop-shadow(0 0 3px #ffd040); }
+#pvArm { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); font-size: 11px; color: #ffd040; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; pointer-events: none; letter-spacing: .02em; }
+#pvArm b { font-weight: 800; }
+#pvPad { position: absolute; left: 50%; bottom: calc(96px * var(--bs, 1) + var(--sab)); transform: translateX(-50%); display: none; grid-template-columns: repeat(3, calc(58px * var(--bs, 1))); grid-template-rows: repeat(3, calc(58px * var(--bs, 1))); gap: 4px; pointer-events: auto; }
+#pvPad button { border: 1px solid rgba(255,208,64,.7); background: rgba(0,0,0,.5); color: #ffd040; font-size: calc(24px * var(--bs, 1)); font-weight: 800; border-radius: 10px; touch-action: none; }
+#pvPad button:active { background: rgba(255,208,64,.4); }
+#pvPad [data-dir=U] { grid-area: 1 / 2; } #pvPad [data-dir=L] { grid-area: 2 / 1; } #pvPad [data-dir=R] { grid-area: 2 / 3; } #pvPad [data-dir=D] { grid-area: 3 / 2; }
+body.touchUI.pvTyping #pvPad { display: grid; }
 #pvMarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pvMk { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; will-change: transform; }
 .pvMk i { order: 3; width: 12px; height: 12px; border: 2px solid var(--accent); transform: rotate(45deg); background: rgba(240,180,41,.25); box-shadow: 0 0 6px rgba(0,0,0,.6); }
@@ -592,7 +610,23 @@ body.pvMenu #crosshair { filter: drop-shadow(0 0 3px #ffd040); }
 .pvMk.ex i { border-color: #7fdc9a; background: rgba(127,220,154,.3); } .pvMk.ex b { color: #7fdc9a; }
 .pvMk.sup i { border-color: #47a8ff; } .pvMk.sup b { color: #47a8ff; }
 body.pve body.pvMenu body.touchUI #pvCalls { bottom: calc(10px + var(--sab)); }
-body.touchUI #pvCalls .pvCall { width: calc(64px * var(--bs)); padding: 6px 4px; }
+body.touchUI #pvCalls { left: 50%; bottom: calc(10px + var(--sab)); transform: translateX(-50%); flex-direction: row; align-items: flex-end; }
+body.touchUI #pvCalls .pvCall { min-width: 0; flex-direction: column; gap: 2px; width: calc(72px * var(--bs)); padding: 5px 3px; text-align: center; border-left: 0; border-top: 3px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); }
+body.touchUI #pvCalls.open .pvCall { border-top-color: var(--c, #47a8ff); }
+body.touchUI #pvCalls .pvCall b { font-size: 10px; white-space: normal; line-height: 1.1; }
+body.touchUI #pvCalls .pvCall .cdt { margin: 0; padding: 0; }
+body.touchUI #pvCalls .pvHint { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); }
 body.touchUI #pveBox { top: calc(212px + var(--sat)); }
 #dead:not(.red) .panel h2 { color: #7fdc9a; }
 .opCard em.new { font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: .08em; color: #14110a; background: #5dd2ff; padding: 1px 6px; border-radius: 3px; vertical-align: 2px; margin-left: 4px; }
+
+/* 로비: 스트라타젬 고르기 */
+.sgKick { margin-top: 14px; } .sgKick span { color: #ffd040; margin-left: 6px; }
+.sgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.sgCard { display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; align-items: center; text-align: left; padding: 6px 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #e8ecef; border-radius: 4px; cursor: pointer; font: inherit; }
+.sgCard .ic { grid-row: span 2; width: 26px; height: 26px; display: grid; place-items: center; color: var(--c, #47a8ff); background: rgba(255,255,255,.06); border-radius: 3px; }
+.sgCard .ic svg { width: 18px; height: 18px; fill: currentColor; }
+.sgCard b { font-size: 12px; } .sgCard span { font-size: 13px; letter-spacing: .06em; color: rgba(255,255,255,.55); font-weight: 800; }
+.sgCard small { grid-column: 2; font-size: 10px; color: rgba(255,255,255,.45); }
+.sgCard.sel { border-color: #ffd040; background: rgba(255,208,64,.16); }
+.sgCard.sel span { color: #ffd040; }

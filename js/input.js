@@ -162,10 +162,12 @@ export class Input {
 
   move() {
     let x = 0, y = 0;
-    if (this.down('KeyD')) x += 1;
-    if (this.down('KeyA')) x -= 1;
-    if (this.down('KeyW')) y += 1;
-    if (this.down('KeyS')) y -= 1;
+    if (!this.typing) {   // typing: 스트라타젬 코드 입력 중 → WASD 는 이동 대신 코드
+      if (this.down('KeyD')) x += 1;
+      if (this.down('KeyA')) x -= 1;
+      if (this.down('KeyW')) y += 1;
+      if (this.down('KeyS')) y -= 1;
+    }
     x += this.touch.mx; y += this.touch.my;
     const m = Math.hypot(x, y);
     if (m > 1) { x /= m; y /= m; }
@@ -173,8 +175,8 @@ export class Input {
   }
   turnAxis() { // J / ;  (방향키 ← → 도 지원)
     let t = 0;
-    if (this.down('KeyJ') || this.down('ArrowLeft')) t -= 1;
-    if (this.down('Semicolon') || this.down('ArrowRight')) t += 1;
+    if (this.down('KeyJ') || (this.down('ArrowLeft') && !this.typing)) t -= 1;
+    if (this.down('Semicolon') || (this.down('ArrowRight') && !this.typing)) t += 1;
     return t;
   }
   fireHeld() { return this.down('KeyK') || this.mouse.fire || this.touch.fire; }

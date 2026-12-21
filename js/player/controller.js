@@ -87,7 +87,7 @@ export class Player {
 
     this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5;
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
-    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen;
+    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
 
     const accel = this.grounded ? 14 : 3.5;
     const k = 1 - Math.exp(-accel * dt);

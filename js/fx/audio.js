@@ -120,6 +120,21 @@ export class Audio {
       this.noiseHit({ f0: 2600, f1: 1900, type: 'bandpass', q: 4, peak: 0.22, dec: 0.03, delay: 0.075 });
       return;
     }
+    if (kind === 'flamer') return;   // 화염방사기: 따로 이어지는 소리 (flame)
+    if (kind === 'rocket') {          // 로켓: 짧은 '펑' + 쉭 하고 날아가는 소리
+      this.tone({ f0: 120, f1: 36, dec: 0.35, peak: 0.9 });
+      this.noiseHit({ f0: 1400, f1: 120, peak: 0.9, dec: 0.5, q: 0.4 });
+      this.noiseHit({ f0: 2400, f1: 3800, type: 'bandpass', q: 1.2, peak: 0.25, dec: 0.9, delay: 0.05 });
+      return;
+    }
+    if (kind === 'mg' && this.buf.gunshot) {   // 기관총: 소총보다 낮고 굵게
+      const v = this.play('gunshot', { off: 0.03, vol: 0.95, rate: 0.82 * (0.97 + Math.random() * 0.06) });
+      const now = this.ctx.currentTime;
+      for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.1); try { o.s.stop(now + 0.11); } catch (e) {} }
+      this.voices = v ? [v] : [];
+      this.tone({ f0: 105, f1: 40, dec: 0.12, peak: 0.45 });
+      return;
+    }
     if (this.buf.gunshot && (kind === 'shotgun' || kind === 'sniper' || kind === 'dmr' || kind === 'launcher')) {
       const now = this.ctx.currentTime;
       for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.08); try { o.s.stop(now + 0.09); } catch (e) {} }
@@ -162,6 +177,29 @@ export class Audio {
       this.noiseHit({ f0: 6500, f1: 900, peak: 0.85, dec: 0.12 });
       this.noiseHit({ f0: 1300, f1: 200, peak: 0.35, dec: 0.25 });
       this.tone({ f0: 190, f1: 70, dec: 0.1, peak: 0.6 });
+    }
+  }
+  // 화염방사기: 누르는 동안 '화르르' (낮은 잡음 + 떨림), 떼면 '쉭' 하고 꺼짐
+  flame(on) {
+    if (!this.ok) return;
+    const c = this.ctx, t = c.currentTime;
+    if (on && !this.flameV) {
+      const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.7;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8;
+      const g = c.createGain(), g2 = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.08);
+      g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.08, t + 0.05);
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 13; lg.gain.value = 0.15; lfo.connect(lg); lg.connect(g.gain);
+      s.connect(lp); lp.connect(g); g.connect(this.master); s.connect(bp); bp.connect(g2); g2.connect(this.master);
+      s.start(t, Math.random()); lfo.start(t);
+      this.noiseHit({ f0: 3000, f1: 600, peak: 0.25, dec: 0.15 });   // 점화 '훅'
+      this.flameV = { s, g, g2, lfo };
+    } else if (!on && this.flameV) {
+      const V = this.flameV; this.flameV = null;
+      for (const g of [V.g, V.g2]) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); }
+      try { V.s.stop(t + 0.3); V.lfo.stop(t + 0.3); } catch (e) {}
+      this.noiseHit({ f0: 5000, f1: 2000, type: 'bandpass', q: 1, peak: 0.08, dec: 0.2 });
     }
   }
   // 펌프(뒤로 철컥 → 앞으로 철컥) / 노리쇠(들어 올림 · 당김 · 밂 · 잠금). 시각은 1인칭 동작과 맞춤

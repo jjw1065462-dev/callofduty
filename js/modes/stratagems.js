@@ -1,0 +1,53 @@
+// 스트라타젬 (강습 작전 지원 요청): 방향 코드(↑↓←→)를 입력한 뒤 사격(K)으로 조준한 곳에 호출
+//   한 판에 4개를 로비 '장비'에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
+//   코드 규칙: 지원 무기는 ← 로, 궤도 공격은 ↑ 로, 포탑은 → 로, 보급은 ↓ 로 시작
+export const STRATAGEMS = {
+  // ─ 지원 무기: 포드로 떨어지고, 가서 E 로 줍기 (지원 무기 칸은 하나) ─
+  sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: 150, color: 0x47a8ff, weapon: 'sniper' },
+  launcher: { name: '유탄발사기', cat: 'weapon', code: 'LDRUU', cd: 150, color: 0x47a8ff, weapon: 'launcher' },
+  flamer:   { name: '화염방사기', cat: 'weapon', code: 'LUUDL', cd: 150, color: 0x47a8ff, weapon: 'flamer' },
+  mg:       { name: '기관총', cat: 'weapon', code: 'LDDRU', cd: 150, color: 0x47a8ff, weapon: 'mg' },
+  rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: 180, color: 0x47a8ff, weapon: 'rocket' },
+  // ─ 궤도 공격 ─
+  strike:   { name: '궤도 정밀 포격', cat: 'orbital', code: 'ULDU', cd: 70, delay: 3, color: 0xff4630 },
+  barrage:  { name: '궤도 일제 포격', cat: 'orbital', code: 'UULDRD', cd: 160, delay: 4, color: 0xff4630 },
+  napalm:   { name: '궤도 화염 폭격', cat: 'orbital', code: 'ULLDU', cd: 130, delay: 3.5, color: 0xff7a20 },
+  // ─ 포탑 ─
+  sentry:   { name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
+  rsentry:  { name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
+  // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
+  supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, delay: 3.5, color: 0x47a8ff, fixed: true },
+};
+export const PICKABLE = Object.keys(STRATAGEMS).filter(k => !STRATAGEMS[k].fixed);
+export const CAT_NAME = { weapon: '지원 무기', orbital: '궤도 공격', sentry: '포탑', supply: '보급' };
+export const ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
+export const arrows = (code) => [...code].map(c => ARROW[c]).join('');
+
+// 아이콘 (작은 그림, 무기는 실루엣)
+export const SICON = {
+  weapon: '<svg viewBox="0 0 24 24"><path d="M3 10h12l2-2h4v4h-4l-2 2h-3v5H9v-5H3z"/></svg>',
+  orbital: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2"/></svg>',
+  napalm: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
+  barrage: '<svg viewBox="0 0 24 24"><circle cx="6" cy="8" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="12" cy="14" r="3"/><circle cx="5" cy="18" r="2"/><circle cx="18" cy="17" r="2.5"/></svg>',
+  sentry: '<svg viewBox="0 0 24 24"><path d="M8 8h9v5H8zM17 10h5v1.5h-5zM12 13v3M7 22l5-6 5 6" stroke="currentColor" stroke-width="1.6" fill="currentColor"/></svg>',
+  rsentry: '<svg viewBox="0 0 24 24"><path d="M5 7h10v6H5zM15 8.5h5l2 1.5-2 1.5h-5zM10 13v3M5 22l5-6 5 6" stroke="currentColor" stroke-width="1.6" fill="currentColor"/></svg>',
+  supply: '<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9" stroke="#0008" stroke-width="1.4" fill="none"/></svg>',
+};
+export const iconOf = (id) => SICON[id] || SICON[STRATAGEMS[id]?.cat] || SICON.weapon;
+
+// 고른 4개 (로비에서 바꾸면 저장)
+const KEY = 'cityfront.stratagems';
+const DEFAULT = ['mg', 'strike', 'napalm', 'sentry'];
+export const stratLoadout = {
+  list: (() => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(v)) { const ok = v.filter(k => PICKABLE.includes(k)).slice(0, 4); if (ok.length) return ok; } } catch (e) {} return DEFAULT.slice(); })(),
+  toggle(id) {
+    if (!PICKABLE.includes(id)) return false;
+    const i = this.list.indexOf(id);
+    if (i >= 0) { if (this.list.length > 1) this.list.splice(i, 1); }
+    else { if (this.list.length >= 4) this.list.shift(); this.list.push(id); }
+    try { localStorage.setItem(KEY, JSON.stringify(this.list)); } catch (e) {}
+    return true;
+  },
+  // 이번 판에 쓸 목록: 고른 4개 + 보급
+  active() { return [...this.list, 'supply']; },
+};

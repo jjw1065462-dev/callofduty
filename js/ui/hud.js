@@ -10,6 +10,10 @@ const ICON = {
   dmr: '<svg viewBox="0 0 68 22"><path d="M24 2h16v2h-3v2h-4V4h-6v2h-3V4h-0z"/><path d="M2 9h8l2-2h20l1-1h8l1 1h14v2h10v2H56v1h-9l-2 1h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 4H2z"/></svg>',
   sniper: '<svg viewBox="0 0 72 22"><path d="M22 1h20v3l3 1v2l-3 1H22l-2-1V5l2-1z"/><path d="M2 9h10l2-1h24v-1h4v1h28v2h-6v1H40l-3 1h-6l1 8h-5l-2-6h-5l-3 2H8l-6 3z"/></svg>',
   launcher: '<svg viewBox="0 0 64 22"><path d="M2 8h8l3-2h20V4h4v2h24v6H36v3h-7l-1 1h-5l1 5h-5l-2-5h-3l-7 4H2z"/></svg>',
+  mg: '<svg viewBox="0 0 72 24"><path d="M2 9h9l2-2h22V4h6v3h22v3h7v2h-7v1H45l-1 2h-6v7h-5l-1-7h-1l-1 3h-5l1-4H15l-7 4H2z"/><path d="M24 14h10v8H24z"/></svg>',
+  flamer: '<svg viewBox="0 0 66 24"><path d="M2 8h9l2-2h12l1-2h5l1 2h26l4 2v3l-4 2H38v2h-6l1 8h-5l-2-6h-4l-1 3h-3l1-4H14l-6 3H2z"/><path d="M27 15h16a4 4 0 0 1 0 8H27z"/></svg>',
+  rocket: '<svg viewBox="0 0 76 22"><path d="M8 6h44v8H8zM2 4h6v12H2zM52 7h4l2-2h8l8 5-8 5h-8l-2-2h-4z"/><path d="M22 14h6v7h-5zM38 14h4v6h-4z"/></svg>',
+  burn: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
   knife: '<svg viewBox="0 0 56 20"><path d="M2 10l14-5h18v10H16zM34 3h3v14h-3zM37 7h15l3 3-3 3H37z"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v5.5h.5V8a1.5 1.5 0 0 1 3 0v6c0 4.4-3.1 8-7.5 8-3 0-4.6-1.3-6-3.6L4.3 13.3a1.6 1.6 0 0 1 2.6-1.8z"/></svg>',
   grenade: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="8"/><path d="M8 5h6v3H8zM14 5l6 6-1 1-6-5z"/></svg>',
@@ -44,7 +48,7 @@ export class Hud {
   }
   // 무기 칸 (로비에서 주무기를 바꾸면 다시 만듦)
   buildSlots() {
-    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k]}</i>${WEAPONS[k].short}</div>`).join('');
+    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k] || ''}</i>${WEAPONS[k].short}</div>`).join('');
     this.slotEls = [...this.el.slots.children];
     delete this.cache.slot;
   }
@@ -92,7 +96,7 @@ export class Hud {
     const key = weapons.current, w = WEAPONS[key], s = weapons.state[key];
     this.set('wname', w.name, v => { e.weaponName.textContent = v; });
     if (w.kind === 'gun') {
-      this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v <= Math.ceil(w.mag * 0.25)); });
+      this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v < w.mag && v <= Math.ceil(w.mag * 0.25)); });
       this.set('res', s.reserve, v => { e.reserve.textContent = v; });
     } else if (w.kind === 'melee') {
       this.set('mag', '∞', () => { e.mag.textContent = '–'; e.mag.classList.remove('low'); });
@@ -104,11 +108,11 @@ export class Hud {
     const g = weapons.state.grenade.count, f = weapons.state.flash.count;
     this.set('g', g, v => { e.gCount.textContent = v; e.twG.classList.toggle('empty', v === 0); });
     this.set('f', f, v => { e.fCount.textContent = v; e.twF.classList.toggle('empty', v === 0); });
-    this.set('slot', key + g + f, () => this.slotEls.forEach((el, i) => {
+    this.set('slot', key + g + f + SLOT_ORDER[2], () => this.slotEls.forEach((el, i) => {
       const k = SLOT_ORDER[i]; el.classList.toggle('on', k === key);
-      el.classList.toggle('empty', WEAPONS[k].kind === 'throw' && weapons.state[k].count === 0);
+      el.classList.toggle('empty', (WEAPONS[k].kind === 'throw' && weapons.state[k].count === 0) || WEAPONS[k].kind === 'none');
     }));
-    const needReload = w.kind === 'gun' && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
+    const needReload = w.kind === 'gun' && s.mag < w.mag && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
     const reloading = weapons.isReloading();
     this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && s.mag === 0 && s.reserve === 0) ? 'e' : '', v => {
       e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : 'R 재장전';

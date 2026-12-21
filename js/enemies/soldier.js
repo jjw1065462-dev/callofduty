@@ -1,6 +1,7 @@
 // 적 병사: 스킨 메시 + Mixamo 애니메이션(다리/몸) + 팔 IK(소총 거총 자세)
 // Dummies 와 같은 인터페이스: list, hitMeshes, alive, root, chest(), head(), hit(), stun, reset()
 import * as THREE from 'three';
+import { reaction, blastPower } from './stagger.js';
 import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
 import { Ragdoll } from './ragdoll.js';
 import { R, LOOSE_GROUPS } from '../physics.js';
@@ -149,7 +150,7 @@ export class Soldier {
 
     // 피격 파손 (사진 장비 병사만): 군복 구멍 속 근육·뼈·장기, 해부 단면이 있는 절단
     this.gore = tpl.uniform && !LITE ? new Gore(this) : null;   // 아이패드판: 없음 (래그돌·출혈만)
-    this.aimT = 0; this.pitch = 0; this.flinch = 0;
+    this.aimT = 0; this.pitch = 0; this.flinch = 0; this.flinchT = 9; this.flinchK = 0; this.flinchF = -1; this.flinchS = 0; this.burnT = 0;
     this.reset();
   }
 
@@ -171,7 +172,7 @@ export class Soldier {
     this.gore?.reset(); this.segDmg = {};
     for (const h of this.hitMeshes) h.layers.set(0);
     this.down = false; this.downK = 0; this.downSide = null; this.downPool = false; this.disarmed = false;
-    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.held = false; this.subdued = false;
+    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.flinchT = 9; this.burnT = 0; this.held = false; this.subdued = false;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.visible = true; this.ring.visible = !this.brain?.on;
@@ -187,12 +188,23 @@ export class Soldier {
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
     const zone = info.zone || info.proxy?.userData.zone;
     if (zone === 'head') dmg = Math.max(dmg, this.hp + 1);   // 헤드샷은 한 방
-    this.hp -= dmg; this.flinch = 1;
+    this.hp -= dmg;
+    // 피격 반응 (stagger.js): 무기 충격 vs 버팀. 움찔 = 맞은 방향으로 윗몸이 젖혀짐, 휘청 = 잠깐 멈칫(조준·이동 중단)
+    const lv = reaction(this.kind || 'soldier', info.blast ? blastPower(info.k || 0) : (info.stagger ?? 1), zone);
+    if (lv > 0 && this.hp > 0) {
+      this.flinchT = 0; this.flinchK = lv === 2 ? 1.5 : 1;
+      const d = info.dir || (info.blast ? this.root.position.clone().sub(info.blast) : null);
+      if (d) {   // 몸 기준 방향: fx > 0 이면 뒤에서 맞음(앞으로 숙음), sx 옆
+        const yaw = this.root.rotation.y, fwx = -Math.sin(yaw), fwz = -Math.cos(yaw), l = Math.hypot(d.x, d.z) || 1;
+        this.flinchF = (d.x * fwx + d.z * fwz) / l; this.flinchS = (d.x * -fwz + d.z * fwx) / l;
+      } else { this.flinchF = -1; this.flinchS = 0; }
+      if (lv === 2) this.stun = Math.max(this.stun, 0.45);
+    }
     // 살아남으면 쏜 쪽으로 교전 (한 번에 쓰러지면 소리칠 틈이 없음 → 본 동료만 의심)
     if (this.brain?.on && this.hp > 0) this.brain.shotBy(this.brain.w.camera.position);
     if (info.point && info.proxy && info.dir) { const w = this.wound(info); if (w) { info.surf = w.entry; info.exit = w.exit; } }
     const gored = this.gore?.ready && this.physics ? this.goreHit(dmg, info, zone) : false;
-    if (this.hp > 0) this.injure(zone, info);
+    if (this.hp > 0 && !info.burn) this.injure(zone, info);
     else if (info.blast && this.physics && (info.k || 0) > 0.35) this.blastSever(info.blast, info.k, gored);
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false; this.held = false;
@@ -688,10 +700,17 @@ export class Soldier {
       if (!this.downPool && this.downK >= 1 && this.effects) { this.downPool = true; this.effects.bloodPool(this.root.position.clone().add(V(0, 0.2, 0))); }
     } else if (crouch > 0.02) this.crouchPose(crouch);
     // 맞았을 때 움찔
-    if (this.flinch > 0) {
-      this.flinch = Math.max(0, this.flinch - dt * 5);
-      this.b.Spine1.rotateX(-0.25 * this.flinch);
-    }
+    //   0.06초에 확 젖혀졌다가 0.3초(휘청은 0.5초)에 걸쳐 돌아옴. 앞에서 맞으면 뒤로, 옆에서 맞으면 옆으로, 고개도 같이
+    if (this.flinchT < 0.6) {
+      this.flinchT += dt;
+      const T = this.flinchK > 1 ? 0.5 : 0.3, t = this.flinchT;
+      const k = (t < 0.06 ? t / 0.06 : Math.max(0, 1 - (t - 0.06) / T) ** 2) * this.flinchK;
+      this.flinch = k;
+      const back = -this.flinchF;   // 앞에서 맞음 → 뒤로 젖힘
+      this.b.Spine1.rotateX(-0.22 * k * back); this.b.Spine2.rotateX(-0.12 * k * back);
+      this.b.Spine1.rotateZ(0.16 * k * this.flinchS); this.b.Spine1.rotateY(0.12 * k * this.flinchS);
+      this.b.Head.rotateX(-0.18 * k * back);
+    } else this.flinch = 0;
     this.root.updateMatrixWorld(true);
     if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);

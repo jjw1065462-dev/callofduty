@@ -23,19 +23,20 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT } from './weapons/config.js';
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
 import { StrikeOps, BLAST } from './modes/strike.js';
+import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, CAT_NAME } from './modes/stratagems.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.9.1';
+export const VERSION = '0.10.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -171,7 +172,7 @@ async function boot() {
   const waves = new Waves({ soldiers: dummies, spots: level.dummySpots, player, physics, camera, weapons, hud, audio, stats });
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
   const strike = new StrikeOps({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
-    explode: (t, p) => explode(t, p), onEnd: (res) => pveEnd(res) });
+    explode: (t, p) => explode(t, p), launch: (t, o, v) => projectiles.launch(t, o, v), onEnd: (res) => pveEnd(res) });
   $('version').textContent = `v${VERSION} 베타${LITE ? ' · 아이패드판' : ''}`;
 
   // ───── 설정 적용 ─────
@@ -413,6 +414,7 @@ async function boot() {
     if (state !== 'playing') return;
     $('clickHint').hidden = true;
     state = 'paused'; input.active = false; input.releaseTouches();
+    if (weapons.flaming) { weapons.flaming = false; audio.flame?.(false); }
     menu.show('pause');
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -521,6 +523,13 @@ async function boot() {
   };
   lobbyPanel = () => setPanel(panel);
   for (const c of document.querySelectorAll('.gearCard')) c.addEventListener('click', () => { weapons.setPrimary(c.dataset.gun); audio.init(); audio.swap?.(); setPanel('gear'); });
+  // 스트라타젬 4개 고르기 (강습 작전)
+  const drawSg = () => {
+    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id]; return `<button class="sgCard${stratLoadout.list.includes(id) ? ' sel' : ''}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small></button>`; }).join('');
+    $('sgCount').textContent = `${stratLoadout.list.length} / 4`;
+  };
+  drawSg();
+  $('sgGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-sg]'); if (!b) return; stratLoadout.toggle(b.dataset.sg); audio.init(); audio.hudBlip?.(1); drawSg(); });
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => setPanel(b.dataset.panel));
   for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
   const lobbyGo = (pt) => {
@@ -608,13 +617,15 @@ async function boot() {
     if (hitAny('KeyP', 'Escape')) { pause(); return; }
     const pve = gameMode === 'pve' && strike.active;
     if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
-    if (pve && strike.menu) { for (let i = 1; i <= 4; i++) if (input.hit('Digit' + i)) strike.pick(i - 1); }
-    else {
-      if (input.hit('Digit1')) weapons.selectSlot(1);
-      if (input.hit('Digit2')) weapons.selectSlot(2);
-      if (input.hit('Digit3')) weapons.selectSlot(3);
-      if (input.hit('Digit4')) weapons.selectSlot(4);
+    // 스트라타젬 단말기: WASD · 방향키 = 코드 (이동·시점 돌리기 대신)
+    if (pve && strike.menu) {
+      for (const [d, keys] of [['U', ['KeyW', 'ArrowUp']], ['D', ['KeyS', 'ArrowDown']], ['L', ['KeyA', 'ArrowLeft']], ['R', ['KeyD', 'ArrowRight']]]) if (keys.some(k => input.hit(k))) strike.dir(d);
     }
+    input.typing = pve && strike.menu;
+    if (input.hit('Digit1')) weapons.selectSlot(1);
+    if (input.hit('Digit2')) weapons.selectSlot(2);
+    if (input.hit('Digit3')) weapons.selectSlot(3);
+    if (input.hit('Digit4')) weapons.selectSlot(4);
     if (input.hit('Digit5')) weapons.selectSlot(5);
     if (input.hit('Digit6')) weapons.selectSlot(6);
     if ((input.hit('KeyF') || input.tap.has('melee')) && !td) weapons.quickMelee();
@@ -635,7 +646,13 @@ async function boot() {
     const it = tdTarget ? null : nearbyInteract();
     if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
-      if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
+      if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
+        const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
+        weapons.refill(); player.armor = 100; audio.pickup();
+        if (i < SUPPORT.length) { weapons.giveSupport(SUPPORT[i]); hud.toast(`시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기`, 2.4); }
+        else { weapons.clearSupport(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
+      }
+      else if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
       else if (it.pve && gameMode === 'pve') strike.interact(it);
       else mission.interact(it);
     }
@@ -735,7 +752,7 @@ async function boot() {
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     waves.update(dt);
     mission.update(dt);
-    if (gameMode === 'pve') { strike.update(dt, { fire }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
+    if (gameMode === 'pve') { strike.update(dt, { fire: fire || input.hit('KeyK') }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
     if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
     weapons.shells.update(dt);

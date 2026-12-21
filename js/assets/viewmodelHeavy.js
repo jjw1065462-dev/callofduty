@@ -1,0 +1,248 @@
+// 지원 무기 1인칭 모델 (강습 작전 스트라타젬으로 받음): 기관총 · 화염방사기 · 로켓발사기
+// 좌표: 총구가 -z, 위가 +y. 단위 m. 오른손 파지(권총 손잡이)는 소총과 같은 자리
+import * as THREE from 'three';
+import { roundBox, extrude, add } from './geo.js';
+import { track, val, jolts, applyHand, follow, reset, add3 } from './vmAnim.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const side = (g, pts, width, mat, { bevel = 0.003, x = 0 } = {}) => add(g, extrude(pts, width, { bevel, uv: 0.05 }), mat, x, 0, 0, 0, -Math.PI / 2);
+const prism = (g, pts, z0, z1, mat, bevel = 0.003) => { const m = add(g, extrude(pts, Math.abs(z1 - z0), { bevel, uv: 0.05 }), mat); m.position.z = (z0 + z1) / 2; return m; };
+const octagon = (w, h, c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -h / 2 + c], [w / 2, h / 2 - c], [w / 2 - c, h / 2], [-w / 2 + c, h / 2], [-w / 2, h / 2 - c], [-w / 2, -h / 2 + c]];
+const cylZ = (g, r, z0, z1, mat, y = 0, x = 0, seg = 18, r1 = r) => add(g, new THREE.CylinderGeometry(r1, r, Math.abs(z1 - z0), seg), mat, x, y, (z0 + z1) / 2, Math.PI / 2);   // r: 뒤(+z), r1: 앞
+
+function gripAndTrigger(g, M, gripMat) {
+  side(g, [[0.0, -0.034], [0.078, -0.034], [0.08, -0.07], [0.068, -0.078], [0.004, -0.076], [-0.002, -0.066], [0.007, -0.064], [0.009, -0.048], [0.066, -0.048], [0.066, -0.066]], 0.012, M.black, { bevel: 0.0015 });
+  add(g, roundBox(0.006, 0.026, 0.008, 0.002), M.steel, 0, -0.046, 0.036, 0.25);
+  side(g, [[0.056, -0.034], [0.094, -0.034], [0.104, -0.05], [0.14, -0.138], [0.13, -0.152], [0.1, -0.152], [0.084, -0.118], [0.09, -0.1], [0.076, -0.074], [0.05, -0.05]], 0.034, gripMat, { bevel: 0.007 });
+}
+const RGRIP = (rh) => rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [5, -5, 25] });
+// 앞손잡이(세로)를 감싸 쥠
+const VGRIP = (lh, c, r = 0.018) => lh.grasp(c, V(0, 0.985, -0.17), V(-1, 0, 0), r, { thumb: [20, 30, 20], spread: 1 });
+
+// 탄창형 재장전 (소총과 같은 흐름, 노리쇠 멈치 없이): E1 빼냄, E2 끼움. load: 빈 통이 없어 꺼내는 단계 생략(로켓)
+function magReload({ lh, snaps, mag, AX, tilt, out = 0.075, load = false, onAt = null }) {
+  let cache = { D: -1 }, idle = true;
+  const build = (D) => {
+    const E1 = 0.22 * D, E2 = 0.7 * D;
+    const keys = load ? [
+      { t: 0, h: 'rest' },
+      { t: E1, h: 'mag', ho: [-0.07, -0.4, 0.12], e: 'smooth' },            // 새 탄을 꺼내러 아래로
+      { t: E2 - 0.36, ho: [-0.07, -0.4, 0.12] },
+      { t: E2 - 0.12, ho: add3([0, 0, 0], AX, out), e: 'out' },
+      { t: E2, ho: add3([0, 0, 0], AX, 0.02), e: 'in' },
+      { t: E2 + 0.1, ho: [0, 0, 0], e: 'in' },
+      { t: D - 0.03, h: 'rest', ho: [0, 0, 0] },
+    ] : [
+      { t: 0, h: 'rest' },
+      { t: E1 - 0.2, h: 'mag' },
+      { t: E1 + 0.1, ho: add3([0, 0, 0], AX, out), e: 'out' },
+      { t: E1 + 0.38, ho: [-0.07, -0.4, 0.12], e: 'in' },
+      { t: E2 - 0.36, ho: [-0.07, -0.4, 0.12] },
+      { t: E2 - 0.12, ho: add3([0, 0, 0], AX, out * 0.8), e: 'out' },
+      { t: E2, ho: add3([0, 0, 0], AX, 0.02), e: 'in' },
+      { t: E2 + 0.1, ho: [0, 0, 0], e: 'in' },
+      { t: D - 0.03, h: 'rest', ho: [0, 0, 0] },
+    ];
+    const gun = track([
+      { t: 0 },
+      { t: E1 - 0.15, gp: tilt.gp, gr: tilt.gr },
+      { t: E2 + 0.15, gp: tilt.gp, gr: tilt.gr },
+      { t: D, gp: [0, 0, 0], gr: [0, 0, 0] },
+    ]);
+    return { D, E1, E2, hand: track(keys), gun, J: [{ t: E1 + 0.02, r: [-0.03, 0, 0.03] }, { t: E2 + 0.1, r: [-0.06, 0.01, -0.04], p: [0, 0.008, 0] }] };
+  };
+  return (t, D) => {
+    if (t < 0) { if (!idle) { lh.blend(snaps.rest, snaps.rest, 0); reset(mag); mag.visible = true; idle = true; } return null; }
+    idle = false;
+    if (cache.D !== D) cache = build(D);
+    const c = cache;
+    applyHand(lh, snaps, c.hand(t));
+    const from = load ? c.E2 - 0.45 : c.E1 - 0.05;
+    if (t > from && t < c.E2 + 0.1) follow(mag, lh.hand, snaps.mag); else reset(mag);
+    if (load) mag.visible = t > c.E1 + 0.1;
+    onAt?.(t, c);
+    const gs = c.gun(t), j = jolts(t, c.J);
+    return { p: add3(val(gs, 'gp'), j.p), r: add3(val(gs, 'gr'), j.r) };
+  };
+}
+
+export function buildHeavy({ M, A, L, gunWear }) {
+  // ───────── 기관총 (벨트 급탄, 100발 탄약통) ─────────
+  function mg() {
+    const g = new THREE.Group(); g.name = 'mg';
+    const recv = gunWear(L.flat(0x2e302c, 0.5, 0.55), { amount: 0.8, bare: 0x8f918c, key: 'mgr' });
+    const { black, steel, port, nitride } = M;
+    // 리시버 (네모진 통, 뒤가 살짝 둥긂) + 급탄 덮개
+    side(g, [[-0.21, -0.034], [0.12, -0.034], [0.13, -0.012], [0.13, 0.05], [0.112, 0.066], [-0.21, 0.066]], 0.066, recv, { bevel: 0.004 });
+    const cover = g;
+    add(cover, roundBox(0.07, 0.022, 0.21, 0.006), recv, 0, 0.077, -0.06);
+    for (let i = 0; i < 5; i++) add(cover, roundBox(0.072, 0.003, 0.006, 0.001), port, 0, 0.088, -0.13 + i * 0.03);
+    add(g, roundBox(0.02, 0.014, 0.03, 0.004), black, 0, 0.08, 0.06);                      // 덮개 걸쇠
+    for (const z of [-0.17, 0.0, 0.08]) add(g, new THREE.CylinderGeometry(0.004, 0.004, 0.07, 8), steel, 0, 0.0, z, 0, 0, Math.PI / 2);
+    add(g, roundBox(0.004, 0.03, 0.09, 0.002), port, 0.034, 0.02, -0.03);                  // 배출구 (오른쪽)
+    add(g, roundBox(0.014, 0.012, 0.03, 0.003), black, 0.036, 0.04, 0.05);                 // 장전 손잡이
+    // 위 레일 + 반사식 조준경
+    add(g, roundBox(0.026, 0.01, 0.17, 0.002), black, 0, 0.093, -0.02);
+    for (let i = 0; i < 14; i++) add(g, roundBox(0.03, 0.006, 0.0055, 0.0012), black, 0, 0.099, -0.095 + i * 0.0115);
+    const SY = 0.122;
+    const sight = g;
+    add(sight, roundBox(0.036, 0.012, 0.06, 0.003), black, 0, 0.104, -0.02);
+    side(sight, [[-0.045, 0.108], [0.008, 0.108], [0.008, 0.142], [-0.004, 0.146], [-0.045, 0.14]], 0.036, L.flat(0x24262a, 0.55, 0.5), { bevel: 0.003 });
+    add(sight, new THREE.PlaneGeometry(0.026, 0.024), new THREE.MeshPhysicalMaterial({ color: 0x1a2a3a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.35 }), 0, SY, 0.0085, 0, 0, 0, false);
+    add(sight, new THREE.SphereGeometry(0.0011, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }), 0, SY, -0.03, 0, 0, 0, false);
+    // 총열 덮개 (방열 구멍) + 총열 + 소염기 + 가스관
+    prism(g, octagon(0.072, 0.066, 0.016), -0.21, -0.47, recv, 0.004).position.y = 0.02;
+    for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) add(g, roundBox(0.004, 0.016, 0.026, 0.002), port, sx * 0.0362, 0.03, -0.24 - i * 0.04);
+    cylZ(g, 0.015, -0.47, -0.8, nitride, 0.03);
+    cylZ(g, 0.02, -0.8, -0.86, black, 0.03, 0, 16);
+    for (let i = 0; i < 4; i++) add(g, roundBox(0.003, 0.026, 0.04, 0.001), port, Math.cos(i * 1.57) * 0.019, 0.03 + Math.sin(i * 1.57) * 0.019, -0.835, 0, 0, i * 1.57);
+    add(g, new THREE.CircleGeometry(0.009, 14), port, 0, 0.03, -0.8605, Math.PI, 0, 0, false);
+    cylZ(g, 0.008, -0.47, -0.66, black, -0.002);
+    add(g, roundBox(0.012, 0.03, 0.014, 0.003), black, 0, 0.06, -0.78);                     // 가늠쇠
+    // 운반 손잡이 (위 오른쪽, 접힘)
+    add(g, roundBox(0.012, 0.012, 0.16, 0.004), L.flat(0x151515, 0.85), 0.03, 0.058, -0.55);
+    // 접힌 양각대
+    add(g, roundBox(0.03, 0.014, 0.03, 0.004), black, 0, -0.018, -0.46);
+    for (const sx of [-1, 1]) add(g, roundBox(0.01, 0.01, 0.24, 0.003), nitride, sx * 0.013, -0.02, -0.34);
+    for (const sx of [-1, 1]) add(g, roundBox(0.016, 0.014, 0.022, 0.004), L.flat(0x151515, 0.9), sx * 0.013, -0.02, -0.215);
+    // 손잡이 · 개머리판
+    gripAndTrigger(g, M, M.poly);
+    side(g, [[0.12, 0.06], [0.43, 0.05], [0.43, -0.1], [0.4, -0.11], [0.3, -0.06], [0.2, -0.04], [0.13, -0.03]], 0.05, M.poly, { bevel: 0.008 });
+    add(g, roundBox(0.054, 0.17, 0.026, 0.008), L.flat(0x111111, 0.95), 0, -0.025, 0.44);
+    // 탄약통 (왼쪽 아래) + 벨트
+    const mag = new THREE.Group(); g.add(mag);
+    const boxM = gunWear(L.flat(0x3d4330, 0.65, 0.2), { amount: 0.6, bare: 0x7b7d70, key: 'mgb' });
+    add(mag, roundBox(0.08, 0.11, 0.12, 0.006), boxM, -0.012, -0.095, -0.1);
+    add(mag, roundBox(0.084, 0.01, 0.124, 0.004), L.flat(0x2a2e22, 0.7), -0.012, -0.044, -0.1);
+    add(mag, roundBox(0.03, 0.004, 0.07, 0.002), L.flat(0xd9d4c0, 0.7), -0.0535, -0.1, -0.1, 0, 0, Math.PI / 2);   // 흰 표시
+    const brass = M.brass, link = L.flat(0x2a2b2c, 0.5, 0.7);
+    for (let i = 0; i < 4; i++) {
+      const y = -0.04 + i * 0.016, x = -0.035 - Math.sin(i * 0.5) * 0.004;
+      add(mag, new THREE.CylinderGeometry(0.0045, 0.0045, 0.05, 8), brass, x, y, -0.06, Math.PI / 2);
+      add(mag, roundBox(0.012, 0.004, 0.01, 0.001), link, x, y, -0.03);
+    }
+    // 손
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);
+    RGRIP(rh);
+    lh.grasp(V(0, 0.02, -0.36), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.036, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    const lhRest = lh.snap();
+    lh.grasp(V(-0.012, -0.1, -0.1), V(0, 0.985, -0.17), V(-1, 0, 0), 0.045, { thumb: [20, 30, 20], spread: 2 });
+    const lhMag = lh.snap();
+    lh.blend(lhRest, lhRest, 0);
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [-0.25, -0.97, 0.05], tilt: { gp: [-0.04, 0.05, 0.02], gr: [0.24, -0.05, -0.36] } });
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.03, -0.87); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, hip: [0.13, -0.165, -0.5], hipRot: [0.02, 0.11, -0.05], ads: [0, -SY, -0.25] };
+  }
+
+  // ───────── 화염방사기 (손에 드는 분사관 + 아래 연료통) ─────────
+  function flamer() {
+    const g = new THREE.Group(); g.name = 'flamer';
+    const body = gunWear(L.flat(0x4a4a3a, 0.6, 0.35), { amount: 0.9, bare: 0x8a8a7e, key: 'flb' });
+    const { black, steel, port, nitride } = M;
+    const AY = 0.03;   // 분사관 축 높이
+    // 몸통 (밸브 뭉치) + 손잡이
+    side(g, [[-0.16, -0.034], [0.11, -0.034], [0.12, 0.0], [0.11, 0.06], [-0.16, 0.06]], 0.06, body, { bevel: 0.005 });
+    gripAndTrigger(g, M, M.poly);
+    add(g, new THREE.CylinderGeometry(0.016, 0.016, 0.012, 16), L.flat(0xa8301e, 0.55, 0.3), 0.036, 0.03, -0.04, 0, 0, Math.PI / 2);   // 빨간 밸브 손잡이
+    add(g, roundBox(0.03, 0.02, 0.04, 0.004), black, 0, 0.072, -0.02);
+    // 분사관: 굵은 관 + 열 가리개(구멍) + 노즐
+    cylZ(g, 0.02, -0.16, -0.56, nitride, AY);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.32, 18, 1, true, -Math.PI * 0.9, Math.PI * 1.8), body);
+    shield.rotation.x = Math.PI / 2; shield.position.set(0, AY, -0.36); g.add(shield);
+    for (let i = 0; i < 7; i++) for (const a of [-1.1, 0, 1.1]) add(g, new THREE.CircleGeometry(0.0055, 8), port, Math.sin(a) * 0.0345, AY + Math.cos(a) * 0.0345, -0.23 - i * 0.042, -Math.PI / 2 + 0, a, 0, false).lookAt(Math.sin(a) * 2, AY + Math.cos(a) * 2, -0.23 - i * 0.042);
+    cylZ(g, 0.024, -0.56, -0.62, black, AY, 0, 16, 0.03);
+    cylZ(g, 0.03, -0.62, -0.64, steel, AY, 0, 16);
+    add(g, new THREE.CircleGeometry(0.016, 14), port, 0, AY, -0.6405, Math.PI, 0, 0, false);
+    // 점화기 (노즐 아래): 작은 관 + 불씨
+    cylZ(g, 0.007, -0.48, -0.63, steel, AY - 0.034);
+    add(g, roundBox(0.02, 0.02, 0.05, 0.004), black, 0, AY - 0.034, -0.47);
+    const pilot = new THREE.Group(); pilot.position.set(0, AY - 0.034, -0.64); g.add(pilot);
+    const pm = new THREE.MeshBasicMaterial({ color: 0x5aa0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const pf = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.026, 10), pm); pf.rotation.x = -Math.PI / 2; pf.position.z = -0.012; pilot.add(pf);
+    const pg = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); pg.position.z = -0.024; pilot.add(pg);
+    // 가늠쇠 (단순)
+    add(g, roundBox(0.008, 0.03, 0.008, 0.002), black, 0, 0.08, -0.5);
+    add(g, roundBox(0.03, 0.012, 0.016, 0.003), black, 0, 0.074, 0.06);
+    add(g, roundBox(0.006, 0.014, 0.006, 0.001), black, -0.008, 0.086, 0.06);
+    add(g, roundBox(0.006, 0.014, 0.006, 0.001), black, 0.008, 0.086, 0.06);
+    // 짧은 개머리 + 앞 세로 손잡이
+    side(g, [[0.11, 0.05], [0.34, 0.04], [0.34, -0.08], [0.3, -0.09], [0.2, -0.04], [0.11, -0.03]], 0.044, M.poly, { bevel: 0.008 });
+    add(g, roundBox(0.03, 0.095, 0.034, 0.012), M.poly, 0, -0.04, -0.4);
+    for (let i = 0; i < 4; i++) add(g, roundBox(0.032, 0.004, 0.036, 0.001), port, 0, -0.07 + i * 0.016, -0.4);
+    // 연료통 (교체식, 아래) + 호스
+    const mag = new THREE.Group(); g.add(mag);
+    const tankM = gunWear(L.flat(0xb7462a, 0.5, 0.35), { amount: 0.85, bare: 0x8b8b82, key: 'flt' });
+    cylZ(mag, 0.036, -0.06, -0.3, tankM, -0.05);
+    add(mag, new THREE.SphereGeometry(0.036, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), tankM, 0, -0.05, -0.3, -Math.PI / 2);
+    add(mag, new THREE.SphereGeometry(0.036, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), tankM, 0, -0.05, -0.06, Math.PI / 2);
+    for (const z of [-0.12, -0.24]) cylZ(mag, 0.0375, z - 0.006, z + 0.006, L.flat(0xd8c040, 0.6), -0.05);
+    add(mag, new THREE.CylinderGeometry(0.008, 0.008, 0.03, 10), steel, 0, -0.016, -0.08);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -0.05, -0.03), V(0.02, -0.07, 0.06), V(0.04, -0.12, 0.2), V(0.06, -0.24, 0.34)]), 16, 0.009, 8), L.flat(0x161616, 0.85));
+    g.add(hose);
+    // 손
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.28, -0.34, -0.14);
+    RGRIP(rh);
+    VGRIP(lh, V(0, -0.05, -0.4), 0.02);
+    const lhRest = lh.snap();
+    lh.grasp(V(0, -0.06, -0.18), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.038, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    const lhMag = lh.snap();
+    lh.blend(lhRest, lhRest, 0);
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [0, -1, 0.1], out: 0.08, tilt: { gp: [-0.04, 0.04, 0.02], gr: [0.2, 0.02, -0.4] } });
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, AY, -0.66); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, pilot, hip: [0.13, -0.16, -0.46], hipRot: [0.02, 0.1, -0.05], ads: [0, -0.094, -0.3] };
+  }
+
+  // ───────── 로켓발사기 (어깨에 메는 관 + 앞으로 꽂는 탄두) ─────────
+  function rocket() {
+    const g = new THREE.Group(); g.name = 'rocket';
+    const TY = 0.07, TR = 0.042;
+    const tube = gunWear(L.flat(0x48503a, 0.62, 0.3), { amount: 0.8, bare: 0x8a8c80, key: 'rkt' });
+    const { black, steel, port } = M;
+    cylZ(g, TR, 0.32, -0.56, tube, TY, 0, 22);
+    cylZ(g, TR + 0.006, 0.3, 0.32, black, TY, 0, 22, TR + 0.002);                        // 뒤 나팔
+    cylZ(g, 0.055, 0.34, 0.3, black, TY, 0, 22, TR + 0.006);
+    cylZ(g, TR + 0.004, -0.53, -0.57, black, TY, 0, 22);                                  // 앞 테
+    for (const z of [-0.08, -0.36]) cylZ(g, TR + 0.003, z - 0.012, z + 0.012, L.flat(0xc9a227, 0.6), TY, 0, 22);   // 노란 띠
+    add(g, roundBox(0.09, 0.03, 0.16, 0.012), L.flat(0x1a1a1a, 0.95), 0, TY + TR + 0.004, 0.16);   // 어깨 패드
+    // 손잡이 받침 + 손잡이 · 앞 손잡이
+    add(g, roundBox(0.04, 0.06, 0.12, 0.006), black, 0, TY - TR - 0.02, 0.04);
+    gripAndTrigger(g, M, M.poly);
+    add(g, roundBox(0.04, 0.03, 0.05, 0.006), black, 0, TY - TR - 0.01, -0.26);
+    add(g, roundBox(0.03, 0.095, 0.034, 0.012), M.poly, 0, -0.03, -0.26);
+    // 왼쪽 조준경 (받침 + 관)
+    const SX = -0.072, SY = 0.104;
+    add(g, roundBox(0.04, 0.03, 0.05, 0.005), black, -0.045, TY + 0.012, -0.08);
+    cylZ(g, 0.017, -0.16, 0.04, L.flat(0x202224, 0.5, 0.5), SY, SX, 18);
+    cylZ(g, 0.02, -0.16, -0.18, black, SY, SX, 18);
+    cylZ(g, 0.019, 0.04, 0.07, L.flat(0x111111, 0.9), SY, SX, 18);
+    add(g, new THREE.CircleGeometry(0.016, 18), new THREE.MeshPhysicalMaterial({ color: 0x0c1a2a, roughness: 0.05, metalness: 0.2, clearcoat: 1, emissive: 0x050c18 }), SX, SY, -0.181, Math.PI, 0, 0, false);
+    // 탄두 (앞으로 튀어나옴) — 쏘면 사라지고 재장전 때 새로 꽂음
+    const mag = new THREE.Group(); g.add(mag);
+    const whM = gunWear(L.flat(0x3b4230, 0.6, 0.3), { amount: 0.5, bare: 0x7c7e72, key: 'rkw' });
+    cylZ(mag, 0.026, -0.52, -0.62, black, TY);
+    cylZ(mag, 0.026, -0.62, -0.66, whM, TY, 0, 20, 0.058);
+    cylZ(mag, 0.058, -0.66, -0.78, whM, TY, 0, 22);
+    cylZ(mag, 0.058, -0.78, -0.88, whM, TY, 0, 22, 0.02);
+    cylZ(mag, 0.02, -0.88, -0.92, steel, TY, 0, 12, 0.008);
+    cylZ(mag, 0.059, -0.7, -0.715, L.flat(0xc9a227, 0.6), TY, 0, 22);
+    // 손
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.22, -0.32, 0.3); lh.elbow.set(-0.3, -0.36, -0.08);
+    RGRIP(rh);
+    VGRIP(lh, V(0, -0.035, -0.26), 0.02);
+    const lhRest = lh.snap();
+    lh.grasp(V(0, TY, -0.72), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.06, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    const lhMag = lh.snap();
+    lh.blend(lhRest, lhRest, 0);
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [0, 0, -1], out: 0.16, load: true, tilt: { gp: [-0.02, -0.03, 0.06], gr: [-0.12, -0.08, -0.12] } });
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, TY, -0.6); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, hip: [0.2, -0.19, -0.46], hipRot: [0.0, 0.05, -0.03], ads: [-SX, -SY, -0.26] };
+  }
+
+  return { mg: mg(), flamer: flamer(), rocket: rocket() };
+}
