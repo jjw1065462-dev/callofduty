@@ -52,7 +52,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.23.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1093,6 +1093,7 @@ async function boot() {
 
   // ───── 맨손 제압: 눈치 못 챈 적 바로 뒤(1.8m 안)에서 E ─────
   const cTap = { t: -1e9, from: 0 };
+  let lensZoom = 0;   // 조준경 렌즈 배율 → 감도
   let td = null, tdTarget = null, vPrompt = null;
   function takedownTarget() {
     if (td || weapons.busy() || player.dead || player.prone || !dummies.ai) return null;
@@ -1166,7 +1167,7 @@ async function boot() {
     const vSeatNow = riding && pveh.ride.role !== 'pass';   // 운전석 · 사수석: 조준 보조 끔
     const sprint = input.sprintHeld() && !fire && !riding;
 
-    const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun' && !vSeatNow, weaponKind: vSeatNow ? 'none' : kind, zoom: Math.min(1, camera.fov / settings.fov) });
+    const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun' && !vSeatNow, weaponKind: vSeatNow ? 'none' : kind, zoom: lensZoom || Math.min(1, camera.fov / settings.fov) });
     weapons.holdKey = input.down('ShiftLeft') || input.down('ShiftRight'); weapons.touchAim = !input.mouseAiming();
     updateTakedown(dt);
 
@@ -1257,10 +1258,19 @@ async function boot() {
     if (pveh.applyCam(camera, alpha)) camera.rotation.z += (Math.random() - .5) * sh * 0.5;   // 운전석 · 전차 포수: 3인칭
     const w = WEAPONS[weapons.current];
     const baseFov = settings.fov + (player.sprinting ? 4 : 0) + (strike.ins.on ? strike.ins.fovAdd : 0);
-    const adsFov = (w.adsFov || settings.fov) * settings.fov / 75;
+    const zoomFov = (w.adsFov || settings.fov) * settings.fov / 75;
+    // 조준경 무기: 화면은 살짝만 당기고, 확대는 가운데 렌즈 안에서만 (렌즈 밖 주변 · 버튼이 보임)
+    const adsFov = w.scope ? baseFov * 0.84 : zoomFov;
     const fov = baseFov + (adsFov - baseFov) * adsT;
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 18);
     camera.updateProjectionMatrix();
+    const L = post.lens; L.on = !!w.scope && weapons.scoped() && !pveh.thirdPerson?.();
+    if (L.on) {
+      const W = innerWidth, H = innerHeight; L.r = Math.min(W * 0.31, H * 0.4); L.cx = W / 2; L.cy = H / 2;
+      L.fov = zoomFov * (2 * L.r / H);
+      document.documentElement.style.setProperty('--sr', L.r + 'px');
+    }
+    lensZoom = L.on ? Math.min(1, zoomFov / settings.fov) : 0;
     camera.updateMatrixWorld();
     light.sky.position.copy(camera.position);
   }
@@ -1316,6 +1326,7 @@ async function boot() {
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
     const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan';   // 작전 지도도 화면을 다 덮음
     if (!lobbyPic) post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp) && !(state === 'playing' && strike.ins.hideVM));
+    post.lens.on = false;   // 렌즈는 매 프레임 placeCamera 가 다시 켬
     if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');
     window.__cfJs = (window.__cfJs || 0) * 0.9 + (performance.now() - fT0) * 0.1;   // 진단: 프레임 처리 시간(JS·그리기 명령)

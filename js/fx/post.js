@@ -7,6 +7,54 @@ import { RenderPass } from '../../lib/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../../lib/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../lib/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from '../../lib/jsm/postprocessing/GTAOPass.js';
+import { Pass, FullScreenQuad } from '../../lib/jsm/postprocessing/Pass.js';
+
+// 조준경 렌즈 (화면 속 화면): 렌즈 안만 크게 확대해서 따로 그리고, 렌즈 밖은 평소 시야 그대로 → 주변 · 버튼이 보임
+//   on: 켜짐 · fov: 렌즈 안 시야각 · cx,cy: 화면 중심(px) · r: 렌즈 반지름(px)
+export class ScopeLens extends Pass {
+  constructor(scene, camera) {
+    super(); this.scene = scene; this.camera = camera; this.needsSwap = false; this.on = false; this.fov = 20; this.r = 200; this.res = 512;
+    this.cam = new THREE.PerspectiveCamera(20, 1, 0.1, 3000);
+    this.rt = new THREE.WebGLRenderTarget(this.res, this.res, { type: THREE.HalfFloatType, samples: 2 });
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { tex: { value: this.rt.texture }, ctr: { value: new THREE.Vector2() }, rad: { value: 200 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tex; uniform vec2 ctr; uniform float rad;
+        void main() {
+          vec2 d = (gl_FragCoord.xy - ctr) / rad; float l = length(d);
+          if (l > 1.0) discard;
+          vec4 c = texture2D(tex, d * 0.5 + 0.5);
+          c.rgb *= 1.0 - 0.55 * smoothstep(0.78, 1.0, l);   // 렌즈 가장자리 어둡게
+          gl_FragColor = vec4(c.rgb, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false, depthWrite: false, toneMapped: true,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  sync(pr) {
+    const c = this.cam, m = this.camera;
+    c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.fov = this.fov; c.near = m.near; c.far = m.far; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const want = Math.min(1024, Math.max(256, Math.round(this.r * 2 * pr / 64) * 64));
+    if (want !== this.res) { this.res = want; this.rt.setSize(want, want); }
+    this.mat.uniforms.ctr.value.set(this.cx * pr, this.cy * pr); this.mat.uniforms.rad.value = this.r * pr;
+  }
+  // 합성기 없이(낮음 화질) 바로 화면에 그릴 때
+  draw(r) {
+    if (!this.on) return;
+    this.sync(r.getPixelRatio());
+    const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam);
+    r.setRenderTarget(old); this.quad.render(r);
+  }
+  render(r, writeBuffer, readBuffer) {
+    if (!this.on) return;
+    this.sync(r.getPixelRatio());
+    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam);
+    r.setRenderTarget(readBuffer); this.quad.render(r);
+  }
+  dispose() { this.rt.dispose(); this.mat.dispose(); this.quad.dispose(); }
+}
 
 // NaN·무한대 판정: 'x == x' 비교는 모바일 GPU 컴파일러가 빠른 계산 최적화로 지워 버릴 수 있어서 비트(지수부가 모두 1)로 봄 (v0.7.36)
 const CLEAN = `bool cfBad(vec4 c) { uvec4 u = floatBitsToUint(c) & 0x7f800000u; return any(equal(u, uvec4(0x7f800000u))) || max(max(c.r, c.g), c.b) > 65000.0; }
@@ -85,6 +133,7 @@ export class Post {
   constructor(renderer, scene, camera, vmScene, vmCam) {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.vmScene = vmScene; this.vmCam = vmCam;
     this.mode = 'off'; this.nvOn = false; this.nv = 0; this.nvT = 0;
+    this.lens = new ScopeLens(scene, camera);
   }
   // 야간 투시경 켜기/끄기 (낮음 화질에서는 가벼운 후처리를 이때만 만듦)
   setNV(on) {
@@ -127,6 +176,7 @@ export class Post {
       };
       c.addPass(ao); this.ao = ao;
     }
+    c.addPass(this.lens);   // 접촉 그림자 뒤 · 손 모델 앞
     const vm = new RenderPass(this.vmScene, this.vmCam); vm.clear = false; vm.clearDepth = true; c.addPass(vm); this.vmPass = vm;
     // 빛 번짐: 높음은 크게, 보통은 약하게 (가로등·네온·총구 불꽃 주변 번짐)
     if (mode === 'high') c.addPass(cleanBloom(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.78)));
@@ -149,7 +199,7 @@ export class Post {
   render(showVm) {
     if (!this.composer) {
       const r = this.renderer;
-      r.clear(); r.render(this.scene, this.camera);
+      r.clear(); r.render(this.scene, this.camera); this.lens.draw(r);
       if (showVm) { r.clearDepth(); r.render(this.vmScene, this.vmCam); }
       return;
     }

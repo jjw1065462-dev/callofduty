@@ -8,6 +8,7 @@ import { Kit, boxGeo } from './kit.js';
 import { R } from '../physics.js';
 import { Instancer, mat4 } from './instancer.js';
 import { LITE } from '../settings.js';
+import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 
 export const ZONE = { bound: 300, river: -262 };
 const HALF = ZONE.bound;
@@ -409,9 +410,20 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
       g2.fillStyle = 'rgba(60,58,55,.35)'; g2.fillRect(0, fl * 64 + 56, 256, 8);   // 층 띠
       for (let bay = 0; bay < 4; bay++) {
         const x = bay * 64 + 12, y = fl * 64 + 14, r = rand();
-        g2.fillStyle = r < 0.12 ? '#1a1816' : r < 0.2 ? '#46413a' : '#23272b'; g2.fillRect(x, y, 40, 34);   // 깨진 창 · 막힌 창 · 유리
-        g2.fillStyle = 'rgba(255,255,255,.08)'; g2.fillRect(x, y, 40, 4);
-        if (rand() < 0.06) { e2.fillStyle = rand() < 0.5 ? '#ffcf8a' : '#e8e2c8'; e2.fillRect(x + 2, y + 2, 36, 30); }
+        g2.fillStyle = r < 0.45 ? '#0f0e0d' : r < 0.6 ? '#46413a' : '#23272b'; g2.fillRect(x, y, 40, 34);   // 깨져 뻥 뚫린 창 · 막은 창 · 남은 유리
+        if (r >= 0.45) { g2.fillStyle = 'rgba(255,255,255,.06)'; g2.fillRect(x, y, 40, 4); }
+        // 그을음: 창 위로 번진 검은 자국
+        if (rand() < 0.35) { const gr = g2.createLinearGradient(0, y, 0, y - 26); gr.addColorStop(0, 'rgba(20,18,16,.75)'); gr.addColorStop(1, 'rgba(20,18,16,0)'); g2.fillStyle = gr; g2.fillRect(x - 4, y - 26, 48, 26); }
+        if (rand() < 0.012) { e2.fillStyle = '#ff7a2a'; e2.fillRect(x + 4, y + 14, 32, 18); }   // 아주 드물게 안에서 타는 불
+      }
+    }
+    // 포탄 구멍: 벽이 뜯겨 나간 들쭉날쭉한 검은 구멍 + 둘레 벽돌색
+    for (let i = 0; i < 7; i++) {
+      const cx = rand() * 256, cy = 20 + rand() * 220, R0 = 10 + rand() * 22;
+      for (const [col, k] of [['#7a5a48', 1.35], ['#0c0b0a', 1]]) {
+        g2.fillStyle = col; g2.beginPath();
+        for (let a = 0; a < 14; a++) { const t = a / 14 * Math.PI * 2, rr2 = R0 * k * (0.6 + rand() * 0.6); g2.lineTo(cx + Math.cos(t) * rr2, cy + Math.sin(t) * rr2 * 0.8); }
+        g2.closePath(); g2.fill();
       }
     }
     g2.fillStyle = '#4c4945'; g2.fillRect(0, 0, 8, 8);   // 옥상 (UV 0,0 구석)
@@ -419,14 +431,29 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     const emap = new THREE.CanvasTexture(ec); emap.colorSpace = THREE.SRGBColorSpace; emap.wrapS = emap.wrapT = THREE.RepeatWrapping;
     const cityM = new THREE.MeshLambertMaterial({ map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 0.9 });
     // 건물 틀: 크기마다 UV 를 창문 격자에 맞춤 (윗면은 옥상 색)
-    const tmpl = (w, h, d) => {
+    const tmpl = (w, h, d, y0 = 0) => {
       const g = new THREE.BoxGeometry(w, h, d); g.translate(0, h / 2, 0);
       const uv = g.attributes.uv, fw = [d, d, 0, 0, w, w];
-      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; if (!fw[f]) { uv.setXY(i, 0.01, 0.99); continue; } uv.setXY(i, uv.getX(i) * fw[f] / 14, uv.getY(i) * h / 13.2); }
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; if (!fw[f]) { uv.setXY(i, 0.01, 0.99); continue; } uv.setXY(i, uv.getX(i) * fw[f] / 14, (uv.getY(i) * h + y0) / 13.2); }
       return g;
     };
+    // 무너진 건물: 아래 몸통만 온전 → 위는 귀퉁이 기둥 몇 개만 들쭉날쭉 남고, 꺾인 바닥판이 튀어나옴
+    const ruinTmpl = (w, h, d) => {
+      const base = Math.max(6.6, Math.round(h * rr(0.35, 0.7) / 3.3) * 3.3), parts = [tmpl(w, base, d)];
+      for (const qx of [-1, 1]) for (const qz of [-1, 1]) {
+        if (rand() < 0.3) continue;
+        const ex = (h - base) * rr(0.25, 1.05) + rr(1, 4); const qw = w / 2 * rr(0.45, 0.95), qd = d / 2 * rr(0.45, 0.95);
+        const g = tmpl(qw, ex, qd, base); g.translate(qx * (w / 2 - qw / 2), base, qz * (d / 2 - qd / 2)); parts.push(g);
+      }
+      for (let i = 0; i < 2; i++) if (rand() < 0.7) {   // 꺾여 매달린 바닥판
+        const sw = w * rr(0.3, 0.6), g = new THREE.BoxGeometry(sw, 0.4, rr(2, 4)); g.translate(0, 0, 1.2);
+        g.rotateX(rr(0.2, 0.7)); g.rotateY(rand() < 0.5 ? 0 : Math.PI); g.translate(rr(-w / 4, w / 4), base - 0.2, (rand() < 0.5 ? 1 : -1) * d / 2);
+        const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.01, 0.99); parts.push(g);
+      }
+      return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
+    };
     const SIZES = [[18, 13.2, 16], [24, 19.8, 18], [16, 26.4, 16], [30, 13.2, 22], [20, 39.6, 20], [14, 9.9, 14], [26, 52.8, 22], [22, 33, 30], [36, 16.5, 28], [18, 66, 18]];
-    const lists = SIZES.map(() => []), roofs = [], ruinsT = [];
+    const lists = SIZES.map(() => []), lists2 = SIZES.map(() => []), roofs = [], ruinsT = [], mounds = [];
     const E2 = LITE ? 700 : 860, STEP = 110, STR = 18;
     const blocked = (x, z) => (Math.abs(x) < HALF + 16 && z > RZ - 6 && z < HALF + 16) || (Math.abs(z - 240) < 24 && Math.abs(x) < HALF + 50) || (z < RZ + 4 && z > RZ - 84 && Math.abs(x) < HALF + 34);   // 플레이 구역 · 강
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), ts = new THREE.Vector3(1, 1, 1), tp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -441,19 +468,54 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
         if (blocked(x, z) || rand() < 0.12) continue;
         let t = Math.floor(rand() * SIZES.length); if (dc < 420 && SIZES[t][1] > 40 && rand() < 0.6) t = Math.floor(rand() * 4);
         const [w, h, d] = SIZES[t]; if (Math.max(w, d) > cell + 6) continue;
-        const ry = Math.floor(rand() * 4) * Math.PI / 2;
+        const ry = Math.floor(rand() * 4) * Math.PI / 2, roll = rand();
+        if (roll < 0.2) { mounds.push([x, z, w, d]); continue; }   // 다 무너져 잔해 더미만
         tq.setFromAxisAngle(up, ry); tp.set(x, 0, z); tm.compose(tp, tq, ts);
-        lists[t].push([tm.clone(), pick([0xb4aea4, 0xa49a8c, 0x8e8880, 0xc2b8a6, 0x9a8a78, 0x7e7a74, 0xaaa198])]);
-        if (rand() < 0.55) roofs.push([x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4), rr(2, 5), rr(1.2, 3), rr(2, 4)]);   // 옥상 설비
-        if (rand() < 0.3) ruinsT.push([x, h, z, w, d]);   // 무너진 윗단 (잔해 덩어리)
+        const col = pick([0x9c968c, 0x8c8478, 0x7a756e, 0xa69c8c, 0x857868, 0x6e6a64, 0x928a80]);   // 그을려 칙칙한 벽
+        if (roll < 0.32) { lists[t].push([tm.clone(), col]); if (rand() < 0.5) roofs.push([x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4), rr(2, 5), rr(1.2, 3), rr(2, 4)]); }   // 겉은 버틴 건물
+        else { lists2[t].push([tm.clone(), col]); ruinsT.push([x, h * 0.4, z, w, d]); }
       }
     }
     SIZES.forEach(([w, h, d], t) => {
-      const L2 = lists[t]; if (!L2.length) return;
-      const im = new THREE.InstancedMesh(tmpl(w, h, d), cityM, L2.length);
-      L2.forEach(([m, c], i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color(c)); });
-      im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = false; im.computeBoundingSphere(); scene.add(im);
+      for (const [L2, geo] of [[lists[t], () => tmpl(w, h, d)], [lists2[t], () => ruinTmpl(w, h, d)]]) {
+        if (!L2.length) continue;
+        const im = new THREE.InstancedMesh(geo(), cityM, L2.length);
+        L2.forEach(([m, c], i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color(c)); });
+        im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = false; im.computeBoundingSphere(); scene.add(im);
+      }
     });
+    // 잔해 더미 (건물이 통째로 무너진 자리) + 길에 쏟아진 잔해 · 버려진 차 덩어리
+    const MG = [];
+    for (const [x, z, w, d] of mounds) for (let k = 0; k < 7; k++) {
+      const g = new THREE.BoxGeometry(rr(4, w * 0.6), rr(1.5, 6), rr(4, d * 0.6)); g.rotateX(rr(-0.3, 0.3)); g.rotateZ(rr(-0.3, 0.3)); g.rotateY(rand() * 3);
+      g.translate(x + rr(-w / 3, w / 3), rr(0, 1.5), z + rr(-d / 3, d / 3)); MG.push(g);
+    }
+    for (let i = 0; i < (LITE ? 140 : 260); i++) {
+      const v = Math.round(rr(-E2, E2) / STEP) * STEP, t = rr(-E2, E2), onX = rand() < 0.5, x = onX ? t : v + rr(-6, 6), z = onX ? v + rr(-6, 6) : t;
+      if (blocked(x, z) || Math.hypot(x, z) < HALF + 30) continue;
+      const car = rand() < 0.3, g = car ? new THREE.BoxGeometry(1.9, 1.3, 4.3) : new THREE.BoxGeometry(rr(1.5, 5), rr(0.6, 2.2), rr(1.5, 5));
+      g.rotateY(rand() * 3); if (!car) g.rotateX(rr(-0.4, 0.4)); g.translate(x, car ? 0.6 : 0.3, z); MG.push(g);
+    }
+    if (MG.length) { const mm = new THREE.Mesh(mergeBoxes(MG), new THREE.MeshLambertMaterial({ color: 0x5c5650 })); mm.matrixAutoUpdate = false; scene.add(mm); }
+    // 멀리 피어오르는 연기 기둥 (판마다 몇 곳) — 아래는 불빛
+    {
+      const sc = document.createElement('canvas'); sc.width = sc.height = 64; const s2 = sc.getContext('2d');
+      const gr = s2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      s2.fillStyle = gr; s2.fillRect(0, 0, 64, 64);
+      const stex = new THREE.CanvasTexture(sc), smokeM = new THREE.SpriteMaterial({ map: stex, color: 0x2a2725, transparent: true, opacity: 0.32, depthWrite: false, fog: true });
+      const fireM = new THREE.SpriteMaterial({ map: stex, color: 0xff6a20, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+      const cols = new THREE.Group(); cols.name = 'smokeColumns'; scene.add(cols);
+      for (let c = 0; c < (LITE ? 5 : 9); c++) {
+        const a = rand() * Math.PI * 2, R1 = rr(HALF + 120, E2 - 80), x = Math.cos(a) * R1, z = Math.sin(a) * R1;
+        if (blocked(x, z)) continue;
+        const lean = rr(-0.25, 0.25), H = rr(90, 170);
+        for (let k = 0; k < 14; k++) {
+          const f = k / 13, sp = new THREE.Sprite(smokeM); sp.position.set(x + lean * f * H + rr(-4, 4), 6 + f * H, z + lean * 0.5 * f * H + rr(-4, 4));
+          const sz = 14 + f * 70; sp.scale.set(sz, sz, 1); cols.add(sp);
+        }
+        const fl = new THREE.Sprite(fireM); fl.position.set(x, 5, z); fl.scale.set(26, 16, 1); cols.add(fl);
+      }
+    }
     const RG = [];
     for (const [x, y, z, w, h, d] of roofs) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); RG.push(g); }
     for (const [x, y, z, w, d] of ruinsT) for (let k = 0; k < 3; k++) { const g = new THREE.BoxGeometry(rr(3, w * 0.5), rr(1, 3.5), rr(3, d * 0.5)); g.rotateY(rand() * 3); g.translate(x + rr(-w / 3, w / 3), y + 0.8, z + rr(-d / 3, d / 3)); RG.push(g); }

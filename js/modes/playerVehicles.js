@@ -217,6 +217,7 @@ export class PlayerVehicles {
     if (D.tracked) rate = -st * D.turn * (v.spd < -0.5 ? -1 : 1) * (1 - Math.min(0.4, Math.abs(v.spd) / 30));
     else { const tgt = st * D.steer / (1 + as / 11); v.steerA += (tgt - v.steerA) * Math.min(1, dt * 6); rate = -v.spd / D.wb * Math.tan(v.steerA); }
     if (v.grounded || D.tracked) v.yaw = wrap(v.yaw + rate * dt);
+    v.braking = (brake && as > 0.3) || (thr < -0.1 && sp > 0.4) || (thr > 0.1 && sp < -0.4); v.thr = thr; v.yawRate = (v.grounded || D.tracked) ? rate : 0;
     const fwd = V(Math.sin(v.yaw), 0, Math.cos(v.yaw));
     v.vy = v.grounded ? -2 : Math.max(-40, v.vy - 9.8 * dt);
     const desired = { x: fwd.x * v.spd * dt, y: v.vy * dt, z: fwd.z * v.spd * dt };
@@ -445,6 +446,7 @@ export class PlayerVehicles {
         if (v.wreckT > 60) this.remove(v, i);
         continue;
       }
+      this.fx(v, dt);
       if (v.hp < v.max * 0.3) { v.smokeT -= dt; if (v.smokeT <= 0) { v.smokeT = 0.2; effects.emit(v.curr.clone().setY(v.curr.y + v.D.hgt), { vel: [0, 2, 0], life: 1.6, size: [0.4, 1.6], tex: 'smoke', color: 0x4a4744, opacity: 0.5 }); } }
     }
     const r = this.ride;
@@ -452,6 +454,59 @@ export class PlayerVehicles {
       this.weaponsUpdate(dt, fire, input);
       const v = r.v; this.engine(Math.abs(v.spd) / v.D.maxF, v.D.tracked);
       this.hudUpdate();
+    }
+  }
+  // 주행 연출: 등 (사람이 타면 켜짐 · 제동하면 후미등 밝게) · 배기 연기 · 바퀴 흙먼지 · 궤도 흐름 · 바퀴별 서스펜션
+  fx(v, dt) {
+    const m = v.m, { effects, physics } = this.c, manned = v.seats.some(Boolean), as = Math.abs(v.spd);
+    const tgt = (o, k) => { o.material.opacity += (k - o.material.opacity) * Math.min(1, dt * 10); o.visible = o.material.opacity > 0.01; };
+    if (m.glows) {
+      for (const h of m.glows.head) tgt(h, manned ? 0.85 : 0);
+      for (const b of m.glows.bar) tgt(b, manned ? 0.6 : 0);
+      for (const t of m.glows.tail) tgt(t, manned ? (v.braking ? 1 : 0.3) : 0);
+      m.tailM.emissiveIntensity = manned ? (v.braking ? 3 : 0.8) : 0.15; m.lampM.emissiveIntensity = manned ? 2.2 : 0.2;
+    }
+    m.g.updateMatrixWorld(true);
+    // 배기: 시동이 걸려 있으면 가는 연기, 가속할 때 진하게
+    if (manned && m.exhaust) {
+      v.exT = (v.exT || 0) - dt;
+      if (v.exT <= 0) {
+        const hard = (v.thr || 0) > 0.1 && as < v.D.maxF * 0.7; v.exT = hard ? 0.06 : 0.22;
+        const p = m.exhaust.getWorldPosition(V()), back = V(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
+        effects.emit(p, { vel: [back.x * 1.2 + rnd(-0.3, 0.3), rnd(0.5, 1.2), back.z * 1.2 + rnd(-0.3, 0.3)], life: hard ? 1.4 : 0.9, size: [0.15, hard ? 1.1 : 0.6], tex: 'smoke', color: hard ? 0x3a3835 : 0x6a6762, opacity: hard ? 0.45 : 0.22, drag: 0.8 });
+      }
+    }
+    // 흙먼지: 빠를수록 많이 · 크게
+    if (v.grounded && as > 4 && m.dust) {
+      v.duT = (v.duT || 0) - dt * (as / 8);
+      if (v.duT <= 0) {
+        v.duT = 0.1;
+        for (const d of m.dust) {
+          const p = m.g.localToWorld(d.clone());
+          effects.emit(p, { vel: [rnd(-0.6, 0.6), rnd(0.4, 1.4), rnd(-0.6, 0.6)], life: rnd(1.2, 2.2), size: [0.4, 1.4 + as * 0.09], tex: 'smoke', color: 0x8b7c64, opacity: Math.min(0.42, 0.12 + as * 0.012), drag: 1.2 });
+        }
+      }
+    }
+    // 궤도: 아래 줄은 뒤로 · 위 줄은 앞으로 (돌 때는 양쪽 속도가 다름)
+    if (m.tracks) {
+      const P = 0.205, md = (x) => ((x % P) + P) % P;
+      m.tracks.forEach((T, i) => {
+        const side = i === 0 ? -1 : 1; v.tph = v.tph || [0, 0];
+        v.tph[i] += (v.spd + side * (v.yawRate || 0) * 1.2) * dt;
+        T.bot.position.z = -md(v.tph[i]); T.top.position.z = md(v.tph[i]);
+      });
+    }
+    // 바퀴별 서스펜션 (바퀴 차량): 바퀴 밑 땅을 따라 위아래로
+    if (!v.D.tracked && m.wheels && !v.dead) {
+      const inv = new THREE.Matrix4().copy(m.g.matrixWorld).invert();
+      for (const W of m.wheels) {
+        if (W.x == null) continue;
+        const wp = m.g.localToWorld(V(W.x, W.r + 0.3, W.z));
+        const h = physics.ray({ x: wp.x, y: wp.y + 0.5, z: wp.z }, { x: 0, y: -1, z: 0 }, 2.2, v.col, STAND_QUERY);
+        let ty = W.r;
+        if (h) { const lp = V(h.point.x, h.point.y, h.point.z).applyMatrix4(inv); ty = clamp(lp.y + W.r, W.r - 0.16, W.r + 0.22); } else ty = W.r - 0.16;
+        W.g.position.y += (ty - W.g.position.y) * Math.min(1, dt * 14);
+      }
     }
   }
   place(v, alpha, dt = 0) {
