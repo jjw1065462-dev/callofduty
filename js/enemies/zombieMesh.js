@@ -16,7 +16,7 @@ function mats() {
     growth: S({ roughness: 0.28 }),
     glow: S({ roughness: 0.4, emissive: 0xff7a1e, emissiveIntensity: 2.2 }),
     core: S({ roughness: 0.3, emissive: 0xff8a2a, emissiveIntensity: 3.2 }),
-    pants: cloth, shirt: cloth, hoodie: cloth, hood: cloth, track: cloth, uniform: cloth, uShirt: cloth,
+    pants: cloth, riot: cloth, armor: S({ roughness: 0.45 }), shirt: cloth, hoodie: cloth, hood: cloth, track: cloth, uniform: cloth, uShirt: cloth,
     vest: S({ roughness: 0.8 }), reflect: S({ roughness: 0.3, metalness: 0.6 }),
     boot: S({ roughness: 0.7 }), sole: S({ roughness: 0.85 }),
     // 부속

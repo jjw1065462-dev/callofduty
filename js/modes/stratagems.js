@@ -23,7 +23,7 @@ export const STRATAGEMS = {
 // 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·공중 정밀 타격만, 나머지는 재화로 하나씩.
 //   테스트 버전이라 지금은 꺼 둠 (enabled: false → 전부 열림)
 export const UNLOCK = {
-  enabled: false,
+  enabled: true,   // v0.17: 실제 잠금 (js/meta/economy.js). 설정 '테스트: 전부 해제'로 풀 수 있음
   start: { stratagems: ['mg', 'strike'], primaries: ['rifle'] },
   cost: { shotgun: 400, dmr: 600, napalm: 500, sentry: 500, launcher: 600, flamer: 700, sniper: 700, minigun: 900, barrage: 900, rocket: 1000, rsentry: 1100 },
 };
@@ -57,6 +57,7 @@ export const stratLoadout = {
     try { localStorage.setItem(KEY, JSON.stringify(this.list)); } catch (e) {}
     return true;
   },
-  // 이번 판에 쓸 목록: 고른 4개 + 보급
-  active() { return [...this.list, 'supply']; },
+  owns: () => true,   // 해금 검사 (economy 가 바꿔 끼움)
+  // 이번 판에 쓸 목록: 고른 4개 중 가진 것 + 보급 (가진 게 없으면 기본 지급)
+  active() { let l = this.list.filter(k => this.owns(k)); if (!l.length) l = PICKABLE.filter(k => this.owns(k)).slice(0, 4); return [...l, 'supply']; },
 };

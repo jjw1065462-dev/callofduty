@@ -19,8 +19,8 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const grid = new THREE.GridHelper(200, 400, 0x4c5257, 0x3d4247); grid.position.y = 0.002; scene.add(grid);
 
 const orbit = { yaw: 0.7, pitch: 0.12, dist: 4.4, target: new THREE.Vector3(0, 0.95, 0) };
-const SPEED = { walker: [0.75, 0.75], hunter: [1.6, 6], bruiser: [1.8, 2.6], charger: [2.5, 13], giga: [2.2, 3] };
-const CAM = { walker: [4.4, 0.95], hunter: [4.4, 0.8], bruiser: [8, 1.8], charger: [16, 3.2], giga: [26, 6.5] };
+const SPEED = { walker: [0.75, 0.75], hunter: [1.6, 6], high: [1.4, 3.4], bruiser: [1.8, 2.6], charger: [2.5, 13], giga: [2.2, 3] };
+const CAM = { walker: [4.4, 0.95], hunter: [4.4, 0.8], high: [6.2, 1.4], bruiser: [8, 1.8], charger: [16, 3.2], giga: [26, 6.5] };
 let kind = 'walker', run = false;
 const cache = {};
 let Z = null, main = null, helper = null, horde = [], mode = 'idle', slow = false;

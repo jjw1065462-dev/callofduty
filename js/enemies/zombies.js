@@ -18,6 +18,7 @@ const _v = V(), _w = V(), _c = V(), _r = V(), DOWN = { x: 0, y: -1, z: 0 }, UPV 
 export const ZDEF = {
   walker: { name: '워커', hp: 42, speed: [0.75, 1.4], r: 0.35, reach: 1.25, dmg: 16, hitAt: 0.62, atkT: 1.45, cd: 1.2, headKill: true, corpse: 9, groan: [150, 70], turn: 3 },
   hunter: { name: '헌터 워커', hp: 36, speed: [5.0, 6.4], r: 0.4, reach: 1.5, dmg: 14, hitAt: 0.8, atkT: 1.25, cd: 1.0, headKill: true, leap: [3.5, 9], corpse: 9, groan: [260, 120], turn: 7 },
+  high: { name: '하이 워커', hp: 280, speed: [3.0, 3.6], r: 0.5, reach: 2.1, dmg: 26, hitAt: 0.55, atkT: 1.2, cd: 1.0, corpse: 11, groan: [115, 55], turn: 4.5 },
   bruiser: { name: '브루저 워커', hp: 750, speed: [1.7, 2.05], r: 0.85, reach: 3.0, dmg: 42, aoe: 3.4, hitAt: 0.72, atkT: 1.6, cd: 1.8, blastMul: 1.4, corpse: 14, groan: [90, 40], turn: 1.8, shake: 0.5 },
   charger: { name: '차저 워커', hp: 2000, speed: [2.4, 2.7], r: 2.0, reach: 5.2, dmg: 38, aoe: 5, hitAt: 0.62, atkT: 1.4, cd: 2, charge: 13, chargeDmg: 70, blastMul: 1.5, corpse: 18, groan: [60, 28], turn: 1.4, shake: 0.8 },
   giga: { name: '기가 워커', hp: 7200, armHp: 1100, speed: [2.0, 2.3], r: 3.2, reach: 10.5, dmg: 60, aoe: 7, hitAt: 0.92, atkT: 2.2, cd: 2.4, blastMul: 1.6, corpse: 25, groan: [42, 22], turn: 0.7, shake: 1.2, noWalls: true },
@@ -26,7 +27,7 @@ export const KINDS = Object.keys(ZDEF);
 // 개체마다 피부 톤 (꼭짓점 색에 곱함)
 // 드문 변종: 약 7% (종류별로 어울리는 것만) — 창백 · 탄화 · 독성 · 피범벅 · 익사체
 const VAR_P = 0.07;
-const VAR_OF = { walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
+const VAR_OF = { walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], high: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
 const TINTS = [[1, 1, 1], [0.9, 0.95, 1.05], [1.08, 1.0, 0.88], [0.82, 0.85, 0.85], [1.02, 0.9, 0.9], [0.95, 1.02, 0.92]];
 const HITMAT = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -98,7 +99,8 @@ export class Zombie {
     this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
     this.deadT = 0; this.stun = 0; this.burnT = 0;
     const big = this.s > 1.5;
-    const sc = big ? rnd(0.97, 1.04) : rnd(0.9, 1.1), mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
+    const sc = big ? rnd(0.97, 1.04) : this.kind === 'walker' ? rnd(1.04, 1.2) : this.kind === 'high' ? rnd(0.96, 1.06) : rnd(0.98, 1.12),   // v0.17: 워커를 플레이어보다 조금 크게
+      mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
     this.root.scale.set(sc * mir, sc, sc); this.sc = sc;
     const vl = VAR_OF[this.kind] || [], vr = Math.random() < VAR_P && vl.length ? vl[(Math.random() * vl.length) | 0] : null;
     this.variant = vr;
@@ -200,6 +202,7 @@ export class Zombie {
   }
   die() {
     this.alive = false; this.hp = 0; this.deadT = 0; this.mode = 'dead'; this.impactDone = false;
+    this.M.onKill?.(this);
     this.rig.play('dead', this.deathPlan());
     for (const h of this.hitMeshes) h.layers.set(31);
     if (this.rock && !this.thrown) { this.M.dropRock(this.rock); this.rock = null; this.thrown = true; }

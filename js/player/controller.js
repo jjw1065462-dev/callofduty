@@ -89,7 +89,7 @@ export class Player {
 
     this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5;
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
-    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
+    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1) * (this.moveMul || 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
 
     if (this.chute) {
       // 낙하산 강하: free = 자유 낙하 (몸으로 약간 방향 조절, 종단 속도 48m/s) · open = 낙하산 (천천히 내려오며 4.5m/s 로 조종)
@@ -153,6 +153,7 @@ export class Player {
 
   damage(amount, now) {
     if (this.dead || this.hold) return;   // 수송기 안에서는 안 다침
+    amount *= this.dmgMul ?? 1;            // 능력치 증강 (체력·방탄)
     const toArmor = Math.min(this.armor, amount * 0.6);
     this.armor -= toArmor;
     this.health -= amount - toArmor;

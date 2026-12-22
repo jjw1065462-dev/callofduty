@@ -28,6 +28,7 @@ import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
 import { WEAPONS, SLOT_ORDER, SUPPORT } from './weapons/config.js';
+const G_BASE = { count: WEAPONS.grenade.count, max: WEAPONS.grenade.max };
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
@@ -41,11 +42,13 @@ import { CampaignLobby, showResult } from './ui/campaignUI.js';
 import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { Account } from './meta/account.js';
 import { xpFor } from './meta/progress.js';
+import { Economy } from './meta/economy.js';
+import { setupEconomyUI, curChip } from './ui/economyUI.js';
 import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.16.1';
+export const VERSION = '0.17.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -66,6 +69,8 @@ THREE.DefaultLoadingManager.onProgress = (u, l, t) => { netLoads.n = t; netLoads
 THREE.DefaultLoadingManager.onLoad = () => { netLoads.done = netLoads.n; netLoads.wait.splice(0).forEach(f => f()); };
 const loadsIdle = () => netLoads.done >= netLoads.n ? Promise.resolve() : new Promise(r => netLoads.wait.push(r));
 const account = new Account();   // 계정 · 경험치 (로딩과 함께 로그인 상태 확인)
+const eco = new Economy(account);   // 재화 · 매일 미션 · 패스 · 해금 (account.prog.eco)
+stratLoadout.owns = (k) => eco.ownsStrat(k);
 account.ready = account.init().catch(e => console.warn(e));
 const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
@@ -205,12 +210,12 @@ async function boot() {
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
-  const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 110 : LITE ? 160 : 280, half: ZCFG.bound - 6, minZ: ZCFG.river + 8 }) : null;
-  const zCap = LITE ? 26 : 40;
+  const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: ZCFG.river + 8 }) : null;
+  const zCap = PHONE ? 32 : LITE ? 40 : 66;
   const promote = (x, z, yaw) => {
     if (zombies.alive() >= zCap || !zombies.ready('walker')) return false;
     const q = strike.okSpot(x, 0, z); if (!q) return false;
-    return !!zombies.spawn(Math.random() < 0.12 && zombies.ready('hunter') ? 'hunter' : 'walker', q, yaw);
+    const r = Math.random(); return !!zombies.spawn(r < 0.1 && zombies.ready('high') ? 'high' : r < 0.22 && zombies.ready('hunter') ? 'hunter' : 'walker', q, yaw);
   };   // 캠페인 맵: 좀비 모델을 미리 받아 둠 (2MB 남짓)
   $('version').textContent = `v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}`;
 
@@ -265,6 +270,7 @@ async function boot() {
 
   const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타' };
   const startMission = (def, fromCp, pointerType, opts = {}) => {
+    applyLoadout();
     if (strike.active) { strike.stop(); zombies.clear(); weapons.clearSupport(); player.spawn = level.spawn; }
     waves.stop(); gameMode = 'campaign'; missionDef = def;
     campUi(true);
@@ -282,7 +288,7 @@ async function boot() {
     onStart: (m, cp, pt, act) => (m.map || 'campaign') !== MAPID ? goMap(m) : m.id === 'bt' && cp == null && !act && cine ? runIntro(pt) : startMission(m, cp, pt, { fromStep: act || null }),
     onOther: () => { location.href = location.pathname; }, onSelect: () => lobbyPanel?.() }) : null;
   const buildCampMenu = () => lobby?.render();
-  let lobbyPanel = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
+  let lobbyPanel = null, ecoUI = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
   if (CAMPUI) buildCampMenu();
 
   // ───── 블랙 타이드 인트로 컷신 (INTRO_CUTSCENE → GAMEPLAY): intro.js ─────
@@ -421,15 +427,33 @@ async function boot() {
   };
   // ───── 경험치: 판이 끝날 때 한 번 (높은 난이도일수록 많이) ─────
   let awarded = false;
+  //   + 재화 (킬 크레딧 · 코인) · 매일 미션 진행 (미션 토큰)
+  let runK = {};   // 이번 판에 잡은 좀비 종류별 수
+  zombies && (zombies.onKill = (z) => { runK[z.kind] = (runK[z.kind] | 0) + 1; });
   const grant = (kind, r, win = false) => {
     if (awarded) return; awarded = true;
     const x = xpFor(kind, r);
-    if (x.total <= 0) return;
-    showXp(account.award(x.total, { kills: r.kills, heads: r.heads, win }), x.lines);
+    const rec = { ...runK, kills: r.kills | 0, heads: r.heads | 0, strat: strike.nCalls | 0 };
+    if (kind === 'pve') { rec.ops = 1; rec.obj = r.done | 0; rec.extract = r.ok ? 1 : 0; rec.hard = r.ok && r.diff >= 3 ? 1 : 0; if (strike.variant !== 'zombie') rec.soldier = r.kills | 0; }
+    const ec = eco.finish(kind, { ...r, diff: r.diff ?? getDiff() }, rec);
+    const extra = (ec.credits || ec.coins || ec.tokens ? `<div class="xpCur">${ec.credits ? curChip('credits', ec.credits, true) : ''}${ec.coins ? curChip('coins', ec.coins, true) : ''}${ec.tokens ? curChip('tokens', ec.tokens, true) : ''}</div>` : '')
+      + ec.done.map(m => `<div class="xpMis">매일 미션 완료 · 토큰 +${m.tok}</div>`).join('');
+    if (x.total > 0) showXp(account.award(x.total, { kills: r.kills, heads: r.heads, win }), x.lines, extra);
+    else if (extra) showXp(null, null, extra);
     showBest();
   };
+  // 출격할 때: 잠긴 장비는 기본으로 · 능력치 증강 적용
+  const applyLoadout = () => {
+    runK = {};
+    if (!eco.ownsPrimary(SLOT_ORDER[0])) weapons.setPrimary('rifle');
+    const b = eco.boosts();
+    player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
+    WEAPONS.grenade.count = G_BASE.count + b.grenade; WEAPONS.grenade.max = G_BASE.max + b.grenade;
+    if (weapons.state.grenade) weapons.state.grenade.count = Math.max(weapons.state.grenade.count, WEAPONS.grenade.count);
+    hud.buildSlots?.();
+  };
   const start = (mode, pointerType) => {
-    awarded = false;
+    awarded = false; applyLoadout();
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
       const want = mode === 'pvez' ? 'zone' : 'campaign';   // ① 병사: 캠페인 항구 · ② 좀비: 격리구역 7지구
       const diff = getDiff();
@@ -534,8 +558,15 @@ async function boot() {
   // 아이패드 브라우저(홈 화면 앱이 아닐 때): 타이틀에 '홈 화면에 추가' 안내 (닫으면 다시 안 보임)
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const a2hsOff = (() => { try { return localStorage.getItem('cityfront.a2hs.off') === '1'; } catch (e) { return false; } })();
-  if (device.isIOS && !standalone && !a2hsOff) $('a2hs').hidden = false;
-  $('a2hsX').addEventListener('click', () => { $('a2hs').hidden = true; try { localStorage.setItem('cityfront.a2hs.off', '1'); } catch (e) {} });
+  //   v0.17: 터치 기기 브라우저면 모두 권장 안내 (닫으면 이번 접속만 숨김 · 사흘 뒤 다시) · 안드로이드 크롬은 '지금 추가' 버튼으로 바로 설치
+  const a2hsSnooze = (() => { try { return Date.now() - (+localStorage.getItem('cityfront.a2hs.t') || 0) < 3 * 864e5; } catch (e) { return false; } })();
+  void a2hsOff;
+  if ((device.isIOS || device.isTouch) && !standalone && !a2hsSnooze) $('a2hs').hidden = false;
+  if (device.isIOS) $('a2hsHow').innerHTML = '위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> → 홈 화면의 CITY FRONT 아이콘으로 실행';
+  let a2Prompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); a2Prompt = e; $('a2hsGo').hidden = false; });
+  $('a2hsGo').addEventListener('click', async () => { if (!a2Prompt) return; a2Prompt.prompt(); try { await a2Prompt.userChoice; } catch (e) {} a2Prompt = null; $('a2hs').hidden = true; });
+  $('a2hsX').addEventListener('click', () => { $('a2hs').hidden = true; try { localStorage.setItem('cityfront.a2hs.t', String(Date.now())); } catch (e) {} });
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   // 터치 플레이 중 전체화면이 저절로 풀리면 (시스템 끌기 동작 · 화면 위쪽 버튼 실수 등): 다음 터치 때 조용히 다시 켬
   let fsLost = false;
@@ -587,6 +618,7 @@ async function boot() {
     $('clProfile').innerHTML = `<div class="pfTop"><i class="rkIns">${insignia(L.rank.idx)}</i><div><b>${account.callsign}</b><span>${L.rank.name} · ${L.rank.abbr} · TASK FORCE 09</span></div></div>
       <div class="pfLv"><b>Lv ${L.lv}</b><span>${lvLine(L).replace(/^Lv \d+ · /, '')}</span></div>
       <div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div>
+      <div class="pfCur">${ecoUI ? ecoUI.wallet() : ''}</div>
       <dl><dt>캠페인</dt><dd>${done} / ${MISSIONS.length} 작전 완료</dd><dt>교전 최고</dt><dd>${b ? `처치 ${b.kills} · 명중률 ${b.acc}%` : '—'}</dd><dt>웨이브 최고</dt><dd>${w ? `${w.wave} 웨이브 · ${w.score}점` : '—'}</dd></dl>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
@@ -611,27 +643,36 @@ async function boot() {
   const setPanel = (id) => {
     panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
-    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear';
-    for (const c of document.querySelectorAll('.gearCard')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
+    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
+    for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
+    ecoUI?.decorateGear(); if (id === 'pass') ecoUI?.renderPass();
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
     const sc = document.querySelector('.opCard.sel'), P = $('pOps');   // 방향키로 고른 카드가 보이게 (패널만 스크롤)
     if (id === 'ops' && sc && P.clientHeight) { const r = sc.getBoundingClientRect(), q = P.getBoundingClientRect();
       if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
     const m = lobby?.current();
     $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
-      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : 'TASK FORCE 09 · 대원 정보';
-    $('clStart').hidden = id === 'opr' || id === 'gear';
+      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : 'TASK FORCE 09 · 대원 정보';
+    $('clStart').hidden = id === 'opr' || id === 'gear' || id === 'pass';
   };
   lobbyPanel = () => setPanel(panel);
-  for (const c of document.querySelectorAll('.gearCard')) c.addEventListener('click', () => { weapons.setPrimary(c.dataset.gun); audio.init(); audio.swap?.(); setPanel('gear'); });
+  const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
+  for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
   const drawSg = () => {
-    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id]; return `<button class="sgCard${stratLoadout.list.includes(id) ? ' sel' : ''}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small></button>`; }).join('');
-    $('sgCount').textContent = `${stratLoadout.list.length} / 4`;
+    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
+    $('sgCount').textContent = `${stratLoadout.list.filter(k => eco.ownsStrat(k)).length} / 4`;
   };
   drawSg();
-  $('sgGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-sg]'); if (!b) return; stratLoadout.toggle(b.dataset.sg); audio.init(); audio.hudBlip?.(1); drawSg(); });
-  for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => setPanel(b.dataset.panel));
+  $('sgGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-sg]'); if (!b) return; audio.init(); if (!eco.ownsStrat(b.dataset.sg)) { audio.hudBlip?.(0); return; }
+    stratLoadout.list = stratLoadout.list.filter(k => eco.ownsStrat(k)); stratLoadout.toggle(b.dataset.sg); audio.hudBlip?.(1); drawSg(); });
+  // 재화 UI: PASS 패널 · 설정 화면 스트라타젬 상점
+  const refreshEco = () => { drawSg(); showBest(); if (panel) setPanel(panel); };
+  ecoUI = setupEconomyUI(eco, { audio, onChange: () => refreshEco() });
+  for (const b of document.querySelectorAll('[data-open="settings"]')) b.addEventListener('click', () => ecoUI.renderShop());
+  onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
+  account.onChange = () => refreshEco();
+  for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
   for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
   const lobbyGo = (pt) => {
     if (panel === 'camp') { if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
@@ -830,6 +871,7 @@ async function boot() {
   }
 
   // ───── 게임 업데이트 ─────
+  let fireAdsT = 0;
   let acc = 0;
   const eyeTmp = new THREE.Vector3();
   function updateGame(dt, now) {
@@ -841,8 +883,10 @@ async function boot() {
     { const t = ['앉기', '앉음', '엎드림'][player.stance]; if ($('tCrouch').textContent !== t) { $('tCrouch').textContent = t; $('tCrouch').classList.toggle('lit', player.stance > 0); } }
     const kind = WEAPONS[weapons.current].kind;
     if (player.sprinting || weapons.switchTo || kind !== 'gun') input.cancelAdsToggle(); // 터치 정조준 유지 해제
-    const ads = input.adsHeld();
     const fire = input.fireHeld();
+    // 설정 '사격 시 자동 정조준': 쏘는 동안(+ 뗀 뒤 0.35초) 정조준 — 단발 총도 연달아 누를 때 조준이 풀렸다 잡혔다 하지 않게
+    if (settings.fireAds && fire && kind === 'gun' && !player.sprinting) fireAdsT = 0.35; else fireAdsT = Math.max(0, fireAdsT - dt);
+    const ads = input.adsHeld() || (fireAdsT > 0 && kind === 'gun');
     const move = input.move();
     const sprint = input.sprintHeld() && !fire;
 

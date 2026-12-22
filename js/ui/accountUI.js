@@ -22,16 +22,22 @@ export const lvLine = (L) => L.lv >= MAX_LV ? `Lv ${L.lv} · 최고 레벨` : `L
 
 // 판이 끝난 뒤 경험치 팝업
 let popT = 0;
-export function showXp(res, lines) {
-  const el = $('xpPop'), { before: B, after: A, gained } = res;
+export function showXp(res, lines, extra = '') {
+  const el = $('xpPop');
+  if (!res) {   // 경험치 없이 재화만
+    el.innerHTML = `<div class="xpTop"><div><b>보상</b></div></div>${extra}`;
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(popT); popT = setTimeout(() => { el.hidden = true; }, 6500); return;
+  }
+  const { before: B, after: A, gained } = res;
   const up = A.lv > B.lv, rankUp = A.rank.idx > B.rank.idx;
   el.innerHTML = `<div class="xpTop"><i class="rkIns">${insignia(A.rank.idx)}</i><div><b>${A.rank.name}</b><div style="color:var(--hud-dim);font-size:12px">${lvLine(A)}</div></div><div class="xpGain">+${gained.toLocaleString()} XP</div></div>
     ${lines?.length ? `<ul>${lines.map(l => `<li>${esc(l[0])}<i>${l[1] > 0 ? '+' : ''}${l[1].toLocaleString()}</i></li>`).join('')}</ul>` : ''}
     <div class="xpBar"><span style="width:${up ? 0 : Math.round(B.frac * 100)}%"></span></div>
-    ${up ? `<div class="xpUp">${rankUp ? `진급! ${A.rank.name}` : 'LEVEL UP'} · Lv ${A.lv}</div>` : ''}`;
+    ${up ? `<div class="xpUp">${rankUp ? `진급! ${A.rank.name}` : 'LEVEL UP'} · Lv ${A.lv}</div>` : ''}${extra}`;
   el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   requestAnimationFrame(() => requestAnimationFrame(() => { const s = el.querySelector('.xpBar span'); if (s) s.style.width = Math.round(A.frac * 100) + '%'; }));
-  clearTimeout(popT); popT = setTimeout(() => { el.hidden = true; }, up ? 9000 : 6500);
+  clearTimeout(popT); popT = setTimeout(() => { el.hidden = true; }, up ? 9000 : 7500);
 }
 
 // 계정 창

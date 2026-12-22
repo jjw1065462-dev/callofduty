@@ -4,9 +4,9 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { sculptZombie } from '../js/enemies/zombieModel.js';
 import { packZombie } from '../js/enemies/zombiePack.js';
-const RIG_Q = { walker: 0.45, hunter: 0.45, bruiser: 0.26, charger: 0.09, giga: 0.12 };
+const RIG_Q = { walker: 0.45, hunter: 0.45, high: 0.4, bruiser: 0.26, charger: 0.09, giga: 0.12 };
 if (process.env.RIG_Q) for (const k in RIG_Q) RIG_Q[k] = +process.env.RIG_Q;
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['human', 'walker', 'hunter', 'bruiser', 'charger', 'giga'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['human', 'walker', 'hunter', 'high', 'bruiser', 'charger', 'giga'];
 const out = new URL('../assets/models/zombies/', import.meta.url);
 mkdirSync(out, { recursive: true });
 for (const id of ids) {

@@ -119,7 +119,7 @@ export class Weapons {
       this.reloadT = 1; this.reloadDur = 1;
       return;
     }
-    this.reloadDur = s.mag === 0 ? w.reloadEmpty : w.reload; this.reloadT = this.reloadDur;
+    this.reloadDur = (s.mag === 0 ? w.reloadEmpty : w.reload) * (this.reloadMul || 1); this.reloadT = this.reloadDur;
     this.ctx.audio.reload(this.reloadDur, this.current === 'pistol' ? 'pistol' : 'rifle');
     if (this.current === 'sniper' && s.mag === 0) { const B = this.models.sniper.anim.boltEvents, E3 = 0.5 * this.reloadDur + 0.25; this.ctx.audio.bolt?.(E3); }
   }

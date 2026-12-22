@@ -106,7 +106,7 @@
 </div>
 
 <div id="title" class="screen camp" hidden>
-  <div id="a2hs" hidden><b>주소창·탭 줄 없이 화면 전체로:</b> 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> → 홈 화면의 CITY FRONT 아이콘으로 실행 <button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
+  <div id="a2hs" hidden><b>홈 화면에 추가해서 실행하는 것을 권장합니다.</b> 앱처럼 전체화면으로 고정되고, 조작 중에 화면이 풀리지 않습니다. <span id="a2hsHow">사파리: 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> · 크롬: <b>⋮ 메뉴</b> → <b>홈 화면에 추가</b></span> <button class="a2go" id="a2hsGo" hidden>지금 추가</button><button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
   <div id="campLobby">
     <header class="clHead">
       <div class="btLogo"><small>CITY FRONT</small><b>OPERATION<br>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // 베타</span></div>
@@ -118,6 +118,7 @@
         <button class="clM" disabled><b>MULTIPLAYER</b><span>준비 중</span></button>
         <button class="clM" data-panel="ops"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브</span></button>
         <button class="clM" data-panel="gear"><b>LOADOUT</b><span>장비</span></button>
+        <button class="clM" data-panel="pass"><b>STORE</b><span>스토어</span></button>
         <button class="clM" data-panel="opr"><b>OPERATORS</b><span>대원</span></button>
         <button class="clM" id="btnAcct"><b>ACCOUNT</b><span id="acctLabel">계정</span></button>
         <button class="clM" data-open="settings"><b>OPTIONS</b><span>설정</span></button>
@@ -155,10 +156,15 @@
           <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 7발 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
           <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 20발 · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
         </div>
-        <div class="gearFixed"><b>항상 휴대</b> 2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 미니건 · 화염방사기 · 로켓)</div>
+        <div class="gearFixed"><b>항상 휴대</b> 2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 미니건 · 화염방사기 · 로켓) · 잠긴 장비는 <b>스토어 › 패스</b>에서 미션 토큰으로 얻음</div>
         <div class="clKicker sgKick">STRATAGEMS · 강습 작전에서 쓸 4개 <span id="sgCount"></span></div>
         <div class="sgGrid" id="sgGrid"></div>
-        <div class="gearFixed sgHelp"><b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출 · 터치는 목록 탭 → 화살표 버튼 · 보급 투하는 항상 있음</div>
+        <div class="gearFixed sgHelp"><b>잠긴 스트라타젬</b> 지원 무기는 스토어의 패스(미션 토큰), 공중 지원·포탑은 설정의 스트라타젬 상점(코인) · <b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출 · 터치는 목록 탭 → 화살표 버튼 · 보급 투하는 항상 있음</div>
+      </section>
+      <section class="clPanel" id="pPass" hidden>
+        <div class="ecoWallet" id="ecoWallet"></div>
+        <div id="storeBody"></div>
+        <p class="ecoMsg" id="ecoMsg"></p>
       </section>
       <section class="clPanel" id="pOpr" hidden>
         <div class="clKicker">OPERATORS · TASK FORCE 09</div>

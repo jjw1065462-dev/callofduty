@@ -119,6 +119,7 @@ body.touchUI #fullBtn { display: block; }
 body.touchUI.inGame #fullBtn { display: none; }   /* 플레이 중에는 숨김 (끌다가 잘못 눌러 전체화면이 꺼지지 않게) · 일시정지 메뉴에 있음 */
 #a2hs { position: absolute; left: 50%; bottom: max(10px, var(--sab)); transform: translateX(-50%); z-index: 3; width: min(760px, calc(100% - 24px)); box-sizing: border-box; padding: 9px 40px 9px 14px; font-size: 13px; line-height: 1.5; color: #f2f2ee; background: rgba(30,26,12,.92); border: 1px solid rgba(240,180,41,.55); border-radius: 8px; }
 #a2hs b { color: var(--accent); }
+#a2hs .a2go { margin-left: 6px; padding: 3px 10px; border: 1px solid var(--accent); border-radius: 5px; background: rgba(240,180,41,.18); color: #fff; font-size: 12px; }
 #a2hs .a2x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; background: none; color: #fff; font-size: 20px; }
 .fsText { font-size: 14px; line-height: 1.7; max-width: 460px; color: rgba(242,242,238,.88); }
 body.touchUI #fps { top: calc(46px + var(--sat)); }
@@ -753,3 +754,49 @@ body.touchUI #mapBtn { display: block; }
   #acForm { gap: 6px; } #acForm input { padding: 7px 10px; } .acTabs button { padding: 6px; }
   #acGo { min-height: 38px; padding: 6px; } .acNote { display: none; }
 }
+
+/* ───── v0.17 재화 · 패스 · 매일 미션 · 잠금 ───── */
+.cur { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 6px; margin: 0 6px 6px 0; border-radius: 999px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.14); font-weight: 800; font-size: 13px; color: #f2f2ee; white-space: nowrap; }
+.cur i { width: 16px; height: 16px; display: grid; place-items: center; }
+.cur i svg { width: 16px; height: 16px; }
+.cur small { font-weight: 600; font-size: 10.5px; color: var(--hud-dim); }
+.cur.credits i svg { fill: #ff7a4a; } .cur.tokens i svg { fill: #6fd38a; } .cur.coins i svg { fill: #f0c040; }
+.ecoWallet { margin-bottom: 10px; }
+.pfCur { margin: 6px 0 2px; } .pfCur .cur { font-size: 11.5px; padding: 3px 8px 3px 5px; margin: 0 4px 4px 0; } .pfCur .cur small { display: none; }
+.dmList { display: grid; gap: 6px; margin-bottom: 14px; }
+.dm { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 6px; background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.1); }
+.dm b { font-size: 13px; } .dm small { font-size: 11px; color: var(--hud-dim); font-variant-numeric: tabular-nums; } .dm em { font-style: normal; font-size: 11px; font-weight: 800; color: #6fd38a; }
+.dmBar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; order: 5; }
+.dmBar i { display: block; height: 100%; background: #6fd38a; }
+.dm.done { opacity: .6; } .dm.done b { text-decoration: line-through; }
+.ecoNote { font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--hud-dim); }
+.ecoMsg { min-height: 1.3em; margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #ff8a6a; } .ecoMsg.ok { color: #6fd38a; }
+.passTabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.passTab { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.35); color: #e8ecef; font: inherit; cursor: pointer; text-align: left; }
+.passTab b { font-size: 13px; } .passTab small { font-size: 10.5px; color: var(--hud-dim); }
+.passTab.sel { border-color: var(--accent); background: rgba(240,180,41,.14); }
+.passHead b { font-size: 17px; } .passHead span { margin-left: 8px; font-size: 11px; letter-spacing: .14em; color: var(--hud-dim); } .passHead p { margin: 3px 0 10px; font-size: 12px; color: #cfd6de; }
+.passBuy { padding: 14px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px dashed rgba(255,255,255,.2); display: grid; gap: 8px; justify-items: start; } .passBuy p { margin: 0; font-size: 13px; } .passBuy small { color: var(--hud-dim); font-size: 11px; }
+.tier { margin-bottom: 10px; } .tier.locked { opacity: .5; }
+.tierHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; } .tierHead b { font-size: 13px; color: var(--accent); } .tierHead small { font-size: 11px; color: var(--hud-dim); }
+.tierItems { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.pItem { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; min-height: 84px; text-align: left; border-radius: 6px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.38); color: #e8ecef; font: inherit; cursor: pointer; }
+.pItem i { font-style: normal; font-size: 10px; letter-spacing: .1em; color: var(--hud-dim); } .pItem b { font-size: 13.5px; } .pItem span { font-size: 11px; color: #b9c1c9; line-height: 1.35; }
+.pItem em { margin-top: auto; font-style: normal; font-weight: 800; font-size: 12px; color: #6fd38a; }
+.pItem.can { border-color: rgba(111,211,138,.6); } .pItem.can:hover { background: rgba(111,211,138,.1); }
+.pItem.own { border-color: rgba(240,180,41,.6); background: rgba(240,180,41,.1); } .pItem.own em { color: var(--accent); }
+.pItem:disabled { cursor: default; }
+.gearCard.locked { opacity: .55; } .gearCard.locked::before { content: attr(data-where); position: absolute; left: 14px; bottom: 8px; font-size: 10.5px; font-weight: 700; color: #ffb27a; }
+.gearCard.locked em { visibility: hidden; }
+.sgCard.locked { opacity: .5; cursor: not-allowed; } .sgCard.locked small { color: #ffb27a; }
+.shop h3 { display: flex; align-items: center; gap: 10px; } .shopWal .cur { margin: 0; }
+.shopCard:disabled { cursor: default; }
+.xpCur { margin-top: 8px; } .xpCur .cur { font-size: 12px; } .xpMis { font-size: 12px; font-weight: 700; color: #6fd38a; margin-top: 2px; }
+.storeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.storeCard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 120px; padding: 14px; text-align: left; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(0,0,0,.4)); color: #e8ecef; font: inherit; cursor: pointer; }
+.storeCard i { font-style: normal; font: 800 10.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; color: var(--hud-dim); }
+.storeCard b { font-size: 17px; } .storeCard span { font-size: 12px; color: #b9c1c9; }
+.storeCard em { margin-top: auto; font-style: normal; font-weight: 800; font-size: 12px; color: var(--accent); }
+.storeCard.own { border-color: rgba(240,180,41,.55); } .storeCard.soon { opacity: .65; } .storeCard:hover { background: rgba(255,255,255,.08); }
+.passHead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.btn.small { padding: 5px 10px; font-size: 12px; }

@@ -58,8 +58,8 @@ function buildRuler(x0, x1, z, top) {
 }
 
 // ───── 모델 ─────
-const ORDER = ['human', 'walker', 'hunter', 'bruiser', 'charger', 'giga'];
-const LINE_X = { human: 0, walker: 1.3, hunter: 2.8, bruiser: 5.3, charger: 12.2, giga: 23.5 };
+const ORDER = ['human', 'walker', 'hunter', 'high', 'bruiser', 'charger', 'giga'];
+const LINE_X = { human: 0, walker: 1.3, hunter: 2.8, high: 4.4, bruiser: 6.2, charger: 12.2, giga: 23.5 };
 const objs = {}, boxes = {};
 const LABEL = { human: ['사람', '1.8m 기준'], ...Object.fromEntries(ZOMBIES.map(z => [z.id, [z.name, z.height]])) };
 async function getZombie(id) {

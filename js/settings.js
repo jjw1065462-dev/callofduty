@@ -22,6 +22,8 @@ export const defaults = {
   autoPitch: true,
   aimAssist: 0.6,
   autoFire: false,
+  fireAds: false,
+  unlockAll: false,           // 테스트: 잠긴 무기·스트라타젬도 전부 사용             // 사격 버튼만 눌러도 정조준 (기본 끔)
   joystick: 'floating',       // floating | fixed
   buttonScale: 1,
   buttonOpacity: 0.55,

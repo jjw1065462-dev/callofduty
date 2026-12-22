@@ -180,7 +180,7 @@ export class StrikeOps {
     this.active = true; this.over = false; this.t = 0;
     this.lives = D.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null;
     this.flareCd = 25; this.patrolT = 45; this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.flares = []; this.beacons = []; this.shells = [];
-    this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] }));
+    this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] })); this.nCalls = 0;
     this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
     this.renderCalls();
     this.c.weapons.clearSupport(); this.c.weapons.fire.clear();
@@ -223,7 +223,7 @@ export class StrikeOps {
     this.D = DIFFS[3]; this.maxAlive = MAX_ALIVE; this.guardsN = GUARDS; this.zAlive = Z_ALIVE;
     this.lives = LIVES; this.exfilT = null; this.ship = null; this.sites = []; this.cur = null; this.drop = null;
     this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.flares = []; this.beacons = []; this.shells = []; this.items = [];
-    this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] }));
+    this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] })); this.nCalls = 0;
     this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
     this.renderCalls();
     this.markEls = new Map(); this.ui.marks.replaceChildren();
@@ -483,7 +483,7 @@ export class StrikeOps {
   }
   callIn(i, pos) {
     const C = this.calls[i], { audio, comms } = this.c;
-    this.cool[i] = C.cd; this.aimCall = -1; document.body.classList.remove('pvMenu');
+    this.cool[i] = C.cd * (this.cdMul || 1); this.nCalls = (this.nCalls || 0) + 1; this.aimCall = -1; document.body.classList.remove('pvMenu');
     const b = beaconModel(C.color); b.g.position.copy(pos); this.root.add(b.g);
     const delay = C.delay ?? 3.5;
     const B = { ...b, t: 0, life: delay + (C.cat === 'air' ? 2.5 : 1.5) }; this.beacons.push(B);
@@ -660,7 +660,7 @@ export class StrikeOps {
   //   목표마다 잠든 떼(가까이 가거나 총소리에 깨어남) + 시간이 갈수록 늘어나는 떠도는 떼, 헌터 무리, 브루저 · 차저, 후반에 기가 워커 한 마리
   zStart() {
     const Zs = this.c.zombies; Zs.load(); Zs.on = true;
-    this.zt = { horde: 3, hunter: rnd(40, 60), bruiser: rnd(40, 60), charger: rnd(160, 210), nest: 0 };
+    this.zt = { horde: 3, hunter: rnd(40, 60), high: rnd(25, 40), bruiser: rnd(40, 60), charger: rnd(160, 210), nest: 0 };
     this.giga = null; this.nested = false; this.gigaSaid = {};
     // 기가: 손이 터지면 · 처음 던질 때 무전
     Zs.onGiga = (z, ev) => {
@@ -687,6 +687,7 @@ export class StrikeOps {
     }
     return k;
   }
+  highCap(heat) { return Math.round((LITE ? 3 : 5) * this.D.en) + (heat > 0.5 ? 1 : 0) + (heat > 0.9 ? 1 : 0); }
   bruiserCap(heat) { return (LITE ? 2 : 3) + (heat > 0.6 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0) + (this.D.n >= 5 ? 1 : 0); }
   updateZombies(dt) {
     const Zs = this.c.zombies, { player, comms, camera } = this.c, T = this.zt, pp = player.position();
@@ -698,6 +699,7 @@ export class StrikeOps {
         for (let i = 0; i < Math.round((LITE ? 6 : 10) * this.D.en); i++) { const q = this.zSpot(c, 16); if (q) { const z = Zs.spawn('walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         if (this.D.n >= 2 && Math.random() < 0.55) { const q = this.zSpot(c, 12); if (q) { const z = Zs.spawn('bruiser', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         if (Math.random() < 0.6) { const q = this.zSpot(c, 10); if (q) { const z = Zs.spawn(Math.random() < 0.5 ? 'hunter' : 'walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
+        for (let i = 0, n = (Math.random() < 0.5 + this.D.n * 0.1 ? 1 : 0) + (this.D.n >= 3 && Math.random() < 0.5 ? 1 : 0); i < n; i++) { const q = this.zSpot(c, 14); if (q) { const z = Zs.spawn('high', q, rnd(0, 6.28)); if (z) z.dormant = true; } }   // 하이 워커
       }
       const bs = this.sites[Math.floor(Math.random() * this.sites.length)], bq = bs && this.okSpot(bs.at[0] + rnd(-6, 6), 0, bs.at[2] + rnd(-6, 6));
       if (bq && this.D.n >= 2) { const z = Zs.spawn('bruiser', bq, rnd(0, 6.28)); if (z) z.dormant = true; }
@@ -721,12 +723,14 @@ export class StrikeOps {
       if (awake < want) {
         const n = this.zHorde(Math.min(want - awake, Math.round(rnd(5, 9 + heat * 6))), null, { minD: 28, maxD: 70 });
         // 무리에 브루저가 섞여 옴
+        if (n && Math.random() < 0.3 + heat * 0.2 && Zs.alive('high') < this.highCap(heat)) this.zHorde(Math.random() < 0.3 + heat * 0.3 ? 2 : 1, null, { kind: 'high', at: this.lastHordeAt });   // 무리에 하이 워커
         if (n && this.D.n >= 2 && Math.random() < 0.2 + heat * 0.15 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(1, null, { kind: 'bruiser', at: this.lastHordeAt });
       }
     }
     if (T.hunter <= 0) { T.hunter = rnd(35, 55) * (1.2 - heat * 0.5); if (this.t > 40 && Zs.alive('hunter') < Math.round((LITE ? 4 : 6) * this.D.en)) { const n = this.zHorde(2 + (Math.random() < heat ? 1 : 0), null, { kind: 'hunter', minD: 30, maxD: 70 }); if (n) comms.triggerRadioComms('TF-09 HQ', '빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.', 3); } }
-    if (T.bruiser <= 0) { T.bruiser = rnd(40, 60); if (this.D.n >= 2 && this.t > 50 && Zs.alive('bruiser') < this.bruiserCap(heat)) { if (this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 })) comms.triggerRadioComms('TF-09 HQ', '대형 감염체 접근. 등에 빛나는 혹이 약점이다.', 3.5); } }
-    if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.n >= 5 ? 1.5 : 1); if (this.D.n >= 3 && this.t > 170 && Zs.alive('charger') < 1) { if (this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 })) comms.triggerRadioComms('TF-09 HQ', '차저다! 앞은 뼈 방패라 안 뚫린다. 돌진을 옆으로 피하고 등 주머니를 쏴라.', 4.5); } }
+    if (T.high <= 0) { T.high = rnd(28, 42) * (1.2 - heat * 0.4); if (this.t > 25 && Zs.alive('high') < this.highCap(heat)) this.zHorde(Math.round(rnd(1, 2 + heat * 2)), null, { kind: 'high', minD: 30, maxD: 70 }); }
+    if (T.bruiser <= 0) { T.bruiser = rnd(40, 60); if (this.D.n >= 2 && this.t > 50 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(1, null, { kind: 'bruiser', minD: 35, maxD: 75 }); }
+    if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.n >= 5 ? 1.5 : 1); if (this.D.n >= 3 && this.t > 170 && Zs.alive('charger') < 1) this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 }); }
     // 기가 워커: 난이도별 (1 없음 · 2 탈출 때 · 3 목표 2개 뒤 · 4~5 목표 1개 뒤, 5단계는 쓰러뜨리면 한 마리 더)
     const gk = this.D.giga, gOk = gk === 'none' ? false : gk === 'exfil' ? this.phase === 'exfil' : (done >= gk || this.phase === 'exfil');
     if (this.giga && !this.giga.alive) this.giga = null;
@@ -885,7 +889,7 @@ export class StrikeOps {
     const seq = this.seq;
     this.ui.cells.forEach((u, i) => {
       const C = this.calls[i], cd = this.cool[i];
-      const w = cd > 0 ? (cd / C.cd * 100).toFixed(0) + '%' : '0%'; if (u.s.style.width !== w) u.s.style.width = w;
+      const w = cd > 0 ? (cd / (C.cd * (this.cdMul || 1)) * 100).toFixed(0) + '%' : '0%'; if (u.s.style.width !== w) u.s.style.width = w;
       const ct = cd > 0 ? Math.ceil(cd) + '초' : ''; if (u.cd.textContent !== ct) u.cd.textContent = ct;
       u.el.classList.toggle('cd', cd > 0); u.el.classList.toggle('sel', this.aimCall === i);
       const ok = this.menu && seq && C.code.startsWith(seq);

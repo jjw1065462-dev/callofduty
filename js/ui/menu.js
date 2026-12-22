@@ -17,6 +17,7 @@ const SCHEMA = [
     { k: 'autoPitch', label: '자동 상하 조준', type: 'toggle', note: '정면의 표적 높이로 시점을 자동으로 맞춥니다. 마우스로 조준하면 꺼집니다.' },
     { k: 'aimAssist', label: '조준 자석 강도', type: 'range', min: 0, max: 1, step: 0.05 },
     { k: 'autoFire', label: '자동 사격', type: 'toggle', note: '조준점에 표적이 들어오면 자동으로 쏩니다.' },
+    { k: 'fireAds', label: '사격 시 자동 정조준', type: 'toggle', note: '사격 버튼을 누르는 동안 자동으로 정조준합니다. 조준 버튼을 따로 누를 필요가 없습니다.' },
     { k: 'strongRecoil', label: '반동 강화', type: 'toggle', note: '소총과 권총의 반동이 커집니다. 끄면 기본 반동입니다.' },
   ] },
   { group: '터치 화면', items: [
@@ -32,6 +33,7 @@ const SCHEMA = [
     { k: 'showFps', label: 'FPS 표시', type: 'toggle' },
   ] },
   { group: '소리', items: [{ k: 'volume', label: '음량', type: 'range', min: 0, max: 1, step: 0.05 }] },
+  { group: '테스트', items: [{ k: 'unlockAll', label: '테스트: 전부 해제', type: 'toggle', note: '잠긴 무기·스트라타젬도 전부 씁니다. 구매 기록과 재화는 그대로 남습니다.' }] },
 ];
 
 const $ = id => document.getElementById(id);
