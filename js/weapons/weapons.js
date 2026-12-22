@@ -130,6 +130,7 @@ export class Weapons {
       if (w.kind === 'gun' && this.state[k]) { this.state[k].reserve = w.reserve; this.state[k].mag = w.mag; }
       else if (w.kind === 'throw') this.state[k].count = Math.max(this.state[k].count, w.count);
     }
+    const p = this.ctx.player; if (p?.stimMax) p.stims = p.stimMax;   // 보급: 치료 주사기도 채움
   }
 
   update(dt, { fire, ads, sprinting, autoFire, crawling = false }) {

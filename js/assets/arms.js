@@ -284,10 +284,11 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   // ── 팔뚝 단면 (손목에서 d 만큼 팔꿈치 쪽) ──
   // 손목은 납작한 둥근 사각형, 팔꿈치 쪽으로 갈수록 굵고 둥글어짐. 뼈 돌기·힘줄·근육·핏줄을 얹음
   const FORE = [[0, 0.032, 0.017], [0.02, 0.0335, 0.0195], [0.05, 0.037, 0.0235], [0.1, 0.0445, 0.031], [0.15, 0.051, 0.037], [0.2, 0.0545, 0.041], [0.26, 0.0555, 0.0425], [0.34, 0.056, 0.043]];   // 군인 체격: 굵은 손목, 두꺼운 팔뚝
+  let MUS = 0;   // 근육 모프를 만들 때만 1
   function foreRing(d, ts, radial = RADIAL) {
     const W = lerpT(FORE, d, 1), D = lerpT(FORE, d, 2), e = 2 / (2.5 - 0.5 * smooth(d / 0.12));
     const dir = (x, y) => Math.atan2(y, x);
-    const A = { ulna: dir(-ts * 0.75, 0.66), radius: dir(ts, 0.1), brach: dir(ts * 0.8, 0.45), flex: dir(-ts * 0.3, -0.95), ext: dir(-ts * 0.2, 1) };
+    const A = { ulna: dir(-ts * 0.75, 0.66), radius: dir(ts, 0.1), brach: dir(ts * 0.8, 0.45), flex: dir(-ts * 0.3, -0.95), ext: dir(-ts * 0.2, 1), groove: dir(ts * 0.75, -0.6) };
     const veinA = dir(ts * 0.55, 0.8) + 0.22 * Math.sin(d * 17 + 1);
     const pts = [], cols = [];
     for (let j = 0; j < radial; j++) {
@@ -300,7 +301,14 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
         + 0.013 * smooth((d - 0.05) / 0.16) * G(angDiff(a, A.brach), 0.55)            // 위팔노근 (엄지 쪽 굵은 근육)
         + 0.01 * smooth((d - 0.07) / 0.16) * G(angDiff(a, A.flex), 0.7)             // 굽힘근 (안쪽)
         + 0.006 * smooth((d - 0.1) / 0.16) * G(angDiff(a, A.ext), 0.6)              // 폄근 (바깥쪽)
-        + 0.0014 * vein;
+        + 0.0014 * vein
+        // 근육질 (대원 체형 모프: MUS 0 → 1). 사진 속 팔처럼 팔꿈치 아래가 불룩하고 손목으로 가늘어짐
+        + MUS * (0.0095 * G(d - 0.215, 0.055) * G(angDiff(a, A.brach), 0.42)                 // 위팔노근 덩어리
+          + 0.0085 * G(d - 0.2, 0.06) * G(angDiff(a, A.flex), 0.5)                          // 굽힘근 배
+          + 0.0065 * G(d - 0.205, 0.05) * G(angDiff(a, A.ext + ts * 0.25), 0.45)            // 폄근
+          - 0.0028 * G(d - 0.19, 0.07) * G(angDiff(a, A.groove), 0.16)                      // 근육 사이 골
+          - 0.0022 * G(d - 0.07, 0.035)                                                     // 손목 쪽은 힘줄만
+          + 0.0016 * vein);
       const nx = x0 / (W * W), ny = y0 / (D * D), nl = Math.hypot(nx, ny) || 1;
       pts.push(new THREE.Vector3(x0 + dr * nx / nl, YC + y0 + dr * ny / nl, ZJ + d));
       let col = mixC(TONE.foreOut, TONE.foreIn, smooth((-sn + 0.2) / 0.6));
@@ -393,6 +401,19 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     B.grid(rings.reverse(), true, true);   // 팔꿈치 → 손목 순서여야 면이 바깥을 향함
   }
 
+  // 같은 표면을 MUS 0 · 1 로 두 번 만들어 차이를 모프로 (1인칭 팔만). setLook 에서 대원 근육량만큼 섞음
+  function withMuscle(make) {
+    MUS = 0; const g = make();
+    if (!player) return g;
+    MUS = 1; const g1 = make(); MUS = 0;
+    const p0 = g.attributes.position.array, p1 = g1.attributes.position.array, dl = new Float32Array(p0.length);
+    if (p1.length !== p0.length) return g;
+    for (let i = 0; i < p0.length; i++) dl[i] = p1[i] - p0[i];
+    const n0 = g.attributes.normal.array, n1 = g1.attributes.normal.array, dn = new Float32Array(n0.length);
+    for (let i = 0; i < n0.length; i++) dn[i] = n1[i] - n0[i];
+    g.morphAttributes.position = [new THREE.Float32BufferAttribute(dl, 3)]; g.morphAttributes.normal = [new THREE.Float32BufferAttribute(dn, 3)]; g.morphTargetsRelative = true;
+    g1.dispose(); return g;
+  }
   function buildHand(side) {
     const root = new THREE.Group(); root.name = side > 0 ? 'handR' : 'handL';
     const ts = -side; // 엄지 쪽 x 부호
@@ -423,7 +444,9 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     root.updateMatrixWorld(true);
 
     // 표면 만들기 (쉬는 자세 기준)
-    const B = new SkinBuilder(), id = (b) => bones.indexOf(b);
+    const id = (b) => bones.indexOf(b);
+    const surf = () => {
+    const B = new SkinBuilder();
     B.material(0);
     armSurface(B, ts, [id(palm), id(b0), id(b1), id(cup)]);
     FINGERS.forEach((f, i) => {
@@ -444,7 +467,10 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     skinForearm(B, ts, [id(b0), id(b1)]);
     B.material(2);
     sleeveSurface(B, ts, [id(b1), id(b2)]);
-    const skin = new THREE.SkinnedMesh(B.geometry(), [M.glove, M.skin, M.sleeve]);
+    return B.geometry();
+    };
+    const geo = withMuscle(surf);
+    const skin = new THREE.SkinnedMesh(geo, [M.glove, M.skin, M.sleeve]);
     skin.frustumCulled = false; skin.castShadow = skin.receiveShadow = true;
     root.add(skin); skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
 
@@ -452,9 +478,8 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     root.userData = { side, fingers, cup, thumb: { base: tBase, joints: tj }, wrist, R: null, skin, armBones: [b0, b1, b2] };
     // 대원별 소매 (setLook 에서 처음 쓸 때 만듦): 같은 뼈대에 묶은 따로 된 스킨 메시
     root.userData.makeSleeve = (kind) => {
-      const S = new SkinBuilder(); S.material(0);
-      sleeveSurface(S, ts, [id(b1), id(b2)], kind === 'long' ? CUFF - 0.004 : SHORT_ROLL, kind === 'long');
-      const m = new THREE.SkinnedMesh(S.geometry(), M.shirt);
+      const geo = withMuscle(() => { const S = new SkinBuilder(); S.material(0); sleeveSurface(S, ts, [id(b1), id(b2)], kind === 'long' ? CUFF - 0.004 : SHORT_ROLL, kind === 'long'); return S.geometry(); });
+      const m = new THREE.SkinnedMesh(geo, M.shirt);
       m.frustumCulled = false; m.castShadow = m.receiveShadow = skin.castShadow;
       root.add(m); m.bind(skin.skeleton, skin.bindMatrix);
       return m;
@@ -586,11 +611,13 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     const u = hand.userData, th = LOOK?.thick || 1;
     u.armBones[1].scale.set(th, 1, th);   // 대원 체격: 팔뚝 굵기 (베어 · 불워크는 굵게)
     u.sleeves ||= {};
-    if (!LOOK) { u.skin.material = [M.glove, M.skin, M.sleeve]; for (const m of Object.values(u.sleeves)) m.visible = false; return; }
+    if (!LOOK) { u.skin.material = [M.glove, M.skin, M.sleeve]; for (const m of Object.values(u.sleeves)) m.visible = false; if (u.skin.morphTargetInfluences) u.skin.morphTargetInfluences[0] = 0; return; }
     const kind = LOOK.sleeve === 'long' ? 'long' : 'short';
     if (!u.sleeves[kind]) u.sleeves[kind] = u.makeSleeve(kind);
     for (const [k, m] of Object.entries(u.sleeves)) m.visible = k === kind;
     u.skin.material = [M.glove, kind === 'long' ? HIDE : lookSkin(LOOK), HIDE];
+    const mu = LOOK.muscle || 0;   // 근육 모프 (팔뚝 · 소매가 같이)
+    for (const m of [u.skin, ...Object.values(u.sleeves)]) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = mu;
   }
   function setLook(lk) { LOOK = lk; made.forEach(applyLook); }
   const arm0 = arm;

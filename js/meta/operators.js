@@ -11,7 +11,7 @@ export const OPERATORS = [
   {
     id: 'base', code: 'WRAITH', name: '레이스', rank: '대위', rankEn: 'CPT', cls: '경량', clsEn: 'LIGHT', height: 180,
     age: '20대 후반 ~ 30대 초반 · 원칙주의자 팀장', look: '탄탄한 체격 · 문신 없음 · 단정한 복장', role: '은신 · 정찰 · 기동',
-    stats: { armor: 50, speed: 550, stamina: 125 }, sleeve: 'long', build: { thick: 1.0, upper: 1.0, shoulder: 0.19, reach: 1.0, bare: 0 },
+    stats: { armor: 50, speed: 550, stamina: 125 }, sleeve: 'long', build: { thick: 1.0, upper: 1.0, shoulder: 0.19, reach: 1.0, bare: 0, muscle: 0.3 },
     perks: [
       ['은밀 침투', '적의 감지 범위가 30% 줄어듦 — 경비병의 시야 · 발각 거리, 잠든 좀비 떼가 깨어나는 거리'],
       ['전술 스캔', '12초마다 주변 40m 안의 적 위치를 3초 동안 벽 너머로 표시 · 전력 질주 뒤 사격 전환이 2배 빠름'],
@@ -26,12 +26,12 @@ export const OPERATORS = [
   {
     id: 'heavy', code: 'BEAR', name: '베어', rank: '상사', rankEn: 'SFC', cls: '일반', clsEn: 'MEDIUM', height: 190,
     age: '30대 중후반 ~ 40대 초반 · 최선임 베테랑', look: '굵은 팔 근육 · 거친 턱수염 · 팔 · 목 일부 문신', role: '화기 제어 · 중거리 교전 · 균형',
-    stats: { armor: 100, speed: 500, stamina: 100 }, sleeve: 'short', tattoo: 'tat_heavy.jpg', build: { thick: 1.17, upper: 1.2, shoulder: 0.205, reach: 1.05, bare: 0.1 },
+    stats: { armor: 100, speed: 500, stamina: 100 }, sleeve: 'short', tattoo: 'tat_heavy.jpg', build: { thick: 1.12, upper: 1.2, shoulder: 0.205, reach: 1.05, bare: 0.1, muscle: 0.8 },
     perks: [
       ['강인한 체격', '조준 속도가 25% 빠르고 무기 흔들림이 적음 · 근접 공격 피해 +50%'],
-      ['안정된 사격 자세', '앉거나 엎드려 쏠 때 반동 30% 감소 · 수류탄 최대 휴대량 +2'],
+      ['안정된 사격 자세', '앉거나 엎드려 쏠 때 반동 30% 감소'],
     ],
-    fx: { ads: 0.8, melee: 1.5, steady: 0.7, grenade: 2 },
+    fx: { ads: 0.8, melee: 1.5, steady: 0.7 },
     bio: [
       '원래는 아버지가 운영하던 작은 자동차 정비소에서 일하며 용접과 기계 만지기를 배우던 평범한 청년이었습니다. 스무 살 무렵, 동네 친구들과 술기운에 일반 병사로 입대 원서를 넣었던 것이 인생의 방향을 완전히 틀어놓았습니다. 막상 군에 들어오자 타고난 완력과 침착함이 눈에 띄어 차출되듯 특수부대 문을 두드리게 되었고, 그 무렵 만난 군 동기와 연인으로 발전해 결혼까지 하며 아들 하나를 두었습니다. 정신을 차려보니 어느덧 10년이 넘는 세월을 해외 파병지와 분쟁 지역에서 보내며 상사 계급장을 단 베테랑 부사관이 되어 있었습니다. 계급상으로는 팀장인 레이스 대위보다 아래지만 현장 경험만큼은 가장 풍부해, 젊은 장교를 뒤에서 묵묵히 받쳐주는 실질적인 기둥 역할을 합니다.',
       '거친 턱수염은 몇 년 전 파병 중에 아내를 먼저 떠나보낸 뒤로 한동안 면도를 손에 잡지 않다가 그대로 굳어진 것입니다. 지금은 그 시절을 꽤 털어내고 다시 일상으로 돌아왔지만, 굳이 예전으로 되돌리지는 않은 채 그때의 흔적처럼 조용히 남겨두고 있습니다. 팔과 목에 자리 잡은 몇 개의 문신 역시 멋을 내려던 게 아니라, 함께 작전을 나갔다가 먼저 세상을 떠난 동기들의 이름이나 부대 마크를 하나둘 새기다 보니 자연스럽게 늘어난 것입니다. 겉보기엔 거칠고 다가가기 힘든 베테랑이지만, 부대 안에서는 후배들의 고민을 묵묵히 들어주고 망가진 장비나 차량을 뚝딱 고쳐주는 맏형 같은 사람입니다. 은퇴 후에는 고향 근처에 차고 하나를 빌려 낡은 트럭을 복원하며, 훌쩍 자란 아들과 한 달에 한 번쯤은 바다로 낚시를 다니는 소박한 꿈을 품고 있습니다.',
@@ -40,7 +40,7 @@ export const OPERATORS = [
   {
     id: 'colossal', code: 'BULWARK', name: '불워크', rank: '중사', rankEn: 'SSG', cls: '중량', clsEn: 'HEAVY', height: 205,
     age: '30대 초반 · 대가족의 장남이자 가장', look: '2m 넘는 압도적인 거구 · 얼굴을 뺀 온몸 문신', role: '근접 저지력 · 폭발 / 충격 저항 · 고정 화력',
-    stats: { armor: 175, speed: 450, stamina: 50 }, sleeve: 'short', tattoo: 'tat_colossal.jpg', build: { thick: 1.36, upper: 1.45, shoulder: 0.235, reach: 1.12, bare: 0.36 },
+    stats: { armor: 175, speed: 450, stamina: 50 }, sleeve: 'short', tattoo: 'tat_colossal.jpg', build: { thick: 1.28, upper: 1.45, shoulder: 0.235, reach: 1.12, bare: 0.42, muscle: 1.15 },
     perks: [
       ['강철의 벽', '맞아도 조준선이 튀지 않음 (경직 없음)'],
       ['충격 · 폭발 내성', '폭발 피해 50% 감소 · 앉거나 엎드려 쏠 때 반동 30% 감소'],
@@ -89,5 +89,6 @@ export function operatorStats(id) {
     detect: f.detect ?? 1, scan: !!f.scan, sprintOut: f.sprintOut ?? 1, hurtSlow: f.hurtSlow ?? true, punch: f.punch ?? 1,
     ads: f.ads ?? 1, melee: f.melee ?? 1, steady: f.steady ?? 1, grenade: f.grenade ?? 0,
     blast: f.blast ?? 1, heavyRelief: f.heavyRelief ?? 1, shove: f.shove ?? 1,
+    stims: op.cls === '경량' ? 6 : 4,   // 치료 주사기 수 (경량 6 · 나머지 4)
   };
 }

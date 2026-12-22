@@ -45,7 +45,7 @@
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><span id="hpNum">100</span><div class="bar"><div id="hpBar"></div></div></div>
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span id="arNum">50</span><div class="bar ar"><div id="arBar"></div></div></div>
     <div class="vrow stam"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span></span><div class="bar st"><div id="stamBar"></div></div></div>
-    <div class="vrow st"><i id="stIcon"></i><span id="stText">서기</span></div>
+    <div class="vrow st"><i id="stIcon"></i><span id="stText">서기</span><b id="stimBox"><svg viewBox="0 0 24 24"><path d="M17 2l5 5-2 2-1-1-7 7 1 1-2 2-1-1-4 4H3v-3l4-4-1-1 2-2 1 1 7-7-1-1z"/></svg><i id="stimPips"></i><em>X</em><u id="stimNum">4</u></b></div>
   </div>
   <canvas id="detect" width="360" height="360"></canvas>
   <div id="stealth" hidden><i class="eye"></i><span id="stealthText">은신</span><div class="sbar"><div id="stealthBar"></div></div></div>
@@ -99,6 +99,7 @@
   <button class="tb sm" id="tInteract" data-act="interact" hidden>보급</button>
   <button class="tb sm" id="tMelee" data-act="melee">대거</button>
   <button class="tb sm" id="tNV" data-act="nv">야투</button>
+  <button class="tb sm" id="tHeal" data-act="heal">치료<i id="tHealN">4</i></button>
 </div>
 
 <!-- ───────── 화면들 ───────── -->
@@ -173,7 +174,7 @@
         <div class="gearFixed"><b>항상 휴대</b> 2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 미니건 · 화염방사기 · 로켓) · 잠긴 장비는 <b>스토어 › 패스</b>에서 미션 토큰으로 얻음</div>
         <div class="clKicker sgKick">STRATAGEMS · 강습 작전에서 쓸 4개 <span id="sgCount"></span></div>
         <div class="sgGrid" id="sgGrid"></div>
-        <div class="gearFixed sgHelp"><b>잠긴 스트라타젬</b> 지원 무기는 스토어의 패스(미션 토큰), 공중 지원·포탑은 스토어의 스트라타젬 상점(코인) · <b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출 · 터치는 목록 탭 → 화살표 버튼 · 보급 투하는 항상 있음</div>
+        <div class="gearFixed sgHelp"><b>잠긴 스트라타젬</b> 지원 무기는 스토어의 패스(미션 토큰), 공중 지원·포탑은 스토어의 스트라타젬 상점(코인) · <b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 신호기를 던지면 떨어진 자리에 호출 · P 는 발밑에 바로 · 터치는 목록 탭 → 화살표 버튼 → 사격 버튼으로 던지기 · 보급 투하는 항상 있음</div>
       </section>
       <section class="clPanel" id="pPass" hidden>
         <div class="ecoWallet" id="ecoWallet"></div>
@@ -248,13 +249,14 @@
         <tr><td><kbd>Shift</kbd></td><td>달리기</td></tr>
         <tr><td><kbd>C</kbd></td><td>앉기 / 일어서기 · 빠르게 두 번: 엎드려 포복</td></tr>
         <tr><td><kbd>1</kbd>~<kbd>6</kbd></td><td>주무기 · 소음 권총 · 지원 무기 · 수류탄 · 섬광탄 · 대거</td></tr>
-        <tr><td><kbd>Z</kbd></td><td>스트라타젬 단말기 (강습 작전 · 교전 · 웨이브) — WASD·방향키로 코드 입력 → 사격(K)으로 조준한 자리에 호출</td></tr>
+        <tr><td><kbd>Z</kbd></td><td>스트라타젬 단말기 (강습 작전 · 교전 · 웨이브) — WASD·방향키로 코드 입력 → 사격(K)으로 신호기를 던져 떨어진 자리에 호출 · <kbd>P</kbd> 발밑에 바로 호출</td></tr>
+        <tr><td><kbd>X</kbd></td><td>치료 주사기 (체력은 저절로 차지 않음 · 레이스 6개 · 베어·불워크 4개 · 보급에서 채움)</td></tr>
         <tr><td><kbd>F</kbd></td><td>대거로 빠르게 찌르기 (뒤에서 / 눈치 못 챈 적은 한 번에)</td></tr>
         <tr><td><kbd>Q</kbd></td><td>직전 무기</td></tr>
         <tr><td><kbd>R</kbd></td><td>재장전</td></tr>
         <tr><td><kbd>E</kbd></td><td>상호작용 (탄약 보급 · 지원 무기 줍기)</td></tr>
         <tr><td><kbd>V</kbd></td><td>야간 투시경 켜기 / 끄기</td></tr>
-        <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>일시정지</td></tr>
+        <tr><td><kbd>Esc</kbd> (<kbd>P</kbd>)</td><td>일시정지 (신호기를 들고 있을 때 P 는 제자리 호출)</td></tr>
       </table></section>
       <section><h3>키보드 (오른손)</h3><table>
         <tr><td><kbd>J</kbd></td><td>왼쪽으로 회전</td></tr>

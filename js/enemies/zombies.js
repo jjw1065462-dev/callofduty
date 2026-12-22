@@ -391,7 +391,7 @@ export class Zombie {
       if (D.shake && this.mode !== 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.shake * 0.25); this.stepPh = ph; }
       else if (this.mode === 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, 0.35); this.stepPh = ph; }
     }
-    if ((this.groundT -= dt) <= 0) { this.groundT = 0.15; const g = M.ground(P, this.s); if (g != null) this.gy = g; }
+    if ((this.groundT -= dt) <= 0) { this.groundT = 0.15; const g = D.noWalls ? M.groundFlat(P) : M.ground(P, this.s); if (g != null) this.gy = g; }
     P.y += (this.gy - P.y) * Math.min(1, dt * 12);
     const lift = this.leap?.h || 0;
     this.root.position.y = P.y; this.rig.root.position.y = P.y;
@@ -487,6 +487,13 @@ export class Zombies {
     const e = { x: P.x + f.x * (look * 0.6 + r), y: P.y + 1.0, z: P.z + f.z * (look * 0.6 + r) }, g = this.ray(e, DOWN, 2.6);
     return !g;
   }
+  // 벽을 뚫고 지나가는 기가용: 위로는 절대 올라타지 않음 (건물 · 기둥 속을 지날 때 그 꼭대기로 솟아 공중에 뜨던 문제)
+  //   발밑에서 아래로만 찾고, 몸이 무언가 속에 있으면(바로 맞음) 높이를 그대로 둠. 아래가 비면 그 아래 땅까지 내려감
+  groundFlat(P) {
+    const h = this.ray({ x: P.x, y: P.y + 0.25, z: P.z }, DOWN, 80);
+    if (!h || h.point.y > P.y + 0.15) return null;
+    return h.point.y;
+  }
   ground(P, s) {
     const h = this.ray({ x: P.x, y: P.y + 1.0, z: P.z }, DOWN, 3.5);
     if (!h) return null;
@@ -507,16 +514,21 @@ export class Zombies {
     const k = Math.min(2.4, Math.sqrt(z.s)) * (kill ? 1.35 : 1) * (zone === 'head' ? 1.15 : 1), tox = z.variant === 'toxic';
     const C1 = tox ? 0x4f6e16 : 0x7c0d08, C2 = tox ? 0x2d420a : 0x420403;
     const R = () => Math.random() - 0.5, dx = dir ? dir.x : 0, dz = dir ? dir.z : 0;
-    for (let i = 0; i < 2; i++) fx.emit(p, { vel: [-dx * 1.5 + R() * 0.8, 0.5 + R() * 0.6, -dz * 1.5 + R() * 0.8], life: 0.3 + Math.random() * 0.15, size: [0.1 * k, 0.55 * k], color: C1, opacity: 0.85, drag: 5, gravity: 2.5 });
-    for (let i = 0; i < 2; i++) fx.emit(p, { vel: [dx * 3.2 + R(), 0.4 + R() * 0.8, dz * 3.2 + R()], life: 0.4, size: [0.12 * k, 0.8 * k], color: C1, opacity: 0.75, drag: 4, gravity: 3 });
-    for (let i = 0, n = kill ? 16 : 9; i < n; i++) {
-      const sp = 1 + Math.random() * 3.4, big = Math.random() < 0.3;
-      fx.emit(p, { vel: [dx * sp + R() * 2.4, 0.8 + Math.random() * 2.4, dz * sp + R() * 2.4], life: 0.5 + Math.random() * 0.45, size: big ? [0.055 * k, 0.045 * k] : [0.03 * k, 0.024 * k], color: C2, opacity: 1, gravity: 9.8, drag: 0.3 });
+    // 피를 넉넉하게: 맞은 쪽 분무 · 뒤로 뿜는 분무 · 포물선 방울 · 죽을 때는 줄기처럼 쏟아지는 피
+    for (let i = 0; i < 4; i++) fx.emit(p, { vel: [-dx * 1.8 + R() * 1.1, 0.5 + R() * 0.8, -dz * 1.8 + R() * 1.1], life: 0.35 + Math.random() * 0.2, size: [0.12 * k, 0.75 * k], color: C1, opacity: 0.88, drag: 5, gravity: 2.5 });
+    for (let i = 0; i < 4; i++) fx.emit(p, { vel: [dx * 4 + R() * 1.4, 0.4 + R() * 1, dz * 4 + R() * 1.4], life: 0.5, size: [0.14 * k, 1.05 * k], color: C1, opacity: 0.8, drag: 4, gravity: 3 });
+    for (let i = 0, n = kill ? 34 : 18; i < n; i++) {
+      const sp = 1 + Math.random() * 4.2, big = Math.random() < 0.35;
+      fx.emit(p, { vel: [dx * sp + R() * 2.8, 0.8 + Math.random() * 2.8, dz * sp + R() * 2.8], life: 0.55 + Math.random() * 0.5, size: big ? [0.065 * k, 0.05 * k] : [0.034 * k, 0.026 * k], color: Math.random() < 0.7 ? C2 : C1, opacity: 1, gravity: 9.8, drag: 0.3 });
     }
-    if (fx.physics && (kill || Math.random() < 0.45)) {
-      const f = 0.3 + Math.random() * 1.3 * Math.min(2, z.s);
-      const g = fx.physics.ray({ x: p.x + dx * f + R() * 0.4, y: p.y + 0.3, z: p.z + dz * f + R() * 0.4 }, DOWN, 4 + z.s, null, PLAYER_QUERY);
-      if (g) fx.bloodDecal(g.point, g.normal, (0.2 + Math.random() * 0.28) * k);
+    if (kill) for (let i = 0; i < 14; i++) {   // 쏟아지는 줄기
+      const t = i / 14;
+      fx.emit(p, { vel: [dx * (5 - t * 2) + R() * 0.5, 1.6 + t * 1.2 + R() * 0.4, dz * (5 - t * 2) + R() * 0.5], life: 0.7, size: [0.05 * k, 0.04 * k], color: C1, opacity: 1, gravity: 9.8, drag: 0.15 });
+    }
+    if (fx.physics) for (let j = 0, n = kill ? 3 : Math.random() < 0.8 ? 1 : 0; j < n; j++) {
+      const f = 0.3 + Math.random() * 1.8 * Math.min(2, z.s);
+      const g = fx.physics.ray({ x: p.x + dx * f + R() * 0.6, y: p.y + 0.3, z: p.z + dz * f + R() * 0.6 }, DOWN, 4 + z.s, null, PLAYER_QUERY);
+      if (g) fx.bloodDecal(g.point, g.normal, (0.25 + Math.random() * 0.35) * k);
     }
   }
   // 터짐 (머리 · 기가 손): 큰 피 분무 + 살점 + 바닥 자국 여러 개. k = 크기 (기가 손 ≈ 7)
@@ -524,7 +536,7 @@ export class Zombies {
     const fx = this.c.effects; if (!fx) return;
     const R = () => Math.random() - 0.5, s = Math.sqrt(k);
     for (let i = 0; i < 6; i++) fx.emit(p, { vel: [dir.x * 2 * s + R() * 3 * s, 0.6 * s + Math.random() * 2 * s, dir.z * 2 * s + R() * 3 * s], life: 0.5 + Math.random() * 0.3, size: [0.15 * k, 0.9 * k], color: 0x6e0a06, opacity: 0.85, drag: 3.5, gravity: 3 });
-    for (let i = 0; i < Math.round(26 * amt); i++) {
+    for (let i = 0; i < Math.round(40 * amt); i++) {
       const sp = (2 + Math.random() * 4) * s, sz = (0.03 + Math.random() * 0.05) * k;
       fx.emit(p, { vel: [dir.x * sp + R() * 4 * s, 1 + Math.random() * 3 * s, dir.z * sp + R() * 4 * s], life: 0.7 + Math.random() * 0.6, size: [sz, sz * 0.8], color: Math.random() < 0.5 ? 0x4a0605 : 0x7a1a12, opacity: 1, gravity: 9.8, drag: 0.3 });
     }
@@ -544,7 +556,7 @@ export class Zombies {
       this.c.audio.thump?.(P.distanceTo(camera.position) * 0.5);
     } else {
       this.dust(P, 0.6, 4);
-      if (!(z.burnT > 0) && Math.random() < 0.55) effects.bloodPool?.(z.chest(_r));
+      if (!(z.burnT > 0)) effects.bloodPool?.(z.chest(_r));
     }
   }
 

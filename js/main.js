@@ -50,7 +50,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.18.2';
+export const VERSION = '0.19.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -276,6 +276,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
   const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타' };
+  const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
     if (strike.active) { strike.stop(); zombies.clear(); weapons.clearSupport(); player.spawn = level.spawn; }
@@ -292,7 +293,7 @@ async function boot() {
   // 다른 맵의 임무를 고르면 그 맵으로 다시 불러옴 (go: 로비에서 그 임무를 골라 둠)
   const goMap = (m) => { const q = new URLSearchParams(location.search); q.set('map', m.map || 'campaign'); q.set('go', m.id); location.href = location.pathname + '?' + q; };
   const lobby = CAMPUI ? new CampaignLobby({ missions: MISSIONS, level, here: MAPID, load: loadCampaign, upcoming: [{ no: 3, title: '다음 작전' }], sel: new URLSearchParams(location.search).get('go'),
-    onStart: (m, cp, pt, act) => (m.map || 'campaign') !== MAPID ? goMap(m) : m.id === 'bt' && cp == null && !act && cine ? runIntro(pt) : startMission(m, cp, pt, { fromStep: act || null }),
+    onStart: (m, cp, pt, act) => CAMP_LOCK ? campLocked() : (m.map || 'campaign') !== MAPID ? goMap(m) : m.id === 'bt' && cp == null && !act && cine ? runIntro(pt) : startMission(m, cp, pt, { fromStep: act || null }),
     onOther: () => { location.href = location.pathname; }, onSelect: () => lobbyPanel?.() }) : null;
   const buildCampMenu = () => lobby?.render();
   let lobbyPanel = null, ecoUI = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
@@ -301,6 +302,9 @@ async function boot() {
   // ───── 블랙 타이드 인트로 컷신 (INTRO_CUTSCENE → GAMEPLAY): intro.js ─────
   //   임무를 먼저 시작해 두고(병력 배치 · 플레이어는 엄폐물 옆), 컷신이 끝나면 그 자리에서 바로 조작
   const INTRO_KEY = 'cityfront.intro.bt1';
+  // 캠페인 잠시 막음 (개편 중): 목록은 보이지만 출격 불가
+  function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 강습 작전을 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+  document.querySelector('#clMenu [data-panel="camp"]')?.classList.add('locked');
   let lastPointer = null;
   addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; }, true);
   const setHud = (m) => { const h = $('hud'); h.hidden = false; h.classList.toggle('cine', m === 'cine'); if (m === 'boot') h.classList.add('boot'); };
@@ -416,7 +420,7 @@ async function boot() {
   const pveEnd = (res) => {
     const m = Math.floor(res.time / 60), sec = Math.floor(res.time % 60);
     $('deadTitle').textContent = res.ok ? '작전 성공' : '작전 실패';
-    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/${res.total} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
+    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/${res.total}${res.sideN ? ` (부가 ${res.side}/${res.sideN})` : ''} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
     $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = '다시 출격';
     $('dead').classList.toggle('red', !res.ok);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -455,6 +459,7 @@ async function boot() {
     player.armorMax = opFx.armorMax; player.eyeK = opFx.eyeK; player.armor = opFx.armorMax; player.speedMul = opFx.speedMul; player.staminaRegen = opFx.staminaRegen;
     player.detectMul = opFx.detect; player.blastMul = opFx.blast; player.hurtSlow = opFx.hurtSlow; player.stamina = 100;
     weapons.op = opFx; hud.scanOn = opFx.scan; hud.armorMax = opFx.armorMax;
+    player.stimMax = opFx.stims; player.stims = opFx.stims;   // 치료 주사기: 레이스 6 · 나머지 4
   }
   applyOpStats();
   // 출격할 때: 잠긴 장비는 기본으로 · 능력치 증강 적용
@@ -464,7 +469,7 @@ async function boot() {
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
-    WEAPONS.grenade.count = G_BASE.count + b.grenade + opFx.grenade; WEAPONS.grenade.max = G_BASE.max + b.grenade + opFx.grenade;   // 베어: 수류탄 +2
+    WEAPONS.grenade.count = G_BASE.count; WEAPONS.grenade.max = G_BASE.max;   // 수류탄은 모든 대원 6개로 통일
     if (weapons.state.grenade) weapons.state.grenade.count = Math.max(weapons.state.grenade.count, WEAPONS.grenade.count);
     hud.buildSlots?.();
   };
@@ -690,6 +695,7 @@ async function boot() {
       if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
     const m = lobby?.current();
     $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? '맵을 불러옵니다' : '매칭 대기 중');
+    if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
     if (id === 'ops') drawOpDetail();
     if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
@@ -746,7 +752,7 @@ async function boot() {
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
   for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
   const lobbyGo = (pt) => {
-    if (panel === 'camp') { if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
+    if (panel === 'camp') { if (CAMP_LOCK) campLocked(); else if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
     else if (panel === 'ops') start(opSel, pt);
   };
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
@@ -767,7 +773,7 @@ async function boot() {
   $('btnPvez').addEventListener('pointerdown', (e) => { $('btnPvez').pt = e.pointerType; });
   $('btnPvez').addEventListener('click', () => start('pvez', $('btnPvez').pt || 'mouse'));
   { const q = new URLSearchParams(location.search).get('op');   // 다른 맵에서 고른 모드로 바로
-    if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI ? 'camp' : 'ops'); }
+    if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI && !CAMP_LOCK ? 'camp' : 'ops'); }
 
   // ───── 폭발 처리 ─────
   function los(from, to) {
@@ -848,15 +854,22 @@ async function boot() {
   function handleActions(dt) {
     const hitAny = (...c) => c.some(k => input.hit(k));
     if (bigMap.open && input.hit('Escape')) { mapShow(false); return; }
-    if (hitAny('KeyP', 'Escape')) { pause(); return; }
+    // P: 강습 · 스트라타젬 모드에서는 '제자리 호출' (일시정지는 Esc)
+    if (input.hit('Escape') || (input.hit('KeyP') && !(strike.active && strike.aimCall >= 0))) { pause(); return; }
+    if (input.hit('KeyP') && strike.active && strike.aimCall >= 0) strike.callHere();
+    // X: 치료 주사기
+    if ((input.hit('KeyX') || input.tap.has('heal')) && !(strike.active && strike.menu)) {
+      if (player.heal()) { audio.pickup(); hud.toast(`치료 주사기 · 남은 ${player.stims}`, 1.4); }
+      else if (!player.dead) hud.toast(player.stims <= 0 ? '치료 주사기가 없습니다 · 보급에서 채우세요' : player.health >= 100 ? '다친 곳이 없습니다' : '', 1.2);
+    }
     if (hitAny('Tab', 'KeyM') && !(strike.active && strike.menu)) mapShow(!bigMap.open);
     const pve = strike.active;   // 강습 작전 · 교전 · 웨이브: 스트라타젬
     if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
     // 스트라타젬 단말기: WASD · 방향키 = 코드 (이동·시점 돌리기 대신)
-    if (pve && strike.menu) {
+    if (pve && (strike.menu || strike.term)) {
       for (const [d, keys] of [['U', ['KeyW', 'ArrowUp']], ['D', ['KeyS', 'ArrowDown']], ['L', ['KeyA', 'ArrowLeft']], ['R', ['KeyD', 'ArrowRight']]]) if (keys.some(k => input.hit(k))) strike.dir(d);
     }
-    input.typing = pve && strike.menu;
+    input.typing = pve && (strike.menu || !!strike.term);
     if (input.hit('Digit1')) weapons.selectSlot(1);
     if (input.hit('Digit2')) weapons.selectSlot(2);
     if (input.hit('Digit3')) weapons.selectSlot(3);
@@ -887,7 +900,7 @@ async function boot() {
         if (i < SUPPORT.length) { weapons.giveSupport(SUPPORT[i]); hud.toast(`시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기`, 2.4); }
         else { weapons.clearSupport(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
       }
-      else if (it.type === 'ammo') { weapons.refill(); player.armor = player.armorMax; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
+      else if (it.type === 'ammo') { weapons.refill(); player.armor = player.armorMax; audio.pickup(); hud.toast('탄약 · 수류탄 · 주사기 · 방탄 보급 완료'); }
       else if (it.pve && strike.active) strike.interact(it);
       else mission.interact(it);
     }

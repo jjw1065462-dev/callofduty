@@ -34,6 +34,7 @@ export class Player {
     this.jumpQueued = false; this.crouchQueued = false; this.stanceQueued = -1; this.locked = 0;
     this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
     // 대원 능력치: speedMul 이동 속도 · staminaRegen 스태미나 회복 · slowT 맞은 직후 잠깐 느려짐
+    this.stims = 4; this.stimMax = 4; this.healT = 0;   // 치료 주사기 (X): 자연 회복 없음
     this.speedMul = 1; this.stamina = 100; this.staminaRegen = 1; this.staminaT = 0; this.winded = false; this.slowT = 0; this.hurtSlow = true;
     this.computeEye(this.currEye); this.prevEye.copy(this.currEye);
   }
@@ -91,12 +92,12 @@ export class Player {
 
     // 스태미나: 전력 질주 약 8초 · 0.7초 쉬면 회복 (대원마다 회복 속도 다름) · 바닥나면 25 까지 차야 다시 달림
     if (this.stamina <= 0) this.winded = true; else if (this.stamina >= 25) this.winded = false;
-    this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5 && !this.winded;
+    this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5 && !this.winded && !this.carrying;   // 샘플을 들면 못 달림
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
     if (this.sprinting && this.moving > 1) { this.stamina = Math.max(0, this.stamina - 12.5 * dt); this.staminaT = 0.7; }
     else if ((this.staminaT -= dt) <= 0) this.stamina = Math.min(100, this.stamina + 20 * (this.staminaRegen || 1) * dt);
     if (this.slowT > 0) this.slowT -= dt;
-    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1) * (this.moveMul || 1) * (this.speedMul || 1) * (this.slowT > 0 ? 0.7 : 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
+    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1) * (this.moveMul || 1) * (this.speedMul || 1) * (this.slowT > 0 ? 0.7 : 1) * (this.carrying ? 0.85 : 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
 
     if (this.chute) {
       // 낙하산 강하: free = 자유 낙하 (몸으로 약간 방향 조절, 종단 속도 48m/s) · open = 낙하산 (천천히 내려오며 4.5m/s 로 조종)
@@ -171,7 +172,13 @@ export class Player {
     if (this.health <= 0) { this.health = 0; this.dead = true; }
   }
   update(dt, now) {
-    if (!this.dead && now - this.lastHurt > 4000 && this.health < 100) this.health = Math.min(100, this.health + 30 * dt);
+    // 체력은 저절로 차지 않음. 주사기를 맞으면 1초 동안 100까지 차오름
+    if (this.healT > 0 && !this.dead) { this.healT -= dt; this.health = Math.min(100, this.health + 110 * dt); }
+  }
+  // 치료 주사기: 남은 개수가 있고 다치지 않았으면 못 씀. 성공하면 true
+  heal() {
+    if (this.dead || this.stims <= 0 || this.healT > 0 || this.health >= 100) return false;
+    this.stims--; this.healT = 1; return true;
   }
   // 순간 이동 (승강기): 지금 자세·체력 그대로 위치만 옮김
   teleport(dx, dy, dz) {
@@ -186,7 +193,7 @@ export class Player {
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;
-    this.health = 100; this.armor = this.armorMax; this.dead = false; this.stamina = 100; this.slowT = 0;
+    this.health = 100; this.armor = this.armorMax; this.dead = false; this.stamina = 100; this.slowT = 0; this.stims = this.stimMax; this.healT = 0;
     this.computeEye(this.currEye); this.prevEye.copy(this.currEye);
   }
 }

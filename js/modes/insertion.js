@@ -128,7 +128,7 @@ function armRig() {
 //   이두 · 삼각근 볼록 · 팔꿈치 안쪽에 접힌 천 주름 · 어깨에서 늘어진 세로 주름
 //   bare: 팔꿈치 위로 드러난 맨살 비율 (짧은 소매), 그 위에 두 겹 말린 소맷단, 긴 소매(0)면 전부 천
 //   맨살 UV 는 팔뚝 문신 무늬의 팔꿈치 쪽을 이어 받음 (소매를 걷은 대원)
-function upperArmGeo(bare, C) {
+function upperArmGeo(bare, C, mus = 0) {
   const RAD = 36, T0 = -0.16, rows = 64, pos = [], uv = [], idx = [], g = new THREE.BufferGeometry();
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s)), sm = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   const short = bare > 0, cuff0 = bare, cuff1 = bare + 0.11;
@@ -145,6 +145,10 @@ function upperArmGeo(bare, C) {
       // 맨몸 굵기: 팔꿈치 0.74 → 이두 1.0 (앞쪽 -z 볼록) → 삼각근 1.1
       let r = 0.74 + 0.26 * sm((t + 0.05) / 0.45) + 0.1 * sm((t - 0.62) / 0.3);
       r *= 1 + 0.1 * G(t - 0.45, 0.16) * Math.max(0, -Math.cos(a)) + 0.05 * G(t - 0.8, 0.12) * Math.max(0, Math.sin(a) * 0.5 + 0.5);
+      // 근육질 (대원): 이두 봉우리(앞) · 삼두 말굽(뒤) · 삼각근 갈래(옆 위) · 근육 사이 골
+      const fr = Math.max(0, -Math.cos(a)), bk = Math.max(0, Math.cos(a)), sd = Math.abs(Math.sin(a));
+      r *= 1 + mus * (0.16 * G(t - 0.42, 0.14) * fr ** 1.5 + 0.11 * G(t - 0.55, 0.17) * bk ** 1.3 - 0.05 * G(t - 0.62, 0.1) * G(Math.cos(a) - 0.45, 0.12)
+        + 0.1 * G(t - 0.86, 0.1) * (0.5 + 0.5 * sd) - 0.035 * G(t - 0.72, 0.05) * sd);
       if (t < 0) r *= 1 - 0.18 * sm(-t / 0.16);   // 팔꿈치 아래로 팔뚝 소매 속에 묻힘
       if (cloth) {
         let off = 0.07;
@@ -437,7 +441,7 @@ export class Insertion {
     const lk = R.A.look() || {}, C = R.A.consts, s = A.side;
     if (R.lookKey !== (lk.key || '-')) {   // 대원이 바뀌면 위팔 모양 · 재질 다시
       R.lookKey = lk.key || '-';
-      for (const B of R.arms) { B.upper.geometry.dispose(); B.upper.geometry = upperArmGeo(lk.sleeve === 'long' ? 0 : lk.bare || 0, C); B.upper.material = [R.A.skinMaterial(), R.A.materials.shirt]; }
+      for (const B of R.arms) { B.upper.geometry.dispose(); B.upper.geometry = upperArmGeo(lk.sleeve === 'long' ? 0 : lk.bare || 0, C, lk.muscle || 0); B.upper.material = [R.A.skinMaterial(), R.A.materials.shirt]; }
     }
     const sh = lk.shoulder || 0.19, a = 0.3 * (lk.reach || 1), b = C.FORE_LEN + C.JOINT;
     const S = _s.set(s * sh * 1.08, -0.25, 0.06);

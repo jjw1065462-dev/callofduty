@@ -80,7 +80,7 @@ export const WEAPONS = {
   // 빈 지원 무기 칸 (스트라타젬으로 받기 전)
   nosupport: { slot: 3, name: '지원 무기 없음', short: '지원', kind: 'none' },
   grenade: {
-    slot: 3, name: '세열 수류탄', short: '수류탄', kind: 'throw', count: 2, max: 3,
+    slot: 3, name: '세열 수류탄', short: '수류탄', kind: 'throw', count: 6, max: 6,   // 모든 대원 6개
     fuse: 3.0, radius: 7.5, damage: 160, speed: 17,
   },
   flash: {

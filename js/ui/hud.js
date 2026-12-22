@@ -93,6 +93,12 @@ export class Hud {
     const hp = Math.ceil(player.health), ar = Math.ceil(player.armor);
     this.set('hp', hp, v => { e.hpNum.textContent = v; e.hpBar.style.width = v + '%'; e.hpBar.classList.toggle('low', v < 35); });
     this.set('ar', ar, v => { e.arNum.textContent = v; e.arBar.style.width = Math.min(100, v / (this.armorMax || 100) * 100) + '%'; });
+    this.set('stim', (player.stims ?? 0) + '/' + (player.stimMax ?? 4), () => {
+      const n = player.stims ?? 0, m = player.stimMax ?? 4, el = document.getElementById('stimNum'), pp = document.getElementById('stimPips'), tb = document.getElementById('tHealN');
+      if (el) el.textContent = n; if (tb) tb.textContent = n;
+      if (pp) pp.innerHTML = Array.from({ length: m }, (_, i) => `<b class="${i < n ? 'on' : ''}"></b>`).join('');
+      document.getElementById('tHeal')?.classList.toggle('empty', n <= 0);
+    });
     this.set('stam', Math.round(player.stamina ?? 100), v => { const b = document.getElementById('stamBar'); if (b) { b.style.width = v + '%'; b.classList.toggle('low', !!player.winded); } });
     this.set('vig', Math.round((1 - player.health / 100) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
 
