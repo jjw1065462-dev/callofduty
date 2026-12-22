@@ -25,7 +25,6 @@ export const defaults = {
   fireAds: false,
   unlockAll: false,           // 테스트: 잠긴 무기·스트라타젬도 전부 사용
   operator: 'base',           // 고른 대원: base | heavy | colossal (1인칭 팔 모습)
-  helmet: true,               // 대원 선택 화면: 헬멧 착용 모습
   joystick: 'floating',       // floating | fixed
   buttonScale: 1,
   buttonOpacity: 0.55,

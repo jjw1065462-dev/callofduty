@@ -24,7 +24,20 @@ def figure(a):
     figs.sort(key=lambda t: t[0][1].start)
     s, li = figs[0]
     c = lab == li
+    # 발밑 바닥 그림자: 아래쪽 5% 안의 무채색 · 밝은 회색은 대원이 아님 (군화 밑창 아래 회색 얼룩)
+    ys = np.nonzero(c.any(1))[0]; y0, y1 = ys.min(), ys.max() + 1; Hf = y1 - y0
+    Y = np.arange(H)[:, None]
+    shadow = c & (Y > y1 - 0.05 * Hf) & (C < 16) & (L > bg - 80)
+    c = ndi.binary_opening(c & ~shadow, iterations=2)
+    lab2, n2 = ndi.label(c); sz = ndi.sum(c, lab2, range(1, n2 + 1)); c = lab2 == (int(np.argmax(sz)) + 1) if n2 > 1 else c
     filled = ndi.binary_fill_holes(ndi.binary_closing(c, iterations=2) | c)
+    # 머리 · 헬멧 윗부분: 밝게 빛나는 헬멧 꼭대기가 배경으로 빠져 생긴 홈을 메움 (위쪽 18% 만, 팔 사이 틈은 그대로)
+    top = Y < y0 + 0.18 * Hf
+    disk = np.hypot(*np.mgrid[-7:8, -7:8]) <= 7
+    filled |= ndi.binary_fill_holes(ndi.binary_closing(np.pad(filled, 8), structure=disk)[8:-8, 8:-8]) & top
+    for y in range(y0, int(y0 + 0.13 * Hf)):   # 머리는 볼록한 모양: 줄마다 왼쪽 끝 ~ 오른쪽 끝을 채움 (헬멧 꼭대기 홈)
+        xs = np.nonzero(filled[y])[0]
+        if len(xs): filled[y, xs.min():xs.max() + 1] = True
     hole = filled & ~c; hl, hn = ndi.label(hole)          # 막힌 틈 (팔과 몸 사이 등) 이 배경색이면 비움
     if hn:
         ha = ndi.sum(hole, hl, range(1, hn + 1)); hm = np.asarray(ndi.median(L, hl, range(1, hn + 1)))
@@ -33,15 +46,13 @@ def figure(a):
     return filled, (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1), bg
 
 def soft_alpha(a, m, bg):
-    """안쪽은 1, 가장자리 3px 띠는 밝기로 부드럽게 · 배경색이 섞인 가장자리 색은 걷어 냄"""
-    L = a.mean(-1)
-    inner = ndi.binary_erosion(m, iterations=2); band = ndi.binary_dilation(m, iterations=1) & ~inner
-    al = np.where(inner, 1.0, 0.0)
-    al[band] = np.clip((bg - L[band] - 6) / 50, 0, 1)
-    al = np.maximum(al, ndi.binary_erosion(m, iterations=1) * 0.0)
-    bgc = np.array([bg, bg, bg], np.float32)
-    k = np.clip(al, 0.15, 1)[..., None]
-    col = np.where(band[..., None], np.clip((a - (1 - k) * bgc) / k, 0, 255), a)
+    """가장자리를 3~4px 에 걸쳐 부드럽게 투명하게 (딱딱한 윤곽선 없이 배경에 녹아듦).
+       가장자리 색은 가장 가까운 안쪽 픽셀 색 (배경 회색이 섞인 밝은 테두리 제거)"""
+    inner = ndi.binary_erosion(m, iterations=3)
+    al = ndi.gaussian_filter(ndi.binary_erosion(m, iterations=1).astype(np.float32), 1.4)
+    al = np.clip((al - 0.08) / 0.84, 0, 1) * m
+    _, (iy, ix) = ndi.distance_transform_edt(~inner, return_indices=True)
+    col = np.where((m & ~inner)[..., None], a[iy, ix], a)
     return al, col
 
 def runs(row):
@@ -148,6 +159,12 @@ def main():
             ppm = (box[3] - box[1]) / (HEIGHT[who] + (0.03 if helm == 'on' else 0))
             neckY, neckP, arms = split(m, box, ppm)
             al, col = soft_alpha(a, m, bg)
+            if helm == 'on':   # 헬멧 버전: 레이어는 만들지 않고 문신 무늬만
+                if who != 'base':
+                    img, sk = tattoo(a, al * arms[-1]['hard'], who, ppm)
+                    Image.fromarray(img).resize((128, 256), Image.LANCZOS).save(os.path.join(OUT, f'tat_{who}.jpg'), quality=90)
+                    tats[who] = [round(float(v), 4) for v in sk]
+                continue
             H, W = m.shape; Y = np.arange(H)[:, None] * np.ones((1, W))
             ov = 0.025 * ppm
             headA = al * ramp(Y, neckY + ov, neckY - ov)            # 머리: 목 아래로 흐려짐
@@ -162,10 +179,6 @@ def main():
                              neck=[float(v) for v in neckP], shoulderL=[float(v) for v in arms[-1]['pivot']], shoulderR=[float(v) for v in arms[1]['pivot']],
                              armpit=float((arms[-1]['yA'] + arms[1]['yA']) / 2))
             print(key, 'ppm %.0f' % ppm, 'neck', neckY, 'armpits', arms[-1]['yA'], arms[1]['yA'])
-            if who != 'base' and helm == 'on':
-                img, sk = tattoo(a, al * arms[-1]['hard'], who, ppm)
-                Image.fromarray(img).resize((128, 256), Image.LANCZOS).save(os.path.join(OUT, f'tat_{who}.jpg'), quality=90)
-                tats[who] = [round(float(v), 4) for v in sk]
     meta['_skin'] = tats
     json.dump(meta, open(os.path.join(OUT, 'ops.json'), 'w'), indent=1)
 

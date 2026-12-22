@@ -50,7 +50,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.17.3';
+export const VERSION = '0.17.4';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -666,22 +666,31 @@ async function boot() {
   lobbyPanel = () => setPanel(panel);
   // 대원 선택: 정면 그림 레이어 애니메이션 (헬멧 착용 / 벗음) + 고른 대원의 팔이 1인칭 화면에 나옴
   const opStage = createOperatorStage($('oprStage'));
-  const opKey = () => `${opById(settings.operator).id}_${settings.helmet ? 'on' : 'off'}`;
-  function renderOpr() {
+  const opKey = (id = settings.operator) => `${opById(id).id}_off`;   // 선택 화면은 헬멧 벗은 모습
+  // 키 표시: 머리 꼭대기 높이에 점선 + 키 (선택 화면 캔버스 위치 기준)
+  opStage.onMark((x, y, a) => { const c = $('oprStage'), m = $('oprMark'); m.style.transform = `translate(${c.offsetLeft + x}px, ${c.offsetTop + y}px)`; m.style.opacity = a; });
+  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); renderOpr(dir); };
+  const stepOp = (d) => { const i = OPERATORS.findIndex(o => o.id === opById(settings.operator).id); pickOp(OPERATORS[(i + d + OPERATORS.length) % OPERATORS.length].id, d); };
+  function renderOpr(dir = 0) {
     const L = $('oprList');
     if (!L.children.length) for (const o of OPERATORS) {
       const b = document.createElement('button'); b.className = 'oprCard'; b.dataset.op = o.id;
       b.innerHTML = `<i>TF09 · ${o.code}</i><b>${o.name}</b><em>${o.height}cm</em><span>${o.desc}</span>`;
-      b.onclick = () => { audio.init(); audio.swap?.(); setSetting('operator', o.id); applyOperatorArms(o.id).catch(() => {}); renderOpr(); };
+      b.onclick = () => { const i0 = OPERATORS.findIndex(q => q.id === opById(settings.operator).id), i1 = OPERATORS.indexOf(o); if (i0 !== i1) pickOp(o.id, Math.sign(i1 - i0)); };
       L.appendChild(b);
     }
     for (const b of L.children) b.classList.toggle('on', b.dataset.op === opById(settings.operator).id);
-    $('oprHelmet').querySelector('span').textContent = settings.helmet ? '착용' : '벗음';
-    opStage.show(opKey());
-    opStage.preload(OPERATORS.map(o => `${o.id}_${settings.helmet ? 'on' : 'off'}`).concat([opKey().replace(/_(on|off)$/, settings.helmet ? '_off' : '_on')]));
+    const op = opById(settings.operator);
+    $('oprInfo').querySelector('i').textContent = `TF09 · ${op.code}`; $('oprInfo').querySelector('b').textContent = op.name;
+    $('oprInfo').querySelector('span').textContent = op.desc; $('oprMark').querySelector('span').textContent = `${op.height} cm`;
+    opStage.show(opKey(), dir);
+    opStage.preload(OPERATORS.map(o => opKey(o.id)));
   }
+  { let sx = null; const sw = $('oprSwipe');   // 터치 · 마우스로 좌우로 밀어 대원 바꾸기
+    sw.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+    sw.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) stepOp(dx < 0 ? 1 : -1); });
+    sw.addEventListener('pointercancel', () => { sx = null; }); }
   $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
-  $('oprHelmet').onclick = () => { audio.init(); audio.hudBlip?.(1); setSetting('helmet', !settings.helmet); renderOpr(); };
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
@@ -707,7 +716,12 @@ async function boot() {
   $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
   addEventListener('keydown', (e) => {
     if (state !== 'title' || menu.current !== 'title' || e.repeat) return;
-    if (panel === 'opr') { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); setPanel(oprBackTo); } return; }   // 대원 선택 화면: Esc 로 로비
+    if (panel === 'opr') {   // 대원 선택 화면: ↑↓(←→) 대원 · Esc 로비
+      if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); setPanel(oprBackTo); }
+      else if (/^Arrow(Up|Left)$/.test(e.code)) { e.preventDefault(); stepOp(-1); }
+      else if (/^Arrow(Down|Right)$/.test(e.code)) { e.preventDefault(); stepOp(1); }
+      return;
+    }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });

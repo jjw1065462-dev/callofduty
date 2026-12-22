@@ -12,13 +12,20 @@ export function createOperatorStage(canvas) {
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-1, 1, VIEW_H, 0, -10, 10);
   const loader = new THREE.TextureLoader();
-  const U = { breath: { value: 0 }, lift: { value: 0 }, chestY: { value: 1.3 }, waistY: { value: 1.0 }, chestW: { value: 0.2 } };
+  const mkU = () => ({ breath: { value: 0 }, lift: { value: 0.007 }, chestY: { value: 1.3 }, waistY: { value: 1.0 }, chestW: { value: 0.2 } });
+  // 발밑 그림자: 가운데가 진한 타원 (그림을 붙인 판이라 조명 없이도 땅에 선 느낌)
+  const shadowTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(128, 32, 0, 128, 32, 128); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(0.45, 'rgba(0,0,0,0.38)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.setTransform(1, 0, 0, 0.25, 0, 24); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
   const figs = new Map();   // key → Promise<{ group, mats, parts }>
-  let cur = null, fading = [], running = false, raf = 0, t0 = performance.now(), want = null;
+  let cur = null, fading = [], running = false, raf = 0, t0 = performance.now(), want = null, last = 0, onMark = null;
 
   const tex = (url) => new Promise((ok, no) => loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
   // 몸통 레이어: 가슴이 살짝 넓어지고 위몸이 들림 (허리 아래 · 다리는 그대로)
-  const bodyWarp = (m) => {
+  const bodyWarp = (m, U) => {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float breath, lift, chestY, waistY, chestW;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -37,12 +44,13 @@ export function createOperatorStage(canvas) {
     const maps = await Promise.all(names.map(n => tex(`assets/ops/${key}_${n}.webp`)));
     const s = 1 / M.ppm, cx = (M.box[0] + M.box[2]) / 2, foot = M.box[3];
     const P = (x, y) => new THREE.Vector2((x - cx) * s, (foot - y) * s);   // 그림 픽셀 → m (발바닥 = 0, 위가 +)
-    const group = new THREE.Group(), mats = [], parts = {};
+    const group = new THREE.Group(), root = new THREE.Group(), mats = [], parts = {}, U = mkU();
+    root.add(group);
     names.forEach((n, i) => {
       const [x0, y0, x1, y1] = M.layers[n], c = P((x0 + x1) / 2, (y0 + y1) / 2);
       const g = new THREE.PlaneGeometry((x1 - x0) * s, (y1 - y0) * s, n === 'body' ? 8 : 1, n === 'body' ? 48 : 1);
       const mat = new THREE.MeshBasicMaterial({ map: maps[i], transparent: true, depthTest: false, depthWrite: false, opacity: 0 });
-      if (n === 'body') bodyWarp(mat);
+      if (n === 'body') bodyWarp(mat, U);
       mats.push(mat);
       const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = i;
       // 회전 중심(어깨 · 목)에 피벗을 두고 그 아래에 그림을 붙임
@@ -51,20 +59,25 @@ export function createOperatorStage(canvas) {
       pivot.add(mesh); group.add(pivot); parts[n] = pivot; pivot.userData.base = pv.clone();
     });
     const armpit = (foot - M.armpit) * s;
-    const f = { key, group, mats, parts, chestY: armpit - 0.06, waistY: armpit - 0.32, alpha: 0, phase: Math.random() * 10 };
+    const bw = (M.layers.body[2] - M.layers.body[0]) * s;
+    const sm = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0 });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(bw * 1.35, bw * 0.34), sm); shadow.position.y = 0.005; root.add(shadow);
+    mats.push(sm);
+    const f = { key, root, group, mats, parts, U, chestY: armpit - 0.06, waistY: armpit - 0.32, top: (foot - M.box[1]) * s, alpha: 0, slide: 0, phase: Math.random() * 10 };
     return f;
   }
   const get = (key) => { if (!figs.has(key)) figs.set(key, build(key).catch((e) => { console.warn('operator stage', e); figs.delete(key); return null; })); return figs.get(key); };
 
-  async function show(key) {
+  // dir: 새 대원이 들어오는 방향 (+1 오른쪽에서, -1 왼쪽에서, 0 제자리에서 나타남)
+  async function show(key, dir = 0) {
     want = key;
     const f = await get(key);
     if (!f || want !== key) return;
     if (cur === f) return;
-    if (cur) fading.push(cur);
+    if (cur) { cur.out = -dir; fading.push(cur); }
     fading = fading.filter(x => x !== f);
-    cur = f; if (!f.group.parent) scene.add(f.group);
-    f.group.renderOrder = 10;
+    f.slide = dir * 0.35; f.out = 0;
+    cur = f; if (!f.root.parent) scene.add(f.root);
   }
 
   function animate(f, t) {
@@ -72,7 +85,7 @@ export function createOperatorStage(canvas) {
     const b = 0.5 - 0.5 * Math.cos(TAU * T / 4.6);                      // 들숨 0 → 1
     const sway = Math.sin(TAU * T / 7.3) * 0.0045 + Math.sin(TAU * T / 3.1) * 0.0012;   // 무게 중심 옮기기 (발 기준, 라디안)
     f.group.rotation.z = sway;
-    U.breath.value = b; U.lift.value = 0.007; U.chestY.value = f.chestY; U.waistY.value = f.waistY;
+    f.U.breath.value = b; f.U.chestY.value = f.chestY; f.U.waistY.value = f.waistY;
     const lift = 0.007 * b;
     const head = f.parts.head;
     head.position.y = head.userData.base.y + lift * 1.05;
@@ -94,22 +107,31 @@ export function createOperatorStage(canvas) {
     if (canvas.width !== Math.floor(w * R.getPixelRatio()) || canvas.height !== Math.floor(h * R.getPixelRatio())) R.setSize(w, h, false);
     // 대원은 화면 가로 60% 지점 (왼쪽 목록을 피함). 가로·세로 같은 배율 (그림 비율 그대로)
     const a = w / h; cam.left = -VIEW_H * a * 0.6; cam.right = VIEW_H * a * 0.4; cam.top = VIEW_H - 0.02; cam.bottom = -0.02; cam.updateProjectionMatrix();
-    const t = (performance.now() - t0) / 1000, dt = 1 / 60;
-    if (cur) { cur.alpha = Math.min(1, cur.alpha + dt * 3.2); cur.mats.forEach(m => { m.opacity = cur.alpha; }); }
-    fading = fading.filter((f) => { f.alpha = Math.max(0, f.alpha - dt * 4); f.mats.forEach(m => { m.opacity = f.alpha; }); if (!f.alpha) { scene.remove(f.group); return false; } return true; });
+    const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    if (cur) {
+      cur.alpha = Math.min(1, cur.alpha + dt * 3.2); cur.mats.forEach(m => { m.opacity = cur.alpha; });
+      cur.slide *= Math.exp(-dt * 9); cur.root.position.x = cur.slide;     // 옆에서 미끄러져 들어옴
+    }
+    fading = fading.filter((f) => {
+      f.alpha = Math.max(0, f.alpha - dt * 4); f.mats.forEach(m => { m.opacity = f.alpha; });
+      f.root.position.x += f.out * dt * 1.2;
+      if (!f.alpha) { scene.remove(f.root); return false; } return true;
+    });
     // 그리는 순서: 사라지는 대원 → 지금 대원 (각자 몸통 → 팔 → 머리)
     let k = 0;
-    for (const f of [...fading, cur]) if (f) { f.group.traverse(o => { if (o.isMesh) o.renderOrder = k++; }); }
-    // 몸통 휘기 값은 모든 대원이 같이 쓰므로, 지금 대원 기준으로 움직이고 사라지는 대원은 같은 숨을 따라감
+    for (const f of [...fading, cur]) if (f) { f.root.traverse(o => { if (o.isMesh) o.renderOrder = o.material.map === shadowTex ? k++ - 100 : k++; }); }
     for (const f of fading) animate(f, t);
     if (cur) animate(cur, t);
     R.render(scene, cam);
+    // 키 표시 자리: 머리 꼭대기 높이 · 대원 오른쪽 (화면 픽셀, 캔버스 기준)
+    if (cur && onMark) onMark((0.32 + cur.root.position.x - cam.left) / (cam.right - cam.left) * w, (cam.top - cur.top) / (cam.top - cam.bottom) * h, cur.alpha);
   }
 
   return {
     show,
     preload(keys) { keys.forEach(get); },
-    start() { if (running) return; running = true; frame(); },
+    onMark(fn) { onMark = fn; },
+    start() { if (running) return; running = true; last = 0; frame(); },
     stop() { running = false; cancelAnimationFrame(raf); },
   };
 }

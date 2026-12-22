@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { setPlayerLook } from '../assets/arms.js';
 
 export const OPERATORS = [
-  { id: 'base', code: 'STANDARD', name: '기본 대원', height: 180, desc: '긴 소매 전투복 · 표준 체격', sleeve: 'long' },
-  { id: 'heavy', code: 'HEAVY', name: '중장 대원', height: 190, desc: '걷어 올린 소매 · 수염 · 팔 문신', sleeve: 'short', tattoo: 'tat_heavy.jpg' },
-  { id: 'colossal', code: 'COLOSSAL', name: '거구 대원', height: 205, desc: '반소매 · 거구 · 팔 전체 문신', sleeve: 'short', tattoo: 'tat_colossal.jpg' },
+// name: 콜사인 (임시 — 능력 · 설명과 함께 정해지면 바꿈)
+  { id: 'base', code: 'SPECTRE', name: '스펙터', height: 180, desc: '긴 소매 전투복 · 표준 체격', sleeve: 'long' },
+  { id: 'heavy', code: 'IRONSIDE', name: '아이언사이드', height: 190, desc: '걷어 올린 소매 · 수염 · 팔 문신', sleeve: 'short', tattoo: 'tat_heavy.jpg' },
+  { id: 'colossal', code: 'GOLIATH', name: '골리앗', height: 205, desc: '반소매 · 거구 · 팔 전체 문신', sleeve: 'short', tattoo: 'tat_colossal.jpg' },
 ];
 export const opById = (id) => OPERATORS.find(o => o.id === id) || OPERATORS[0];
 
