@@ -32,8 +32,5 @@ export function buildViewmodels(kit) {
     m.root = new THREE.Group(); m.root.add(v.group); m.root.visible = false;
     out[k] = m;
   }
-  // 같은 손 모델을 쓰는 무기 (한 번에 하나만 들 수 있는 칸끼리): 폭발 DMR = DMR, 집속탄·대전차 = 로켓, 점착 유탄 = 유탄, 세열·점착 수류탄 = 고폭 수류탄
-  const alias = { xdmr: 'dmr', crocket: 'rocket', athe: 'rocket', stickygl: 'launcher', frag: 'grenade', sticky: 'grenade' };
-  for (const [k, src] of Object.entries(alias)) if (out[src]) out[k] = out[src];
   return out;
 }

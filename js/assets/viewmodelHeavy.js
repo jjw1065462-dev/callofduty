@@ -197,16 +197,20 @@ export function buildHeavy({ M, A, L, gunWear }) {
   }
 
   // ───────── 로켓발사기 (어깨에 메는 관 + 앞으로 꽂는 탄두) ─────────
-  function rocket() {
-    const g = new THREE.Group(); g.name = 'rocket';
+  // kind: 'std' 기본 / 'cluster' 집속탄(모래색 관 · 굵은 원통 탄두에 자탄 구멍 · 빨간 띠) / 'heat' 대전차 고폭탄(짙은 회색 · 긴 원뿔 + 탐침 · 주황 띠)
+  function rocket(kind = 'std') {
+    const g = new THREE.Group(); g.name = kind === 'std' ? 'rocket' : kind;
     const TY = 0.07, TR = 0.042;
-    const tube = gunWear(L.flat(0x48503a, 0.62, 0.3), { amount: 0.8, bare: 0x8a8c80, key: 'rkt' });
+    const TC = { std: 0x48503a, cluster: 0x8a7a55, heat: 0x34383a }[kind], BAND = { std: 0xc9a227, cluster: 0xb8261c, heat: 0xe0701a }[kind];
+    const tube = gunWear(L.flat(TC, 0.62, 0.3), { amount: 0.8, bare: 0x8a8c80, key: 'rkt' + kind });
     const { black, steel, port } = M;
     cylZ(g, TR, 0.32, -0.56, tube, TY, 0, 22);
     cylZ(g, TR + 0.006, 0.3, 0.32, black, TY, 0, 22, TR + 0.002);                        // 뒤 나팔
     cylZ(g, 0.055, 0.34, 0.3, black, TY, 0, 22, TR + 0.006);
     cylZ(g, TR + 0.004, -0.53, -0.57, black, TY, 0, 22);                                  // 앞 테
-    for (const z of [-0.08, -0.36]) cylZ(g, TR + 0.003, z - 0.012, z + 0.012, L.flat(0xc9a227, 0.6), TY, 0, 22);   // 노란 띠
+    for (const z of [-0.08, -0.36]) cylZ(g, TR + 0.003, z - 0.012, z + 0.012, L.flat(BAND, 0.6), TY, 0, 22);   // 색 띠 (종류 구분)
+    if (kind === 'cluster') { for (let i = 0; i < 4; i++) add(g, roundBox(0.012, 0.03, 0.05, 0.003), L.flat(0x1a1a1a, 0.9), Math.cos(i * 1.57 + 0.78) * (TR + 0.004), TY + Math.sin(i * 1.57 + 0.78) * (TR + 0.004), 0.22); }   // 뒤쪽 보강 덧판
+    if (kind === 'heat') { add(g, roundBox(0.05, 0.022, 0.12, 0.004), L.flat(0x1e2022, 0.7, 0.4), 0.0, TY - TR - 0.006, -0.42); add(g, roundBox(0.004, 0.04, 0.05, 0.001), L.flat(0xe0701a, 0.6), TR + 0.002, TY, -0.2); }   // 앞 받침 · 경고판
     add(g, roundBox(0.09, 0.03, 0.16, 0.012), L.flat(0x1a1a1a, 0.95), 0, TY + TR + 0.004, 0.16);   // 어깨 패드
     // 손잡이 받침 + 손잡이 · 앞 손잡이
     add(g, roundBox(0.04, 0.06, 0.12, 0.006), black, 0, TY - TR - 0.02, 0.04);
@@ -222,13 +226,28 @@ export function buildHeavy({ M, A, L, gunWear }) {
     add(g, new THREE.CircleGeometry(0.016, 18), new THREE.MeshPhysicalMaterial({ color: 0x0c1a2a, roughness: 0.05, metalness: 0.2, clearcoat: 1, emissive: 0x050c18 }), SX, SY, -0.181, Math.PI, 0, 0, false);
     // 탄두 (앞으로 튀어나옴) — 쏘면 사라지고 재장전 때 새로 꽂음
     const mag = new THREE.Group(); g.add(mag);
-    const whM = gunWear(L.flat(0x3b4230, 0.6, 0.3), { amount: 0.5, bare: 0x7c7e72, key: 'rkw' });
+    const whM = gunWear(L.flat({ std: 0x3b4230, cluster: 0x6b6a4a, heat: 0x2a2d2f }[kind], 0.6, 0.3), { amount: 0.5, bare: 0x7c7e72, key: 'rkw' + kind });
     cylZ(mag, 0.026, -0.52, -0.62, black, TY);
-    cylZ(mag, 0.026, -0.62, -0.66, whM, TY, 0, 20, 0.058);
-    cylZ(mag, 0.058, -0.66, -0.78, whM, TY, 0, 22);
-    cylZ(mag, 0.058, -0.78, -0.88, whM, TY, 0, 22, 0.02);
-    cylZ(mag, 0.02, -0.88, -0.92, steel, TY, 0, 12, 0.008);
-    cylZ(mag, 0.059, -0.7, -0.715, L.flat(0xc9a227, 0.6), TY, 0, 22);
+    if (kind === 'cluster') {          // 굵은 원통 탄두: 자탄 칸 구멍 3줄 + 둥근 코
+      cylZ(mag, 0.026, -0.62, -0.65, whM, TY, 0, 20, 0.064);
+      cylZ(mag, 0.064, -0.65, -0.86, whM, TY, 0, 24);
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + r * 0.39; add(mag, new THREE.CircleGeometry(0.009, 10), M.port, Math.cos(a) * 0.0645, TY + Math.sin(a) * 0.0645, -0.69 - r * 0.06, 0, Math.PI / 2 - a, 0, false).lookAt(Math.cos(a) * 2, TY + Math.sin(a) * 2, -0.69 - r * 0.06); }
+      add(mag, new THREE.SphereGeometry(0.064, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), whM, 0, TY, -0.86, -Math.PI / 2, 0, 0);
+      for (const z of [-0.665, -0.845]) cylZ(mag, 0.066, z - 0.006, z + 0.006, L.flat(BAND, 0.6), TY, 0, 24);
+    } else if (kind === 'heat') {      // 긴 원뿔 + 앞 탐침 (성형작약)
+      cylZ(mag, 0.026, -0.62, -0.66, whM, TY, 0, 20, 0.054);
+      cylZ(mag, 0.054, -0.66, -0.74, whM, TY, 0, 22);
+      cylZ(mag, 0.054, -0.74, -0.92, whM, TY, 0, 22, 0.016);
+      cylZ(mag, 0.009, -0.92, -1.02, steel, TY, 0, 10, 0.007);
+      cylZ(mag, 0.014, -1.02, -1.04, steel, TY, 0, 12, 0.004);
+      cylZ(mag, 0.056, -0.70, -0.72, L.flat(BAND, 0.6), TY, 0, 22);
+    } else {
+      cylZ(mag, 0.026, -0.62, -0.66, whM, TY, 0, 20, 0.058);
+      cylZ(mag, 0.058, -0.66, -0.78, whM, TY, 0, 22);
+      cylZ(mag, 0.058, -0.78, -0.88, whM, TY, 0, 22, 0.02);
+      cylZ(mag, 0.02, -0.88, -0.92, steel, TY, 0, 12, 0.008);
+      cylZ(mag, 0.059, -0.7, -0.715, L.flat(0xc9a227, 0.6), TY, 0, 22);
+    }
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
     rh.elbow.set(0.22, -0.32, 0.3); lh.elbow.set(-0.3, -0.36, -0.08);
@@ -304,5 +323,5 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, spin, hip: [0.15, -0.19, -0.54], hipRot: [0.02, 0.09, -0.05], ads: [0, -SY, -0.3] };
   }
 
-  return { mg: mg(), minigun: minigun(), flamer: flamer(), rocket: rocket() };
+  return { mg: mg(), minigun: minigun(), flamer: flamer(), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
 }

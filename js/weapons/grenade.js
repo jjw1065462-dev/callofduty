@@ -56,12 +56,20 @@ function flashShape() {
   return { group: g, hull: new Float32Array(pts) };
 }
 
-// 점착 수류탄: 둥근 몸통 + 끈끈한 덮개(진녹색) + 빨간 신관 표시등
+// 점착 수류탄(막대형): 나무 손잡이 + 원통 탄두 + 끝에 끈끈이 덮개(진녹색) + 빨간 신관 표시등. 붙는 쪽 = 탄두 끝(+y)
 function stickyShape() {
-  const base = grenadeShape(), g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 18, 14), new THREE.MeshStandardMaterial({ color: 0x2f3a22, roughness: 0.35, metalness: 0.1 })));
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 2 })); lamp.position.y = 0.04; g.add(lamp);
-  return { group: g, hull: base.hull, lamp };
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6e4b2a, roughness: 0.75 }), head = new THREE.MeshStandardMaterial({ color: 0x3c4430, roughness: 0.55, metalness: 0.35 });
+  const goo = new THREE.MeshStandardMaterial({ color: 0x2f3a22, roughness: 0.2, metalness: 0.05 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.13, 10), wood); handle.position.y = -0.075; g.add(handle);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.026, 0.07, 14), head); h.position.y = 0.02; g.add(h);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0295, 0.0295, 0.008, 14), new THREE.MeshStandardMaterial({ color: 0xd8b21c, roughness: 0.6 })); band.position.y = 0.0; g.add(band);
+  const pad = new THREE.Mesh(new THREE.SphereGeometry(0.031, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), goo); pad.position.y = 0.055; pad.scale.y = 0.55; g.add(pad);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 2 })); lamp.position.set(0.022, 0.035, 0.018); g.add(lamp);
+  const pts = [];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; for (const y of [-0.015, 0.065]) pts.push(Math.cos(a) * 0.029, y, Math.sin(a) * 0.029); pts.push(Math.cos(a) * 0.013, -0.14, Math.sin(a) * 0.013); }
+  g.children.splice(g.children.indexOf(lamp), 1); g.children.splice(1, 0, lamp);   // lamp = children[1] (깜빡임 갱신용)
+  return { group: g, hull: new Float32Array(pts), lamp };
 }
 
 export class Grenades {
@@ -131,6 +139,10 @@ export class Grenades {
   }
   // 점착: 몸체를 없애고 그 자리(적이면 그 몸을 따라)에 붙임
   stick(g, at, dummy, vehicle) {
+    // 막대형: 날아온 방향으로 탄두 끝(+y)을 박고 손잡이가 뒤로 튀어나오게
+    const dir = g.lastV.lengthSq() > 0.01 ? g.lastV.clone().normalize() : new THREE.Vector3(0, -1, 0);
+    g.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    at = at.clone().addScaledVector(dir, -0.05);
     this.physics.world.removeRigidBody(g.body); g.body = null;
     const base = dummy ? dummy.root.position : vehicle ? vehicle.pos : null;
     g.stuck = { dummy: dummy || null, vehicle: vehicle || null, off: base ? at.clone().sub(base) : null, p: at.clone() };

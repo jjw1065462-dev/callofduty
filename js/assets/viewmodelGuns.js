@@ -51,13 +51,13 @@ function scope(g, M, L, { y, z0, z1, r = 0.0155, rb = 0.025, ro = 0.019, mountY 
 export function buildGuns({ M, A, L, gunWear }) {
   // ───────── 펌프식: 산탄총(12게이지 7발) / 유탄발사기(40mm 4발) ─────────
   // 아래 관형 탄창 + 위 총열, 펌프(앞손잡이)를 당겼다 밀어 장전. 재장전은 아래 장전구로 한 발씩
-  function pump(kind) {
-    const gl = kind === 'launcher';
+  function pump(kind, variant = '') {
+    const gl = kind === 'launcher', sticky = variant === 'sticky';
     const g = new THREE.Group(); g.name = kind;
     const P = gl
       ? { barR: 0.026, barY: 0.046, tubeR: 0.027, tubeY: -0.008, top: 0.094, barEnd: -0.6, tubeEnd: -0.5, pz: [-0.2, -0.4], pw: 0.074, ph: 0.064 }
       : { barR: 0.0128, barY: 0.034, tubeR: 0.0145, tubeY: 0.002, top: 0.064, barEnd: -0.71, tubeEnd: -0.6, pz: [-0.22, -0.42], pw: 0.054, ph: 0.05 };
-    const recvM = gl ? gunWear(L.flat(0x3d4030, 0.6, 0.35), { amount: 0.7, bare: 0x8c8c80, key: 'glr' }) : M.black;
+    const recvM = gl ? gunWear(L.flat(sticky ? 0x2c3a3c : 0x3d4030, 0.6, 0.35), { amount: 0.7, bare: 0x8c8c80, key: 'glr' + variant }) : M.black;
     const furn = gl ? M.fde : M.poly;
     // 리시버 (네모진 몸통, 뒤 위가 살짝 둥긂)
     side(g, [[-0.13, -0.034], [0.12, -0.034], [0.126, -0.02], [0.126, P.top - 0.01], [0.112, P.top], [-0.13, P.top]], gl ? 0.062 : 0.05, recvM, { bevel: 0.004 });
@@ -187,6 +187,12 @@ export function buildGuns({ M, A, L, gunWear }) {
         return { p, r };
       },
     };
+    if (sticky) {      // 점착 유탄: 청록 띠 2줄 + 총열 끝 고무 테 + 리시버 옆 노란 경고판
+      const lime = L.flat(0x3fd0b0, 0.5, 0.1, { emissive: 0x0b3a30 });
+      for (const z of [-0.3, -0.48]) add(g, new THREE.CylinderGeometry(P.barR + 0.003, P.barR + 0.003, 0.012, 20), lime, 0, P.barY, z, Math.PI / 2, 0, 0);
+      add(g, new THREE.CylinderGeometry(P.barR + 0.006, P.barR + 0.005, 0.03, 20), L.flat(0x151515, 0.95), 0, P.barY, P.barEnd + 0.005, Math.PI / 2, 0, 0);
+      add(g, roundBox(0.003, 0.03, 0.06, 0.001), L.flat(0xd8b21c, 0.6), -0.032, P.top - 0.04, 0.0);
+    }
     const muzzle = new THREE.Object3D(); muzzle.position.set(0, P.barY, P.barEnd - 0.01); g.add(muzzle);
     const sightY = gl ? P.top + 0.036 : P.top + 0.012;
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, pump: pumpG, hip: gl ? [0.15, -0.185, -0.58] : [0.135, -0.16, -0.53], hipRot: [0.02, 0.11, -0.05], ads: [0, -sightY, gl ? -0.44 : -0.43] };
@@ -329,7 +335,7 @@ export function buildGuns({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, bolt, hip: [0.125, -0.15, -0.46], hipRot: [0.02, 0.11, -0.05], ads: [0, -SY, -0.16] };
   }
 
-  return { shotgun: pump('shotgun'), launcher: pump('launcher'), sniper: sniper() };
+  return { shotgun: pump('shotgun'), launcher: pump('launcher'), stickygl: pump('launcher', 'sticky'), sniper: sniper() };
 }
 
 // 지정사수소총용 조준경을 소총 모델에 얹음 (viewmodel.js 에서 호출)
