@@ -1,4 +1,4 @@
-// 스토어 → 패스 화면 (안에 매일 미션) · 지갑 · 스트라타젬 상점 (설정 화면) · 장비 카드 잠금 표시
+// 스토어 (패스 목록 · 스트라타젬 상점) → 패스 화면 (안에 매일 미션) · 지갑 · 장비 카드 잠금 표시
 import { PASSES, SHOP, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
 import { STRATAGEMS, iconOf, arrows, CAT_NAME } from '../modes/stratagems.js';
 
@@ -37,7 +37,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
         + PASSES.map(Q => { const own = eco.ownsPass(Q.id), n = (Q.tiers || []).flat(), got = n.filter(it => eco.ownsItem(it)).length;
           return `<button class="storeCard${own ? ' own' : ''}${Q.soon ? ' soon' : ''}" data-pass="${Q.id}"><i>${esc(Q.en)}</i><b>${esc(Q.name)}</b><span>${esc(Q.desc)}</span>`
             + `<em>${Q.id === 'base' ? `기본 지급 · 보상 ${got} / ${n.length}` : own ? `보유 · 보상 ${got} / ${n.length}` : Q.soon ? `준비 중 · 킬 크레딧 ${Q.price}` : `킬 크레딧 ${Q.price}`}</em></button>`; }).join('')
-        + `</div><p class="ecoNote">킬 크레딧: 판이 끝날 때 그 판에서 잡은 차저 10 · 기가 워커 50 · 코인: 판 성과에 따라 (설정 › 스트라타젬 상점)</p>`;
+        + `</div><p class="ecoNote">킬 크레딧: 판이 끝날 때 그 판에서 잡은 차저 10 · 기가 워커 50 · 코인: 판 성과에 따라</p>` + shopHtml();
     } else {    // 패스 화면
       h = `<div class="passHead"><button class="btn small" data-back>← 스토어</button><div><b>${esc(P.name)}</b><span>${esc(P.en)}</span><p>${esc(P.desc)}</p></div></div>` + dailyHtml();
       h += `<div class="clKicker sgKick">REWARDS · 보상 <span class="ecoNote">한 단계에서 보상 ${NEED_PER_TIER}개를 사면 다음 단계가 열림</span></div>`;
@@ -57,6 +57,8 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   }
   $('pPass')?.addEventListener('click', (ev) => {
     const card = ev.target.closest('[data-pass]'), back = ev.target.closest('[data-back]'), bp = ev.target.closest('[data-buypass]'), it = ev.target.closest('[data-item]');
+    const sh = ev.target.closest('[data-shop]');
+    if (sh) { const err = eco.buyStrat(sh.dataset.shop); audio?.hudBlip?.(err ? 0 : 1); renderPass(); onChange?.(); msg('ecoMsg', err || `${STRATAGEMS[sh.dataset.shop].name} 구매 완료 · 장비에서 고를 수 있습니다`, !err); return; }
     if (card) { view = card.dataset.pass; audio?.hudBlip?.(1); renderPass(); $('pPass').scrollTop = 0; return; }
     if (back) { view = null; audio?.hudBlip?.(1); renderPass(); return; }
     if (bp) { const err = eco.buyPass(bp.dataset.buypass); audio?.hudBlip?.(err ? 0 : 1); renderPass(); onChange?.(); msg('ecoMsg', err || '패스를 샀습니다.', !err); return; }
@@ -65,21 +67,18 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   });
   const toStore = () => { view = null; };
 
-  // ───── 설정 화면: 스트라타젬 상점 (코인) ─────
-  function renderShop() {
-    const body = $('settingsBody'); if (!body) return;
-    let sec = $('sgShop');
-    if (!sec) { sec = document.createElement('div'); sec.id = 'sgShop'; sec.className = 'sgroup shop'; body.prepend(sec);
-      sec.addEventListener('click', (ev) => { const b = ev.target.closest('[data-shop]'); if (!b) return; const err = eco.buyStrat(b.dataset.shop); audio?.hudBlip?.(err ? 0 : 1); renderShop(); onChange?.(); msg('shopMsg', err || `${STRATAGEMS[b.dataset.shop].name} 구매 완료 · 장비에서 고를 수 있습니다`, !err); }); }
+  // ───── 스토어: 스트라타젬 상점 (코인) ─────
+  const shopHtml = () => {
     const e = eco.e;
-    sec.innerHTML = `<h3>스트라타젬 상점 <span class="shopWal">${curChip('coins', e.coins)}</span></h3><p class="snote">코인은 판이 끝날 때 성과에 따라 받습니다. 지원 무기 스트라타젬은 로비 스토어 › 패스에서 미션 토큰으로 얻습니다. 기관총 · 공중 정밀 타격 · 보급 투하는 처음부터 있습니다.</p>
-      <div class="sgGrid">${SHOP.map(x => { const S = STRATAGEMS[x.key], own = !!e.strat[x.key];
-        return `<button class="sgCard shopCard${own ? ' sel' : ''}" data-shop="${x.key}" ${own ? 'disabled' : ''} style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(x.key)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${CAT_NAME[S.cat]} · ${own ? '보유' : '코인 ' + x.cost}</small></button>`; }).join('')}</div><p class="ecoMsg" id="shopMsg"></p>`;
-  }
+    return `<div class="clKicker sgKick">STRATAGEMS · 스트라타젬 상점 <span class="ecoNote">코인으로 구매 · 지원 무기 스트라타젬은 기본 지급 패스에서</span></div><div class="sgGrid shopGrid">`
+      + SHOP.map(x => { const S = STRATAGEMS[x.key], own = !!e.strat[x.key];
+        return `<button class="sgCard shopCard${own ? ' sel' : ''}" data-shop="${x.key}" ${own ? 'disabled' : ''} style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(x.key)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${CAT_NAME[S.cat]} · ${own ? '보유' : '코인 ' + x.cost}</small></button>`; }).join('')
+      + '</div><p class="ecoNote">기관총 · 공중 정밀 타격 · 보급 투하는 처음부터 있습니다.</p>';
+  };
 
   // ───── 장비 카드: 잠금 표시 ─────
   function decorateGear() {
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) { const own = eco.ownsPrimary(c.dataset.gun); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('primary', c.dataset.gun); }
   }
-  return { renderPass, renderShop, decorateGear, wallet, toStore };
+  return { renderPass, decorateGear, wallet, toStore };
 }

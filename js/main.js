@@ -666,10 +666,9 @@ async function boot() {
   drawSg();
   $('sgGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-sg]'); if (!b) return; audio.init(); if (!eco.ownsStrat(b.dataset.sg)) { audio.hudBlip?.(0); return; }
     stratLoadout.list = stratLoadout.list.filter(k => eco.ownsStrat(k)); stratLoadout.toggle(b.dataset.sg); audio.hudBlip?.(1); drawSg(); });
-  // 재화 UI: PASS 패널 · 설정 화면 스트라타젬 상점
+  // 재화 UI: 스토어 (패스 · 스트라타젬 상점)
   const refreshEco = () => { drawSg(); showBest(); if (panel) setPanel(panel); };
   ecoUI = setupEconomyUI(eco, { audio, onChange: () => refreshEco() });
-  for (const b of document.querySelectorAll('[data-open="settings"]')) b.addEventListener('click', () => ecoUI.renderShop());
   onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
   account.onChange = () => refreshEco();
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });

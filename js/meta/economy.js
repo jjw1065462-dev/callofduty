@@ -3,7 +3,7 @@
 //     킬 크레딧: 판이 끝날 때 그 판에서 잡은 차저 10 · 기가 워커 50 → 패스 구매
 //     미션 토큰: 매일 미션을 깨면 → 패스 안의 보상(무기 · 지원 무기 스트라타젬 · 능력치 증강) 구매
 //   로비 스토어 → 패스 화면 (매일 미션은 패스 화면 안에서 확인)
-//     코인: 판이 끝날 때 성과에 따라 → 설정 화면 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
+//     코인: 판이 끝날 때 성과에 따라 → 스토어의 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
 //   처음 가진 것: 주무기 돌격소총 · 보조무기 소음 권총 · 스트라타젬 기관총 · 공중 정밀 타격 (보급 투하는 항상)
 //   매일 미션: 5개 무작위 · 5개를 다 깨면 새로 5개 (하루 2번까지) · 이 기기 시각 자정에 새로 뽑음
 //   테스트: 설정 '테스트: 전부 해제'를 켜면 잠긴 것도 다 씀 (구매 기록은 그대로)
@@ -30,7 +30,7 @@ export const PASSES = [
   { id: 'op2', name: '작전 패스 Ⅱ', en: 'OPERATION PASS II', price: 600, soon: true, desc: '전용 보상 준비 중' },
 ];
 export const NEED_PER_TIER = 2;
-// ───── 스트라타젬 상점 (코인) ─────
+// ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
 export const SHOP = [{ key: 'napalm', cost: 350 }, { key: 'sentry', cost: 400 }, { key: 'barrage', cost: 700 }, { key: 'rsentry', cost: 800 }];
 
 // ───── 매일 미션 ─────
@@ -91,7 +91,7 @@ export class Economy {
   ownsPass(id) { return id === 'base' || !!this.e.passes[id]; }
   // 어디서 얻는지 (잠긴 카드에 표시)
   where(type, key) {
-    if (type === 'strat') { const s = SHOP.find(x => x.key === key); if (s) return `설정 › 스트라타젬 상점 · 코인 ${s.cost}`; }
+    if (type === 'strat') { const s = SHOP.find(x => x.key === key); if (s) return `스토어 › 스트라타젬 상점 · 코인 ${s.cost}`; }
     for (const P of PASSES) for (let t = 0; t < (P.tiers || []).length; t++) { const it = P.tiers[t].find(x => x.key === key && (x.type === type || (type === 'strat' && x.type === 'strat'))); if (it) return `${P.name} ${t + 1}단계 · 토큰 ${it.cost}`; }
     return '';
   }
