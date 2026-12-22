@@ -323,7 +323,7 @@ export class Weapons {
   }
 
   // 한 줄기 탄도: 표적(쓰러진 몸 포함) vs 지형. 관통(pierce) 무기는 사람 몇 명을 뚫고 지나감
-  trace(origin, dir, w, fx) {
+  trace(origin, dir, w, fx, key = this.current) {   // key: 차량 무기처럼 손에 든 총이 아닐 때 (킬 표시 · 밀어내는 힘)
     const { physics, effects, audio, dummies, player, hud, stats } = this.ctx;
     const rc = new THREE.Raycaster(origin, dir, 0, w.range);
     const hits = rc.intersectObjects(dummies.hitAll, false).filter(h => { const d = h.object.userData.dummy; return (d.alive || d.ragdoll) && d.root.visible; });
@@ -338,12 +338,12 @@ export class Weapons {
       const zone = dHit.object.userData.zone;
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
       const F = w.falloff, fk = F ? (dHit.distance <= F[0] ? 1 : dHit.distance >= F[1] ? F[2] : 1 - (1 - F[2]) * (dHit.distance - F[0]) / (F[1] - F[0])) : 1;
-      const force = (w.force || (this.current === 'rifle' ? 2.2 : 1.6)) * (zone === 'head' ? 0.8 : 1) * (w.pellets ? 0.45 : 1);
+      const force = (w.force || (key === 'rifle' ? 2.2 : 1.6)) * (zone === 'head' ? 0.8 : 1) * (w.pellets ? 0.45 : 1);
       const info = { point: dHit.point, dir, proxy: dHit.object, force, stagger: w.stagger ?? 1 };
       const live = d.alive, killed = d.hit(w.damage * mul * fk, info);
       if (live) {
         hitAny = true;
-        if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', this.current); }
+        if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', key); }
         else audio.hit(zone === 'head');
         hud.hitmarker(killed, zone === 'head');
       }
@@ -377,8 +377,8 @@ export class Weapons {
     const muzzleWorld = this.muzzleWorld();
     const m = this.models[this.current];
     const big = WEAPONS[this.current].slot !== 2 || this.current === 'bpistol';
-    const FS = { rifle: 0.16, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32 }[this.current] || 0.16;
-    const FL = { rifle: 0.2, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12 }[this.current] || 0.2;
+    const FS = { rifle: 0.16, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, irifle: 0.22, mpistol: 0.1, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32 }[this.current] || 0.16;
+    const FL = { rifle: 0.2, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, irifle: 0.3, mpistol: 0.12, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12 }[this.current] || 0.2;
     if (w.flame) {   // 화염방사기: 총구 섬광·탄피 없음, 아주 약한 떨림
       this.recoil += w.recoilPitch * DEG; this.recoilYaw += (Math.random() - 0.5) * w.recoilYaw * DEG; this.kick = Math.max(this.kick, 0.12);
       return;

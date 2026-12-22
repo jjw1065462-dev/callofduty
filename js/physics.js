@@ -27,6 +27,7 @@ export class Physics {
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 60;
     this.dynamic = [];     // { mesh, body }
+    this.skipBody = null;  // 탄 차량: 내가 쏜 탄·광선이 무시할 몸체 (main 에서 잠깐 켬)
   }
 
   addStaticBox(cx, cy, cz, hx, hy, hz, rotY = 0) {
@@ -104,7 +105,7 @@ export class Physics {
   // 광선 판정: { toi, point, normal, collider } 또는 null
   ray(origin, dir, maxToi, excludeCollider = null, groupsFilter = undefined) {
     const ray = new R.Ray(origin, dir);
-    const h = this.world.castRayAndGetNormal(ray, maxToi, true, undefined, groupsFilter, excludeCollider);
+    const h = this.world.castRayAndGetNormal(ray, maxToi, true, undefined, groupsFilter, excludeCollider, this.skipBody || undefined);
     if (!h) return null;
     const toi = h.toi ?? h.timeOfImpact;
     return {

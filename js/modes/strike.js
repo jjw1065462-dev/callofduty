@@ -470,6 +470,7 @@ export class StrikeOps {
     if (this.variant === 'zombie') this.c.zombies?.clear();
     this.support = false; this.ins.cancel(); this.ins.heli.g.visible = false;
     this.c.vehicles?.clear();
+    this.c.pveh?.clear();
     if (this.items) for (const it of this.items) { const i = level.interactables.indexOf(it); if (i >= 0) level.interactables.splice(i, 1); }
     this.items = [];
     const srv = level.interactables.find(x => x.id === 'server'); if (srv?.pve) { srv.enabled = false; delete srv.pve; srv.label = '자료 내려받기'; }
@@ -1090,7 +1091,7 @@ export class StrikeOps {
     cyl(m, 0.02, 0.02, 0.05, glow(C.color), 0, 0.13, 0);
     this.root.add(m); m.position.copy(origin);
     this.thrown.push({ i, p: origin.clone(), v: vel.clone(), m, t: 0 });
-    this.cool[i] = C.cd * (this.cdMul || 1) * (this.modCd || 1); this.aimCall = -1; document.body.classList.remove('pvMenu');
+    this.cool[i] = C.cd * (this.cdMul || 1) * (this.modCd || 1) * (C.cat === 'vehicle' ? this.vcdMul || 1 : 1); this.aimCall = -1; document.body.classList.remove('pvMenu');
     this.c.audio.throwWhoosh?.(); this.block = true;
   }
   // 날아가는 신호기: 바닥(위를 보는 면)에 닿으면 멈추고 발동, 벽에 맞으면 튕김
@@ -1123,7 +1124,7 @@ export class StrikeOps {
   }
   callIn(i, pos) {
     const C = this.calls[i], { audio, comms } = this.c;
-    this.cool[i] = C.cd * (this.cdMul || 1) * (this.modCd || 1); this.nCalls = (this.nCalls || 0) + 1; this.aimCall = -1; document.body.classList.remove('pvMenu');
+    this.cool[i] = C.cd * (this.cdMul || 1) * (this.modCd || 1) * (C.cat === 'vehicle' ? this.vcdMul || 1 : 1); this.nCalls = (this.nCalls || 0) + 1; this.aimCall = -1; document.body.classList.remove('pvMenu');
     const b = beaconModel(C.color); b.g.position.copy(pos); this.root.add(b.g);
     const delay = C.delay ?? 3.5;
     const B = { ...b, t: 0, life: delay + (C.cat === 'air' ? 2.5 : 1.5) }; this.beacons.push(B);
@@ -1131,10 +1132,11 @@ export class StrikeOps {
       const dr = new THREE.Mesh(new THREE.RingGeometry(C.danger - 0.35, C.danger, 72), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
       dr.rotation.x = -Math.PI / 2; dr.position.y = 0.08; b.g.add(dr);
     }
-    const msg = C.mines ? `${C.name} 진입 ${delay}초. 지뢰 지대 표시 — 밟지 마.` : C.nuke ? `${C.name} 투하 ${delay}초! 반경 ${C.danger}m 밖으로 — 엎드려라!` : C.cat === 'air' ? `${C.name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.` : `${C.name} 요청 확인. ${delay}초.`;
+    const msg = C.mines ? `${C.name} 진입 ${delay}초. 지뢰 지대 표시 — 밟지 마.` : C.nuke ? `${C.name} 투하 ${delay}초! 반경 ${C.danger}m 밖으로 — 엎드려라!` : C.cat === 'air' ? `${C.name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.` : C.cat === 'vehicle' ? `${C.name} 공수 투하 요청 확인. 수송기 진입 중.` : `${C.name} 요청 확인. ${delay}초.`;
     audio.wristTap?.(); comms.triggerRadioComms(C.cat === 'air' ? '전투기 HAWK' : 'TF-09 HQ', msg, 2.4);
     if (C.cat === 'air') this.c.hud.toast(C.mines ? `⚠ ${C.name} — 지뢰는 나도 밟으면 터짐` : `⚠ ${C.name} — 위험 반경 ${C.danger}m · 나도 다침${C.nuke ? ' · Alt 다이브로 피해 감소' : ''}`, 2.8);
     if (C.cat === 'air') this.airRun(C, pos, delay);
+    else if (C.cat === 'vehicle') { B.life = delay + 12; this.c.pveh?.call(C.veh, pos, delay); }
     else {
       this.events.push({ t: delay - 1.4, fn: () => this.dropPod(pos.clone(), C.cat === 'weapon' ? 'weapon:' + C.weapon : C.id) });
     }

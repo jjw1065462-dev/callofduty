@@ -144,6 +144,7 @@ body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tDi
 #tJump { right: calc(54px * var(--bs) + 34px + var(--sar)); bottom: calc(186px * var(--bs) + var(--sab)); }
 #tCrouch { right: calc(118px * var(--bs) + 34px + var(--sar)); bottom: calc(24px * var(--bs) + var(--sab)); }
 #tDive { right: calc(122px * var(--bs) + 34px + var(--sar)); bottom: calc(198px * var(--bs) + var(--sab)); }
+#tSeat { right: calc(122px * var(--bs) + 34px + var(--sar)); bottom: calc(258px * var(--bs) + var(--sab)); }
 #tReload { right: calc(186px * var(--bs) + 34px + var(--sar)); bottom: calc(40px * var(--bs) + var(--sab)); }
 #tWeapon { right: calc(4px * var(--bs) + 34px + var(--sar)); bottom: calc(6px + var(--sab)); }
 #tNV { right: calc(16px + var(--sar)); top: calc(172px + var(--sat)); width: calc(48px * var(--bs)); height: calc(48px * var(--bs)); }
@@ -1064,3 +1065,16 @@ body.phone #bmPlan > b { font-size: 15px; } body.phone #bmPlan p:not(.bmNote) { 
 body.phone .opCard { padding: 4px 6px; } body.phone .opCard span { font-size: 10.5px; }
 .opCard, .opCard * { letter-spacing: 0 !important; text-transform: none !important; word-break: keep-all; line-height: 1.35; }
 .opCard.on em i { display: block; margin: 1px 0 0; }
+
+/* 내 차량 (Volume 2): 탑승 중 아래 가운데 작은 판 */
+#vehHud { position: absolute; left: 50%; bottom: calc(96px + var(--sab, 0px)); transform: translateX(-50%); width: min(340px, 70vw); padding: 8px 12px 9px; background: rgba(10, 14, 12, .62); border: 1px solid rgba(255, 200, 80, .35); border-radius: 6px; color: #eee; font-size: 12px; pointer-events: none; }
+#vehHud[hidden] { display: none; }
+#vehHud .vh-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#vehHud .vh-top b { color: #ffc84a; font-size: 13px; letter-spacing: .02em; }
+#vehHud .vh-seat { opacity: .8; }
+#vehHud .vh-bar { height: 6px; margin: 6px 0 5px; background: rgba(255, 255, 255, .12); border-radius: 3px; overflow: hidden; }
+#vehHud .vh-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #7fd36a, #c8e86a); }
+#vehHud .vh-bar i.low { background: linear-gradient(90deg, #e04a2a, #f0a040); }
+#vehHud .vh-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+#vehHud .vh-help { margin-top: 4px; opacity: .6; font-size: 11px; }
+body.touch #vehHud .vh-help { display: none; }

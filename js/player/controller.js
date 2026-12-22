@@ -81,6 +81,8 @@ export class Player {
     if (this.crouchQueued) { this.crouchQueued = false; this.setCrouch(!this.crouched); }
     if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
 
+    // 차량 탑승: 몸 · 눈은 차량 쪽(playerVehicles.seatPlayer)에서 좌석에 맞춰 옮김
+    if (this.ride) { this.grounded = true; this.moving = 0; this.sprinting = false; this.airTime = 0; return; }
     // 수송기 안에서 대기 (강하 직전): 물리 없이 그 자리
     if (this.hold) { this.vel.set(0, 0, 0); this.grounded = false; this.computeEye(this.currEye); return; }
     let { move, sprint, ads } = intent;
@@ -194,6 +196,7 @@ export class Player {
   // kind 'blast': 폭발 (불워크는 절반)
   damage(amount, now, kind) {
     if (this.dead || this.hold) return;   // 수송기 안에서는 안 다침
+    if (this.ride && this.rideHit) { amount = this.rideHit(amount, kind); if (amount <= 0) return; }   // 차량 탑승: 차량과 피해를 나눔 (전차 안은 다 막음)
     amount *= this.dmgMul ?? 1;            // 능력치 증강 (체력·방탄)
     if (kind === 'blast') amount *= (this.blastMul ?? 1) * (this.dive ? 0.35 : this.prone ? 0.7 : 1);   // 다이브 중 · 엎드리면 폭발 피해 감소
     if (this.hurtSlow) this.slowT = 0.35;

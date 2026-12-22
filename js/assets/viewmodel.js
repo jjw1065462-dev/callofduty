@@ -95,8 +95,8 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
 
   // ───────── 소총 ─────────
   // dmr: 지정사수소총 (7.62mm) — 긴 총열덮개·총열 + 제퇴기, 곧은 20발 탄창, 4배율 조준경
-  function rifle(dmr = false, xp = false) {
-    const g = new THREE.Group(); g.name = xp ? 'xdmr' : dmr ? 'dmr' : 'rifle';
+  function rifle(dmr = false, xp = false, ir = false) {
+    const g = new THREE.Group(); g.name = ir ? 'irifle' : xp ? 'xdmr' : dmr ? 'dmr' : 'rifle';
     const HG = dmr ? -0.6 : -0.52, NS = dmr ? 6 + 2 : 6;
     const { anod, poly, tan, fde, black, steel, port } = M;
     // 하부 리시버 + 탄창 삽입구(넓게) + 방아쇠울 + 손잡이
@@ -304,7 +304,18 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
       add(mag, roundBox(0.0355, 0.014, 0.05, 0.002), ora, 0, -0.12, -0.085, -0.2);
       add(mag, new THREE.CylinderGeometry(0.0035, 0.006, 0.016, 10), red, 0, -0.056, -0.095, Math.PI / 2 - 0.05, 0, 0);
     }
-    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, dmr ? -0.87 : -0.72); g.add(muzzle);
+    if (ir) {          // 개선형 소총: 길고 홈 파인 정밀 총열 + 2구 제퇴기 · 모래색 띠 · 오른쪽 장전 손잡이 · 1발 탄창 자리
+      const tanM = L.flat(0xa8936a, 0.6, 0.1), barrel = gunWear(L.flat(0x2a2b2c, 0.35, 0.8), { amount: 0.5, bare: 0x8a8d90, key: 'irb' });
+      add(g, new THREE.CylinderGeometry(0.0105, 0.0105, 0.2, 14), barrel, 0, 0.04, -0.95, Math.PI / 2, 0, 0);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(g, new THREE.BoxGeometry(0.003, 0.003, 0.18), M.port, Math.cos(a) * 0.0102, 0.04 + Math.sin(a) * 0.0102, -0.95); }
+      add(g, roundBox(0.03, 0.026, 0.06, 0.004), M.black, 0, 0.04, -1.07);
+      for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) add(g, roundBox(0.004, 0.016, 0.012, 0.002), M.port, sx * 0.0152, 0.04, -1.055 - i * 0.022);
+      for (const z of [-0.32, -0.54]) add(g, roundBox(0.069, 0.073, 0.014, 0.004), tanM, 0, 0.04, z);
+      add(g, new THREE.CylinderGeometry(0.005, 0.005, 0.05, 10), M.steel, 0.045, 0.06, -0.02, 0, 0, Math.PI / 2);   // 장전 손잡이
+      add(g, new THREE.SphereGeometry(0.011, 12, 10), M.black, 0.072, 0.06, -0.02);
+      add(mag, roundBox(0.0355, 0.012, 0.05, 0.002), tanM, 0, -0.12, -0.085, -0.2);
+    }
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, ir ? -1.1 : dmr ? -0.87 : -0.72); g.add(muzzle);
     // 레티클 위치: sight(0,0.095,-0.03) + (0,0.033,-0.025)
     if (dmr) return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, hip: [0.125, -0.15, -0.48], hipRot: [0.02, 0.12, -0.055], ads: [0, -0.132, -0.2] };
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, sight, reticle: V(0, 0.128, -0.055), hip: [0.125, -0.148, -0.48], hipRot: [0.02, 0.13, -0.055], ads: [0, -0.128, -0.26] };
@@ -315,8 +326,8 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
   // 각인, 총구 크라운·가이드 로드, 따로 빠지는 탄창(바닥판·탄 보임)
   // kind: 'sup' 소음 권총 · 'blast' 전술 폭파 권총 (굵은 총구 보정기 · 주황 띠 · 3발 탄창) · 'inc' 소이 권총 (짧은 총열 · 빨간 띠)
   function pistol(kind = 'sup') {
-    const g = new THREE.Group(); g.name = kind === 'blast' ? 'bpistol' : kind === 'inc' ? 'incpistol' : 'pistol';
-    const MP = kind === 'blast', INC = kind === 'inc';
+    const g = new THREE.Group(); g.name = kind === 'blast' ? 'bpistol' : kind === 'inc' ? 'incpistol' : kind === 'mp' ? 'mpistol' : 'pistol';
+    const MP = kind === 'blast', INC = kind === 'inc', MPI = kind === 'mp';
     const { black, steel, port } = M;
     const slideM = gunWear(M.nitride, { amount: 0.5, bare: 0x8a8d90, key: 'ps' });
     const poly = gunWear(M.poly, { amount: 0.5, bare: 0x5a5c5e, key: 'pp' });
@@ -375,6 +386,15 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
       add(g, new THREE.CircleGeometry(0.0072, 14), port, 0, 0.031, -0.1362, Math.PI, 0, 0, false);
       add(slide, roundBox(0.0272, 0.006, 0.02, 0.0012), L.flat(0xd8691e, 0.5, 0.1), 0, 0.044, 0.018);
     }
+    // 기관권총: 보정기(위로 뚫린 구멍) + 청록 띠 + 연사 선택기 + 긴 탄창
+    if (MPI) {
+      const comp = gunWear(L.flat(0x2c2d30, 0.4, 0.75), { amount: 0.6, bare: 0x85888b, key: 'mpc' });
+      add(g, roundBox(0.026, 0.03, 0.05, 0.005), comp, 0, 0.033, -0.12);
+      for (let i = 0; i < 3; i++) add(g, roundBox(0.012, 0.004, 0.007, 0.001), port, 0, 0.0485, -0.105 - i * 0.012);
+      add(g, new THREE.CircleGeometry(0.0055, 14), port, 0, 0.031, -0.1452, Math.PI, 0, 0, false);
+      add(slide, roundBox(0.0272, 0.006, 0.02, 0.0012), L.flat(0x1f9a8a, 0.5, 0.1), 0, 0.044, 0.018);
+      add(g, roundBox(0.006, 0.012, 0.016, 0.002), L.flat(0xd8b21c, 0.5, 0.2), -0.0145, 0.012, 0.03);   // 선택기
+    }
     // 소이 권총: 빨간 띠 + 짧은 총구 덮개
     if (INC) {
       add(slide, roundBox(0.0272, 0.006, 0.02, 0.0012), L.flat(0xc0261a, 0.5, 0.1), 0, 0.044, 0.018);
@@ -383,7 +403,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     // 탄창 (따로 빠짐): 몸통·바닥판·위로 보이는 탄
     const mag = new THREE.Group(); g.add(mag);
     const MA = -0.22;   // 손잡이 기울기
-    const ML = 0.112, MO = 0;
+    const ML = MPI ? 0.17 : 0.112, MO = MPI ? 0.029 : 0;
     add(mag, roundBox(0.019, ML, 0.03, 0.003), L.flat(0x1c1d1f, 0.45, 0.7), 0, -0.066 - MO * Math.cos(MA), 0.057 + MO * Math.sin(MA) * -1, MA);
     add(mag, roundBox(0.024, 0.011, 0.046, 0.004), poly, 0, -0.126 - MO * 2 * Math.cos(MA), 0.067 - MO * 2 * Math.sin(MA), MA);
     add(mag, new THREE.CylinderGeometry(0.0045, 0.0045, 0.018, 10), M.brass, 0, -0.008, 0.044, Math.PI / 2 + MA);
@@ -465,7 +485,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         return { p: add3(val(gs, 'gp'), j.p), r: add3(val(gs, 'gr'), j.r), slide: sl };
       },
     };
-    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, MP ? -0.14 : INC ? -0.112 : -0.27); g.add(muzzle);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, MP ? -0.14 : MPI ? -0.148 : INC ? -0.112 : -0.27); g.add(muzzle);
     // 조준선: 가늠자 위 (0,0.058,0.07) → 가늠쇠 (0,0.058,-0.085)
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, slide, mag, hip: [0.085, -0.12, -0.42], hipRot: [0.03, 0.07, 0], ads: [0, -0.058, -0.34] };
   }
@@ -503,7 +523,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     const fuzeM = L.flat(0x55595c, 0.4, 0.85), dark = L.flat(0x2a2c2e, 0.5, 0.6);
     const spoonM = gunWear(L.flat(0x6d6f68, 0.45, 0.7), { amount: 0.8, bare: 0xb0b2ae, key: kind + 's' });
     let top;
-    const round = kind === 'grenade' || kind === 'frag', stick = kind === 'sticky';
+    const round = kind === 'grenade' || kind === 'frag', stick = kind === 'sticky' || kind === 'impact';
     if (kind === 'frag') {             // 세열: 홈 파인 격자 몸통(조각 나는 슬리브) + 갈색 띠
       const body = gunWear(L.flat(0x55583e, 0.7, 0.15), { amount: 0.7, bare: 0x77786e, key: 'fr' });
       add(item, new THREE.SphereGeometry(0.031, 24, 18), body).scale.set(1, 1.12, 1);
@@ -524,6 +544,15 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; add(item, new THREE.SphereGeometry(0.0055, 8, 6), goo, Math.cos(a) * 0.028, 0.118 - (i % 2) * 0.008, Math.sin(a) * 0.028); }   // 흘러내린 방울
       add(item, new THREE.SphereGeometry(0.005, 10, 8), L.flat(0x400000, 0.3, 0, { emissive: 0xff2010, emissiveIntensity: 2 }), 0.02, 0.1, 0.02);
       top = 0.046;
+    } else if (kind === 'impact') {    // 충격: 원통 몸통 + 둥근 황동 접촉 신관 + 빨간 띠 + 꼬리 리본
+      const body = gunWear(L.flat(0x4f5536, 0.6, 0.2), { amount: 0.7, bare: 0x7c7e72, key: 'imp' }), brass = L.flat(0xb08a3a, 0.35, 0.85);
+      add(item, new THREE.CylinderGeometry(0.028, 0.028, 0.075, 24), body);
+      add(item, new THREE.SphereGeometry(0.028, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), brass, 0, 0.037, 0).scale.y = 0.8;
+      add(item, new THREE.CylinderGeometry(0.0285, 0.0285, 0.01, 24), L.flat(0xb02a1a, 0.6), 0, 0.022, 0);
+      add(item, new THREE.CylinderGeometry(0.022, 0.028, 0.016, 24), body, 0, -0.045, 0);
+      add(item, new THREE.CylinderGeometry(0.006, 0.006, 0.01, 10), brass, 0, 0.06, 0);   // 신관 끝 단추
+      add(item, new THREE.BoxGeometry(0.012, 0.07, 0.0015), L.flat(0xd8c9a0, 0.9, 0, { side: THREE.DoubleSide }), 0.004, -0.088, 0, 0, 0, 0.15);   // 리본
+      top = 0.05;
     } else if (kind === 'grenade') {
       const olive = gunWear(L.get('painted', { base: '#4b5133', repeat: [3, 3] }), { amount: 0.7, bare: 0x77786e, key: 'gr' });
       const body = add(item, new THREE.SphereGeometry(0.032, 28, 20), olive); body.scale.set(1, 1.06, 1);
@@ -566,7 +595,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     const RING = V(-0.026, top + 0.008, 0.008);
 
     const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.3);
-    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), round ? 0.03 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] });
+    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), round ? 0.03 : kind === 'impact' ? 0.027 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] });
     rh.update(); rig.add(rh.group);
     const grip = rh.pose;
     // 왼손: 화면 밖 / 고리에 검지 걸기 / 앞으로 뻗어 겨눔
@@ -705,7 +734,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
   }
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
-  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), frag: throwable('frag'), sticky: throwable('sticky') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
+  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
   for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, v.pump, v.bolt, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

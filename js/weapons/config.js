@@ -18,6 +18,23 @@ export const WEAPONS = {
     hipSpread: 2.0, adsSpread: 0.45, moveSpread: 1.2, bloom: 0.7, bloomMax: 2.5,
     recoilPitch: 0.9, recoilYaw: 0.35, adsFov: 63, adsTime: 0.15, impulse: 1.4, sound: 'pistolSup',
   },
+  // ─ Volume 2: 산업혁명 ─ (차량에서 쏘는 것을 생각한 무기 · 반동 아주 적고 탄이 거의 곧게 날아감)
+  // 개선형 소총: 한 발 쏘고 빠른 재장전 · 한 발이 아주 셈 · 반동 아주 적음 · 퍼짐 거의 없음 (숙련자용)
+  irifle: {
+    pen: 2, slot: 1, name: '개선형 소총', short: '개선형', kind: 'gun', auto: false, primary: true, stagger: 3,
+    rpm: 300, damage: 170, headMul: 2.0, limbMul: 0.85, range: 320,
+    mag: 1, reserve: 40, reload: 0.6, reloadEmpty: 0.6,
+    hipSpread: 1.0, adsSpread: 0.0, moveSpread: 0.5, bloom: 0, bloomMax: 0,
+    recoilPitch: 0.55, recoilYaw: 0.12, adsFov: 24, adsTime: 0.22, impulse: 4, force: 4, sound: 'dmr', scope: 'dmr', shell: 'dmr',
+  },
+  // 기관권총: 탄은 적지만 짧은 시간 퍼붓는 연사 권총 · 반동 아주 적음
+  mpistol: {
+    pen: 1, slot: 2, name: '기관권총', short: '기관권총', kind: 'gun', auto: true, stagger: 1,
+    rpm: 1150, damage: 21, headMul: 1.8, limbMul: 0.85, range: 90,
+    mag: 20, reserve: 80, reload: 1.3, reloadEmpty: 1.55,
+    hipSpread: 1.1, adsSpread: 0.12, moveSpread: 0.5, bloom: 0.08, bloomMax: 0.7,
+    recoilPitch: 0.32, recoilYaw: 0.14, adsFov: 62, adsTime: 0.14, impulse: 1.2, sound: 'rifle',
+  },
   // ─ 보조무기 선택지 (2번 칸) · Volume 1: 전장의 화신 ─
   // 전술 폭파 권총: 탄 자체는 약하지만 맞은 곳에 좁고 강한 폭발 (중장갑 관통) · 3발마다 재장전
   bpistol: {
@@ -154,6 +171,14 @@ export const WEAPONS = {
     pen: 3, slot: 3, name: '점착 수류탄', short: '점착', kind: 'throw', count: 4, max: 4, sticky: true,
     fuse: 3.6, radius: 1.4, damage: 60, direct: 2600, speed: 18,
   },
+  impact: {   // 충격: 시간 신관 없이 처음 닿는 곳에서 바로 터짐 (적 몸 · 벽 · 땅) · 범위 중간
+    pen: 2, slot: 3, name: '충격 수류탄', short: '충격', kind: 'throw', count: 5, max: 5, impact: true,
+    fuse: 8, radius: 6.5, damage: 190, speed: 19,
+  },
+  // ─ 차량 무기 (고를 수 없음 · 차량 좌석에서만) ─
+  vhmg: { pen: 2, name: '차량 중기관총', short: '중기관총', kind: 'gun', hidden: true, rpm: 520, damage: 55, headMul: 1.6, limbMul: 0.9, range: 400, force: 3.5, impulse: 4, stagger: 3 },
+  vcoax: { pen: 1, name: '동축 기관총', short: '동축MG', kind: 'gun', hidden: true, rpm: 700, damage: 30, headMul: 1.8, limbMul: 0.9, range: 350, force: 2.4, impulse: 2, stagger: 2 },
+  ptank: { pen: 3, name: '경량 전차 주포', short: '주포', kind: 'gun', hidden: true, reload: 3.4, proj: { speed: 150, arm: 4, g: 0.15 }, direct: 1500, radius: 5, damage: 300, range: 500 },
   flash: {
     pen: 0, slot: 4, name: '섬광탄', short: '섬광탄', kind: 'throw', count: 1, max: 2,
     fuse: 1.6, radius: 14, stun: 4, speed: 17,
@@ -165,9 +190,9 @@ export const WEAPONS = {
 };
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
-export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr'];
-export const SECONDARIES = ['pistol', 'bpistol', 'dualinc'];
-export const GRENADES = ['grenade', 'frag', 'sticky'];
+export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle'];
+export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol'];
+export const GRENADES = ['grenade', 'frag', 'sticky', 'impact'];
 export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe'];
 const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3';
 let primary = 'rifle', secondary = 'pistol', grenade = 'grenade';

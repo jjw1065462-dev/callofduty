@@ -72,16 +72,31 @@ function stickyShape() {
   return { group: g, hull: new Float32Array(pts), lamp };
 }
 
+// 충격 수류탄: 짧은 원통 몸통 + 둥근 접촉 신관(황동) + 빨간 띠 + 꼬리 리본 (어디든 닿으면 바로 터짐)
+function impactShape() {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x4f5536, roughness: 0.6, metalness: 0.2 }), brass = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.85 });
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.075, 16), body); g.add(c);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), brass); nose.position.y = 0.037; nose.scale.y = 0.8; g.add(nose);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0285, 0.0285, 0.01, 16), new THREE.MeshStandardMaterial({ color: 0xb02a1a, roughness: 0.6 })); band.position.y = 0.022; g.add(band);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.016, 16), body); base.position.y = -0.045; g.add(base);
+  const rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.002), new THREE.MeshStandardMaterial({ color: 0xd8c9a0, roughness: 0.9, side: THREE.DoubleSide })); rib.position.y = -0.098; g.add(rib);
+  const pts = [];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; for (const y of [-0.053, 0.06]) pts.push(Math.cos(a) * 0.028, y, Math.sin(a) * 0.028); }
+  return { group: g, hull: new Float32Array(pts) };
+}
+
 export class Grenades {
   constructor(scene, physics, effects, audio) {
     this.scene = scene; this.physics = physics; this.effects = effects; this.audio = audio;
     this.list = [];
-    this.shapes = { grenade: grenadeShape(), flash: flashShape(), sticky: stickyShape() };
+    this.shapes = { grenade: grenadeShape(), flash: flashShape(), sticky: stickyShape(), impact: impactShape() };
     this.shapes.frag = this.shapes.grenade;
     this.meshes = {
       grenade: () => this.shapes.grenade.group.clone(),
       frag: () => { const m = this.shapes.grenade.group.clone(); m.scale.setScalar(1.08); return m; },
       sticky: () => this.shapes.sticky.group.clone(),
+      impact: () => this.shapes.impact.group.clone(),
       flash: () => this.shapes.flash.group.clone(),
     };
     // 궤적 미리보기
@@ -135,7 +150,7 @@ export class Grenades {
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
     this.physics.world.createCollider(desc.setMass(0.4).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
-    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false });
+    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false, age: 0 });
   }
   // 점착: 몸체를 없애고 그 자리(적이면 그 몸을 따라)에 붙임
   stick(g, at, dummy, vehicle) {
@@ -179,6 +194,23 @@ export class Grenades {
           this.stick(g, h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : cur, null, veh && !veh.dead ? veh : null); continue;
         }
         g.lastP.copy(cur);
+      }
+      // 충격 수류탄: 적 몸이든 땅이든 처음 닿는 순간 터짐 (던진 직후 0.06초는 안전)
+      if (WEAPONS[g.type].impact) {
+        g.age += dt;
+        const cur = new THREE.Vector3(t.x, t.y, t.z), seg = cur.clone().sub(g.lastP), L = seg.length();
+        let at = null, dummy = null;
+        if (dummies && L > 1e-4 && g.age > 0.06) {
+          _rc.set(g.lastP, seg.clone().divideScalar(L)); _rc.far = L + 0.1;
+          const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
+          if (dh) { at = dh.point.clone(); dummy = dh.object.userData.dummy; }
+        }
+        if (!at && hit && g.age > 0.06) at = cur;
+        if (at || g.age > 8 || t.y < -20) {
+          this.physics.world.removeRigidBody(g.body); this.scene.remove(g.mesh); this.list.splice(i, 1);
+          onExplode(g.type, at || cur, { dummy }); continue;
+        }
+        g.lastP.copy(cur); g.lastV.copy(nv); continue;
       }
       if (hit && g.bounceCd <= 0) { this.audio.bounce(); g.bounceCd = 0.12; }
       // 처음 땅·벽에 닿으면 크게 감속 → 착탄 지점에서 한두 번 튀고 금방 멈춤 (멀리 굴러가지 않음)

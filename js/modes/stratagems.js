@@ -1,6 +1,6 @@
 // 스트라타젬 (강습 작전 지원 요청): 방향 코드(↑↓←→)를 입력한 뒤 사격(K)으로 조준한 곳에 호출
 //   한 판에 4개를 로비 '장비'에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
-//   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑은 → 로, 보급은 ↓ 로 시작
+//   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑은 → 로, 보급 · 차량은 ↓ 로 시작
 export const STRATAGEMS = {
   // ─ 지원 무기: 포드로 떨어지고, 가서 E 로 줍기 (지원 무기 칸은 하나) ─
   sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: 150, color: 0x47a8ff, weapon: 'sniper' },
@@ -22,6 +22,10 @@ export const STRATAGEMS = {
   nuke:     { pen: 3, name: '공중 전술핵', cat: 'air', code: 'UDUDLRU', cd: 900, delay: 6, color: 0xffe040, bombs: 1, gap: 1, jets: 1, blast: 'nuke', nuke: true, danger: 46 },
   // 대인 지뢰 매설: 전투기가 지나가며 지뢰를 넓게 뿌림 · 밟으면 넓고 강하게 터짐 (중장갑엔 거의 안 들어감) · 나도 밟으면 터짐
   apmines:  { pen: 1, name: '대인 지뢰 매설', cat: 'air', code: 'URDLD', cd: 150, delay: 3.5, color: 0xffb020, bombs: 16, gap: 2.6, jets: 2, mines: true, danger: 0 },
+  // ─ 차량 (Volume 2: 산업혁명): 수송기가 낙하산으로 떨어뜨림 → E 로 타기 ─
+  lav:      { name: '경량 공수 차량', cat: 'vehicle', code: 'DLDRU', cd: 300, delay: 3.5, color: 0xffc040, veh: 'lav' },
+  tav:      { name: '전술 공수 차량', cat: 'vehicle', code: 'DLDRL', cd: 360, delay: 3.5, color: 0xffc040, veh: 'tav' },
+  ltank:    { pen: 3, name: '경량 공수 전차', cat: 'vehicle', code: 'DLURDD', cd: 540, delay: 3.5, color: 0xffc040, veh: 'ltank' },
   // ─ 포탑 ─
   sentry:   { pen: 1, name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
   rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
@@ -36,7 +40,7 @@ export const UNLOCK = {
   cost: { shotgun: 400, dmr: 600, napalm: 500, sentry: 500, launcher: 600, flamer: 700, sniper: 700, minigun: 900, barrage: 900, rocket: 1000, rsentry: 1100 },
 };
 export const PICKABLE = Object.keys(STRATAGEMS).filter(k => !STRATAGEMS[k].fixed);
-export const CAT_NAME = { weapon: '지원 무기', air: '공중 지원', sentry: '포탑', supply: '보급' };
+export const CAT_NAME = { weapon: '지원 무기', air: '공중 지원', sentry: '포탑', supply: '보급', vehicle: '차량' };
 export const ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
 export const arrows = (code) => [...code].map(c => ARROW[c]).join('');
 
@@ -50,6 +54,9 @@ export const SICON = {
   rsentry: '<svg viewBox="0 0 24 24"><path d="M5 7h10v6H5zM15 8.5h5l2 1.5-2 1.5h-5zM10 13v3M5 22l5-6 5 6" stroke="currentColor" stroke-width="1.6" fill="currentColor"/></svg>',
   nuke: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6"/><path d="M12 9.4L8.2 2.8a10 10 0 0 1 7.6 0zM14.3 13.3l7.6.1a10 10 0 0 1-3.8 6.6zM9.7 13.3l-3.8 6.7a10 10 0 0 1-3.8-6.6z"/></svg>',
   apmines: '<svg viewBox="0 0 24 24"><ellipse cx="6" cy="17" rx="4" ry="2"/><ellipse cx="17" cy="19" rx="4" ry="2"/><ellipse cx="13" cy="11" rx="4" ry="2"/><path d="M2 5l9 2-9 2z"/></svg>',
+  vehicle: '<svg viewBox="0 0 24 24"><path d="M3 13l2-5h9l3 4h4v4h-2a2.5 2.5 0 0 0-5 0H9a2.5 2.5 0 0 0-5 0H3z"/><circle cx="6.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M7 8l1-3h5l1 3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
+  tav: '<svg viewBox="0 0 24 24"><path d="M3 13l2-5h9l3 4h4v4h-2a2.5 2.5 0 0 0-5 0H9a2.5 2.5 0 0 0-5 0H3z"/><circle cx="6.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M5 7h3V3h1v4M9 4h8" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
+  ltank: '<svg viewBox="0 0 24 24"><path d="M2 15h20l-2 4H4z"/><path d="M4 11h16v4H4zM8 7h7l1 4H7z"/><path d="M14 8.5h8v1.4h-8z"/></svg>',
   supply: '<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9" stroke="#0008" stroke-width="1.4" fill="none"/></svg>',
 };
 export const iconOf = (id) => SICON[id] || SICON[STRATAGEMS[id]?.cat] || SICON.weapon;

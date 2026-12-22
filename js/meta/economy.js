@@ -34,8 +34,13 @@ export const PASSES = [
       [W('crocket', '집속탄 로켓 발사기', 8, 'strat', '지원 무기 · 직격 큰 피해 + 옆으로 집속탄 · 근접 신관 · 정지 재장전 · 8발'), W('bpistol', '전술 폭파 권총', 7, 'secondary', '보조무기 · 중장갑 관통 · 맞은 곳에 좁고 강한 폭발 · 3발'), W('sticky', '점착 수류탄', 7, 'grenade', '수류탄 · 붙은 대상 하나에 괴멸적 피해 · 중장갑 관통 · 늦게 터짐'), BOOST('blast', 2, '폭발 방호 Ⅱ', 8, 0.15, '받는 폭발 피해 15% 더 감소')],
       [W('athe', '대전차 고폭탄 발사기', 10, 'strat', '지원 무기 · 직격 엄청난 피해 + 뒤로 산탄 폭발 · 2발 · 쿨타임 짧음'), W('nuke', '공중 전술핵', 14, 'strat', '공중 지원 · 아주 넓은 범위 · 가운데는 기가 워커도 빈사 · 쿨타임 15분'), BOOST('grenade', 2, '수류탄 주머니 Ⅱ', 9, 1, '수류탄 +1개 더'), BOOST('boom', 2, '폭파 숙련 Ⅱ', 10, 0.1, '내 폭발 피해 +10% 더')],
     ] },
-  // Volume 2: 산업혁명 — 탈것 (준비 중)
-  { id: 'v2', name: 'Volume 2: 산업혁명', en: 'VOLUME 2 · INDUSTRIAL REVOLUTION', price: 600, soon: true, desc: '탈것 패스: 강습 작전에서 직접 모는 차량 — 준비 중', tiers: [] },
+  // Volume 2: 산업혁명 — 탈것 (공수 차량 3종 + 차량에서 쏘기 좋은 무기)
+  { id: 'v2', name: 'Volume 2: 산업혁명', en: 'VOLUME 2 · INDUSTRIAL REVOLUTION', price: 600, desc: '탈것 패스: 하늘에서 떨어뜨리는 공수 차량 · 경량 전차 · 개선형 소총 · 기관권총 · 충격 수류탄',
+    tiers: [
+      [W('lav', '경량 공수 차량', 6, 'strat', '4인승 · 빠름 · 속도가 빠를수록 세게 들이받음 · 하이 워커까지는 치어 잡음'), W('mpistol', '기관권총', 4, 'secondary', '보조무기 · 연사 · 탄은 적지만 짧게 퍼붓는 화력 · 반동 아주 적음'), W('impact', '충격 수류탄', 3, 'grenade', '수류탄 · 처음 닿는 곳에서 바로 터짐'), BOOST('veh', 1, '차체 보강 Ⅰ', 3, 0.2, '차량 체력 +20%')],
+      [W('tav', '전술 공수 차량', 8, 'strat', '3인승 + 뒤 중기관총(일반 장갑 관통 · 재장전 3번) · 나머지는 경량 차량과 같음'), W('irifle', '개선형 소총', 6, 'primary', '주무기 · 한 발 쏘고 빠른 재장전 · 한 발이 아주 셈 · 반동·퍼짐 거의 없음'), BOOST('crash', 1, '충돌 완충 Ⅰ', 4, 0.4, '충돌로 탑승자가 받는 피해 40% 감소'), BOOST('veh', 2, '차체 보강 Ⅱ', 5, 0.2, '차량 체력 +20% 더')],
+      [W('ltank', '경량 공수 전차', 12, 'strat', '2인(운전수 · 포수) · 일반 장갑 · 주포 + 동축 기관총 · 박아도 탑승자는 안 다침'), BOOST('vcd', 1, '차량 정비 숙련', 6, 0.15, '차량 스트라타젬 대기 시간 15% 짧게'), BOOST('crash', 2, '충돌 완충 Ⅱ', 6, 0.3, '충돌 피해 30% 더 감소'), BOOST('veh', 3, '차체 보강 Ⅲ', 7, 0.15, '차량 체력 +15% 더')],
+    ] },
 ];
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
@@ -106,7 +111,7 @@ export class Economy {
   }
   // ── 능력치 증강 합계 ──
   boosts() {
-    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0 };
+    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0 };
     for (const P of PASSES) if (this.ownsPass(P.id)) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
     return b;
   }
