@@ -52,7 +52,7 @@ export class Mission {
     for (const it of this.c.level.interactables) if (it.type !== 'ammo') it.enabled = false;
     const cp = at || this.def.steps[i].cp || this.def.start;
     player.spawn = { x: cp[0], y: cp[1], z: cp[2], yaw: cp[3] || 0 };
-    player.respawn(); weapons.refill(); player.armor = 100;
+    player.respawn(); weapons.refill(); player.armor = player.armorMax;
     comms?.clearRadio(); comms?.stopTimer(); objective?.reset();
     // 체크포인트 상태 (경보·지하 등): 이 단계 이전에 마지막으로 정한 env
     let env = {};
@@ -80,7 +80,7 @@ export class Mission {
     if (s.cp && !resumed && !this.practice) {   // 새 체크포인트: 저장 + 보급
       this.cpIndex = i;
       const all = loadCampaign(); all[this.def.id] = { ...(all[this.def.id] || {}), cp: i, t: this.t, retries: this.retries, stats: { ...this.c.stats } }; saveCampaign(all);
-      this.c.weapons.refill(); this.c.player.armor = Math.max(this.c.player.armor, 100);
+      this.c.weapons.refill(); this.c.player.armor = Math.max(this.c.player.armor, this.c.player.armorMax);
       this.c.hud.toast('체크포인트 · 탄약 보급', 2.2); this.c.audio.pickup?.();
     } else if (s.cp && !resumed) this.cpIndex = i;
     if (s.env) { fx?.env?.(s.env); comms?.setAlarm(!!s.env.alarm); }

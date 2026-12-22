@@ -207,7 +207,7 @@ export class StrikeOps {
       soldiers.spawnGuard(d, { p: g.p, yaw: g.yaw, patrol: g.patrol, hp: Math.round(65 * D.hp) });
       s.guards.push(d);
     }
-    weapons.refill(); player.armor = 100;
+    weapons.refill(); player.armor = player.armorMax;
     this.dropAt(d0[0], d0[1], true);
     comms.clearRadio(); objective.reset();
     comms.startTimer('작전 시간', D.time, () => this.end(false, '작전 시간이 다 됐습니다.'));
@@ -333,7 +333,7 @@ export class StrikeOps {
     const tg = this.sites.find(s => !s.done)?.at || [this.exfil.x, 0, this.exfil.z];
     const yaw = Math.atan2(-(tg[0] - g.x), -(tg[2] - g.z));
     player.spawn = { x: g.x, y: g.y + 0.1, z: g.z, yaw };
-    player.respawn(); player.armor = 100; weapons.refill();
+    player.respawn(); player.armor = player.armorMax; weapons.refill();
     this.drop = { t: 0, at: g, first };
     this.ins.begin(g, yaw, first);
   }
@@ -390,7 +390,7 @@ export class StrikeOps {
       return true;
     }
     if (T.kind === 'supply') {
-      weapons.refill(); player.armor = 100; player.health = 100; audio.pickup(); T.uses--;
+      weapons.refill(); player.armor = player.armorMax; player.health = 100; audio.pickup(); T.uses--;
       hud.toast(`보급 완료 · 남은 보급품 ${T.uses}`, 2);
       it.label = `보급품 받기 (${T.uses})`;
       if (T.uses <= 0) { it.enabled = false; this.c.level.interactables.splice(this.c.level.interactables.indexOf(it), 1); }

@@ -44,7 +44,7 @@ export class Waves {
   clearWave() {
     const { weapons, player, hud, audio } = this.c;
     this.bonus += 250 * this.wave;
-    weapons.refill(); player.health = 100; player.armor = Math.max(player.armor, 100);
+    weapons.refill(); player.health = 100; player.armor = Math.max(player.armor, player.armorMax);
     hud.toast(`웨이브 ${this.wave} 클리어 · 보너스 +${250 * this.wave} · 탄약·체력 보급`, 3);
     audio.pickup?.();
     this.beginBreak(BREAK);

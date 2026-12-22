@@ -32,7 +32,9 @@ export class Player {
     this.prevEye = new THREE.Vector3(); this.currEye = new THREE.Vector3();
     this.bob = 0; this.landDip = 0; this.airTime = 0;
     this.jumpQueued = false; this.crouchQueued = false; this.stanceQueued = -1; this.locked = 0;
-    this.health = 100; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
+    this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
+    // 대원 능력치: speedMul 이동 속도 · staminaRegen 스태미나 회복 · slowT 맞은 직후 잠깐 느려짐
+    this.speedMul = 1; this.stamina = 100; this.staminaRegen = 1; this.staminaT = 0; this.winded = false; this.slowT = 0; this.hurtSlow = true;
     this.computeEye(this.currEye); this.prevEye.copy(this.currEye);
   }
 
@@ -87,9 +89,14 @@ export class Player {
     const wishLen = Math.min(1, wish.length());
     if (wishLen > 0.001) wish.normalize();
 
-    this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5;
+    // 스태미나: 전력 질주 약 8초 · 0.7초 쉬면 회복 (대원마다 회복 속도 다름) · 바닥나면 25 까지 차야 다시 달림
+    if (this.stamina <= 0) this.winded = true; else if (this.stamina >= 25) this.winded = false;
+    this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5 && !this.winded;
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
-    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1) * (this.moveMul || 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
+    if (this.sprinting && this.moving > 1) { this.stamina = Math.max(0, this.stamina - 12.5 * dt); this.staminaT = 0.7; }
+    else if ((this.staminaT -= dt) <= 0) this.stamina = Math.min(100, this.stamina + 20 * this.staminaRegen * dt);
+    if (this.slowT > 0) this.slowT -= dt;
+    const speed = (this.prone ? SPEED.prone : this.crouched ? SPEED.crouch : ads ? SPEED.ads : this.sprinting ? SPEED.sprint : SPEED.walk) * wishLen * (this.heavy || 1) * (this.moveMul || 1) * this.speedMul * (this.slowT > 0 ? 0.7 : 1);   // heavy: 무거운 지원 무기를 든 동안 (0.84 ~ 1)
 
     if (this.chute) {
       // 낙하산 강하: free = 자유 낙하 (몸으로 약간 방향 조절, 종단 속도 48m/s) · open = 낙하산 (천천히 내려오며 4.5m/s 로 조종)
@@ -151,9 +158,12 @@ export class Player {
 
   eye(alpha, out) { return out.lerpVectors(this.prevEye, this.currEye, alpha); }
 
-  damage(amount, now) {
+  // kind 'blast': 폭발 (불워크는 절반)
+  damage(amount, now, kind) {
     if (this.dead || this.hold) return;   // 수송기 안에서는 안 다침
     amount *= this.dmgMul ?? 1;            // 능력치 증강 (체력·방탄)
+    if (kind === 'blast') amount *= this.blastMul ?? 1;
+    if (this.hurtSlow) this.slowT = 0.35;
     const toArmor = Math.min(this.armor, amount * 0.6);
     this.armor -= toArmor;
     this.health -= amount - toArmor;
@@ -176,7 +186,7 @@ export class Player {
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;
-    this.health = 100; this.armor = 50; this.dead = false;
+    this.health = 100; this.armor = this.armorMax; this.dead = false; this.stamina = 100; this.slowT = 0;
     this.computeEye(this.currEye); this.prevEye.copy(this.currEye);
   }
 }

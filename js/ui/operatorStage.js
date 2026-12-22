@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { loadOpsMeta } from '../meta/operators.js';
 
-const VIEW_H = 2.3;   // 화면 세로에 담는 높이 (m): 2.05m 거구 대원도 머리 위 여백이 남게
+const VIEW_H = 2.3;
+// 대원 서는 자리 (화면 가로 비율): 왼쪽 목록 · 오른쪽 상세 칸을 뺀 가운데
+const this_cx = (w) => { const l = Math.min(380, w * 0.42), r = Math.min(370, w * 0.32) + 24; return Math.min(0.62, Math.max(0.4, (l + (w - r)) / 2 / w)); };   // 화면 세로에 담는 높이 (m): 2.05m 거구 대원도 머리 위 여백이 남게
 
 export function createOperatorStage(canvas) {
   const R = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -105,8 +107,8 @@ export function createOperatorStage(canvas) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     if (canvas.width !== Math.floor(w * R.getPixelRatio()) || canvas.height !== Math.floor(h * R.getPixelRatio())) R.setSize(w, h, false);
-    // 대원은 화면 가로 60% 지점 (왼쪽 목록을 피함). 가로·세로 같은 배율 (그림 비율 그대로)
-    const a = w / h; cam.left = -VIEW_H * a * 0.6; cam.right = VIEW_H * a * 0.4; cam.top = VIEW_H - 0.02; cam.bottom = -0.02; cam.updateProjectionMatrix();
+    // 대원은 왼쪽 목록과 오른쪽 상세 사이 가운데. 가로·세로 같은 배율 (그림 비율 그대로)
+    const a = w / h, cx = this_cx(w); cam.left = -VIEW_H * a * cx; cam.right = VIEW_H * a * (1 - cx); cam.top = VIEW_H - 0.02; cam.bottom = -0.02; cam.updateProjectionMatrix();
     const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     if (cur) {
       cur.alpha = Math.min(1, cur.alpha + dt * 3.2); cur.mats.forEach(m => { m.opacity = cur.alpha; });

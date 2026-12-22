@@ -271,7 +271,7 @@ export class Zombie {
     const busy = this.staggerT > 0 || this.stun > 0;
     // 잠든 떼: 가까이 오거나(큰 것은 더 멀리서) 맞거나 총소리를 들으면 깨어남
     if (this.dormant) {
-      if (dist < (this.s > 1.5 ? 40 : 24) || this.hp < D.hp) { this.dormant = false; M.groan(this, 1.3, true); }
+      if (dist < (this.s > 1.5 ? 40 : 24) * (M.c.player?.detectMul ?? 1) || this.hp < D.hp) { this.dormant = false; M.groan(this, 1.3, true); }
       else { R.play('idle'); if ((this.rayT -= dt) <= 0) { this.rayT = rnd(3, 7); this.goalYaw = this.yaw + rnd(-1.2, 1.2); } this.turn(this.goalYaw, dt, 0.3); return this.finish(dt, 0); }
     }
     // 소리
@@ -496,7 +496,7 @@ export class Zombies {
     const P = z.root.position, o = { x: P.x, y: P.y + 1.0, z: P.z }, d = _w.set(pp.x - P.x, pp.y + 1.0 - o.y, pp.z - P.z), len = d.length(); d.divideScalar(len || 1);
     return !this.ray(o, { x: d.x, y: d.y, z: d.z }, Math.max(0, len - 0.5));
   }
-  hurtPlayer(dmg, from) { this.c.onPlayerHit?.(dmg, from); }
+  hurtPlayer(dmg, from, kind) { this.c.onPlayerHit?.(dmg, from, kind); }
   shakeAt(p, k) { const { effects, camera } = this.c, d = p.distanceTo(camera.position); effects.shake = Math.max(effects.shake, k * clamp(1 - d / 45, 0, 1)); }
   dust(p, r, n) { const { effects } = this.c; for (let i = 0; i < n; i++) { const a = i / n * 6.28; effects.emit(V(p.x + Math.cos(a) * r * 0.3, p.y + 0.3, p.z + Math.sin(a) * r * 0.3), { vel: [Math.cos(a) * r * 1.6, 0.8, Math.sin(a) * r * 1.6], life: 1.3, size: [0.6 * Math.sqrt(r), 2.6 * Math.sqrt(r)], tex: 'dust', color: 0x8d8576, opacity: 0.55, drag: 2.2 }); } }
   // ───── 피 ─────
@@ -615,7 +615,7 @@ export class Zombies {
     audio.thump?.(p.distanceTo(camera.position) * 0.4); audio.actHit?.();
     const tp = this.tgt, d = Math.hypot(tp.x - p.x, tp.z - p.z), RR = 5.5 * R.r;
     if (direct) this.hurtPlayer(75, p);
-    else if (d < RR && Math.abs(tp.y - p.y) < 3) this.hurtPlayer(Math.max(12, 60 * (1 - d / RR)), p);
+    else if (d < RR && Math.abs(tp.y - p.y) < 3) this.hurtPlayer(Math.max(12, 60 * (1 - d / RR)), p, 'blast');
     // 떨어진 자리의 작은 좀비들도 깔림
     for (const z of this.list) if (z.alive && z.s < 1.5 && z.root.position.distanceTo(p) < 3.2 * R.r) z.hit(400, { blast: true, k: 1, dir: _w.copy(z.root.position).sub(p).setY(0.3).normalize() });
   }

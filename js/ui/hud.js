@@ -1,4 +1,5 @@
 // HUD 갱신 (값이 바뀔 때만 DOM 수정)
+import * as THREE from 'three';
 import { WEAPONS, SLOT_ORDER } from '../weapons/config.js';
 import { settings } from '../settings.js';
 
@@ -85,12 +86,14 @@ export class Hud {
   toast(text, sec = 1.4) { this.el.toast.textContent = text; this.el.toast.classList.add('on'); this.toastT = sec; }
   flashbang(intensity) { this.flash = Math.max(this.flash, intensity); this.flashDur = 1 + 2.5 * intensity; }
 
-  update(dt, { player, weapons, stats, prompt, aim, fps, yaw, dummies, eye }) {
+  update(dt, { player, weapons, stats, prompt, aim, fps, yaw, dummies, eye, camera }) {
+    if (camera) this.drawScan(dt, camera, dummies, player);
     const e = this.el;
     // 체력 / 아머
     const hp = Math.ceil(player.health), ar = Math.ceil(player.armor);
     this.set('hp', hp, v => { e.hpNum.textContent = v; e.hpBar.style.width = v + '%'; e.hpBar.classList.toggle('low', v < 35); });
-    this.set('ar', ar, v => { e.arNum.textContent = v; e.arBar.style.width = v + '%'; });
+    this.set('ar', ar, v => { e.arNum.textContent = v; e.arBar.style.width = Math.min(100, v / (this.armorMax || 100) * 100) + '%'; });
+    this.set('stam', Math.round(player.stamina ?? 100), v => { const b = document.getElementById('stamBar'); if (b) { b.style.width = v + '%'; b.classList.toggle('low', !!player.winded); } });
     this.set('vig', Math.round((1 - player.health / 100) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
 
     // 무기
@@ -208,6 +211,31 @@ export class Hud {
   }
 
   // 미니맵: 플레이어 방향이 위
+  // 레이스 전술 스캔: 12초마다 40m 안의 적을 3초 동안 벽 너머로 표시 (화면 위 마름모)
+  drawScan(dt, camera, dummies, player) {
+    const L = this.scanEl || (this.scanEl = document.getElementById('scanLayer'));
+    if (!L) return;
+    if (!this.scanOn || player.dead) { if (L.childElementCount && !L.hidden) L.hidden = true; return; }
+    this.scanT = (this.scanT ?? 4) - dt;
+    if (this.scanT <= -3) this.scanT = 9;
+    const on = this.scanT <= 0;
+    L.hidden = !on;
+    if (!on) return;
+    if (!this.scanV) this.scanV = new THREE.Vector3();
+    const v = this.scanV, ep = camera.position, W = innerWidth, H = innerHeight, a = Math.min(1, -this.scanT * 4, (3 + this.scanT) * 2);
+    let n = 0;
+    for (const d of (dummies.targets || dummies.list)) {
+      if (!d.alive || !d.root.visible || n >= 40) continue;
+      const p = d.root.position; if (p.distanceTo(ep) > 40) continue;
+      v.set(p.x, p.y + 1.2 * (d.s || 1), p.z).project(camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
+      let el = L.children[n]; if (!el) { el = document.createElement('i'); L.appendChild(el); }
+      el.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px, ${(0.5 - v.y * 0.5) * H}px) rotate(45deg)`; el.style.display = ''; n++;
+    }
+    for (let i = n; i < L.children.length; i++) L.children[i].style.display = 'none';
+    L.style.opacity = a;
+  }
+
   drawMinimap(eye, yaw, dummies) {
     const c = this.mm, W = 300, scale = 3.4; // 1m = 3.4px (반경 약 44m)
     c.setTransform(1, 0, 0, 1, 0, 0);

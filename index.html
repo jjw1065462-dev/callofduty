@@ -22,6 +22,7 @@
 
 <!-- ───────── HUD ───────── -->
 <div id="hud" hidden>
+  <div id="scanLayer" aria-hidden="true"></div>
   <div id="vignette"></div>
   <div id="hurtFlash"></div>
   <div id="dmgDir"><i></i><i></i><i></i><i></i></div>
@@ -42,6 +43,7 @@
   <div id="vitals">
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><span id="hpNum">100</span><div class="bar"><div id="hpBar"></div></div></div>
     <div class="vrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span id="arNum">50</span><div class="bar ar"><div id="arBar"></div></div></div>
+    <div class="vrow stam"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span></span><div class="bar st"><div id="stamBar"></div></div></div>
     <div class="vrow st"><i id="stIcon"></i><span id="stText">서기</span></div>
   </div>
   <canvas id="detect" width="360" height="360"></canvas>
@@ -174,12 +176,18 @@
   <div id="oprScreen" hidden>
     <div id="oprSwipe" aria-hidden="true"></div>
     <div id="oprMark" aria-hidden="true"><span></span></div>
-    <div id="oprInfo"><i></i><b></b><span></span><small class="kbOnly">↑↓ 대원 바꾸기 · Esc 로비</small><small class="tOnly">좌우로 밀어 대원 바꾸기</small></div>
+    <div id="oprDetail">
+      <i id="odCode"></i><b id="odName"></b><div id="odSub"></div>
+      <div id="odStats"></div>
+      <div class="odHead">패시브 효과</div><div id="odPerks"></div>
+      <button class="odBioBtn" id="odBioBtn">배경 및 인간사 ▾</button><div id="odBio" hidden></div>
+    </div>
+    <div id="oprHint"><span class="kbOnly">↑↓ 대원 바꾸기 · Esc 로비</span><span class="tOnly">좌우로 밀어 대원 바꾸기</span></div>
     <div class="oprSide">
       <button class="oprBack" id="oprBack">← 로비 <small class="kbOnly">Esc</small></button>
       <div class="clKicker">OPERATORS · 대원 선택</div>
       <div class="oprList" id="oprList"></div>
-      <p class="oprNote">고른 대원의 팔(소매 · 피부 · 문신)이 1인칭 화면에 그대로 나옵니다.</p>
+      <p class="oprNote">고른 대원의 능력이 출격할 때 적용되고, 팔(소매 · 피부 · 문신)이 1인칭 화면에 그대로 나옵니다.</p>
     </div>
   </div>
 </div>

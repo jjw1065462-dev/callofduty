@@ -44,13 +44,13 @@ import { Account } from './meta/account.js';
 import { xpFor } from './meta/progress.js';
 import { Economy } from './meta/economy.js';
 import { setupEconomyUI, curChip } from './ui/economyUI.js';
-import { OPERATORS, opById, applyOperatorArms } from './meta/operators.js';
+import { OPERATORS, opById, applyOperatorArms, operatorStats } from './meta/operators.js';
 import { createOperatorStage } from './ui/operatorStage.js';
 import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.17.4';
+export const VERSION = '0.17.5';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -169,6 +169,7 @@ async function boot() {
   const stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
   const ctx = { scene, physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
   const weapons = new Weapons(kit, ctx);
+  let opFx = operatorStats(settings.operator);
   applyOperatorArms(settings.operator).catch((e) => console.warn('operator arms', e));   // 1인칭 팔: 고른 대원 모습
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
@@ -182,12 +183,15 @@ async function boot() {
     physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
     onPlayerHit: (dmg, from) => playerHit(dmg, from),
   });
-  function playerHit(dmg, from) {
+  function playerHit(dmg, from, kind) {
     if (player.dead || state !== 'playing') return;
-    player.damage(dmg, performance.now()); player.lastCause = 'enemy';
+    player.damage(dmg, performance.now(), kind); player.lastCause = 'enemy';
     const e = camera.position;
     hud.damage(Math.atan2(-(from.x - e.x), -(from.z - e.z)), dmg);
-    audio.hurt(); effects.shake = Math.max(effects.shake, 0.25);
+    // 경직: 맞으면 조준선이 튐 (레이스 절반 · 불워크 없음)
+    const pk = opFx.punch, DEG = Math.PI / 180;
+    if (pk > 0) { weapons.recoil += Math.min(2.2, 0.5 + dmg * 0.06) * DEG * pk; weapons.recoilYaw += (Math.random() - 0.5) * 2.4 * DEG * pk; }
+    audio.hurt(); effects.shake = Math.max(effects.shake, 0.25 * pk);
   }
   // 총소리: 소총은 멀리까지 (들은 적은 교전), 소음 권총은 가까운 적만 '의심'. 소음 권총 탄착음도 바로 옆 적에게 들림
   ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); };
@@ -208,7 +212,7 @@ async function boot() {
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p) => explode(t, p), launch: (t, o, v) => projectiles.launch(t, o, v), onEnd: (res) => pveEnd(res) });
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
-  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from) => playerHit(dmg, from) });
+  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
@@ -445,13 +449,22 @@ async function boot() {
     else if (extra) showXp(null, null, extra);
     showBest();
   };
+  // 대원 능력치 → 플레이어 · 무기 · 적 AI (출격할 때 / 대원을 바꿀 때)
+  function applyOpStats() {
+    opFx = operatorStats(settings.operator);
+    player.armorMax = opFx.armorMax; player.armor = opFx.armorMax; player.speedMul = opFx.speedMul; player.staminaRegen = opFx.staminaRegen;
+    player.detectMul = opFx.detect; player.blastMul = opFx.blast; player.hurtSlow = opFx.hurtSlow; player.stamina = 100;
+    weapons.op = opFx; hud.scanOn = opFx.scan; hud.armorMax = opFx.armorMax;
+  }
+  applyOpStats();
   // 출격할 때: 잠긴 장비는 기본으로 · 능력치 증강 적용
   const applyLoadout = () => {
     runK = {};
     if (!eco.ownsPrimary(SLOT_ORDER[0])) weapons.setPrimary('rifle');
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
-    WEAPONS.grenade.count = G_BASE.count + b.grenade; WEAPONS.grenade.max = G_BASE.max + b.grenade;
+    applyOpStats();
+    WEAPONS.grenade.count = G_BASE.count + b.grenade + opFx.grenade; WEAPONS.grenade.max = G_BASE.max + b.grenade + opFx.grenade;   // 베어: 수류탄 +2
     if (weapons.state.grenade) weapons.state.grenade.count = Math.max(weapons.state.grenade.count, WEAPONS.grenade.count);
     hud.buildSlots?.();
   };
@@ -669,20 +682,26 @@ async function boot() {
   const opKey = (id = settings.operator) => `${opById(id).id}_off`;   // 선택 화면은 헬멧 벗은 모습
   // 키 표시: 머리 꼭대기 높이에 점선 + 키 (선택 화면 캔버스 위치 기준)
   opStage.onMark((x, y, a) => { const c = $('oprStage'), m = $('oprMark'); m.style.transform = `translate(${c.offsetLeft + x}px, ${c.offsetTop + y}px)`; m.style.opacity = a; });
-  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); renderOpr(dir); };
+  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); applyOpStats(); renderOpr(dir); };
   const stepOp = (d) => { const i = OPERATORS.findIndex(o => o.id === opById(settings.operator).id); pickOp(OPERATORS[(i + d + OPERATORS.length) % OPERATORS.length].id, d); };
   function renderOpr(dir = 0) {
     const L = $('oprList');
     if (!L.children.length) for (const o of OPERATORS) {
       const b = document.createElement('button'); b.className = 'oprCard'; b.dataset.op = o.id;
-      b.innerHTML = `<i>TF09 · ${o.code}</i><b>${o.name}</b><em>${o.height}cm</em><span>${o.desc}</span>`;
+      b.innerHTML = `<i>${o.code} · ${o.clsEn}</i><b>${o.name}</b><em>${o.height}cm</em><span>${o.rank} · ${o.cls} · ${o.role}</span>`;
       b.onclick = () => { const i0 = OPERATORS.findIndex(q => q.id === opById(settings.operator).id), i1 = OPERATORS.indexOf(o); if (i0 !== i1) pickOp(o.id, Math.sign(i1 - i0)); };
       L.appendChild(b);
     }
     for (const b of L.children) b.classList.toggle('on', b.dataset.op === opById(settings.operator).id);
     const op = opById(settings.operator);
-    $('oprInfo').querySelector('i').textContent = `TF09 · ${op.code}`; $('oprInfo').querySelector('b').textContent = op.name;
-    $('oprInfo').querySelector('span').textContent = op.desc; $('oprMark').querySelector('span').textContent = `${op.height} cm`;
+    $('odCode').textContent = `TF09 · ${op.code} · ${op.clsEn}`; $('odName').textContent = op.name;
+    $('odSub').innerHTML = `${op.rank} (${op.rankEn}) · ${op.age}<br>${op.height}cm · ${op.look}<br>역할: ${op.role}`;
+    const bar = (k, v, max, txt) => `<div class="odStat">${k}<div><i style="width:${Math.round(v / max * 100)}%"></i></div><em>${txt}</em></div>`;
+    $('odStats').innerHTML = `<div class="odStat">방어구<span style="grid-column:2/4;color:#fff;font-weight:700">${op.cls} (${op.clsEn})</span></div>`
+      + bar('방어력', op.stats.armor, 200, op.stats.armor) + bar('이동 속도', op.stats.speed - 350, 250, op.stats.speed) + bar('스태미나 회복', op.stats.stamina, 150, op.stats.stamina);
+    $('odPerks').innerHTML = op.perks.map(([n, d]) => `<p><b>${n}</b>${d}</p>`).join('');
+    $('odBio').innerHTML = op.bio.map(t => `<p>${t}</p>`).join('');
+    $('oprMark').querySelector('span').textContent = `${op.height} cm`;
     opStage.show(opKey(), dir);
     opStage.preload(OPERATORS.map(o => opKey(o.id)));
   }
@@ -690,6 +709,7 @@ async function boot() {
     sw.addEventListener('pointerdown', (e) => { sx = e.clientX; });
     sw.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) stepOp(dx < 0 ? 1 : -1); });
     sw.addEventListener('pointercancel', () => { sx = null; }); }
+  $('odBioBtn').onclick = () => { const b = $('odBio'); b.hidden = !b.hidden; $('odBioBtn').textContent = `배경 및 인간사 ${b.hidden ? '▾' : '▴'}`; };
   $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
@@ -759,7 +779,7 @@ async function boot() {
         }
       }
       for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
-      if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now()); player.lastCause = 'grenade'; }
+      if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now(), 'blast'); player.lastCause = 'grenade'; }
       dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, 50);
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
@@ -846,11 +866,11 @@ async function boot() {
       interactCd = 1;
       if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
         const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
-        weapons.refill(); player.armor = 100; audio.pickup();
+        weapons.refill(); player.armor = player.armorMax; audio.pickup();
         if (i < SUPPORT.length) { weapons.giveSupport(SUPPORT[i]); hud.toast(`시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기`, 2.4); }
         else { weapons.clearSupport(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
       }
-      else if (it.type === 'ammo') { weapons.refill(); player.armor = 100; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
+      else if (it.type === 'ammo') { weapons.refill(); player.armor = player.armorMax; audio.pickup(); hud.toast('탄약 · 수류탄 · 방탄 보급 완료'); }
       else if (it.pve && strike.active) strike.interact(it);
       else mission.interact(it);
     }
@@ -959,7 +979,7 @@ async function boot() {
     if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
     weapons.shells.update(dt);
-    hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position });
+    hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : null, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
 
     if (player.dead && gameMode === 'pve') {
       strike.died();

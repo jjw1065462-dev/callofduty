@@ -81,6 +81,9 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 .bar > div { height: 100%; width: 100%; background: var(--hud); transition: width .15s; }
 .bar.ar > div { background: var(--armor); }
 .bar > div.low { background: var(--danger); }
+.bar.st { height: 4px; } .bar.st > div { background: #9fd3ff; transition: width .1s; } .vrow.stam svg { opacity: .7; }
+#scanLayer { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#scanLayer i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #ff5a3c; background: rgba(255,90,60,.18); box-shadow: 0 0 8px rgba(255,90,60,.7); }
 
 #weaponBox { position: absolute; right: calc(16px + var(--sar)); bottom: calc(14px + var(--sab)); text-align: right; }
 #weaponName { font-size: 13px; color: var(--hud-dim); font-weight: 600; }
@@ -321,19 +324,13 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 #oprStage { position: absolute; z-index: 1; left: 0; top: 3vh; width: 100vw; height: 96vh; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
 #title.oprOn #oprStage { opacity: 1; }
 /* 대원 뒤 은은한 조명 (캔버스는 투명, 배경 그림 위) */
-#oprStage { background: radial-gradient(ellipse 22% 42% at 60% 58%, rgba(255,214,150,.13), rgba(255,214,150,.04) 55%, transparent 75%); }
+#oprStage { background: radial-gradient(ellipse 22% 42% at 50% 58%, rgba(255,214,150,.13), rgba(255,214,150,.04) 55%, transparent 75%); }
 #oprScreen .tOnly { display: none; } @media (hover: none) { #oprScreen .kbOnly { display: none; } #oprScreen .tOnly { display: inline; } }
 #title.oprOn #oprStage { filter: saturate(.92) brightness(.94); }   /* 그림 색을 어두운 배경 쪽으로 조금 눌러 녹아들게 */
 #oprSwipe { position: absolute; left: min(380px, 42vw); right: 0; top: 0; bottom: 0; pointer-events: auto; touch-action: none; }
 #oprMark { position: absolute; z-index: 1; left: 0; top: 0; width: 110px; border-top: 1px dashed rgba(240,180,41,.6); pointer-events: none; transition: opacity .3s; }
 #oprMark span { position: absolute; left: 0; top: -20px; font: 700 13px/1 ui-monospace, monospace; color: var(--accent); letter-spacing: .06em; white-space: nowrap; }
-#oprInfo { position: absolute; z-index: 1; right: max(28px, var(--sar)); bottom: max(26px, var(--sab)); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; pointer-events: none; }
-#oprInfo i { font: 800 12px/1 ui-monospace, monospace; font-style: normal; letter-spacing: .3em; color: var(--accent); }
-#oprInfo b { font-size: clamp(26px, 4.2vw, 48px); line-height: 1.05; letter-spacing: .04em; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
-#oprInfo span { font-size: 13px; color: var(--hud-dim); }
-#oprInfo small { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.38); }
-body.phone #oprInfo { bottom: max(10px, var(--sab)); right: max(14px, var(--sar)); } body.phone #oprInfo b { font-size: 22px; } body.phone #oprInfo span { display: none; }
-body.phone .oprCard span, body.phone .oprCard i { display: none; } body.phone .oprCard { padding: 9px 12px; } body.phone .oprBack { margin-bottom: 2px; padding: 6px 12px; }
+body.phone body.phone .oprCard span, body.phone .oprCard i { display: none; } body.phone .oprCard { padding: 9px 12px; } body.phone .oprBack { margin-bottom: 2px; padding: 6px 12px; }
 #title.oprOn .lbg.camp { filter: brightness(.45) saturate(.75) blur(2px); }
 body.phone .oprSide { gap: 6px; } body.phone .oprCard { padding: 8px 12px; } body.phone .oprCard b { font-size: 15px; } body.phone .oprNote { display: none; }
 /* 아래 PRESS SPACE: 누르거나 탭해도 시작 */
@@ -843,3 +840,21 @@ body.touchUI #mapBtn { display: block; }
 .storeCard.own { border-color: rgba(240,180,41,.55); } .storeCard.soon { opacity: .65; } .storeCard:hover { background: rgba(255,255,255,.08); }
 .passHead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .btn.small { padding: 5px 10px; font-size: 12px; }
+
+/* 대원 상세 (오른쪽): 계급 · 방어구 · 능력치 · 패시브 · 배경 */
+#oprDetail { position: absolute; z-index: 2; top: max(22px, var(--sat)); right: max(24px, var(--sar)); bottom: max(22px, var(--sab)); width: min(340px, 30vw); overflow-y: auto; pointer-events: auto; padding: 16px 18px; background: linear-gradient(180deg, rgba(10,12,15,.72), rgba(10,12,15,.55)); border: 1px solid var(--line); border-radius: 6px; backdrop-filter: blur(3px); }
+#odCode { display: block; font: 800 11px/1 ui-monospace, monospace; font-style: normal; letter-spacing: .26em; color: var(--accent); }
+#odName { display: block; margin: 6px 0 4px; font-size: 34px; line-height: 1.05; letter-spacing: .04em; }
+#odSub { font-size: 12px; color: var(--hud-dim); line-height: 1.55; }
+#odStats { margin: 12px 0 4px; display: grid; gap: 7px; }
+.odStat { display: grid; grid-template-columns: 86px 1fr 34px; white-space: nowrap; align-items: center; gap: 8px; font-size: 12px; color: var(--hud-dim); }
+.odStat em { font-style: normal; text-align: right; font: 700 12px ui-monospace, monospace; color: #fff; }
+.odStat div { height: 5px; background: rgba(255,255,255,.12); border-radius: 1px; overflow: hidden; } .odStat div i { display: block; height: 100%; background: var(--accent); transition: width .35s; }
+.odHead { margin: 14px 0 6px; font-size: 11px; letter-spacing: .18em; color: var(--hud-dim); }
+#odPerks p { margin: 0 0 9px; font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,.8); } #odPerks p b { display: block; font-size: 13.5px; color: #fff; margin-bottom: 1px; }
+.odBioBtn { margin-top: 6px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 4px; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+#odBio p { margin: 10px 0 0; font-size: 12.5px; line-height: 1.7; color: rgba(255,255,255,.74); }
+#oprHint { position: absolute; z-index: 1; left: 50%; bottom: max(14px, var(--sab)); transform: translateX(-50%); font-size: 11px; color: rgba(255,255,255,.38); pointer-events: none; white-space: nowrap; }
+#oprHint .tOnly { display: none; } @media (hover: none) { #oprHint .kbOnly { display: none; } #oprHint .tOnly { display: inline; } }
+body.phone #oprDetail { width: 250px; padding: 10px 12px; } body.phone #odName { font-size: 22px; } body.phone #odSub { font-size: 11px; } body.phone .odStat { grid-template-columns: 76px 1fr 28px; font-size: 11px; } body.phone #odPerks p { font-size: 11px; } body.phone #oprHint { display: none; }
+body.phone .oprSide { width: 210px; } body.phone .oprCard > span { display: none !important; } body.phone .oprNote { display: none; }

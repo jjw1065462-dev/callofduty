@@ -194,9 +194,11 @@ export class Weapons {
 
     // 엎드려 기는 중에는 무기를 내리고 쏘지 못함 (달리기와 같은 자세)
     if (crawling) sprinting = true;
+    // 질주 뒤 사격 전환: 달리기를 멈추고 0.2초 뒤에 쏠 수 있음 (레이스 0.1초)
+    if (sprinting) this.sprintOut = 0.2 * (this.op?.sprintOut ?? 1); else if (this.sprintOut > 0) { this.sprintOut -= dt; if (w.kind === 'gun') sprinting = true; }
     const ready = !this.switchTo && this.raise >= (this.current === 'knife' ? 0.85 : 0.98) && this.reloadT <= 0 && !this.hidden && this.cycT < 0;
     const wantAds = ads && !this.switchTo && this.reloadT <= 0 && w.kind === 'gun' && !sprinting && !(this.cycT >= 0 && w.cycle?.unscope);
-    this.adsT = Math.max(0, Math.min(1, this.adsT + (wantAds ? 1 : -1) * dt / (w.adsTime || 0.2)));
+    this.adsT = Math.max(0, Math.min(1, this.adsT + (wantAds ? 1 : -1) * dt / ((w.adsTime || 0.2) * (this.op?.ads ?? 1))));
 
     this.cooldown -= dt;
     const firing = fire || autoFire;
@@ -242,7 +244,7 @@ export class Weapons {
     const flaming = !!w.flame && firing && this.cur.mag > 0 && ready && !sprinting;
     if (flaming !== !!this.flaming) { this.flaming = flaming; this.ctx.audio.flame?.(flaming); }
     this.fire.update(dt);
-    player.heavy = w.heavy || 1;
+    player.heavy = 1 - (1 - (w.heavy || 1)) * (this.op?.heavyRelief ?? 1);   // 불워크: 중화기 감속 절반
 
     // 반동 회복
     this.recoil *= Math.exp(-6 * dt); this.recoilYaw *= Math.exp(-6 * dt);
@@ -362,7 +364,7 @@ export class Weapons {
     if (!w.cycle && !w.proj && (!w.spin || Math.random() < 0.35)) this.shells.eject(m, w.shell || (this.current === 'pistol' ? 'pistol' : 'rifle'), this.ctx.camera);
     audio.shot(w.sound);
     const strong = settings.strongRecoil ? 1 : 0;
-    const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT);
+    const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT) * (this.ctx.player.crouched ? this.op?.steady ?? 1 : 1);   // 베어 · 불워크: 앉거나 엎드리면 반동 30% 감소
     this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
     this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
@@ -430,7 +432,7 @@ export class Weapons {
     const ph = rc.intersectObjects(d.hitMeshes, false)[0];
     const zone = ph?.object.userData.zone || 'body', part = ph?.object.parent?.name || '';
     if (ph) bp = ph.point.clone();
-    const killed = d.hit(behind || unaware ? 999 : w.damage, { dir: fwd.clone(), force: 0.9, point: bp, zone, part, melee: true, stagger: 2 });
+    const killed = d.hit(behind || unaware ? 999 : w.damage * (this.op?.melee ?? 1), { dir: fwd.clone(), force: 0.9 * (this.op?.shove ?? 1), point: bp, zone, part, melee: true, stagger: 2 });   // 베어: 피해 +50% · 불워크: 밀쳐 내는 힘 2배
     effects.blood(bp, fwd, null, 'body');
     audio.stab?.();
     if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', 'knife'); }
@@ -507,7 +509,7 @@ export class Weapons {
     this.lastYaw = player.yaw; this.lastPitch = player.pitch;
     this.sway.x = lerp(this.sway.x, Math.max(-0.04, Math.min(0.04, dyaw * 0.6)), 1 - Math.exp(-10 * dt));
     this.sway.y = lerp(this.sway.y, Math.max(-0.04, Math.min(0.04, dp * 0.6)), 1 - Math.exp(-10 * dt));
-    const swayK = lerp(1, 0.15, t);
+    const swayK = lerp(1, 0.15, t) * (this.op?.ads < 1 ? 0.7 : 1);
     p.x += this.sway.x * swayK; p.y -= this.sway.y * swayK; rot.z += this.sway.x * 2 * swayK;
     // 걷기 흔들림
     const bobK = Math.min(1, player.moving / 4) * (player.grounded ? 1 : 0.2) * lerp(1, 0.12, t);
