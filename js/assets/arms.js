@@ -47,6 +47,49 @@ export function lerpPose(a, b, t) {
   return { curl: a.curl.map((f, i) => f.map((c, k) => l(c, b.curl[i][k]))), spread: l(a.spread, b.spread), thumb: a.thumb.map((c, k) => l(c, b.thumb[k])) };
 }
 
+// 전투복 원단 (립스탑): 실 올이 보이는 바탕 + 5mm 격자로 굵은 실을 박은 짜임 + 색 얼룩 · 바랜 자국
+// 텍스처 한 장 = 약 4cm (팔 UV 가 m 단위라 repeat 24)
+let CLOTH = null;
+export function clothMaterial() {
+  if (CLOTH) return CLOTH;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const H = new Float32Array(N * N), A = new Float32Array(N * N);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const val = []; for (let i = 0; i < 64 * 64; i++) val.push(rnd());
+  const smoothN = (x, y, cell) => {   // 반복되는 값 잡음 (cell 픽셀 간격)
+    const gx = x / cell, gy = y / cell, X = Math.floor(gx), Y = Math.floor(gy), fx = gx - X, fy = gy - Y, n = N / cell;
+    const g = (i, j) => val[(((Y + j) % n + n) % n) * 64 + (((X + i) % n + n) % n)];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (g(0, 0) * (1 - sx) + g(1, 0) * sx) * (1 - sy) + (g(0, 1) * (1 - sx) + g(1, 1) * sx) * sy;
+  };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    // 평직: 씨실 · 날실이 번갈아 올라옴
+    const wv = ((x >> 1) + (y >> 1)) & 1 ? Math.sin((x % 2 + 0.5) * Math.PI / 2) : Math.sin((y % 2 + 0.5) * Math.PI / 2);
+    const g = 18, dx = Math.min(x % g, g - x % g), dy = Math.min(y % g, g - y % g);
+    const rip = Math.max(Math.exp(-dx * dx / 1.1), Math.exp(-dy * dy / 1.1));   // 격자 굵은 실 (볼록)
+    const fib = rnd();
+    H[y * N + x] = 0.45 * wv + 0.3 * rip + 0.2 * fib;
+    A[y * N + x] = 0.84 + 0.1 * smoothN(x, y, 64) + 0.05 * smoothN(x, y, 16) + 0.04 * fib - 0.02 * rip + 0.03 * wv;
+  }
+  const img = cv.getContext('2d').createImageData(N, N), d = img.data;
+  const base = [74, 78, 60];   // 레인저 그린
+  for (let i = 0; i < N * N; i++) { const k = A[i]; d[i * 4] = base[0] * k; d[i * 4 + 1] = base[1] * k; d[i * 4 + 2] = base[2] * k; d[i * 4 + 3] = 255; }
+  cv.getContext('2d').putImageData(img, 0, 0);
+  const nc = document.createElement('canvas'); nc.width = nc.height = N; const ni = nc.getContext('2d').createImageData(N, N), nd = ni.data;
+  const rc = document.createElement('canvas'); rc.width = rc.height = N; const ri = rc.getContext('2d').createImageData(N, N), rd = ri.data;
+  const h = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const sx = (h(x + 1, y) - h(x - 1, y)) * 1.6, sy = (h(x, y + 1) - h(x, y - 1)) * 1.6, l = Math.hypot(sx, sy, 1), i = (y * N + x) * 4;
+    nd[i] = (-sx / l * 0.5 + 0.5) * 255; nd[i + 1] = (sy / l * 0.5 + 0.5) * 255; nd[i + 2] = (1 / l * 0.5 + 0.5) * 255; nd[i + 3] = 255;
+    const r = 0.86 + 0.1 * (1 - H[y * N + x]) ; rd[i] = rd[i + 1] = rd[i + 2] = Math.min(255, r * 255); rd[i + 3] = 255;
+  }
+  nc.getContext('2d').putImageData(ni, 0, 0); rc.getContext('2d').putImageData(ri, 0, 0);
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  CLOTH = new THREE.MeshPhysicalMaterial({ map: tex(cv, true), normalMap: tex(nc), roughnessMap: tex(rc), roughness: 1, sheen: 0.55, sheenRoughness: 0.85, sheenColor: new THREE.Color(0x6d7058) });
+  CLOTH.normalScale.set(0.4, 0.4);
+  return CLOTH;
+}
+
 export function makeArms(L, { player = false } = {}) {
   // 피부: 밝은 바탕 텍스처(모공·잔주름) × 정점 색(손등/손바닥/너클/손톱/핏줄 색 차이) + 붉은 산란광 느낌(sheen)
   const st = L.textures('skin');
@@ -60,8 +103,7 @@ export function makeArms(L, { player = false } = {}) {
   const gloveMat = new THREE.MeshStandardMaterial({
     map: rep(gt.map, 34), normalMap: rep(gt.normal, 34), roughnessMap: rep(gt.rough, 34), roughness: 1, vertexColors: true,
   });
-  const ct = L.textures('multicam');
-  const shirt = new THREE.MeshStandardMaterial({ color: 0x3f4433, normalMap: rep(ct.normal, 6), roughnessMap: rep(ct.rough, 6), roughness: 1 });   // 대원 전투복: 레인저 그린 단색 립스탑
+  const shirt = clothMaterial();   // 대원 전투복: 레인저 그린 립스탑 원단 (올 · 격자 짜임 · 천의 부드러운 광택)
   const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5] }), shirt };
 
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
@@ -541,7 +583,8 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   const made = [];
   let LOOK = null;
   function applyLook(hand) {
-    const u = hand.userData;
+    const u = hand.userData, th = LOOK?.thick || 1;
+    u.armBones[1].scale.set(th, 1, th);   // 대원 체격: 팔뚝 굵기 (베어 · 불워크는 굵게)
     u.sleeves ||= {};
     if (!LOOK) { u.skin.material = [M.glove, M.skin, M.sleeve]; for (const m of Object.values(u.sleeves)) m.visible = false; return; }
     const kind = LOOK.sleeve === 'long' ? 'long' : 'short';
@@ -552,7 +595,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   function setLook(lk) { LOOK = lk; made.forEach(applyLook); }
   const arm0 = arm;
   const armL = (side) => { const a = arm0(side); made.push(a.hand); if (LOOK) applyLook(a.hand); return a; };
-  const api = { arm: armL, poses: HAND_POSES, lerpPose, gripPose, materials: M, setLook };
+  const api = { arm: armL, poses: HAND_POSES, lerpPose, gripPose, materials: M, setLook, look: () => LOOK, skinMaterial: () => (LOOK ? lookSkin(LOOK) : M.skin), consts: { JOINT, FORE_LEN, ZJ, CUFF } };
   if (player) { PLAYER.add(api); if (PLAYER_LOOK) setLook(PLAYER_LOOK); }
   return api;
 }

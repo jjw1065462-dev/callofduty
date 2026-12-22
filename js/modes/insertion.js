@@ -124,14 +124,73 @@ function armRig() {
   noShadow(g); g.visible = false;
   return { g, arms, lines };
 }
+// ── 위팔: 팔꿈치(t=0) → 어깨(t=1) 단위 관 (굵기 1, 길이 1 → 매 프레임 크기 조절) ──
+//   이두 · 삼각근 볼록 · 팔꿈치 안쪽에 접힌 천 주름 · 어깨에서 늘어진 세로 주름
+//   bare: 팔꿈치 위로 드러난 맨살 비율 (짧은 소매), 그 위에 두 겹 말린 소맷단, 긴 소매(0)면 전부 천
+//   맨살 UV 는 팔뚝 문신 무늬의 팔꿈치 쪽을 이어 받음 (소매를 걷은 대원)
+function upperArmGeo(bare, C) {
+  const RAD = 36, T0 = -0.16, rows = 64, pos = [], uv = [], idx = [], g = new THREE.BufferGeometry();
+  const G = (x, s) => Math.exp(-(x * x) / (2 * s * s)), sm = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  const short = bare > 0, cuff0 = bare, cuff1 = bare + 0.11;
+  const rowT = [];
+  for (let i = 0; i <= rows; i++) rowT.push(T0 + (1 - T0) * i / rows);
+  if (short) for (const t of [cuff0 - 0.004, cuff0 + 0.002]) rowT.push(t);   // 맨살 → 소맷단 경계를 날카롭게
+  rowT.sort((a, b) => a - b);
+  const skinRows = [], clothRows = [];
+  rowT.forEach((t, i) => {
+    const cloth = !short || t >= cuff0;
+    (cloth ? clothRows : skinRows).push(i);
+    for (let j = 0; j <= RAD; j++) {
+      const a = j / RAD * Math.PI * 2;
+      // 맨몸 굵기: 팔꿈치 0.74 → 이두 1.0 (앞쪽 -z 볼록) → 삼각근 1.1
+      let r = 0.74 + 0.26 * sm((t + 0.05) / 0.45) + 0.1 * sm((t - 0.62) / 0.3);
+      r *= 1 + 0.1 * G(t - 0.45, 0.16) * Math.max(0, -Math.cos(a)) + 0.05 * G(t - 0.8, 0.12) * Math.max(0, Math.sin(a) * 0.5 + 0.5);
+      if (t < 0) r *= 1 - 0.18 * sm(-t / 0.16);   // 팔꿈치 아래로 팔뚝 소매 속에 묻힘
+      if (cloth) {
+        let off = 0.07;
+        if (short && t < cuff1 + 0.02) {   // 두 겹 말린 소맷단
+          const e = t - cuff0;
+          off = 0.06 + 0.075 * G(e - 0.03, 0.018) + 0.07 * G(e - 0.075, 0.018) + 0.012 * Math.sin(a * 3 + e * 30);
+          off = off * (1 - sm((t - cuff1) / 0.03)) + 0.08 * sm((t - cuff1) / 0.03);
+        } else {
+          // 팔꿈치 안쪽(-z, 앞)으로 몰린 가로 주름 + 어깨에서 내려오는 세로 주름
+          const front = Math.max(0, -Math.cos(a));
+          off += (0.035 * Math.sin(t * 46 + 1.7 * Math.sin(a * 2)) + 0.02 * Math.sin(t * 83 + a * 3)) * G(t - 0.12, 0.13) * (0.4 + 0.6 * front)
+            + 0.018 * Math.sin(a * 5 + t * 4) * sm((t - 0.35) / 0.4) + 0.012 * Math.sin(a * 9 - t * 7);
+        }
+        r += off;
+      }
+      pos.push(Math.sin(a) * r, t, Math.cos(a) * r);
+      const vv = cloth ? t * 0.3 : C.ZJ + C.CUFF + 0.25 * (0.96 - 0.5 * Math.max(0, t) / Math.max(0.01, bare));
+      uv.push(j / RAD * (cloth ? 0.32 : 0.26), vv);
+    }
+  });
+  const W = RAD + 1, groups = [];
+  const strip = (rowsIdx, mi) => {
+    const start = idx.length;
+    for (const i of rowsIdx) { if (i + 1 >= rowT.length) continue; if (mi === 0 && rowT[i + 1] >= cuff0 + 0.001) continue;
+      for (let j = 0; j < RAD; j++) { const a = i * W + j, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); } }
+    groups.push([start, idx.length - start, mi]);
+  };
+  if (short) strip(skinRows, 0);
+  strip(short ? clothRows.concat(skinRows.length ? [skinRows[skinRows.length - 1]] : []).sort((a, b) => a - b) : clothRows, 1);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  for (const [s, c, m] of groups) g.addGroup(s, c, m);
+  g.computeVertexNormals();
+  return g;
+}
+
 // ── 1인칭 팔 (실제 손 모델: 장갑 · 손가락 마디 · 걷은 소매) — 손 위치·방향·손 모양·팔꿈치를 목표로 부드럽게 따라감 ──
+//   어깨 → 위팔 → 팔꿈치 → 팔뚝 → 손을 두 마디 IK 로 이음 (팔 길이를 넘는 손 목표는 어깨 쪽으로 당김)
+//   대원마다 어깨 너비 · 팔 길이 · 팔뚝 / 위팔 굵기 · 소매(긴 / 걷음 / 반소매)가 다름
 function realArms(L) {
   const A = makeArms(L, { player: true }), g = new THREE.Group();
   const gripM = mat(0x2a2b24, { roughness: 0.7 }), handleM = mat(0xb8a640, { roughness: 0.5 });
   const arms = [-1, 1].map(side => {
     const api = A.arm(side); g.add(api.group);
     const tog = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), gripM); tog.rotation.z = Math.PI / 2; tog.position.set(0, -0.025, -0.045); api.hand.add(tog);
-    return { side, api, tog, p: V(side * 0.5, -0.4, -0.5), q: new THREE.Quaternion(), pose: A.poses.relaxed, el: V(side * 0.4, -0.5, 0.1), tp: V(), tq: new THREE.Quaternion(), tel: V() };
+    const upper = new THREE.Mesh(new THREE.BufferGeometry(), [A.materials.skin, A.materials.shirt]); upper.castShadow = false; g.add(upper);
+    return { side, api, tog, upper, p: V(side * 0.5, -0.4, -0.5), q: new THREE.Quaternion(), pose: A.poses.relaxed, el: V(side * 0.4, -0.5, 0.1), tp: V(), tq: new THREE.Quaternion(), tel: V() };
   });
   // 오른손 개방 손잡이 (당기는 동안 쥐고, 당긴 뒤 놓침)
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.09, 8), handleM); handle.rotation.z = Math.PI / 2; handle.position.set(0, -0.025, -0.045); arms[1].api.hand.add(handle);
@@ -145,7 +204,7 @@ function realArms(L) {
 const _m4 = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
 function handQ(q, F, B) { _z.copy(F).normalize().negate(); _y.copy(B).addScaledVector(_z, -B.dot(_z)).normalize(); _x.crossVectors(_y, _z); return q.setFromRotationMatrix(_m4.makeBasis(_x, _y, _z)); }
 
-const _a = V(), _b = V(), _e = V(), _d = V(), _q = new THREE.Quaternion(), UP = V(0, 1, 0);
+const _a = V(), _b = V(), _e = V(), _d = V(), _s = V(), _j = V(), _q = new THREE.Quaternion(), UP = V(0, 1, 0);
 function limb(m, a, b, r) { _d.subVectors(b, a); const L = _d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(UP, _d.normalize()); m.scale.set(r, L, r); }
 
 const ALT_PLANE = 165, ALT_RE = 125, OPEN_AT = 52, PLANE_SPD = 52;
@@ -373,6 +432,29 @@ export class Insertion {
     R.lines.visible = this.pose === 'chute';
     void _q;
   }
+  // 두 마디 IK: 어깨 S · 손목 관절 J · 팔꿈치 방향(A.el 쪽) → 팔꿈치 E, 위팔 관을 E → S 로
+  armIK(R, A) {
+    const lk = R.A.look() || {}, C = R.A.consts, s = A.side;
+    if (R.lookKey !== (lk.key || '-')) {   // 대원이 바뀌면 위팔 모양 · 재질 다시
+      R.lookKey = lk.key || '-';
+      for (const B of R.arms) { B.upper.geometry.dispose(); B.upper.geometry = upperArmGeo(lk.sleeve === 'long' ? 0 : lk.bare || 0, C); B.upper.material = [R.A.skinMaterial(), R.A.materials.shirt]; }
+    }
+    const sh = lk.shoulder || 0.19, a = 0.3 * (lk.reach || 1), b = C.FORE_LEN + C.JOINT;
+    const S = _s.set(s * sh * 1.08, -0.25, 0.06);
+    const J = _j.set(0, 0, C.ZJ + C.JOINT).applyQuaternion(A.q).add(A.p);
+    let d = J.distanceTo(S); const mx = (a + b) * 0.985;
+    if (d > mx) { const k = 1 - mx / d; _d.subVectors(J, S).multiplyScalar(k); A.p.sub(_d); J.sub(_d); d = mx; }
+    const dir = _d.subVectors(J, S).normalize();
+    const along = (a * a + d * d - b * b) / (2 * d), hgt = Math.sqrt(Math.max(0, a * a - along * along));
+    const pole = _a.subVectors(A.el, S); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(s, -1, 0); pole.normalize();
+    const E = _e.copy(S).addScaledVector(dir, along).addScaledVector(pole, hgt);
+    const api = A.api;
+    api.hand.position.copy(A.p); api.hand.quaternion.copy(A.q); api.elbow.copy(E); api.extra = 0.03; api.setPose(A.pose); api.update();
+    // 실제 팔꿈치 (손목이 많이 꺾이면 팔뚝이 손 방향을 따르므로 다시 계산) → 위팔
+    E.copy(J).addScaledVector(api.forearmDir, b);
+    const up = _b.subVectors(S, E), len = up.length(), th = 0.047 * (lk.upper || 1);
+    A.upper.position.copy(E); A.upper.quaternion.setFromUnitVectors(UP, up.normalize()); A.upper.scale.set(th, len, th);
+  }
   animReal(dt, R, st) {
     const { player } = this.c, P = R.A.poses, kk = (r) => 1 - Math.exp(-dt * r);
     const ln = [], pull = this.pose === 'pull', reach = pull && st < 0.25;
@@ -396,7 +478,7 @@ export class Insertion {
       A.tog.visible = this.pose === 'chute';
       const k = kk(rate);
       A.p.lerp(A.tp, k); A.q.slerp(A.tq, k); A.el.lerp(A.tel, k); A.pose = R.A.lerpPose(A.pose, pose, Math.min(1, k * 1.5));
-      A.api.hand.position.copy(A.p); A.api.hand.quaternion.copy(A.q); A.api.elbow.copy(A.el); A.api.setPose(A.pose); A.api.update();
+      this.armIK(R, A);
       if (this.pose === 'chute') { _e.set(0, -0.025, -0.045).applyQuaternion(A.q).add(A.p); ln.push(_e.x, _e.y, _e.z, _e.x * 1.5 + s * 0.4, _e.y + 3.2, _e.z - 1.6); }
       else ln.push(0, 0, 0, 0, 0, 0);
     }
