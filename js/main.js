@@ -50,7 +50,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.19.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -473,13 +473,15 @@ async function boot() {
     if (weapons.state.grenade) weapons.state.grenade.count = Math.max(weapons.state.grenade.count, WEAPONS.grenade.count);
     hud.buildSlots?.();
   };
+  // 맵이 다른 모드를 고르면 페이지를 새로 불러옴 → go=1 이면 로딩이 끝나자마자 그 모드로 바로 출격 (로비를 다시 거치지 않음)
+  const goTail = (pt) => '&go=1&pt=' + (pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
   const start = (mode, pointerType) => {
     awarded = false; applyLoadout();
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
       const want = mode === 'pvez' ? 'zone' : 'campaign';   // ① 병사: 캠페인 항구 · ② 좀비: 격리구역 7지구
       const diff = getDiff();
       // 다른 맵이거나, 격리구역을 이미 한 판 했거나 난이도가 바뀌면 → 새 seed 로 맵을 새로 만듦
-      if (MAPID !== want || (ZONE && (zoneRuns > 0 || diff !== BUILT_DIFF))) { location.href = location.pathname + '?map=' + want + '&op=' + mode + '&diff=' + diff + (want === 'zone' ? '&seed=' + (1 + Math.floor(Math.random() * 2e9)) : ''); return; }
+      if (MAPID !== want || (ZONE && (zoneRuns > 0 || diff !== BUILT_DIFF))) { location.href = location.pathname + '?map=' + want + '&op=' + mode + '&diff=' + diff + (want === 'zone' ? '&seed=' + (1 + Math.floor(Math.random() * 2e9)) : '') + goTail(pointerType); return; }
       if (ZONE) zoneRuns++;
       const variant = mode === 'pvez' ? 'zombie' : 'soldier';
       if (gameMode === 'campaign') mission.stop();
@@ -506,7 +508,7 @@ async function boot() {
       })().catch(e => { console.error(e); L.hidden = true; L.classList.remove('op'); state = 'playing'; input.active = true; });
       return;
     }
-    if (CAMPUI || ZONE) { location.href = location.pathname + '?op=' + mode; return; }   // 교전·사격장·웨이브는 기본 맵에서
+    if (CAMPUI || ZONE) { location.href = location.pathname + '?op=' + mode + goTail(pointerType); return; }   // 교전·사격장·웨이브는 기본 맵에서
     if (gameMode === 'pve') { strike.stop(); zombies.clear(); player.spawn = level.spawn; }
     strike.stop(); weapons.clearSupport();
     if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
@@ -1186,6 +1188,13 @@ async function boot() {
   menu.show('title');
   account.ready.then(() => { showBest(); if (account.needsLogin && state === 'title' && !intro) acctUI.open(true); });
   requestAnimationFrame(frame);
+  // 로비에서 고른 모드로 바로 (페이지를 옮겨 온 경우): 같은 작업 안에서 시작해 로비가 한 번도 보이지 않음
+  { const q = new URLSearchParams(location.search), op = q.get('op');
+    if (q.get('go') === '1' && ['combat', 'range', 'wave', 'pve', 'pvez'].includes(op)) {
+      const pt = q.get('pt') || (device.isTouch ? 'touch' : 'mouse');
+      q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
+      start(op, pt);
+    } }
   window.__game = { account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
