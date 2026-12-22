@@ -1,7 +1,7 @@
 // CITY FRONT — 진입점, 게임 루프
 import * as THREE from 'three';
 import { initPhysics, Physics, PLAYER_QUERY } from './physics.js';
-import { settings, onSettings, device, loadBest, saveBest, LITE, PHONE, sessionLow } from './settings.js';
+import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHONE, sessionLow } from './settings.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
@@ -44,11 +44,13 @@ import { Account } from './meta/account.js';
 import { xpFor } from './meta/progress.js';
 import { Economy } from './meta/economy.js';
 import { setupEconomyUI, curChip } from './ui/economyUI.js';
+import { OPERATORS, opById, applyOperatorArms } from './meta/operators.js';
+import { createOperatorStage } from './ui/operatorStage.js';
 import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.17.1';
+export const VERSION = '0.17.2';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -167,6 +169,7 @@ async function boot() {
   const stats = { shots: 0, hits: 0, kills: 0, heads: 0 };
   const ctx = { scene, physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats, onExplode: null };
   const weapons = new Weapons(kit, ctx);
+  applyOperatorArms(settings.operator).catch((e) => console.warn('operator arms', e));   // 1인칭 팔: 고른 대원 모습
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
   ctx.launch = (type, origin, vel) => projectiles.launch(type, origin, vel);
@@ -532,7 +535,7 @@ async function boot() {
     player.spawn = level.spawn; player.respawn(); weapons.refill();
     if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else if (ZONE) dummies.setCampaign(); else dummies.setAI(false);
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
-    menu.show('title'); showBest();
+    menu.show('title'); showBest(); lobbyPanel?.();
   };
   // 전체화면: 지원하지 않는 브라우저(아이패드 Chrome 등)는 '홈 화면에 추가' 안내
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -644,7 +647,8 @@ async function boot() {
     panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
     // 로비 배경 그림: 좀비 작전을 고르고 있거나 격리구역 맵이면 좀비 그림, 아니면 캠페인 · 병사 그림. 대원 화면만 3D 대원을 보여줌
-    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('bg3d', id === 'opr');
+    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr');
+    if (id === 'opr') { renderOpr(); opStage.start(); } else opStage.stop();
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     ecoUI?.decorateGear(); if (id === 'pass') ecoUI?.renderPass();
@@ -654,10 +658,27 @@ async function boot() {
       if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
     const m = lobby?.current();
     $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
-      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : 'TASK FORCE 09 · 대원 정보';
+      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
     $('clStart').hidden = id === 'opr' || id === 'gear' || id === 'pass';
   };
   lobbyPanel = () => setPanel(panel);
+  // 대원 선택: 정면 그림 레이어 애니메이션 (헬멧 착용 / 벗음) + 고른 대원의 팔이 1인칭 화면에 나옴
+  const opStage = createOperatorStage($('oprStage'));
+  const opKey = () => `${opById(settings.operator).id}_${settings.helmet ? 'on' : 'off'}`;
+  function renderOpr() {
+    const L = $('oprList');
+    if (!L.children.length) for (const o of OPERATORS) {
+      const b = document.createElement('button'); b.className = 'oprCard'; b.dataset.op = o.id;
+      b.innerHTML = `<i>TF09 · ${o.code}</i><b>${o.name}</b><em>${o.height}cm</em><span>${o.desc}</span>`;
+      b.onclick = () => { audio.init(); audio.swap?.(); setSetting('operator', o.id); applyOperatorArms(o.id).catch(() => {}); renderOpr(); };
+      L.appendChild(b);
+    }
+    for (const b of L.children) b.classList.toggle('on', b.dataset.op === opById(settings.operator).id);
+    $('oprHelmet').querySelector('span').textContent = settings.helmet ? '착용' : '벗음';
+    opStage.show(opKey());
+    opStage.preload(OPERATORS.map(o => `${o.id}_${settings.helmet ? 'on' : 'off'}`).concat([opKey().replace(/_(on|off)$/, settings.helmet ? '_off' : '_on')]));
+  }
+  $('oprHelmet').onclick = () => { audio.init(); audio.hudBlip?.(1); setSetting('helmet', !settings.helmet); renderOpr(); };
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
@@ -1030,7 +1051,7 @@ async function boot() {
     BTS?.update(dt, camera);
     post.update(dt);
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
-    const lobbyPic = state === 'title' && !$('title').hidden && !$('title').classList.contains('bg3d');
+    const lobbyPic = state === 'title' && !$('title').hidden;
     if (!lobbyPic) post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp) && !(state === 'playing' && strike.ins.hideVM));
     if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');

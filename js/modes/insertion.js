@@ -126,7 +126,7 @@ function armRig() {
 }
 // ── 1인칭 팔 (실제 손 모델: 장갑 · 손가락 마디 · 걷은 소매) — 손 위치·방향·손 모양·팔꿈치를 목표로 부드럽게 따라감 ──
 function realArms(L) {
-  const A = makeArms(L), g = new THREE.Group();
+  const A = makeArms(L, { player: true }), g = new THREE.Group();
   const gripM = mat(0x2a2b24, { roughness: 0.7 }), handleM = mat(0xb8a640, { roughness: 0.5 });
   const arms = [-1, 1].map(side => {
     const api = A.arm(side); g.add(api.group);

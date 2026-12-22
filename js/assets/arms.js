@@ -47,7 +47,7 @@ export function lerpPose(a, b, t) {
   return { curl: a.curl.map((f, i) => f.map((c, k) => l(c, b.curl[i][k]))), spread: l(a.spread, b.spread), thumb: a.thumb.map((c, k) => l(c, b.thumb[k])) };
 }
 
-export function makeArms(L) {
+export function makeArms(L, { player = false } = {}) {
   // 피부: 밝은 바탕 텍스처(모공·잔주름) × 정점 색(손등/손바닥/너클/손톱/핏줄 색 차이) + 붉은 산란광 느낌(sheen)
   const st = L.textures('skin');
   const rep = (t, k) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(k, k); return c; };
@@ -60,7 +60,9 @@ export function makeArms(L) {
   const gloveMat = new THREE.MeshStandardMaterial({
     map: rep(gt.map, 34), normalMap: rep(gt.normal, 34), roughnessMap: rep(gt.rough, 34), roughness: 1, vertexColors: true,
   });
-  const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5] }) };
+  const ct = L.textures('multicam');
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x3f4433, normalMap: rep(ct.normal, 6), roughnessMap: rep(ct.rough, 6), roughness: 1 });   // 대원 전투복: 레인저 그린 단색 립스탑
+  const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5] }), shirt };
 
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
   const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -270,6 +272,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   // 팔 뼈: b0 손목(손과 한 몸), b1 손목 관절 너머 팔뚝(팔꿈치 쪽으로 꺾임), b2 소매 윗부분(팔꿈치까지 늘어남)
   const JOINT = 0.008, FORE_LEN = 0.292, SLEEVE_TOP = 0.33, MAXW = 38 * DEG; // MAXW: 손목이 꺾일 수 있는 최대 각도
   const D_MAX = 0.3, ROLL0 = 0.105, SLEEVE_END = 0.63;   // 소매는 팔뚝 중간까지 걷음
+  const SHORT_ROLL = 0.268;   // 팔꿈치 위로 걷은 소매 (팔뚝 전체가 드러남)
 
   // 팔뚝 → 손목 → 손바닥을 한 관으로
   // 장갑은 손목에서 CUFF 까지 덮고(벨크로 띠 + 끝단), 그 위로는 맨 팔뚝. 두 관이 끝단 아래에서 겹침
@@ -316,19 +319,29 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   }
 
   // 걷어 올린 소매: 두 겹으로 말린 단 + 위쪽은 헐렁한 주름
-  function sleeveSurface(B, ts, ids) {
-    const [b1, b2] = ids, radial = 48, rings = [];
+  // roll0: 소매 끝 위치 (손목에서 팔꿈치 쪽 거리). long: 걷지 않은 긴 소매 (장갑 끝단을 살짝 덮는 소맷부리)
+  function sleeveSurface(B, ts, ids, roll0 = ROLL0, long = false) {
+    const [b1, b2] = ids, radial = 48, rings = [], sh = roll0 - ROLL0;
     const tB2 = JOINT + FORE_LEN;
-    for (let d = ROLL0; d <= SLEEVE_END + 1e-6; d += d < 0.18 ? 0.0025 : 0.008) {
+    for (let d = roll0; d <= SLEEVE_END + 1e-6; d += d < roll0 + 0.075 ? 0.0025 : 0.008) {
       const f = foreRing(Math.min(d, D_MAX), ts, radial);
       const center = new THREE.Vector3(0, YC, ZJ + d);
       const pts = f.pts.map((p, j) => {
         const a = j / radial * TAU;
-        const roll = (0.0105 * G(d - 0.12, 0.0072) + 0.0098 * G(d - 0.14, 0.0072)) * (1 + 0.22 * Math.sin(a * 3 + d * 40) + 0.1 * Math.sin(a * 7));
-        const rolled = 0.0012 + smooth((d - ROLL0) / 0.006) * (0.0055 + roll);
-        const body = 0.0095 + 0.005 * smooth((d - 0.17) / 0.12)
-          + smooth((d - 0.164) / 0.02) * (0.0026 * Math.sin(d * 95 + 1.4 * Math.sin(a * 2 + d * 8)) + 0.0018 * Math.sin(a * 5 - d * 24));
-        const off = rolled + (body - rolled) * smooth((d - 0.152) / 0.02);
+        if (long) {
+          const cuff = smooth((d - roll0) / 0.004) * (0.0042 + 0.0014 * G(d - roll0 - 0.011, 0.005));
+          const body = 0.0062 + 0.0045 * smooth((d - 0.12) / 0.15)
+            + smooth((d - roll0 - 0.03) / 0.02) * (0.0018 * Math.sin(d * 85 + 1.4 * Math.sin(a * 2 + d * 8)) + 0.0012 * Math.sin(a * 5 - d * 20));
+          const off = cuff + (body - cuff) * smooth((d - roll0 - 0.018) / 0.016);
+          const q = new THREE.Vector3(p.x, p.y, 0).sub(new THREE.Vector3(0, YC, 0)), l = q.length();
+          return center.clone().addScaledVector(q, (l + off) / l);
+        }
+        const e = d - sh;   // 걷은 위치만큼 옮긴 거리
+        const roll = (0.0105 * G(e - 0.12, 0.0072) + 0.0098 * G(e - 0.14, 0.0072)) * (1 + 0.22 * Math.sin(a * 3 + e * 40) + 0.1 * Math.sin(a * 7));
+        const rolled = 0.0012 + smooth((e - ROLL0) / 0.006) * (0.0055 + roll);
+        const body = 0.0095 + 0.005 * smooth((e - 0.17) / 0.12)
+          + smooth((e - 0.164) / 0.02) * (0.0026 * Math.sin(e * 95 + 1.4 * Math.sin(a * 2 + e * 8)) + 0.0018 * Math.sin(a * 5 - e * 24));
+        const off = rolled + (body - rolled) * smooth((e - 0.152) / 0.02);
         const q = new THREE.Vector3(p.x, p.y, 0).sub(new THREE.Vector3(0, YC, 0)), l = q.length();
         return center.clone().addScaledVector(q, (l + off) / l);
       });
@@ -395,6 +408,15 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
 
     const wrist = new THREE.Object3D(); wrist.position.set(0, 0, ZJ); root.add(wrist);
     root.userData = { side, fingers, cup, thumb: { base: tBase, joints: tj }, wrist, R: null, skin, armBones: [b0, b1, b2] };
+    // 대원별 소매 (setLook 에서 처음 쓸 때 만듦): 같은 뼈대에 묶은 따로 된 스킨 메시
+    root.userData.makeSleeve = (kind) => {
+      const S = new SkinBuilder(); S.material(0);
+      sleeveSurface(S, ts, [id(b1), id(b2)], kind === 'long' ? CUFF - 0.004 : SHORT_ROLL, kind === 'long');
+      const m = new THREE.SkinnedMesh(S.geometry(), M.shirt);
+      m.frustumCulled = false; m.castShadow = m.receiveShadow = skin.castShadow;
+      root.add(m); m.bind(skin.skeleton, skin.bindMatrix);
+      return m;
+    };
     return root;
   }
 
@@ -488,5 +510,54 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     return api;
   }
 
-  return { arm, poses: HAND_POSES, lerpPose, gripPose, materials: M };
+  // ── 대원별 모습: 소매(긴 소매 / 팔꿈치 위로 걷음) · 피부색 · 팔뚝 문신 (캐릭터 시트 그림에서 잘라 낸 무늬) ──
+  // look = { key, sleeve: 'long' | 'short', tint: [r,g,b] (선형, 피부 정점색에 곱함), tattoo: Texture | null }, null 이면 기본 모습
+  const HIDE = new THREE.MeshBasicMaterial({ visible: false });
+  const skinLooks = new Map();
+  function lookSkin(lk) {
+    if (skinLooks.has(lk.key)) return skinLooks.get(lk.key);
+    const m = skinMat.clone();
+    if (lk.tint) m.color.setRGB(...lk.tint);
+    if (lk.tattoo) {
+      // 팔뚝 UV: x = 둘레 (0 ~ 0.26, 손등 쪽 = 1/4 지점), y = 손목 관절에서의 거리(m). 그림은 팔뚝 앞면 절반 → 뒷면은 거울처럼
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.tat = { value: lk.tattoo };
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vTat;\nvoid main() {').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvTat = uv;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D tat; varying vec2 vTat;\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            float s = fract(vTat.x / 0.26 + 0.25), q = s * 2.0 - 0.5;
+            float tx = q < 0.0 ? -q : (q > 1.0 ? 2.0 - q : q);
+            float tv = (vTat.y - ${(ZJ + CUFF).toFixed(4)}) / ${(0.25).toFixed(3)};
+            vec3 tc = pow(texture2D(tat, vec2(tx, clamp(tv, 0.0, 1.0))).rgb, vec3(2.4));
+            float k = smoothstep(-0.03, 0.02, tv) * (1.0 - smoothstep(0.96, 1.04, tv));
+            diffuseColor.rgb *= mix(vec3(1.0), tc, k);
+          }`);
+      };
+      m.customProgramCacheKey = () => 'armTat';
+    }
+    skinLooks.set(lk.key, m);
+    return m;
+  }
+  const made = [];
+  let LOOK = null;
+  function applyLook(hand) {
+    const u = hand.userData;
+    u.sleeves ||= {};
+    if (!LOOK) { u.skin.material = [M.glove, M.skin, M.sleeve]; for (const m of Object.values(u.sleeves)) m.visible = false; return; }
+    const kind = LOOK.sleeve === 'long' ? 'long' : 'short';
+    if (!u.sleeves[kind]) u.sleeves[kind] = u.makeSleeve(kind);
+    for (const [k, m] of Object.entries(u.sleeves)) m.visible = k === kind;
+    u.skin.material = [M.glove, kind === 'long' ? HIDE : lookSkin(LOOK), HIDE];
+  }
+  function setLook(lk) { LOOK = lk; made.forEach(applyLook); }
+  const arm0 = arm;
+  const armL = (side) => { const a = arm0(side); made.push(a.hand); if (LOOK) applyLook(a.hand); return a; };
+  const api = { arm: armL, poses: HAND_POSES, lerpPose, gripPose, materials: M, setLook };
+  if (player) { PLAYER.add(api); if (PLAYER_LOOK) setLook(PLAYER_LOOK); }
+  return api;
 }
+
+// 플레이어 팔(1인칭 · 낙하산 장면)에 고른 대원의 모습을 입힘
+const PLAYER = new Set();
+let PLAYER_LOOK = null;
+export function setPlayerLook(look) { PLAYER_LOOK = look; for (const a of PLAYER) a.setLook(look); }

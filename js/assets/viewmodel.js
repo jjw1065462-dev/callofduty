@@ -91,7 +91,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     M.black = gunWear(M.black, { amount: 0.8, bare: 0x8c8d8c, key: 'b' });
   }
 
-  const A = makeArms(L);
+  const A = makeArms(L, { player: hd });   // 1인칭(hd) 팔은 고른 대원의 모습을 입음
 
   // ───────── 소총 ─────────
   // dmr: 지정사수소총 (7.62mm) — 긴 총열덮개·총열 + 제퇴기, 곧은 20발 탄창, 4배율 조준경

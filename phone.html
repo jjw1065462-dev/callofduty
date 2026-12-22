@@ -107,7 +107,7 @@
 </div>
 
 <div id="title" class="screen camp" hidden>
-  <div class="lbg camp" aria-hidden="true"></div><div class="lbg zomb" aria-hidden="true"></div>
+  <div class="lbg camp" aria-hidden="true"></div><div class="lbg zomb" aria-hidden="true"></div><canvas id="oprStage" aria-hidden="true"></canvas>
   <div id="a2hs" hidden><b>홈 화면에 추가해서 실행하는 것을 권장합니다.</b> 앱처럼 전체화면으로 고정되고, 조작 중에 화면이 풀리지 않습니다. <span id="a2hsHow">사파리: 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> · 크롬: <b>⋮ 메뉴</b> → <b>홈 화면에 추가</b></span> <button class="a2go" id="a2hsGo" hidden>지금 추가</button><button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
   <div id="campLobby">
     <header class="clHead">
@@ -170,12 +170,9 @@
       </section>
       <section class="clPanel" id="pOpr" hidden>
         <div class="clKicker">OPERATORS · TASK FORCE 09</div>
-        <div class="oprGrid">
-          <div class="oprCard on"><i>TF09</i><b>WRAITH</b><span>단독 침투 요원 · 현재 출격</span></div>
-          <div class="oprCard"><i>TF09</i><b>대원 02</b><span>3D 모델 준비 중</span></div>
-          <div class="oprCard"><i>TF09</i><b>대원 03</b><span>3D 모델 준비 중</span></div>
-          <div class="oprCard"><i>TF09</i><b>대원 04</b><span>3D 모델 준비 중</span></div>
-        </div>
+        <div class="oprList" id="oprList"></div>
+        <button class="oprTog" id="oprHelmet"><b>헬멧</b><span>착용</span></button>
+        <p class="oprNote">고른 대원의 팔(소매 · 피부 · 문신)이 1인칭 화면에 그대로 나옵니다.</p>
       </section>
     </div>
     <button class="clStart" id="clStart"><b><span class="kbOnly">PRESS <kbd>SPACE</kbd> TO START</span><span class="tOnly">탭하여 시작</span></b><small id="clCur"></small></button>

@@ -299,12 +299,23 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 .opCard.sel i { color: var(--accent); }
 .opCard:disabled { opacity: .4; cursor: default; }
 #pOps .best { font-size: 12px; color: var(--hud-dim); }
-.oprGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
-.oprCard { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; height: clamp(150px, 30vh, 260px); padding: 12px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(12,14,17,.85)), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 8px, transparent 8px 16px); opacity: .55; }
-.oprCard.on { opacity: 1; border-color: rgba(240,180,41,.7); background: linear-gradient(180deg, rgba(240,180,41,.08), rgba(12,14,17,.85)); }
-.oprCard i { font: 800 11px/1 ui-monospace, monospace; font-style: normal; letter-spacing: .2em; color: var(--accent); }
-.oprCard b { font-size: 18px; letter-spacing: .08em; } .oprCard span { font-size: 11.5px; color: var(--hud-dim); }
+/* 대원 선택: 왼쪽 목록 + 오른쪽 넓은 자리에 정면 그림(레이어 애니메이션) */
+.oprList { display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+.oprCard { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 2px 10px; padding: 12px 14px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  background: linear-gradient(90deg, rgba(12,14,17,.86), rgba(12,14,17,.6)); }
+.oprCard:hover { border-color: rgba(255,255,255,.35); }
+.oprCard.on { border-color: rgba(240,180,41,.8); background: linear-gradient(90deg, rgba(240,180,41,.14), rgba(12,14,17,.75)); }
+.oprCard i { grid-column: 1 / -1; font: 800 11px/1 ui-monospace, monospace; font-style: normal; letter-spacing: .2em; color: var(--accent); }
+.oprCard b { font-size: 18px; letter-spacing: .06em; } .oprCard em { font: 700 13px/1 ui-monospace, monospace; font-style: normal; color: var(--hud-dim); }
+.oprCard span { grid-column: 1 / -1; font-size: 11.5px; color: var(--hud-dim); }
+.oprCard.on span::after { content: ' · 출격 대원'; color: var(--accent); }
+.oprTog { align-self: flex-start; display: flex; gap: 10px; align-items: baseline; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--line); background: rgba(12,14,17,.8); color: inherit; font: inherit; cursor: pointer; }
+.oprTog b { font-size: 13px; letter-spacing: .08em; } .oprTog span { font-size: 12px; color: var(--accent); }
+.oprNote { margin: 0; max-width: 360px; font-size: 11.5px; line-height: 1.5; color: var(--hud-dim); }
+#oprStage { position: absolute; z-index: 0; top: 5vh; left: max(40vw, 600px); width: calc(100vw - max(40vw, 600px)); height: 93vh; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+#title.oprOn #oprStage { opacity: 1; }
+#title.oprOn .lbg.camp { filter: brightness(.55) saturate(.8); }
+@media (max-width: 900px) { #oprStage { left: 44vw; width: 56vw; top: 9vh; height: 89vh; } .oprList { max-width: 300px; } }
 /* 아래 PRESS SPACE: 누르거나 탭해도 시작 */
 .clStart { justify-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 14px 8px 0; background: none; border: 0; color: var(--hud); cursor: pointer; text-align: left; }
 .clStart b { font: 900 clamp(16px, 1.9vw, 22px)/1 system-ui, sans-serif; letter-spacing: .2em; animation: pressPulse 2.2s ease-in-out infinite; }
@@ -697,7 +708,6 @@ body.phone #tNV { top: calc(112px + var(--sat)); right: auto; left: calc(186px +
 .lbg.camp { background-image: url(assets/ui/bg_campaign.jpg); opacity: 1; }
 .lbg.zomb { background-image: url(assets/ui/bg_zombie.jpg); }
 #title.bgZ .lbg.zomb { opacity: 1; }
-#title.bg3d .lbg { opacity: 0 !important; }
 #title.camp::before { z-index: 1; } #title.camp #campLobby { z-index: 2; } #title.camp #a2hs { z-index: 4; }
 body.phone .lbg.camp { background-image: url(assets/ui/bg_campaign_s.jpg); }
 body.phone .lbg.zomb { background-image: url(assets/ui/bg_zombie_s.jpg); }
