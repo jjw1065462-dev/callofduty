@@ -327,6 +327,14 @@ export class Weapons {
       left--;
       if (left <= 0) return { end, hit: hitAny };
     }
+    // 차량에 맞음: 관통(pen)과 맞은 쪽 장갑 비교 → 피해 또는 튕김
+    const veh = wh && this.ctx.vehicles?.fromCollider(wh.collider);
+    if (veh && !veh.dead && left > 0) {
+      const F = w.falloff, fk = F ? (wh.toi <= F[0] ? 1 : wh.toi >= F[1] ? F[2] : 1 - (1 - F[2]) * (wh.toi - F[0]) / (F[1] - F[0])) : 1;
+      const r = this.ctx.vehicles.hit(veh, w.damage * fk, w.pen ?? 1, wh.point, dir);
+      if (r.mul > 0) { hitAny = true; hud.hitmarker(veh.dead, false); audio.hit(false); }
+      else this.ctx.vehicles.bounceNote(veh, w.pen ?? 1, r.armor);
+    }
     if (wh) {
       if (fx || !end) effects.impact(wh.point, wh.normal);
       end = end || new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);

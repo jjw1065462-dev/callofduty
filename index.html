@@ -288,6 +288,13 @@
   <canvas id="bmCanvas"></canvas>
   <div class="bmHead"><b>전술 지도</b><span id="bmHint">드래그·방향키: 이동 · 휠: 확대 · Tab: 닫기</span></div>
   <div class="bmLegend"><span><i class="lgObj"></i>목표</span><span><i class="lgEx">H</i>탈출</span><span><i class="lgZ"></i>적 출현 지역</span><span><i class="lgMe"></i>나</span></div>
+  <div id="bmPlan" hidden>
+    <b>작전 지도</b>
+    <p>지도를 눌러 <em>강하 지점</em>을 고르세요. 수송기가 그 위에서 떨궈 줍니다.</p>
+    <ul id="bmPlanList"></ul>
+    <p class="bmNote">부가 목표는 한 곳만 알려져 있음 · 나머지는 돌아다니며 찾기 (45m 안에서 발견)</p>
+    <div class="bmPlanBtns"><button id="bmGo" class="go">강하</button><button id="bmReroll">작전 다시 뽑기</button><button id="bmLobby">로비로</button></div>
+  </div>
   <div class="bmBtns"><button data-z="+" aria-label="확대">+</button><button data-z="-" aria-label="축소">−</button><button id="bmMe" aria-label="내 위치">◎</button><button id="bmX">닫기</button></div>
 </div>
 

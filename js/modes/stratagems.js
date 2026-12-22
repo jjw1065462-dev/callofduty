@@ -11,12 +11,12 @@ export const STRATAGEMS = {
   rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: 180, color: 0x47a8ff, weapon: 'rocket' },
   // ─ 공중 지원: 전투기가 조준점 위를 쓸고 지나가며 폭탄을 줄지어 떨굼 (플레이어 쪽 → 조준 방향으로 날아옴). 위험 반경 안이면 나도 다침 ─
   //   bombs: 폭탄 수, gap: 폭탄 간격(m), jets: 전투기 수(옆으로 나란히), blast: 폭발 종류 (strike.js BLAST)
-  strike:   { name: '공중 정밀 타격', cat: 'air', code: 'ULDU', cd: 75, delay: 3.5, color: 0xff4630, bombs: 3, gap: 7, jets: 1, blast: 'airbomb', danger: 16 },
-  barrage:  { name: '공중 융단 폭격', cat: 'air', code: 'UULDRD', cd: 170, delay: 4.5, color: 0xff4630, bombs: 8, gap: 8, jets: 2, blast: 'carpet', danger: 40 },
-  napalm:   { name: '공중 네이팜 폭격', cat: 'air', code: 'ULLDU', cd: 130, delay: 4, color: 0xff7a20, bombs: 6, gap: 6.5, jets: 1, blast: 'napalm', napalm: true, danger: 22 },
+  strike:   { pen: 3, name: '공중 정밀 타격', cat: 'air', code: 'ULDU', cd: 75, delay: 3.5, color: 0xff4630, bombs: 3, gap: 7, jets: 1, blast: 'airbomb', danger: 16 },
+  barrage:  { pen: 3, name: '공중 융단 폭격', cat: 'air', code: 'UULDRD', cd: 170, delay: 4.5, color: 0xff4630, bombs: 8, gap: 8, jets: 2, blast: 'carpet', danger: 40 },
+  napalm:   { pen: 2, name: '공중 네이팜 폭격', cat: 'air', code: 'ULLDU', cd: 130, delay: 4, color: 0xff7a20, bombs: 6, gap: 6.5, jets: 1, blast: 'napalm', napalm: true, danger: 22 },
   // ─ 포탑 ─
-  sentry:   { name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
-  rsentry:  { name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
+  sentry:   { pen: 1, name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
+  rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
   supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, delay: 3.5, color: 0x47a8ff, fixed: true },
 };

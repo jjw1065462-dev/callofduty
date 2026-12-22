@@ -27,7 +27,8 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR } from './weapons/config.js';
+import { Vehicles } from './enemies/vehicles.js';
 const G_BASE = { count: WEAPONS.grenade.count, max: WEAPONS.grenade.max };
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
@@ -50,7 +51,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.19.1';
+export const VERSION = '0.20.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -160,9 +161,11 @@ async function boot() {
   bigMap.info = () => {
     const I = { eye: camera.position, yaw: player.yaw };
     if (strike.active && gameMode === 'pve') {
-      I.sites = strike.sites.map(st => ({ title: st.title, x: st.at[0], z: st.at[2], done: st.done }));
+      // 부가 목표는 알려진(발견한) 곳만
+      I.sites = strike.sites.filter(st => !st.side || st.known).map(st => ({ title: st.title, x: st.at[0], z: st.at[2], done: st.done, side: !!st.side }));
       if (strike.exfil) I.exfil = { x: strike.exfil.x, z: strike.exfil.z, on: strike.phase === 'exfil' };
-      I.zones = (strike.zones || []).map(z => ({ ...z, hot: !z.site.done }));
+      I.zones = (strike.zones || []).filter(z => !z.site.side || z.site.known).map(z => ({ ...z, hot: !z.site.done }));
+      if (strike.planning && planPick) I.pick = planPick;
     }
     return I;
   };
@@ -214,6 +217,9 @@ async function boot() {
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
+  // ───── 적 차량 (강습 작전 1번): 장갑차 · 전차 ─────
+  const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
+  strike.c.vehicles = vehicles; ctx.vehicles = vehicles;
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
@@ -475,6 +481,41 @@ async function boot() {
   };
   // 맵이 다른 모드를 고르면 페이지를 새로 불러옴 → go=1 이면 로딩이 끝나자마자 그 모드로 바로 출격 (로비를 다시 거치지 않음)
   const goTail = (pt) => '&go=1&pt=' + (pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
+  // ───── 작전 지도 (강습 투입 전) ─────
+  let planPick = null, planCtx = null;
+  const drawPlanList = () => {
+    const S = strike, items = S.sites.filter(st => !st.side).map(st => `<li>${st.title}</li>`);
+    const kn = S.sites.filter(st => st.side && st.known), nSide = S.sites.filter(st => st.side).length;
+    items.push(...kn.map(st => `<li class="side">부가 · ${st.title}</li>`));
+    if (nSide > kn.length) items.push(`<li class="side">부가 목표 ${nSide - kn.length}곳 더 — 위치 모름</li>`);
+    if (planPick) {
+      items.push(`<li class="drop">강하 지점 ${S.zoneLabel(planPick.x, planPick.z) || ''}</li>`);
+      const near = S.sites.filter(st => !st.side || st.known).some(st => Math.hypot(st.at[0] - planPick.x, st.at[2] - planPick.z) < 40);
+      if (!planPick.ok) items.push('<li class="warn">거기는 내릴 수 없어 가장 가까운 빈터로 옮김</li>');
+      if (near) items.push('<li class="warn">목표와 40m 안 — 내리자마자 교전</li>');
+    }
+    $('bmPlanList').innerHTML = items.join('');
+  };
+  const setPick = (x, z) => { planPick = strike.dropCheck(x, z); drawPlanList(); audio.hudBlip?.(1); };
+  const openPlan = (variant, diff, pointerType) => {
+    planCtx = { variant, diff, pt: pointerType };
+    state = 'plan'; input.active = false; $('hud').hidden = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]);
+    $('bigMap').classList.add('plan'); $('bmPlan').hidden = false;
+    bigMap.onPick = setPick; bigMap.show(true); drawPlanList();
+  };
+  const closePlan = () => { bigMap.onPick = null; $('bigMap').classList.remove('plan'); $('bmPlan').hidden = true; bigMap.show(false); };
+  const planGo = (e) => {
+    if (state !== 'plan' || !planPick) return;
+    const pt = e?.pointerType || planCtx.pt || 'mouse';
+    closePlan(); strike.beginOps(planPick.x, planPick.z); planPick = null;
+    play(pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
+  };
+  $('bmGo').addEventListener('click', planGo);
+  $('bmReroll').addEventListener('click', () => { if (state !== 'plan') return; strike.start(planCtx.variant, planCtx.diff); planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]); drawPlanList(); audio.hudBlip?.(2); });
+  $('bmLobby').addEventListener('click', () => { if (state !== 'plan') return; closePlan(); planPick = null; quit(); });
+  addEventListener('keydown', e => { if (state === 'plan' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); planGo(null); } });
   const start = (mode, pointerType) => {
     awarded = false; applyLoadout();
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
@@ -500,11 +541,12 @@ async function boot() {
         if (variant === 'zombie') { bar(0.15, '감염체 정보 받는 중…'); await zombies.load(); }
         await warmUp(renderer, camera, post.composer?.readBuffer || null, [[strike.ins.root, scene, true], [strike.root, scene, true]], (k) => bar(0.3 + k * 0.4, '수송기 준비 중… ' + Math.round(k * 100) + '%'));
         bar(0.75, '부대 배치 중…'); await nextFrame();
+        physics.world.step();   // 바로 출격(로딩 직후)이면 물리 광선 구조가 아직 비어 있음 → 목표 · 강하 지점 계산 전에 갱신
         strike.start(variant, diff);
         play(pointerType); state = 'loading'; input.active = false;
-        for (let i = 0; i < 12; i++) { bar(0.75 + i / 12 * 0.25, '강하 준비 중…'); placeCamera(1, 1 / 60); await nextFrame(); }   // 첫 장면을 가린 채로 몇 번 그림
+        for (let i = 0; i < 6; i++) { bar(0.75 + i / 6 * 0.25, '작전 지도 준비 중…'); placeCamera(1, 1 / 60); await nextFrame(); }
         bar(1, '완료'); L.hidden = true; L.classList.remove('op');
-        state = 'playing'; input.active = true;
+        openPlan(variant, diff, pointerType);   // 작전 지도: 목표 확인 · 강하 지점 고르기 → '강하'로 시작
       })().catch(e => { console.error(e); L.hidden = true; L.classList.remove('op'); state = 'playing'; input.active = true; });
       return;
     }
@@ -736,11 +778,21 @@ async function boot() {
     sw.addEventListener('pointercancel', () => { sx = null; }); }
   $('odBioBtn').onclick = () => { const b = $('odBio'); b.hidden = !b.hidden; $('odBioBtn').textContent = `배경 및 인간사 ${b.hidden ? '▾' : '▴'}`; };
   $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
+  // 장갑 관통 표기: 주무기 카드마다 + 장비 화면 아래 전체 표 (무기 · 스트라타젬)
+  for (const c of document.querySelectorAll('.gearCard[data-gun]')) { const p = WEAPONS[c.dataset.gun].pen; c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
+  {
+    const cell = (name, p) => `<span class="p${p}"><b>${name}</b><i>${ARMOR[p]}</i></span>`;
+    const rows = ['rifle', 'shotgun', 'dmr', 'pistol', 'grenade', 'flash', 'knife', 'sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))
+      .concat(['strike', 'barrage', 'napalm', 'sentry', 'rsentry'].map(k => cell(STRATAGEMS[k].name, STRATAGEMS[k].pen)));
+    const el = document.createElement('div'); el.className = 'penTable';
+    el.innerHTML = `<div class="clKicker">장갑 관통 · 없음 &lt; 경 &lt; 일반 &lt; 중</div><p>관통이 맞힌 곳 장갑보다 높으면 피해 100% · 같으면 60% · 낮으면 튕김(0). 사람·좀비 = 없음 · 장갑차 = 경 · 전차 = 중 (뒤쪽 엔진 덮개는 일반)</p><div class="penGrid">${rows.join('')}</div>`;
+    document.querySelector('#pGear .sgHelp')?.after(el);
+  }
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
   const drawSg = () => {
-    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
+    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초 · 관통 ${ARMOR[S.pen ?? WEAPONS[S.weapon]?.pen ?? 0]}` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
     $('sgCount').textContent = `${stratLoadout.list.filter(k => eco.ownsStrat(k)).length} / 4`;
   };
   drawSg();
@@ -817,6 +869,9 @@ async function boot() {
       }
       effects.shake = Math.max(effects.shake, Math.max(0, 1.1 - dist / 22));
       if (gameMode === 'pve') strike.blast(pos, W.radius, W.damage);
+      // 차량: 폭발 관통(pen)과 맞은 쪽 장갑 비교 (적 포탄 · 차량 폭발 말고는 맞히면 표시)
+      if (vehicles.list.length) { const r = vehicles.blast(pos, W.radius, W.damage, W.pen ?? 2), mine = type !== 'tankgun' && type !== 'vehboom' && type !== 'mortar';
+        if (mine) { if (r.some(x => x.mul > 0)) hud.hitmarker(r.some(x => x.v.dead), false); else if (r.length) vehicles.bounceNote(r[0].v, W.pen ?? 2, r[0].armor); } }
     } else {
       for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
       if (dist < 26 && los(src, eye)) {
@@ -1103,7 +1158,7 @@ async function boot() {
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
-    if (bigMap.open) { if (state === 'playing') bigMap.update(dt); else mapShow(false); }
+    if (bigMap.open) { if (state === 'playing' || state === 'plan') bigMap.update(dt); else mapShow(false); }
     else if (state === 'title' && !window.__camHold) titleCamera(dt);
     else if (state === 'intro') cineFrame(dt);
     else {
@@ -1121,7 +1176,7 @@ async function boot() {
     BTS?.update(dt, camera);
     post.update(dt);
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
-    const lobbyPic = state === 'title' && !$('title').hidden;
+    const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan';   // 작전 지도도 화면을 다 덮음
     if (!lobbyPic) post.render(state !== 'title' && (state !== 'intro' || !!cine?.fp) && !(state === 'playing' && strike.ins.hideVM));
     if (state === 'playing') post.watch(now, onBlack);
     if ((window.__cfFrames = (window.__cfFrames || 0) + 1) === 1) mark('첫 화면 그림');

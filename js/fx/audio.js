@@ -510,6 +510,12 @@ export class Audio {
     for (let i = 0; i < 6; i++) this.noiseHit({ f0: 2200, f1: 700, type: 'bandpass', q: 1.2, peak: 0.25 - i * 0.03, dec: 0.07, delay: 0.12 + i * 0.09 });
   }
   whistle(dur = 1.3) { if (this.ok) { this.tone({ f0: 2100, f1: 520, dec: dur, peak: 0.07, type: 'sine' }); this.noiseHit({ f0: 2400, f1: 900, type: 'bandpass', q: 3, peak: 0.05, dec: dur }); } }
+  // 전차 주포: 낮고 큰 쾅 + 터지는 고음 + 긴 울림
+  tankGun(dist = 30) { if (!this.ok) return; const k = Math.max(0.15, 1 - dist / 150); this.tone({ f0: 72, f1: 26, dec: 0.7, peak: 0.95 * k }); this.noiseHit({ f0: 3000, f1: 160, peak: 1 * k, dec: 0.45 }); this.noiseHit({ f0: 520, f1: 70, peak: 0.6 * k, dec: 1.3, delay: 0.06 }); }
+  // 장갑에 튕김: 쨍 하는 금속음
+  ricochet() { if (!this.ok) return; this.ping(2300 + Math.random() * 600, { dec: 0.16, peak: 0.15, partials: [1, 2.4, 4.1] }); this.noiseHit({ f0: 6500, f1: 2600, type: 'bandpass', q: 3, peak: 0.22, dec: 0.05 }); }
+  // 차량 엔진 · 궤도 (가까우면 주기적으로)
+  rumble(dist = 30, tank = false) { if (!this.ok) return; const k = Math.min(1, 12 / (12 + dist)); this.tone({ f0: tank ? 44 : 58, f1: tank ? 36 : 50, dec: 0.5, peak: 0.3 * k, type: 'sawtooth' }); this.noiseHit({ f0: tank ? 260 : 420, f1: 110, peak: 0.14 * k, dec: 0.4 }); if (tank) this.noiseHit({ f0: 2400, f1: 1800, type: 'bandpass', q: 4, peak: 0.05 * k, dec: 0.15, delay: 0.2 }); }
   thump(dist = 60) { if (!this.ok) return; const k = Math.min(1, 30 / (30 + dist)); this.tone({ f0: 95, f1: 38, dec: 0.35, peak: 0.55 * k }); this.noiseHit({ f0: 700, f1: 120, peak: 0.4 * k, dec: 0.3 }); }
   flare(dist = 20) { if (!this.ok) return; const k = Math.min(1, 15 / (15 + dist)); this.noiseHit({ f0: 1800, f1: 400, peak: 0.5 * k, dec: 0.12 }); this.noiseHit({ f0: 5000, f1: 2500, type: 'bandpass', q: 1, peak: 0.25 * k, dec: 1.2, delay: 0.05 }); }
   rotor(dist = 40) { if (!this.ok) return; const k = Math.min(1, 25 / (25 + dist)); this.noiseHit({ f0: 380, f1: 120, peak: 0.45 * k, dec: 0.09 }); }

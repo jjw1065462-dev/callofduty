@@ -8,20 +8,30 @@ export class BigMap {
     this.level = level; this.isTouch = isTouch;
     this.el = $('bigMap'); this.cv = $('bmCanvas'); this.c = this.cv.getContext('2d');
     this.open = false; this.zoom = 1; this.cx = 0; this.cz = 0; this.keys = new Set();
-    this.info = null;   // () => { eye, yaw, sites:[{title,x,z,done}], exfil:{x,z}|null, zones:[{x,z,r,hot}] }
+    this.info = null;   // () => { eye, yaw, sites:[{title,x,z,done,side}], exfil:{x,z}|null, zones:[{x,z,r,hot}], pick:{x,z,ok}|null }
+    this.onPick = null; // 작전 지도(강하 지점 고르기): 짧게 누르면 그 자리 (x, z) 로 불림
     this.bake();
     // 드래그 · 핀치
     const pts = new Map(); let pinch = 0;
-    this.cv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+    let tap = null;
+    this.cv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 } : null; });
     this.cv.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId); if (!p) return;
       if (pts.size >= 2) {
         const [a, b] = [...pts.values()]; p[0] = e.clientX; p[1] = e.clientY;
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoomBy(d / pinch); pinch = d; return;
       }
+      if (tap && tap.id === e.pointerId) tap.moved = Math.max(tap.moved, Math.hypot(e.clientX - tap.x, e.clientY - tap.y));
       const s = this.ppm(); this.cx -= (e.clientX - p[0]) / s; this.cz -= (e.clientY - p[1]) / s; p[0] = e.clientX; p[1] = e.clientY; this.clamp();
     });
-    const up = e => { pts.delete(e.pointerId); pinch = 0; };
+    const up = e => {
+      // 짧게 누름(거의 안 움직임) = 지도에서 자리 고르기
+      if (e.type === 'pointerup' && tap && tap.id === e.pointerId && tap.moved < 8 && this.onPick) {
+        const r = this.cv.getBoundingClientRect(), s = this.ppm();
+        this.onPick(this.cx + (e.clientX - r.left - r.width / 2) / s, this.cz + (e.clientY - r.top - r.height / 2) / s);
+      }
+      tap = null; pts.delete(e.pointerId); pinch = 0;
+    };
     this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
     this.cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
     for (const b of this.el.querySelectorAll('[data-z]')) b.addEventListener('click', e => { e.stopPropagation(); this.zoomBy(b.dataset.z === '+' ? 1.4 : 1 / 1.4); });
@@ -61,8 +71,10 @@ export class BigMap {
   fit(reset = true) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = this.cv.clientWidth, H = this.cv.clientHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.dpr = dpr;
-    this.fitS = Math.min(W / this.box.w, H / this.box.d) * 0.94;
-    if (reset) { this.zoom = 1; this.cx = this.box.x0 + this.box.w / 2; this.cz = this.box.z0 + this.box.d / 2; }
+    // 작전 지도: 왼쪽 안내 창에 가리지 않게 남은 오른쪽 자리에 맞춤
+    const pl = this.el.classList.contains('plan') ? document.getElementById('bmPlan') : null, padL = pl && !pl.hidden ? pl.offsetLeft + pl.offsetWidth + 10 : 0;
+    this.fitS = Math.min((W - padL) / this.box.w, H / this.box.d) * 0.94;
+    if (reset) { this.zoom = 1; this.cx = this.box.x0 + this.box.w / 2 - padL / 2 / this.fitS; this.cz = this.box.z0 + this.box.d / 2; }
   }
   zoomBy(k) { this.zoom = Math.min(8, Math.max(1, this.zoom * k)); this.clamp(); }
   clamp() { const b = this.box; this.cx = Math.min(b.x1, Math.max(b.x0, this.cx)); this.cz = Math.min(b.z1, Math.max(b.z0, this.cz)); }
@@ -108,16 +120,25 @@ export class BigMap {
       c.font = '600 12px system-ui, sans-serif'; label(on ? '탈출 지점' : '탈출 지점 (목표 완료 후)', x, y + 26, on ? '#9cf0ae' : 'rgba(190,230,200,.8)');
     }
     // 목표
-    (I.sites || []).forEach((t, i) => {
-      const x = X(t.x), y = Y(t.z);
+    let mi = 0;
+    (I.sites || []).forEach((t) => {
+      const x = X(t.x), y = Y(t.z), h = t.side ? 6 : 8;
       c.save(); c.translate(x, y); c.rotate(Math.PI / 4);
-      c.fillStyle = t.done ? 'rgba(140,140,140,.85)' : '#f0b429'; c.strokeStyle = '#111'; c.lineWidth = 2;
-      c.fillRect(-8, -8, 16, 16); c.strokeRect(-8, -8, 16, 16); c.restore();
-      c.font = '900 11px ui-monospace, monospace'; c.fillStyle = '#111'; c.fillText(t.done ? '✓' : String(i + 1), x, y + 4);
-      c.font = '600 12px system-ui, sans-serif'; label(t.title, x, y - 15, t.done ? 'rgba(200,200,200,.75)' : '#ffd77a');
+      c.fillStyle = t.done ? 'rgba(140,140,140,.85)' : t.side ? '#e07b39' : '#f0b429'; c.strokeStyle = '#111'; c.lineWidth = 2;
+      c.fillRect(-h, -h, h * 2, h * 2); c.strokeRect(-h, -h, h * 2, h * 2); c.restore();
+      c.font = '900 11px ui-monospace, monospace'; c.fillStyle = '#111'; c.fillText(t.done ? '✓' : t.side ? '+' : String(++mi), x, y + 4);
+      c.font = '600 12px system-ui, sans-serif'; label((t.side ? '부가 · ' : '') + t.title, x, y - 15, t.done ? 'rgba(200,200,200,.75)' : t.side ? '#f3a46e' : '#ffd77a');
     });
+    // 강하 지점 (작전 지도)
+    if (I.pick) {
+      const x = X(I.pick.x), y = Y(I.pick.z), t = performance.now() / 1000, r = 13 + 3 * Math.sin(t * 4);
+      c.strokeStyle = '#4fc3ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(x - 20, y); c.lineTo(x - 7, y); c.moveTo(x + 7, y); c.lineTo(x + 20, y); c.moveTo(x, y - 20); c.lineTo(x, y - 7); c.moveTo(x, y + 7); c.lineTo(x, y + 20); c.stroke();
+      c.fillStyle = '#4fc3ff'; c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+      c.font = '700 13px system-ui, sans-serif'; label('강하 지점', x, y + 34, '#8fdcff');
+    }
     // 플레이어
-    if (I.eye) {
+    if (I.eye && !I.pick) {
       const x = X(I.eye.x), y = Y(I.eye.z);
       c.save(); c.translate(x, y); c.rotate(-I.yaw);
       c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 46, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.fill();

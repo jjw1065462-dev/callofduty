@@ -19,15 +19,17 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // 지원·적 포격의 폭발 크기 (main.js explode 가 WEAPONS 에 없는 이름은 여기서 찾음)
-export const BLAST = {
-  strike: { radius: 9, damage: 420 },
-  shell: { radius: 6.5, damage: 230 },
-  pod: { radius: 3, damage: 600 },
-  charge: { radius: 8, damage: 320 },
-  mortar: { radius: 5.5, damage: 120 },
-  napalm: { radius: 6, damage: 170 },
-  airbomb: { radius: 13, damage: 650 },   // 공중 정밀 타격 (폭탄 하나)
-  carpet: { radius: 10.5, damage: 480 },   // 공중 융단 폭격 (폭탄 하나)
+export const BLAST = {   // pen: 장갑 관통 (0 없음 · 1 경 · 2 일반 · 3 중)
+  strike: { radius: 9, damage: 420, pen: 3 },
+  shell: { radius: 6.5, damage: 230, pen: 2 },
+  pod: { radius: 3, damage: 600, pen: 3 },
+  charge: { radius: 8, damage: 320, pen: 3 },   // 폭약 (목표 폭파)
+  mortar: { radius: 5.5, damage: 120, pen: 2 },
+  napalm: { radius: 6, damage: 170, pen: 2 },
+  airbomb: { radius: 13, damage: 650, pen: 3 },   // 공중 정밀 타격 (폭탄 하나)
+  carpet: { radius: 10.5, damage: 480, pen: 3 },   // 공중 융단 폭격 (폭탄 하나)
+  tankgun: { radius: 5, damage: 150, pen: 3 },   // 적 전차 주포
+  vehboom: { radius: 7, damage: 140, pen: 2 },   // 차량이 터질 때
 };
 
 const ZBIG = { bruiser: 1, charger: 1, giga: 1 };
@@ -100,6 +102,49 @@ function canisterModel() {
   return g;
 }
 
+// 가스관 밸브: 받침 위 가로 관 + 세운 관 + 붉은 손잡이 바퀴 (돌리면 회전)
+function valveModel() {
+  const g = new THREE.Group(), steel = mat(0x6d7268, { metalness: 0.7, roughness: 0.45 }), rust = mat(0x6a4a32, { metalness: 0.4, roughness: 0.8 }), red = mat(0xb02a1e, { metalness: 0.4, roughness: 0.5 });
+  cyl(g, 0.16, 0.16, 2.6, rust, 0, 0.45, 0, 0, 0, Math.PI / 2, 14);
+  for (const x of [-1, 1]) { box(g, 0.14, 0.4, 0.5, steel, x * 1.05, 0.2, 0); cyl(g, 0.2, 0.2, 0.08, steel, x * 0.7, 0.45, 0, 0, 0, Math.PI / 2, 14); }
+  cyl(g, 0.11, 0.11, 0.7, steel, 0, 0.85, 0, 0, 0, 0, 12); cyl(g, 0.18, 0.18, 0.18, steel, 0, 0.62, 0, 0, 0, 0, 12);
+  const wheel = new THREE.Group(); wheel.position.set(0, 1.24, 0); g.add(wheel);
+  const tor = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 24), red); tor.rotation.x = Math.PI / 2; tor.castShadow = true; wheel.add(tor);
+  for (let i = 0; i < 3; i++) box(wheel, 0.6, 0.03, 0.04, red, 0, 0, 0, 0, i * Math.PI / 3, 0);
+  const lamp = box(g, 0.08, 0.08, 0.08, glow(0xffb020), 0.3, 0.95, 0.1);
+  return { g, wheel, lamp };
+}
+// 비상 발전기: 몸통 · 통풍구 · 배기관 · 조작반 · 연료 꽂는 자리 2개 (채우면 불 켜짐)
+function generatorModel() {
+  const g = new THREE.Group(), body = mat(0x4f5a3c, { metalness: 0.5, roughness: 0.6 }), dark = mat(0x1b1d1e, { metalness: 0.5 });
+  box(g, 2.4, 1.3, 1.2, body, 0, 0.75, 0); box(g, 2.5, 0.1, 1.3, dark, 0, 0.05, 0); box(g, 2.46, 0.06, 1.26, dark, 0, 1.42, 0);
+  for (let i = 0; i < 6; i++) box(g, 0.05, 0.7, 0.02, dark, -0.95 + i * 0.12, 0.8, 0.61);
+  cyl(g, 0.08, 0.08, 1.1, dark, 0.95, 1.9, -0.35); const lamp = box(g, 0.1, 0.1, 0.1, glow(0xff3020), 0.4, 1.2, 0.62);
+  box(g, 0.6, 0.45, 0.05, dark, 0.45, 0.95, 0.61);
+  const sockets = [];
+  for (const x of [-0.5, -0.05]) { cyl(g, 0.11, 0.11, 0.16, dark, x, 1.5, 0.3); const sk = cyl(g, 0.08, 0.08, 0.04, glow(0x403020), x, 1.59, 0.3); sockets.push(sk); }
+  return { g, lamp, sockets, exhaust: V(0.95, 2.5, -0.35) };
+}
+// 연료 셀 (노란 띠 금속 통)
+function fuelCellModel() {
+  const g = new THREE.Group(), steel = mat(0xc9a227, { metalness: 0.6, roughness: 0.4 }), dark = mat(0x23262a, { metalness: 0.5 });
+  box(g, 0.34, 0.5, 0.2, steel, 0, 0.27, 0); box(g, 0.36, 0.06, 0.22, dark, 0, 0.04, 0); box(g, 0.36, 0.06, 0.22, dark, 0, 0.52, 0);
+  box(g, 0.345, 0.08, 0.205, glow(0xffd84a), 0, 0.3, 0); box(g, 0.2, 0.05, 0.04, dark, 0, 0.62, 0);
+  for (const x of [-0.08, 0.08]) box(g, 0.03, 0.1, 0.03, dark, x, 0.57, 0);
+  return g;
+}
+// 확보 구역: 바닥의 파란 큰 고리 + 둘레 깃대 4개
+function zoneModel(r) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.35, r, 96), new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(r - 0.35, 64), new THREE.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false }));
+  fill.rotation.x = -Math.PI / 2; fill.position.y = 0.09; g.add(fill);
+  const lamps = [];
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; cyl(g, 0.04, 0.04, 2.2, mat(0x2a2d30), Math.cos(a) * r, 1.1, Math.sin(a) * r); lamps.push(box(g, 0.14, 0.14, 0.14, glow(0x4fc3ff), Math.cos(a) * r, 2.25, Math.sin(a) * r)); }
+  return { g, ring, fill, lamps };
+}
+
 export class StrikeOps {
   // ctx: { soldiers, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective, explode(type, pos), onEnd(res) }
   constructor(ctx) {
@@ -167,7 +212,8 @@ export class StrikeOps {
     // 부가 목표는 한 줄로: 남은 수 + 그중 하나 (목록이 길어 스트라타젬 칸을 가리지 않게. 지도 · 표식에는 전부 보임)
     if (side.length) {
       const left = side.filter(s => !s.done);
-      L.push(`<li class="sub opt${left.length ? '' : ' done'}">부가 ${side.length - left.length}/${side.length} · 폭발물로 파괴${left.length ? ` <em>${left[0].title}</em>` : ''}</li>`);
+      const kn = left.filter(s => s.known), found = side.filter(s => s.known).length;
+      L.push(`<li class="sub opt${left.length ? '' : ' done'}">부가 ${side.length - left.length}/${side.length} · 발견 ${found}/${side.length} · 폭발물로 파괴${kn.length ? ` <em>${kn[0].title}</em>` : left.length ? ' <em>남은 곳은 돌아다니며 찾기</em>' : ''}</li>`);
     }
     L.splice(this.sites.filter(s => !s.side).length, 0, `<li class="${this.phase === 'exfil' ? 'cur' : ''}${this.sites.every(s => s.done || s.side) ? '' : ' wait'}">탈출${this.exfilT != null && this.phase === 'exfil' ? ` <em>${this.exfilT > 0 ? Math.ceil(this.exfilT) + '초' : '탑승!'}</em>` : ''}</li>`);
     const h = L.join('');
@@ -221,7 +267,10 @@ export class StrikeOps {
     // 목표 3곳 (박격포와 탱크처럼 가까운 곳끼리도 섞일 수 있음)
     const pool = this.pickSites(D.sites);   // 부가 목표: 파괴할 시설 (폭약 · 수류탄 · 폭발물)
     this.sites = pool.map(def => this.makeSite({ ...def, side: true }));
-    this.carrying = null; this.term = null;
+    // 부가 목표: 지도에는 하나만 알려 줌 · 나머지는 돌아다니며 찾음 (45m 안에 들어오면 발견)
+    const known = this.sites[Math.floor(Math.random() * this.sites.length)];
+    for (const st of this.sites) st.known = st === known;
+    this.carrying = null; this.term = null; this.turning = null;
     for (const m of this.makeMains(MAINS[D.n] || 2)) this.sites.push(m);   // 주 목표: 단말기 · 운반
     this.cur = null;
     // 전체 지도의 적 출현 지역: 목표 둘레를 정확한 자리 대신 근처로 뭉뚱그린 원 (중심을 6~16m 비틀고 반경 32~44m)
@@ -229,7 +278,7 @@ export class StrikeOps {
     // 투입·탈출 지점: 목표에서 먼 곳
     const far = (q) => Math.min(...this.sites.map(s => Math.hypot(s.at[0] - q[0], s.at[2] - q[1])));
     const DR = this.cfg.drops, drops = DR.filter(q => far(q) > 45); const d0 = (drops.length ? drops : DR)[Math.floor(Math.random() * (drops.length || DR.length))];
-    this.insert = d0;
+    this.insert = d0; this.planD0 = d0;
     const ex = this.cfg.exfil.slice().sort((a, b) => Math.hypot(b[0] - d0[0], b[1] - d0[1]) - Math.hypot(a[0] - d0[0], a[1] - d0[1]))[0];
     this.exfil = this.okSpot(ex[0], 0, ex[1]) || V(ex[0], 0, ex[1]);
     // 경계병 (좀비 작전: 목표 둘레에 잠든 무리)
@@ -239,15 +288,57 @@ export class StrikeOps {
       soldiers.spawnGuard(d, { p: g.p, yaw: g.yaw, patrol: g.patrol, hp: Math.round(65 * D.hp) });
       s.guards.push(d);
     }
+    // 적 차량 (병사 작전 2단계부터): 목표 곁에 세워 둔 장갑차 · 전차 (보면 움직임)
+    this.vehT = rnd(110, 150);
+    if (variant !== 'zombie' && this.c.vehicles) {
+      const VV = this.c.vehicles;
+      VV.onKill = (v) => {
+        this.c.hud.kill(false, 'rocket'); this.c.audio.objDone?.();
+        comms.triggerRadioComms('TF-09 HQ', v.kind === 'tank' ? '전차 격파! 잘했다.' : '장갑차 격파.', 3);
+      };
+      const want = [];
+      if (D.n >= 2) want.push('apc');
+      if (D.n >= 4) want.push('tank');
+      if (D.n >= 5) want.push('apc');
+      const ss = this.sites.slice().sort(() => Math.random() - 0.5);
+      want.forEach((kind, i) => {
+        const st = ss[i % ss.length]; if (!st) return;
+        const q = this.vehSpot(kind, 0, 1e9, V(st.at[0], st.at[1], st.at[2]), 40);
+        if (q) VV.spawn(kind, q.p, q.yaw, { idle: true });
+      });
+    }
     weapons.refill(); player.armor = player.armorMax;
-    this.dropAt(d0[0], d0[1], true);
     comms.clearRadio(); objective.reset();
+    // 작전 지도에서 강하 지점을 고른 뒤 beginOps 로 시작 (그 전에는 시간이 가지 않음)
+    this.planning = true;
+    this.ui.box.hidden = true; this.ui.calls.hidden = true;
+    void soldiers; void level;
+  }
+  // 작전 지도에서 고른 자리(x, z)로 강하 시작: 수송기 → 낙하 · 작전 시간 시작
+  beginOps(x, z) {
+    if (!this.planning) return;
+    const { comms, objective } = this.c, D = this.D;
+    this.planning = false;
+    const g = this.okSpot(x, 0, z) ? [x, z] : this.nearDrop(x, z);
+    this.insert = g;
+    this.dropAt(g[0], g[1], true);
     comms.startTimer('작전 시간', D.time, () => this.end(false, '작전 시간이 다 됐습니다.'));
     const mainT = this.sites.filter(s => !s.side).map(s => s.title).join(', '), nSide = this.sites.filter(s => s.side).length;
-    comms.triggerRadioComms('TF-09 HQ', `낙하 투입. 주 목표: ${mainT}. 부가 목표 ${nSide}곳은 여유 되면 폭파해.${variant === 'zombie' ? ' 머리를 노려라.' : ''}`, 7);
+    comms.triggerRadioComms('TF-09 HQ', `낙하 투입. 주 목표: ${mainT}. 부가 목표는 ${nSide}곳 — 위치를 아는 건 한 곳뿐이다, 돌아다니며 찾아.${this.variant === 'zombie' ? ' 머리를 노려라.' : ''}`, 7);
     objective.updateObjective(`주 목표 ${this.sites.length - nSide}개 · 부가 ${nSide}개 · 난이도 ${D.n} ${D.name}`, null);
     this.ui.box.hidden = false; this.ui.calls.hidden = false; document.body.classList.add('pve');
     this.drawObjs();
+  }
+  // 강하할 수 없는 자리를 골랐으면 가장 가까운 설 수 있는 자리
+  nearDrop(x, z) {
+    let best = null, bd = Infinity;
+    for (const p of this.spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    return best ? [best.x, best.z] : this.planD0;
+  }
+  // 작전 지도용: 지금 고른 자리가 강하 가능한지 (안 되면 옮겨질 자리)
+  dropCheck(x, z) {
+    if (this.cfg.inPlay(x, z) && this.okSpot(x, 0, z)) return { x, z, ok: true };
+    const q = this.nearDrop(x, z); return { x: q[0], z: q[1], ok: false };
   }
   // 교전·웨이브: 스트라타젬만 (목표·적 관리 없음)
   startSupport() {
@@ -267,11 +358,12 @@ export class StrikeOps {
     const { level, hud } = this.c;
     if (this.variant === 'zombie') this.c.zombies?.clear();
     this.support = false; this.ins.cancel(); this.ins.heli.g.visible = false;
+    this.c.vehicles?.clear();
     if (this.items) for (const it of this.items) { const i = level.interactables.indexOf(it); if (i >= 0) level.interactables.splice(i, 1); }
     this.items = [];
     const srv = level.interactables.find(x => x.id === 'server'); if (srv?.pve) { srv.enabled = false; delete srv.pve; srv.label = '자료 내려받기'; }
     this.root.clear(); this.root.visible = false; this.aimMk = null; this.falling = []; this.thrown = [];
-    this.carrying = null; this.c.player.carrying = false; if (this.term) this.closeTerm();
+    this.carrying = null; this.turning = null; this.c.player.carrying = false; if (this.term) this.closeTerm();
     if (this.preview) { this.c.weapons.ctx.grenades.hidePreview(); this.preview = false; }
     this.active = false; this.menu = false; this.aimCall = -1; this.seq = '';
     this.ui.arm.hidden = true; document.body.classList.remove('pvTyping');
@@ -329,36 +421,71 @@ export class StrikeOps {
   // ───── 주 목표: 위성 송신 단말기 (화살표 코드 입력 → 송신 동안 방어) · 샘플 운반 (집어서 회수 지점까지) ─────
   zoneLabel(x, z) { return this.cfg.label ? this.cfg.label(x, z) : ''; }
   makeMains(n) {
-    const types = (Math.random() < 0.5 ? ['terminal', 'carry', 'terminal'] : ['carry', 'terminal', 'carry']).slice(0, n);
+    // 주 목표 종류: 단말기 · 운반 · 밸브 · 구역 확보 · 발전기 — 섞어서 n개 (같은 종류는 되도록 겹치지 않게)
+    const KINDS = ['terminal', 'carry', 'valves', 'zone', 'fuel'].sort(() => Math.random() - 0.5);
+    const types = Array.from({ length: n }, (_, i) => KINDS[i % KINDS.length]);
     const taken = this.sites.map(s => V(s.at[0], s.at[1], s.at[2])), out = [];
     const far = (p, d) => taken.every(q => Math.hypot(q.x - p.x, q.z - p.z) >= d);
     const pick = (d, filt = () => true) => { for (const dd of [d, d * 0.7, d * 0.45, 0]) { const c = this.spots.filter(p => far(p, dd) && filt(p)); if (c.length) return c[Math.floor(Math.random() * c.length)].clone(); } return null; };
+    const Z = this.variant === 'zombie', n0 = this.D.n;
+    const item = (s, pos, label, kind, extra = {}) => { const it = { type: 'pve', id: 'pv_' + s.id + '_' + (this.items.length), pos, label, enabled: true, pve: { site: s, kind, ...extra } }; this.c.level.interactables.push(it); this.items.push(it); return it; };
+    const base = (id, kind, p, title) => { const lb = this.zoneLabel(p.x, p.z); return { id, kind, main: true, title: `${title}${lb ? ` (${lb} 구역)` : ''}`, at: [p.x, p.y, p.z], targets: [], guards: [], prog: '', done: false, hold: null }; };
+    // 운반할 물건 하나 (집기 · 떨어뜨리기 · 배달을 모두 같은 방식으로)
+    const cell = (s, p, model, label) => { model.position.copy(p); this.root.add(model); const c = { site: s, item: p.clone(), can: model, dropped: false, got: false, label }; c.it = item(s, p.clone().setY(p.y + 0.6), `${label} 들기`, 'carry', { cell: c }); return c; };
     types.forEach((kind, k) => {
       const id = 'main' + k;
       if (kind === 'terminal') {
         const p = pick(70); if (!p) return; taken.push(p);
-        const lb = this.zoneLabel(p.x, p.z);
-        const s = { id, kind, main: true, title: `위성 송신 단말기 가동${lb ? ` (${lb} 구역)` : ''}`, at: [p.x, p.y, p.z], targets: [], guards: [], prog: '', done: false, hold: null, holdSec: Math.round(36 + this.D.n * 4), holdLabel: '위성 송신' };
+        const s = Object.assign(base(id, kind, p, '위성 송신 단말기 가동'), { holdSec: Math.round(36 + n0 * 4), holdLabel: '위성 송신' });
         const m = terminalModel(); m.g.position.copy(p); m.g.rotation.y = Math.random() * 6.28; this.root.add(m.g); s.m = m;
         s.term = p.clone();
-        const len = 5 + Math.min(2, Math.floor(this.D.n / 2)), rounds = this.D.n >= 4 ? 3 : 2;
+        const len = 5 + Math.min(2, Math.floor(n0 / 2)), rounds = n0 >= 4 ? 3 : 2;
         s.codes = Array.from({ length: rounds }, () => Array.from({ length: len }, () => 'UDLR'[Math.floor(Math.random() * 4)]).join(''));
         s.round = 0; s.inp = '';
-        const it = { type: 'pve', id: 'pv_' + id, pos: p.clone().setY(p.y + 1.1), label: '단말기 접속', enabled: true, pve: { site: s, kind: 'terminal' } };
-        this.c.level.interactables.push(it); this.items.push(it); s.it = it;
+        s.it = item(s, p.clone().setY(p.y + 1.1), '단말기 접속', 'terminal');
         s.guardSpots = this.ringSpots(s); out.push(s);
-      } else {
+      } else if (kind === 'carry') {
         const a = pick(60); if (!a) return; taken.push(a);
         const b = pick(45, (q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); return d > 70 && d < 150; }) || pick(40); if (!b) return; taken.push(b);
-        const lb = this.zoneLabel(a.x, a.z);
-        const s = { id, kind, main: true, title: `바이러스 샘플 회수${lb ? ` (${lb} 구역)` : ''}`, at: [a.x, a.y, a.z], targets: [], guards: [], prog: '', done: false, hold: null };
-        const can = canisterModel(); can.position.copy(a); this.root.add(can); s.can = can; s.item = a.clone();
-        // 회수 지점: 바닥의 초록 고리 + 빛기둥 + 받침
+        const s = base(id, kind, a, Z ? '바이러스 샘플 회수' : '암호 장비 회수');
+        s.cells = [cell(s, a, canisterModel(), Z ? '샘플' : '암호 장비')];
         const pad = beaconModel(0x5cff7a, false); pad.g.position.copy(b); pad.g.scale.setScalar(2.4); pad.beam.scale.set(1.5, 1, 1); this.root.add(pad.g); s.pad = pad;
         cyl(pad.g, 0.5, 0.55, 0.06, mat(0x2e3430, { metalness: 0.5 }), 0, 0.03, 0, 0, 0, 0, 20);
-        s.dest = b.clone();
-        const it = { type: 'pve', id: 'pv_' + id, pos: a.clone().setY(a.y + 0.6), label: '샘플 들기', enabled: true, pve: { site: s, kind: 'carry' } };
-        this.c.level.interactables.push(it); this.items.push(it); s.it = it;
+        s.dest = b.clone(); s.destName = '회수 지점';
+        s.guardSpots = this.ringSpots(s); out.push(s);
+      } else if (kind === 'valves') {
+        // 가스관 밸브 3곳: 가운데에서 12~28m 둘레. E 를 누르고 곁에 3초 머물면 잠김. 셋 다 잠그면 완료
+        const c = pick(70); if (!c) return; taken.push(c);
+        const s = base(id, kind, c, '가스관 밸브 3곳 잠그기');
+        s.valves = [];
+        for (let i = 0, tries = 0; s.valves.length < 3 && tries < 40; tries++) {
+          const a = i * 2.09 + rnd(-0.5, 0.5) + tries * 0.37, r = rnd(12, 28), q = this.okSpot(c.x + Math.cos(a) * r, c.y, c.z + Math.sin(a) * r);
+          if (!q || s.valves.some(v => v.p.distanceTo(q) < 9)) continue;
+          const m = valveModel(); m.g.position.copy(q); m.g.rotation.y = Math.random() * 6.28; this.root.add(m.g);
+          const v = { p: q, m, done: false, t: 0, site: s }; v.it = item(s, q.clone().setY(q.y + 1), '밸브 잠그기', 'valve', { valve: v }); s.valves.push(v); i++;
+        }
+        if (s.valves.length < 2) return;
+        s.prog = `0/${s.valves.length}`;
+        s.guardSpots = this.ringSpots(s); out.push(s);
+      } else if (kind === 'zone') {
+        // 착륙 지대 확보: 파란 원 안에 들어가면 시작, 원 안에 있는 동안만 올라감
+        const c = pick(70); if (!c) return; taken.push(c);
+        const R = 11;
+        const s = Object.assign(base(id, kind, c, '착륙 지대 확보'), { holdSec: Math.round(45 + n0 * 6), holdLabel: '구역 확보', holdR: R, term: c.clone() });
+        const zm = zoneModel(R); zm.g.position.copy(c); this.root.add(zm.g); s.zm = zm;
+        s.guardSpots = this.ringSpots(s); out.push(s);
+      } else if (kind === 'fuel') {
+        // 발전기 재가동: 흩어진 연료 셀 2개를 발전기로 옮겨 꽂음 → 가동되는 25초 동안 지킴
+        const gp = pick(70); if (!gp) return; taken.push(gp);
+        const s = Object.assign(base(id, kind, gp, '비상 발전기 재가동'), { holdSec: 25, holdLabel: '발전기 가동', term: gp.clone() });
+        const gm = generatorModel(); gm.g.position.copy(gp); gm.g.rotation.y = Math.random() * 6.28; this.root.add(gm.g); s.m = gm;
+        s.cells = [];
+        for (let i = 0; i < 2; i++) {
+          const q = pick(30, (q) => { const d = Math.hypot(q.x - gp.x, q.z - gp.z); return d > 35 && d < 95; }) || pick(25); if (!q) break; taken.push(q);
+          s.cells.push(cell(s, q, fuelCellModel(), '연료 셀'));
+        }
+        if (!s.cells.length) return;
+        s.dest = gp.clone(); s.destName = '발전기'; s.prog = `0/${s.cells.length}`;
         s.guardSpots = this.ringSpots(s); out.push(s);
       }
     });
@@ -403,19 +530,36 @@ export class StrikeOps {
     T.innerHTML = `<b>위성 송신 단말기 · 인증 ${s.round + 1}/${s.codes.length}</b><div class="tcode">${[...want].map((c, i) => `<em class="${i < s.inp.length ? 'on' : ''}">${ARROW[c]}</em>`).join('')}</div><span>${touch ? '화살표 버튼으로 입력 · 멀어지면 닫힘' : 'WASD · 방향키로 입력 · E 닫기'}</span>`;
     T.hidden = false;
   }
-  pickUp(s) {
-    if (s.done || this.carrying) return;
-    this.carrying = s; s.it.enabled = false; s.can.visible = false;
+  pickUp(c) {
+    const s = c.site; if (s.done || c.got || this.carrying) return;
+    this.carrying = c; c.it.enabled = false; c.can.visible = false;
     this.c.player.carrying = true; this.c.audio.pickup();
-    this.c.hud.toast('샘플 운반 중 · 달릴 수 없음 · 회수 지점(초록 빛기둥)으로', 2.6);
-    if (!s.toldPick) { s.toldPick = true; this.c.comms.triggerRadioComms('TF-09 HQ', '샘플 확보. 회수 지점까지 옮겨라. 떨어뜨리지 마.', 3.5); }
+    this.c.hud.toast(`${c.label} 운반 중 · 달릴 수 없음 · ${s.destName}(으)로`, 2.6);
+    if (!s.toldPick) { s.toldPick = true; this.c.comms.triggerRadioComms('TF-09 HQ', `${c.label} 확보. ${s.destName}까지 옮겨라. 떨어뜨리지 마.`, 3.5); }
   }
   dropCarry() {   // 쓰러지면 그 자리에 떨어짐 → 다시 가서 집음
-    const s = this.carrying; if (!s) return;
+    const c = this.carrying; if (!c) return;
     this.carrying = null; this.c.player.carrying = false;
     const p = this.c.player.position(); p.y = this.c.player.feetY();
-    s.item = p.clone(); s.can.position.copy(p); s.can.visible = true;
-    s.it.pos.copy(p).setY(p.y + 0.6); s.it.enabled = true; s.it.label = '샘플 다시 들기'; s.dropped = true;
+    c.item = p.clone(); c.can.position.copy(p); c.can.visible = true;
+    c.it.pos.copy(p).setY(p.y + 0.6); c.it.enabled = true; c.it.label = `${c.label} 다시 들기`; c.dropped = true;
+  }
+  // 운반한 물건이 도착: 운반 = 완료, 발전기 = 셀 다 꽂으면 가동(방어)
+  deliver(c) {
+    const s = c.site;
+    this.carrying = null; this.c.player.carrying = false; c.got = true;
+    const n = s.cells.filter(x => x.got).length;
+    if (s.kind === 'fuel') {
+      this.root.remove(c.can); s.m.sockets[n - 1]?.material.color.set(0xffd84a);
+      s.prog = `${n}/${s.cells.length}`; this.c.audio.objDone?.();
+      if (n >= s.cells.length) {
+        s.hold = { t: 0, spawnT: 3 }; s.prog = '';
+        this.c.comms.triggerRadioComms('TF-09 HQ', `연료 다 꽂았다. 발전기 가동 ${s.holdSec}초, 곁을 지켜라. 소리를 듣고 몰려온다.`, 4);
+        this.c.soldiers.noise?.(this.c.player.position(), 70);
+        if (this.variant === 'zombie') this.zHorde(8, s.term, { minD: 25, maxD: 55 });
+      } else this.c.comms.triggerRadioComms('TF-09 HQ', `연료 셀 하나 꽂았다. 남은 것 ${s.cells.length - n}개.`, 3);
+    } else { c.can.position.copy(s.dest).setY(s.dest.y + 0.1); c.can.visible = true; this.siteDone(s); }
+    this.c.hud.waveBanner(null); this.drawObjs();
   }
 
   // ───── 병사 풀 ─────
@@ -451,6 +595,49 @@ export class StrikeOps {
       d.pvHunter = true; k++;
     }
     return k;
+  }
+
+  // 차량을 세울 자리: near 둘레 r 안(없으면 플레이어와 minD~maxD), 차체가 들어갈 만큼 트인 곳. 플레이어(없으면 near) 쪽을 봄
+  vehSpot(kind, minD, maxD, near = null, r = 40) {
+    const VV = this.c.vehicles, eye = this.c.camera.position;
+    const c = this.spots.filter(p => near ? Math.hypot(p.x - near.x, p.z - near.z) < r : (() => { const d = Math.hypot(p.x - eye.x, p.z - eye.z); return d > minD && d < maxD; })())
+      .filter(p => !VV.list.some(v => Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 12)).sort(() => Math.random() - 0.5).slice(0, 14);
+    for (const p of c) {
+      const to = near && !this.planning ? eye : near || eye, yaw0 = Math.atan2(to.x - p.x, to.z - p.z);
+      for (const yaw of [yaw0, yaw0 + Math.PI / 2, yaw0 - Math.PI / 2, yaw0 + Math.PI]) if (VV.fits(p, yaw, kind)) return { p: p.clone(), yaw };
+    }
+    return null;
+  }
+  // 차량 증원 · 장갑차 병력 하차 (병사 작전)
+  updateVehicles(dt) {
+    const VV = this.c.vehicles; if (!VV || this.variant === 'zombie') return;
+    const { player, comms, soldiers } = this.c, pp = player.position(), n = this.D.n;
+    VV.update(dt, { active: !this.drop && !this.over && !this.planning });
+    if (this.drop || this.over || player.dead) return;
+    if (!this.calm.on) this.vehT -= dt;
+    if (this.vehT <= 0 && n >= 2) {
+      this.vehT = rnd(100, 140) / this.D.en;
+      const capA = 1 + (n >= 3 ? 1 : 0) + (n >= 5 ? 1 : 0), capT = n >= 5 ? 2 : n >= 3 ? 1 : 0;
+      const tank = this.t > 170 && VV.alive('tank') < capT && Math.random() < 0.45;
+      const kind = tank ? 'tank' : VV.alive('apc') < capA ? 'apc' : null;
+      const q = kind && this.vehSpot(kind, 80, 150);
+      if (q) {
+        const v = VV.spawn(kind, q.p, q.yaw); v.last = pp.clone(); v.troops = kind === 'apc' ? (LITE ? 3 : 4) : 0;
+        comms.triggerRadioComms('TF-09 HQ', kind === 'tank' ? '적 전차 접근! 중장갑이다 — 로켓 · 공중 폭격으로. 뒤쪽 엔진 덮개가 약하다.' : '적 장갑차 접근! 경장갑 — 기관총 · 유탄 · 수류탄이면 뚫린다. 병력을 태우고 있다.', 5);
+      }
+    }
+    // 장갑차: 플레이어가 55m 안이거나 보이면 뒤로 병력 하차
+    for (const v of VV.list) if (!v.dead && v.troops > 0 && (v.los || Math.hypot(v.pos.x - pp.x, v.pos.z - pp.z) < 55)) {
+      const back = V(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), side = V(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
+      let k = 0;
+      for (let i = 0; i < v.troops && this.aliveN() < this.maxAlive + 4; i++) {
+        const d = this.take(); if (!d) break;
+        const q = v.pos.clone().addScaledVector(back, v.D.len / 2 + 1.6).addScaledVector(side, (i - (v.troops - 1) / 2) * 1.3);
+        soldiers.spawn(d, q, Math.atan2(-(pp.x - q.x), -(pp.z - q.z)), { hp: Math.round(65 * this.D.hp), boost: 1, eye: this.c.camera.position }); d.pvHunter = true; k++;
+      }
+      v.troops = 0;
+      if (k) comms.triggerRadioComms('TF-09 HQ', '장갑차에서 병력이 내린다!', 3);
+    }
   }
 
   // ───── 강하 ─────
@@ -501,7 +688,12 @@ export class StrikeOps {
     const T = it.pve; if (!T || this.over) return false;
     const { audio, hud, comms, weapons, player } = this.c;
     if (T.kind === 'terminal') { if (this.term) this.closeTerm(); else this.openTerm(T.site); return true; }
-    if (T.kind === 'carry') { this.pickUp(T.site); return true; }
+    if (T.kind === 'carry') { this.pickUp(T.cell); return true; }
+    if (T.kind === 'valve') {   // 밸브: 곁에 3초 머물면 잠김
+      const v = T.valve; if (v.done || this.turning) return true;
+      this.turning = v; v.t = 0; it.enabled = false; audio.wristTap?.();
+      return true;
+    }
     if (T.kind === 'upload') {
       const s = T.site; if (s.done || s.hold) return true;
       it.enabled = false; s.hold = { t: 0, spawnT: 3 };
@@ -566,7 +758,7 @@ export class StrikeOps {
   }
   siteDone(s) {
     if (s.done) return;
-    s.done = true; s.prog = ''; s.hold = null;
+    s.done = true; s.prog = ''; s.hold = null; s.known = true;
     const left = this.sites.filter(x => !x.done && !x.side).length;
     this.c.audio.objDone?.();
     if (s.side) this.c.comms.triggerRadioComms('TF-09 HQ', `부가 목표 ${s.title} 완료. 잘했다.`, 3);
@@ -1055,23 +1247,54 @@ export class StrikeOps {
       const H = s.hold;
       if (H && !s.done) {
         const tp = s.term, dist = Math.hypot(tp.x - player.position().x, tp.z - player.position().z);
-        const on = dist < 14 && !player.dead;
+        const on = dist < (s.holdR || 14) && !player.dead;
         if (on) H.t += dt;
         s.prog = `${Math.min(100, Math.floor(H.t / s.holdSec * 100))}%`;
-        hud.waveBanner(on ? `${s.holdLabel || '자료 업로드'} ${s.prog}` : `${s.holdLabel || '업로드'} 멈춤 — 단말기 곁으로`);
+        hud.waveBanner(on ? `${s.holdLabel || '자료 업로드'} ${s.prog}` : `${s.holdLabel || '업로드'} 멈춤 — ${s.kind === 'zone' ? '파란 원 안으로' : s.kind === 'fuel' ? '발전기 곁으로' : '단말기 곁으로'}`);
         if (!this.calm.on) H.spawnT -= dt;
         if (H.spawnT <= 0) { H.spawnT = rnd(4, 7); this.hunters(3, V(tp.x, 0, tp.z), { minD: 20, maxD: 60 }); }
         if (H.t >= s.holdSec) { hud.waveBanner(null); this.siteDone(s); }
       }
     }
-    // 운반: 회수 지점 4m 안에 들어오면 완료 · 단말기: 멀어지면 닫힘
+    // 운반: 배달 지점 4m 안에 들어오면 도착 · 단말기: 멀어지면 닫힘
     if (this.carrying) {
-      const s = this.carrying, pp0 = player.position(), d = Math.hypot(s.dest.x - pp0.x, s.dest.z - pp0.z);
-      if (!s.hold && !this.sites.some(x => x.hold && !x.done)) hud.waveBanner(`샘플 운반 중 · 회수 지점까지 ${Math.round(d)}m`);
-      if (d < 4 && !player.dead) {
-        this.carrying = null; player.carrying = false; s.can.position.copy(s.dest).setY(s.dest.y + 0.1); s.can.visible = true;
-        hud.waveBanner(null); this.siteDone(s);
+      const c = this.carrying, s = c.site, pp0 = player.position(), d = Math.hypot(s.dest.x - pp0.x, s.dest.z - pp0.z);
+      if (!this.sites.some(x => x.hold && !x.done) && !this.turning) hud.waveBanner(`${c.label} 운반 중 · ${s.destName}까지 ${Math.round(d)}m`);
+      if (d < 4 && !player.dead) this.deliver(c);
+    }
+    // 착륙 지대: 원 안에 처음 들어오면 확보 시작
+    for (const s of this.sites) if (s.kind === 'zone' && !s.done && !s.hold && !player.dead && !this.drop) {
+      const pp0 = player.position();
+      if (Math.hypot(s.term.x - pp0.x, s.term.z - pp0.z) < s.holdR) {
+        s.hold = { t: 0, spawnT: 2 };
+        comms.triggerRadioComms('TF-09 HQ', `착륙 지대 확보 시작. ${s.holdSec}초 동안 원 안에서 버텨라. 원 밖으로 나가면 멈춘다.`, 4);
+        this.c.soldiers.noise?.(pp0, 70);
+        if (this.variant === 'zombie') this.zHorde(8, s.term, { minD: 25, maxD: 55 });
       }
+    }
+    // 밸브 잠그는 중: 곁(3m)에 3초 머물기
+    if (this.turning) {
+      const v = this.turning, s = v.site, pp0 = player.position();
+      if (player.dead || Math.hypot(v.p.x - pp0.x, v.p.z - pp0.z) > 3 || s.done) { this.turning = null; v.it.enabled = !v.done && !s.done; hud.waveBanner(null); if (!player.dead && !s.done) hud.toast('밸브 잠그기 멈춤 — 곁에 머물러야 함', 1.6); }
+      else {
+        v.t += dt; v.m.wheel.rotation.y += dt * 5;
+        hud.waveBanner(`밸브 잠그는 중 ${Math.min(100, Math.floor(v.t / 3 * 100))}%`);
+        if (v.t >= 3) {
+          v.done = true; this.turning = null; v.m.lamp.material.color.set(0x48ff80); hud.waveBanner(null);
+          const n = s.valves.filter(x => x.done).length; s.prog = `${n}/${s.valves.length}`;
+          this.c.audio.objDone?.(); this.c.soldiers.noise?.(pp0, 40);
+          if (n >= s.valves.length) this.siteDone(s);
+          else { comms.triggerRadioComms('TF-09 HQ', `밸브 하나 잠갔다. 남은 밸브 ${s.valves.length - n}개.`, 3); if (this.variant === 'zombie') this.zHorde(5, v.p, { minD: 22, maxD: 50 }); }
+        }
+      }
+    }
+    for (const s of this.sites) if (s.zm) {
+      const on = s.hold && !s.done, k = Math.abs(Math.sin(this.t * (on ? 5 : 2)));
+      s.zm.ring.material.opacity = 0.35 + 0.45 * k; s.zm.fill.material.opacity = on ? 0.1 + 0.08 * k : 0.05;
+      if (s.done) s.zm.ring.material.color.set(0x5cff7a);
+    }
+    for (const s of this.sites) if (s.kind === 'fuel' && (s.hold || s.done) && Math.random() < dt * 6) {
+      const q = s.m.g.localToWorld(s.m.exhaust.clone()); effects.emit(q, { vel: [rnd(-0.3, 0.3), 2.2, rnd(-0.3, 0.3)], life: 2.2, size: [0.2, 1.4], tex: 'smoke', color: 0x3a3836, opacity: 0.45 });
     }
     for (const s of this.sites) if (s.pad && !s.done) { s.pad.ring.material.opacity = 0.45 + 0.4 * Math.abs(Math.sin(this.t * 3)); }
     for (const s of this.sites) if (s.m?.lamp) s.m.lamp.visible = s.done || Math.sin(this.t * (s.hold ? 12 : 3)) > 0;
@@ -1080,6 +1303,7 @@ export class StrikeOps {
     if (this.phase === 'exfil' && !this.over) this.updateExfil(dt);
     if (!this.over && !this.support && !player.dead && !this.drop) this.tickCalm(dt);
     if (!this.over && !this.support) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
+    if (!this.support) this.updateVehicles(dt);
     this.updateTurrets(dt);
     // 지원 요청 지정
     // 신호기 들고 있음: 궤적 미리보기 → 사격(K · 터치 사격)으로 던짐 → 떨어진 자리에서 발동 (P: 발밑에 바로)
@@ -1115,17 +1339,36 @@ export class StrikeOps {
     const pp = player.position();
     const left = this.sites.filter(s => !s.done && !s.side);
     this.cur = left.sort((a, b) => Math.hypot(a.at[0] - pp.x, a.at[2] - pp.z) - Math.hypot(b.at[0] - pp.x, b.at[2] - pp.z))[0] || null;
-    if (this.cur && objective.title !== this.cur.title) objective.updateObjective(this.cur.title, [this.cur.at[0], 2, this.cur.at[2]]);
-    else if (this.cur) objective.pos = [this.cur.at[0], 2, this.cur.at[2]];
+    if (this.carrying && !this.carrying.site.done) this.cur = this.carrying.site;
+    const cp = !this.cur ? null : this.carrying?.site === this.cur ? [this.cur.dest.x, 2, this.cur.dest.z] : [this.cur.at[0], 2, this.cur.at[2]];
+    if (this.cur && objective.title !== this.cur.title) objective.updateObjective(this.cur.title, cp);
+    else if (this.cur) objective.pos = cp;
+    // 부가 목표 발견: 45m 안에 들어오면 지도 · 표시에 나타남
+    if (!player.dead && !this.drop) for (const s of this.sites) if (s.side && !s.known && Math.hypot(s.at[0] - pp.x, s.at[2] - pp.z) < 45) {
+      s.known = true; this.c.audio.hudBlip?.(2);
+      hud.toast(`부가 목표 발견 · ${s.title}`, 2.6); comms.triggerRadioComms('TF-09 HQ', `새 부가 목표 확인: ${s.title}. 폭발물로 날려 버려.`, 3.5);
+    }
     for (const m of this.markEls.values()) m._used = false;
     for (const s of this.sites) {
       if (s.done) continue;
       if (s.kind === 'terminal') this.placeMark(this.mark('t_' + s.id, s.hold ? '송신 ' + s.prog : '단말기', s.hold ? 'hold' : 'main'), [s.term.x, s.term.y + 2.2, s.term.z]);
-      else if (s.kind === 'carry') { if (this.carrying === s) this.placeMark(this.mark('t_' + s.id, '회수 지점', 'main'), [s.dest.x, s.dest.y + 2.5, s.dest.z]); else this.placeMark(this.mark('t_' + s.id, s.dropped ? '샘플 (떨어뜨림)' : '샘플', 'main'), [s.item.x, s.item.y + 1.4, s.item.z]); }
+      else if (s.cells) {
+        const mine = this.carrying?.site === s;
+        if (mine || s.hold || s.kind === 'fuel') this.placeMark(this.mark('t_' + s.id + 'd', s.hold ? `가동 ${s.prog}` : s.kind === 'fuel' ? `발전기 ${s.cells.filter(c => c.got).length}/${s.cells.length}` : s.destName, s.hold ? 'hold' : 'main'), [s.dest.x, s.dest.y + 2.6, s.dest.z]);
+        if (!s.hold) s.cells.forEach((c, i) => { if (!c.got && this.carrying !== c) this.placeMark(this.mark('t_' + s.id + 'c' + i, c.dropped ? `${c.label} (떨어뜨림)` : c.label, 'main'), [c.item.x, c.item.y + 1.4, c.item.z]); });
+      }
+      else if (s.valves) s.valves.forEach((v, i) => { if (!v.done) this.placeMark(this.mark('t_' + s.id + 'v' + i, this.turning === v ? `밸브 ${Math.floor(v.t / 3 * 100)}%` : '밸브', 'main'), [v.p.x, v.p.y + 1.9, v.p.z]); });
+      else if (s.kind === 'zone') this.placeMark(this.mark('t_' + s.id, s.hold ? `확보 ${s.prog}` : '확보 구역', s.hold ? 'hold' : 'main'), [s.term.x, s.term.y + 2.6, s.term.z]);
       else if (s.upload && !s.hold) this.placeMark(this.mark('t_' + s.id, '업로드'), [s.term.x, s.term.y + 1, s.term.z]);
       else if (s.upload) this.placeMark(this.mark('t_' + s.id, '방어 ' + s.prog, 'hold'), [s.term.x, s.term.y + 1, s.term.z]);
+      if (s.side && !s.known) continue;
       for (const T of s.targets) if (!T.dead) this.placeMark(this.mark('t_' + s.id + s.targets.indexOf(T), T.charge >= 0 ? `폭발 ${Math.ceil(T.charge)}` : (s.side ? '부가 · ' : '') + s.title.split(' ')[0], T.charge >= 0 ? 'hot' : s.side ? 'side' : ''), [T.p.x, T.p.y + 2.5, T.p.z]);
     }
+    if (this.c.vehicles) this.c.vehicles.list.forEach((v, i) => {
+      if (v.dead || v.idle) return;
+      const d = Math.hypot(v.pos.x - pp.x, v.pos.z - pp.z); if (d > 160) return;
+      this.placeMark(this.mark('veh' + i, this.c.vehicles.label(v), 'veh'), [v.pos.x, v.pos.y + v.D.hgt + 1.6, v.pos.z]);
+    });
     if (this.phase === 'exfil') this.placeMark(this.mark('exfil', this.ship ? '탑승' : '탈출', 'ex'), [this.exfil.x, this.exfil.y + 2.5, this.exfil.z]);
     for (const it of this.items) if (it.pve?.kind === 'supply' && it.enabled) this.placeMark(this.mark(it.id, '보급', 'sup'), [it.pos.x, it.pos.y + 1, it.pos.z]);
     for (const it of this.items) if (it.pve?.kind === 'weapon' && it.enabled) this.placeMark(this.mark(it.id, WEAPONS[it.wkey].short, 'sup'), [it.pos.x, it.pos.y + 0.8, it.pos.z]);

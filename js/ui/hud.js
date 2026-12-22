@@ -1,6 +1,6 @@
 // HUD 갱신 (값이 바뀔 때만 DOM 수정)
 import * as THREE from 'three';
-import { WEAPONS, SLOT_ORDER } from '../weapons/config.js';
+import { WEAPONS, SLOT_ORDER, ARMOR } from '../weapons/config.js';
 import { settings } from '../settings.js';
 
 // 무기 / 처치 아이콘 (SVG 실루엣, 에셋 시트 E 칸)
@@ -104,7 +104,7 @@ export class Hud {
 
     // 무기
     const key = weapons.current, w = WEAPONS[key], s = weapons.state[key];
-    this.set('wname', w.name, v => { e.weaponName.textContent = v; });
+    this.set('wname', w.name + '|' + (w.pen ?? ''), () => { e.weaponName.innerHTML = w.name + (w.pen != null && w.kind !== 'none' ? ` <small class="penTag p${w.pen}">관통 ${ARMOR[w.pen]}</small>` : ''); });
     if (w.kind === 'gun') {
       this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v < w.mag && v <= Math.ceil(w.mag * 0.25)); });
       this.set('res', s.reserve, v => { e.reserve.textContent = v; });
