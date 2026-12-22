@@ -11,7 +11,7 @@ export const OPERATORS = [
   {
     id: 'base', code: 'WRAITH', name: '레이스', rank: '대위', rankEn: 'CPT', cls: '경량', clsEn: 'LIGHT', height: 180,
     age: '20대 후반 ~ 30대 초반 · 원칙주의자 팀장', look: '탄탄한 체격 · 문신 없음 · 단정한 복장', role: '은신 · 정찰 · 기동',
-    stats: { armor: 50, speed: 550, stamina: 125 }, sleeve: 'long',
+    stats: { armor: 50, speed: 550, stamina: 125 }, sleeve: 'long', build: { thick: 1.0, upper: 1.0, shoulder: 0.19, reach: 1.0, bare: 0 },
     perks: [
       ['은밀 침투', '적의 감지 범위가 30% 줄어듦 — 경비병의 시야 · 발각 거리, 잠든 좀비 떼가 깨어나는 거리'],
       ['전술 스캔', '12초마다 주변 40m 안의 적 위치를 3초 동안 벽 너머로 표시 · 전력 질주 뒤 사격 전환이 2배 빠름'],
@@ -26,7 +26,7 @@ export const OPERATORS = [
   {
     id: 'heavy', code: 'BEAR', name: '베어', rank: '상사', rankEn: 'SFC', cls: '일반', clsEn: 'MEDIUM', height: 190,
     age: '30대 중후반 ~ 40대 초반 · 최선임 베테랑', look: '굵은 팔 근육 · 거친 턱수염 · 팔 · 목 일부 문신', role: '화기 제어 · 중거리 교전 · 균형',
-    stats: { armor: 100, speed: 500, stamina: 100 }, sleeve: 'short', tattoo: 'tat_heavy.jpg',
+    stats: { armor: 100, speed: 500, stamina: 100 }, sleeve: 'short', tattoo: 'tat_heavy.jpg', build: { thick: 1.17, upper: 1.2, shoulder: 0.205, reach: 1.05, bare: 0.1 },
     perks: [
       ['강인한 체격', '조준 속도가 25% 빠르고 무기 흔들림이 적음 · 근접 공격 피해 +50%'],
       ['안정된 사격 자세', '앉거나 엎드려 쏠 때 반동 30% 감소 · 수류탄 최대 휴대량 +2'],
@@ -40,7 +40,7 @@ export const OPERATORS = [
   {
     id: 'colossal', code: 'BULWARK', name: '불워크', rank: '중사', rankEn: 'SSG', cls: '중량', clsEn: 'HEAVY', height: 205,
     age: '30대 초반 · 대가족의 장남이자 가장', look: '2m 넘는 압도적인 거구 · 얼굴을 뺀 온몸 문신', role: '근접 저지력 · 폭발 / 충격 저항 · 고정 화력',
-    stats: { armor: 175, speed: 450, stamina: 50 }, sleeve: 'short', tattoo: 'tat_colossal.jpg',
+    stats: { armor: 175, speed: 450, stamina: 50 }, sleeve: 'short', tattoo: 'tat_colossal.jpg', build: { thick: 1.36, upper: 1.45, shoulder: 0.235, reach: 1.12, bare: 0.36 },
     perks: [
       ['강철의 벽', '맞아도 조준선이 튀지 않음 (경직 없음)'],
       ['충격 · 폭발 내성', '폭발 피해 50% 감소 · 앉거나 엎드려 쏠 때 반동 30% 감소'],
@@ -75,7 +75,7 @@ export async function applyOperatorArms(id) {
       tattoo = await new Promise((ok) => new THREE.TextureLoader().load('assets/ops/' + op.tattoo, ok, undefined, () => ok(null)));
       if (tattoo) { tattoo.colorSpace = THREE.NoColorSpace; tattoo.wrapS = tattoo.wrapT = THREE.ClampToEdgeWrapping; tattoo.anisotropy = 4; }
     }
-    looks.set(op.id, { key: op.id, sleeve: op.sleeve, tint, tattoo });
+    looks.set(op.id, { key: op.id, sleeve: op.sleeve, tint, tattoo, ...op.build });   // build: 팔 굵기 · 위팔 굵기 · 어깨 너비 · 팔 길이 · 위팔 맨살 비율
   }
   setPlayerLook(looks.get(op.id));
 }
@@ -84,7 +84,8 @@ export async function applyOperatorArms(id) {
 export function operatorStats(id) {
   const op = opById(id), st = op.stats, f = op.fx || {};
   return {
-    armorMax: st.armor, eyeK: op.height / 180,   // 1인칭 눈높이: 키에 비례 (180cm 기준) speedMul: st.speed / 500, staminaRegen: st.stamina / 100,
+    armorMax: st.armor, speedMul: st.speed / 500, staminaRegen: st.stamina / 100,
+    eyeK: op.height / 180,   // 1인칭 눈높이: 키에 비례 (180cm 기준)
     detect: f.detect ?? 1, scan: !!f.scan, sprintOut: f.sprintOut ?? 1, hurtSlow: f.hurtSlow ?? true, punch: f.punch ?? 1,
     ads: f.ads ?? 1, melee: f.melee ?? 1, steady: f.steady ?? 1, grenade: f.grenade ?? 0,
     blast: f.blast ?? 1, heavyRelief: f.heavyRelief ?? 1, shove: f.shove ?? 1,
