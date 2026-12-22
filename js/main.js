@@ -50,7 +50,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.17.5';
+export const VERSION = '0.18.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -452,7 +452,7 @@ async function boot() {
   // 대원 능력치 → 플레이어 · 무기 · 적 AI (출격할 때 / 대원을 바꿀 때)
   function applyOpStats() {
     opFx = operatorStats(settings.operator);
-    player.armorMax = opFx.armorMax; player.armor = opFx.armorMax; player.speedMul = opFx.speedMul; player.staminaRegen = opFx.staminaRegen;
+    player.armorMax = opFx.armorMax; player.eyeK = opFx.eyeK; player.armor = opFx.armorMax; player.speedMul = opFx.speedMul; player.staminaRegen = opFx.staminaRegen;
     player.detectMul = opFx.detect; player.blastMul = opFx.blast; player.hurtSlow = opFx.hurtSlow; player.stamina = 100;
     weapons.op = opFx; hud.scanOn = opFx.scan; hud.armorMax = opFx.armorMax;
   }
@@ -631,11 +631,9 @@ async function boot() {
     const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
     const L = account.level;
     $('acctLabel').textContent = account.user ? account.user.email : '게스트 · 로그인';
-    $('clProfile').innerHTML = `<div class="pfTop"><i class="rkIns">${insignia(L.rank.idx)}</i><div><b>${account.callsign}</b><span>${L.rank.name} · ${L.rank.abbr} · TASK FORCE 09</span></div></div>
-      <div class="pfLv"><b>Lv ${L.lv}</b><span>${lvLine(L).replace(/^Lv \d+ · /, '')}</span></div>
-      <div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div>
-      <div class="pfCur">${ecoUI ? ecoUI.wallet() : ''}</div>
-      <dl><dt>캠페인</dt><dd>${done} / ${MISSIONS.length} 작전 완료</dd><dt>교전 최고</dt><dd>${b ? `처치 ${b.kills} · 명중률 ${b.acc}%` : '—'}</dd><dt>웨이브 최고</dt><dd>${w ? `${w.wave} 웨이브 · ${w.score}점` : '—'}</dd></dl>`;
+    $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><u></u></i><div class="pfId"><b>${account.callsign}</b><span>LV. ${L.lv}</span></div></div>
+      <div class="pfXp"><div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div><em>${lvLine(L).replace(/^Lv \d+ · /, '')}</em></div>
+      <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${done}/${MISSIONS.length} 작전 완료</span><span>웨이브 최고: ${w ? w.wave : '—'}</span></div>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
   const acctUI = setupAccountUI(account, { onClose: () => showBest() });
@@ -648,13 +646,32 @@ async function boot() {
   //   CAMPAIGN: 캠페인 맵이면 작전 목록 + 브리핑, 기본 맵이면 캠페인 맵 불러오기 안내
   //   OPERATIONS: 기본 맵이면 교전 · 사격장 · 웨이브, 캠페인 맵이면 기본 맵 불러오기
   $('campLobby').classList.toggle('campHere', CAMPUI);
-  $('clVer').textContent = `TASK FORCE 09 // v${VERSION} 베타${PHONE ? ' · 휴대폰판' : LITE ? ' · 아이패드판' : ''}`;
+  $('clVer').textContent = `TASK FORCE 09 // v${VERSION} BETA`;
+  // 로비는 1344×756 기준으로 그린 뒤 화면에 맞게 배율 (폰은 글씨가 너무 작아지지 않게 최소 0.7배)
+  const lzFit = () => { const t = $('title'), W = t.clientWidth || innerWidth, H = t.clientHeight || innerHeight; document.documentElement.style.setProperty('--lz', Math.max(0.7, Math.min(1.6, W / 1344, H / 756)).toFixed(4)); };
+  lzFit(); addEventListener('resize', lzFit); addEventListener('orientationchange', () => setTimeout(lzFit, 300));
   let zoneRuns = 0;
   // 강습 작전 난이도 선택 (기억해 둠)
-  const drawDiff = () => { const d = getDiff(); for (const b of document.querySelectorAll('#diffBox [data-d]')) b.classList.toggle('sel', +b.dataset.d === d); $('diffDesc').textContent = `${d}단계 ${DIFFS[d].name} — ${DIFFS[d].desc}`; };
+  const drawDiff = () => { const d = getDiff(); for (const b of document.querySelectorAll('#diffBox [data-d]')) b.classList.toggle('sel', +b.dataset.d === d); $('diffDesc').textContent = `${d}단계 ${DIFFS[d].name} — ${DIFFS[d].desc}`; if (panel === 'ops') drawOpDetail(); };
   for (const b of document.querySelectorAll('#diffBox [data-d]')) b.addEventListener('click', (e) => { e.stopPropagation(); setDiff(+b.dataset.d); const q = new URLSearchParams(location.search); if (q.has('diff')) { q.set('diff', b.dataset.d); history.replaceState(null, '', location.pathname + '?' + q); } drawDiff(); });
-  drawDiff();
   let panel = null, opSel = 'combat';
+  // 작전 모드 상세 (로비 왼쪽 카드)
+  const OPINFO = {
+    combat: { sub: '포트 발틱 // 단독 교전', desc: '적이 순찰하다 발견하면 엄폐하고 반격합니다. 적 난이도는 설정에서 바꿉니다.', foot: [['맵', '포트 발틱'], ['적', '순찰 병력'], ['난이도', '설정']] },
+    range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
+    wave: { sub: '포트 발틱 // 생존', desc: '점점 많아지고 강해지는 적을 버텨냅니다. 웨이브 사이에 보급을 받습니다.', foot: [['맵', '포트 발틱'], ['적', '웨이브마다 증가'], ['보급', '웨이브 사이']] },
+    pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
+    pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
+  };
+  const drawOpDetail = () => {
+    const I = OPINFO[opSel], d = getDiff(), D = DIFFS[d];
+    $('opdTitle').textContent = OPN[opSel]; $('opdSub').textContent = I.sub; $('opdDesc').textContent = I.desc;
+    const bd = $('opdBdg'); bd.hidden = !I.bdg; bd.textContent = I.bdg || ''; bd.classList.toggle('line', !!I.line);
+    $('diffBox').hidden = !I.diff;
+    const foot = I.diff ? [['난이도', D.name], ['목표', D.sites + '개'], ['시간', Math.round(D.time / 60) + '분']] : I.foot;
+    $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
+  };
+  drawDiff();
   const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
   let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
@@ -672,7 +689,9 @@ async function boot() {
     if (id === 'ops' && sc && P.clientHeight) { const r = sc.getBoundingClientRect(), q = P.getBoundingClientRect();
       if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
     const m = lobby?.current();
-    $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
+    $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? '맵을 불러옵니다' : '매칭 대기 중');
+    if (id === 'ops') drawOpDetail();
+    if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
     $('clStart').hidden = id === 'opr' || id === 'gear' || id === 'pass';
   };
@@ -681,27 +700,25 @@ async function boot() {
   const opStage = createOperatorStage($('oprStage'));
   const opKey = (id = settings.operator) => `${opById(id).id}_off`;   // 선택 화면은 헬멧 벗은 모습
   // 키 표시: 머리 꼭대기 높이에 점선 + 키 (선택 화면 캔버스 위치 기준)
-  opStage.onMark((x, y, a) => { const c = $('oprStage'), m = $('oprMark'); m.style.transform = `translate(${c.offsetLeft + x}px, ${c.offsetTop + y}px)`; m.style.opacity = a; });
   const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); applyOpStats(); renderOpr(dir); };
   const stepOp = (d) => { const i = OPERATORS.findIndex(o => o.id === opById(settings.operator).id); pickOp(OPERATORS[(i + d + OPERATORS.length) % OPERATORS.length].id, d); };
   function renderOpr(dir = 0) {
     const L = $('oprList');
     if (!L.children.length) for (const o of OPERATORS) {
       const b = document.createElement('button'); b.className = 'oprCard'; b.dataset.op = o.id;
-      b.innerHTML = `<i>${o.code} · ${o.clsEn}</i><b>${o.name}</b><em>${o.height}cm</em><span>${o.rank} · ${o.cls} · ${o.role}</span>`;
+      b.innerHTML = `<i>${o.code} · ${o.clsEn}</i><b>${o.name}</b><span>${o.rank} ${o.rankEn} · ${o.role}</span>`;
       b.onclick = () => { const i0 = OPERATORS.findIndex(q => q.id === opById(settings.operator).id), i1 = OPERATORS.indexOf(o); if (i0 !== i1) pickOp(o.id, Math.sign(i1 - i0)); };
       L.appendChild(b);
     }
     for (const b of L.children) b.classList.toggle('on', b.dataset.op === opById(settings.operator).id);
     const op = opById(settings.operator);
     $('odCode').textContent = `TF09 · ${op.code} · ${op.clsEn}`; $('odName').textContent = op.name;
-    $('odSub').innerHTML = `${op.rank} (${op.rankEn}) · ${op.age}<br>${op.height}cm · ${op.look}<br>역할: ${op.role}`;
+    $('odSub').innerHTML = `${op.rank} ${op.rankEn}<br>역할: ${op.role}`;
     const bar = (k, v, max, txt) => `<div class="odStat">${k}<div><i style="width:${Math.round(v / max * 100)}%"></i></div><em>${txt}</em></div>`;
     $('odStats').innerHTML = `<div class="odStat">방어구<span style="grid-column:2/4;color:#fff;font-weight:700">${op.cls} (${op.clsEn})</span></div>`
       + bar('방어력', op.stats.armor, 200, op.stats.armor) + bar('이동 속도', op.stats.speed - 350, 250, op.stats.speed) + bar('스태미나 회복', op.stats.stamina, 150, op.stats.stamina);
     $('odPerks').innerHTML = op.perks.map(([n, d]) => `<p><b>${n}</b>${d}</p>`).join('');
     $('odBio').innerHTML = op.bio.map(t => `<p>${t}</p>`).join('');
-    $('oprMark').querySelector('span').textContent = `${op.height} cm`;
     opStage.show(opKey(), dir);
     opStage.preload(OPERATORS.map(o => opKey(o.id)));
   }
@@ -743,7 +760,7 @@ async function boot() {
       return;
     }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
-    else if (panel === 'ops' && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
+    else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
   $('btnPve').addEventListener('pointerdown', (e) => { $('btnPve').pt = e.pointerType; });
   $('btnPve').addEventListener('click', () => start('pve', $('btnPve').pt || 'mouse'));

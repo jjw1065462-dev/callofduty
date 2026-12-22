@@ -125,8 +125,6 @@ export function createOperatorStage(canvas) {
     for (const f of fading) animate(f, t);
     if (cur) animate(cur, t);
     R.render(scene, cam);
-    // 키 표시 자리: 머리 꼭대기 높이 · 대원 오른쪽 (화면 픽셀, 캔버스 기준)
-    if (cur && onMark) onMark((0.32 + cur.root.position.x - cam.left) / (cam.right - cam.left) * w, (cam.top - cur.top) / (cam.top - cam.bottom) * h, cur.alpha);
   }
 
   return {

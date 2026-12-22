@@ -147,7 +147,7 @@ export class Player {
     this.body.setNextKinematicTranslation(next);
     if ((next.y < -10 && next.y > -45) || next.y < -85) this.respawn();   // 바다에 빠짐 (지하 단지 y -60 대는 정상)
 
-    const targetEye = EYE[this.stance];
+    const targetEye = EYE[this.stance] * (this.eyeK || 1);   // 대원 키에 따라 눈높이가 다름 (레이스 180 · 베어 190 · 불워크 205cm)
     this.eyeH += (targetEye - this.eyeH) * (1 - Math.exp(-(this.prone || this.eyeH < EYE_CROUCH - 0.05 ? 7 : 14) * dt));
     this.moving = Math.hypot(this.vel.x, this.vel.z);
     if (this.grounded) this.bob += this.moving * dt * (this.prone ? 4.2 : this.sprinting ? 1.5 : 1.9);
@@ -182,7 +182,7 @@ export class Player {
   respawn() {
     const s = this.spawn;
     if (this.stance) { this.setStance(0); if (this.stance) { this.physics.world.removeCollider(this.collider, false); this.hh = HH_STAND; this.collider = this.makeCollider(HH_STAND); this.stance = 0; } }
-    this.locked = 0; this.stanceQueued = -1; this.eyeH = EYE_STAND; this.chute = null; this.hold = false; this.chuteOpen = false;
+    this.locked = 0; this.stanceQueued = -1; this.eyeH = EYE_STAND * (this.eyeK || 1); this.chute = null; this.hold = false; this.chuteOpen = false;
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;

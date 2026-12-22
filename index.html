@@ -111,27 +111,32 @@
   <div class="lbg camp" aria-hidden="true"></div><div class="lbg zomb" aria-hidden="true"></div><canvas id="oprStage" aria-hidden="true"></canvas>
   <div id="a2hs" hidden><b>홈 화면에 추가해서 실행하는 것을 권장합니다.</b> 앱처럼 전체화면으로 고정되고, 조작 중에 화면이 풀리지 않습니다. <span id="a2hsHow">사파리: 위쪽 <b>공유 버튼</b>(네모 위 화살표) → <b>홈 화면에 추가</b> · 크롬: <b>⋮ 메뉴</b> → <b>홈 화면에 추가</b></span> <button class="a2go" id="a2hsGo" hidden>지금 추가</button><button class="a2x" id="a2hsX" aria-label="닫기">×</button></div>
   <div id="campLobby">
+    <i class="lzC tl"></i><i class="lzC tr"></i><i class="lzC bl"></i><i class="lzC br"></i>
     <header class="clHead">
-      <div class="btLogo"><small>CITY FRONT</small><b>OPERATION<br>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // 베타</span></div>
+      <div class="btLogo"><b>OPERATION<br>BLACK TIDE</b><span id="clVer">TASK FORCE 09 // BETA</span><span>CITY FRONT</span></div>
     </header>
+    <nav class="clNav">
+      <div class="clNavCap"><i>&raquo;</i><span>GAME MODES // OPERATION CENTER</span><i>&laquo;</i></div>
+      <div class="clMenu" id="clMenu">
+        <button class="clM" data-panel="camp">CAMPAIGN</button>
+        <button class="clM" data-panel="ops">OPERATIONS</button>
+        <button class="clM" data-panel="gear">LOADOUT</button>
+        <button class="clM" data-panel="opr">OPERATORS</button>
+        <button class="clM" data-panel="pass">STORE</button>
+        <button class="clM" id="btnAcct">ACCOUNT<span id="acctLabel" hidden></span></button>
+      </div>
+    </nav>
     <aside class="clProfile" id="clProfile"></aside>
+    <div class="pfIcons">
+      <button data-open="settings" title="설정" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+      <button data-open="help" title="조작법" aria-label="조작법"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></svg></button>
+      <button id="btnFull" title="전체화면" aria-label="전체화면"><span class="fsLabel" hidden>전체화면</span><svg viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8v6a3 3 0 0 0 3 3h2v-7H6v-2a6 6 0 0 1 12 0v2h-3v7h2a3 3 0 0 0 3-3v-6a8 8 0 0 0-8-8z"/></svg></button>
+    </div>
     <div class="clBody">
-      <nav class="clMenu" id="clMenu">
-        <button class="clM" data-panel="camp"><b>CAMPAIGN</b><span>캠페인</span></button>
-        <button class="clM" disabled><b>MULTIPLAYER</b><span>준비 중</span></button>
-        <button class="clM" data-panel="ops"><b>OPERATIONS</b><span>교전 · 사격장 · 웨이브</span></button>
-        <button class="clM" data-panel="gear"><b>LOADOUT</b><span>장비</span></button>
-        <button class="clM" data-panel="pass"><b>STORE</b><span>스토어</span></button>
-        <button class="clM" data-panel="opr"><b>OPERATORS</b><span>대원</span></button>
-        <button class="clM" id="btnAcct"><b>ACCOUNT</b><span id="acctLabel">계정</span></button>
-        <button class="clM" data-open="settings"><b>OPTIONS</b><span>설정</span></button>
-        <button class="clM" data-open="help"><b>CONTROLS</b><span>조작법</span></button>
-        <button class="clM" id="btnFull"><b>FULLSCREEN</b><span class="fsLabel">전체화면</span></button>
-      </nav>
       <section class="clPanel" id="pCamp">
-        <div class="clList" id="clList"></div>
-        <section class="clBrief" id="clBrief"></section>
-        <div class="clPromo">
+        <div class="clList lzRow" id="clList"></div>
+        <section class="clBrief lzCard" id="clBrief"></section>
+        <div class="clPromo lzCard">
           <div class="clKicker">CAMPAIGN · 캠페인</div>
           <h2>OPERATION BLACK TIDE</h2>
           <p>북해의 산업 항구 포트 발틱. 무장 용병 조직 카론 PMC가 항구를 점거했다. 태스크포스 09의 단독 침투 요원 WRAITH가 되어 고무보트로 상륙한다.</p>
@@ -140,17 +145,22 @@
         </div>
       </section>
       <section class="clPanel" id="pOps" hidden>
-        <div class="clKicker">OPERATIONS · 단독 훈련 · 교전 · 강습 작전</div>
-        <div class="diffBox" id="diffBox"><b>강습 작전 난이도</b><div class="diffRow"><button data-d="1"><i>1</i>정찰</button><button data-d="2"><i>2</i>교전</button><button data-d="3"><i>3</i>강습</button><button data-d="4"><i>4</i>섬멸</button><button data-d="5"><i>5</i>지옥</button></div><p id="diffDesc"></p></div>
-        <div class="opsGrid">
-          <button class="opCard" id="btnCombat" data-mode="combat"><i>01</i><b>교전</b><span>적이 순찰하다 발견하면 엄폐하고 반격 · 난이도는 설정에서</span></button>
-          <button class="opCard" id="btnPlay" data-mode="range"><i>02</i><b>사격장</b><span>가만히 있는 표적으로 사격·조작 연습</span></button>
-          <button class="opCard" id="btnWave" data-mode="wave"><i>03</i><b>웨이브 서바이벌</b><span>점점 많아지고 강해지는 적을 버텨내기 · 웨이브 사이 보급</span></button>
-          <button class="opCard" id="btnPve" data-mode="pve"><i>04</i><b>강습 작전 ① 병사 <em class="new">PvE</em></b><span>캠페인 맵 · 수송기에서 낙하산 강하 · 무장 병력 · 난이도별 목표 2~5개 · 스트라타젬(Z · 방향 코드)으로 지원 무기·공중 지원(전투기 폭격)·포탑 · 헬기로 탈출</span></button>
-          <button class="opCard" id="btnPvez" data-mode="pvez"><i>05</i><b>강습 작전 ② 좀비 <em class="new">NEW</em></b><span>새 맵 <b>격리구역 7지구</b> — 판마다 섹터가 새로 뽑히는 넓은 폐허 들판, 멀리 떠도는 수백 마리 무리. 감염원 둥지 · 재밍 장치 · 무전 중계기 파괴 후 강변 탈출. 워커 · 헌터 · 브루저 · 차저 · 기가 워커 (가끔 색이 다른 변종)</span></button>
+        <div class="lzCard" id="opDetail">
+          <div class="odTop"><b id="opdTitle"></b><em class="lzBdg" id="opdBdg" hidden></em></div>
+          <div class="odSubT" id="opdSub"></div>
+          <p class="odDesc" id="opdDesc"></p>
+          <div class="diffBox" id="diffBox"><div class="diffRow"><button data-d="1">1 정찰</button><button data-d="2">2 교전</button><button data-d="3">3 강습</button><button data-d="4">4 섬멸</button><button data-d="5">5 지옥</button></div><p id="diffDesc" hidden></p></div>
+          <div class="odFoot" id="opdFoot"></div>
         </div>
-        <div class="opsOther"><p>교전 · 사격장 · 웨이브는 기본 항구 맵에서 진행합니다 (스트라타젬 Z 사용 가능).</p><button class="btn primary big" id="clOther">기본 맵 불러오기</button></div>
-        <div class="best" id="bestLine"></div>
+        <div class="opsGrid lzRow">
+          <button class="opCard" id="btnCombat" data-mode="combat" style="--img:url(assets/ui/mode_combat.jpg)"><i>01</i><b>교전</b><span>적 순찰대 반격</span></button>
+          <button class="opCard" id="btnPlay" data-mode="range" style="--img:url(assets/ui/mode_range.jpg)"><i>02</i><b>사격장</b><span>사격 및 조작 연습</span></button>
+          <button class="opCard" id="btnWave" data-mode="wave" style="--img:url(assets/ui/mode_wave.jpg)"><i>03</i><b>웨이브 서바이벌</b><span>끝없는 적 공습 방어</span></button>
+          <button class="opCard" id="btnPve" data-mode="pve" style="--img:url(assets/ui/mode_pve.jpg)"><i>04</i><em class="lzBdg line">PvE</em><b>강습 작전 ① 병사</b><span>무장 병력 거점 강습</span></button>
+          <button class="opCard" id="btnPvez" data-mode="pvez" style="--img:url(assets/ui/mode_pvez.jpg)"><i>05</i><em class="lzBdg">NEW</em><b>강습 작전 ② 좀비</b><span>끝없는 좀비 공습 방어</span></button>
+        </div>
+        <div class="opsOther" hidden><button id="clOther">기본 맵 불러오기</button></div>
+        <div class="best" id="bestLine" hidden></div>
       </section>
       <section class="clPanel" id="pGear" hidden>
         <div class="clKicker">LOADOUT · 주무기 선택 (1번)</div>
@@ -171,11 +181,14 @@
       </section>
       <section class="clPanel" id="pOpr" hidden></section>
     </div>
-    <button class="clStart" id="clStart"><b><span class="kbOnly">PRESS <kbd>SPACE</kbd> TO START</span><span class="tOnly">탭하여 시작</span></b><small id="clCur"></small></button>
+    <div class="clDeploy">
+      <button class="clStart" id="clStart"><b>DEPLOY [SPACE]</b><small>PRESS TO START</small></button>
+      <div class="clLaunch"><kbd>SPACE</kbd> TO LAUNCH OPERATION</div>
+      <div class="clSel" id="clCur"></div>
+    </div>
   </div>
   <div id="oprScreen" hidden>
     <div id="oprSwipe" aria-hidden="true"></div>
-    <div id="oprMark" aria-hidden="true"><span></span></div>
     <div id="oprDetail">
       <i id="odCode"></i><b id="odName"></b><div id="odSub"></div>
       <div id="odStats"></div>

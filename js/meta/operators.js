@@ -84,7 +84,7 @@ export async function applyOperatorArms(id) {
 export function operatorStats(id) {
   const op = opById(id), st = op.stats, f = op.fx || {};
   return {
-    armorMax: st.armor, speedMul: st.speed / 500, staminaRegen: st.stamina / 100,
+    armorMax: st.armor, eyeK: op.height / 180,   // 1인칭 눈높이: 키에 비례 (180cm 기준) speedMul: st.speed / 500, staminaRegen: st.stamina / 100,
     detect: f.detect ?? 1, scan: !!f.scan, sprintOut: f.sprintOut ?? 1, hurtSlow: f.hurtSlow ?? true, punch: f.punch ?? 1,
     ads: f.ads ?? 1, melee: f.melee ?? 1, steady: f.steady ?? 1, grenade: f.grenade ?? 0,
     blast: f.blast ?? 1, heavyRelief: f.heavyRelief ?? 1, shove: f.shove ?? 1,

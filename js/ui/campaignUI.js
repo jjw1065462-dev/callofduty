@@ -122,8 +122,9 @@ export class CampaignLobby {
   render() {
     const save = this.load(), list = $('clList');
     list.innerHTML = '';
-    for (const m of this.missions) {
+    for (const [i, m] of this.missions.entries()) {
       const sv = save[m.id] || {}, b = document.createElement('button');
+      b.style.setProperty('--img', `url(assets/ui/${i < 2 ? 'mis_' + (i + 1) : 'mis_x'}.jpg)`);
       b.className = 'clCard' + (m.id === this.sel ? ' sel' : '');
       const status = sv.cp != null ? `<span class="chip live">진행 중 · ${sv.cp + 1}단계</span>` : sv.best ? `<span class="chip">최고 ${fmtTime(sv.best.time)}</span>` : '<span class="chip new">새 작전</span>';
       b.innerHTML = `<span class="clNo">${String(m.no).padStart(2, '0')}</span><span class="clTxt"><b>${esc(m.title)}</b><small>${esc(m.place || m.sub)}</small>${status}</span>
@@ -132,7 +133,7 @@ export class CampaignLobby {
       list.append(b);
     }
     for (const u of this.upcoming) {
-      const b = document.createElement('div'); b.className = 'clCard locked';
+      const b = document.createElement('div'); b.className = 'clCard locked'; b.style.setProperty('--img', 'url(assets/ui/mis_x.jpg)');
       b.innerHTML = `<span class="clNo">${String(u.no).padStart(2, '0')}</span><span class="clTxt"><b>${esc(u.title)}</b><small>준비 중</small></span><span class="clLock"><svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2 0h6V7a3 3 0 0 0-6 0z" fill="currentColor"/></svg></span>`;
       list.append(b);
     }
