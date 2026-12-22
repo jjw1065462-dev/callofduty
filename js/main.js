@@ -50,7 +50,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.17.2';
+export const VERSION = '0.17.3';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -643,12 +643,14 @@ async function boot() {
   drawDiff();
   let panel = null, opSel = 'combat';
   const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
+  let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
-    panel = id;
+    const panel0 = panel; panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
     // 로비 배경 그림: 좀비 작전을 고르고 있거나 격리구역 맵이면 좀비 그림, 아니면 캠페인 · 병사 그림. 대원 화면만 3D 대원을 보여줌
     $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr');
-    if (id === 'opr') { renderOpr(); opStage.start(); } else opStage.stop();
+    $('oprScreen').hidden = id !== 'opr';
+    if (id === 'opr') { if (panel0 && panel0 !== 'opr') oprBackTo = panel0; renderOpr(); opStage.start(); } else opStage.stop();
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     ecoUI?.decorateGear(); if (id === 'pass') ecoUI?.renderPass();
@@ -678,6 +680,7 @@ async function boot() {
     opStage.show(opKey());
     opStage.preload(OPERATORS.map(o => `${o.id}_${settings.helmet ? 'on' : 'off'}`).concat([opKey().replace(/_(on|off)$/, settings.helmet ? '_off' : '_on')]));
   }
+  $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
   $('oprHelmet').onclick = () => { audio.init(); audio.hudBlip?.(1); setSetting('helmet', !settings.helmet); renderOpr(); };
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
@@ -704,6 +707,7 @@ async function boot() {
   $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
   addEventListener('keydown', (e) => {
     if (state !== 'title' || menu.current !== 'title' || e.repeat) return;
+    if (panel === 'opr') { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); setPanel(oprBackTo); } return; }   // 대원 선택 화면: Esc 로 로비
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (e.code === 'ArrowDown' ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });

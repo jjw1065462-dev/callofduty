@@ -92,7 +92,8 @@ export function createOperatorStage(canvas) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     if (canvas.width !== Math.floor(w * R.getPixelRatio()) || canvas.height !== Math.floor(h * R.getPixelRatio())) R.setSize(w, h, false);
-    const a = w / h; cam.left = -VIEW_H * a * 0.44; cam.right = VIEW_H * a * 0.56;   // 대원은 가운데보다 조금 왼쪽 (오른쪽 위 프로필 카드를 피함) cam.top = VIEW_H - 0.02; cam.bottom = -0.02; cam.updateProjectionMatrix();
+    // 대원은 화면 가로 60% 지점 (왼쪽 목록을 피함). 가로·세로 같은 배율 (그림 비율 그대로)
+    const a = w / h; cam.left = -VIEW_H * a * 0.6; cam.right = VIEW_H * a * 0.4; cam.top = VIEW_H - 0.02; cam.bottom = -0.02; cam.updateProjectionMatrix();
     const t = (performance.now() - t0) / 1000, dt = 1 / 60;
     if (cur) { cur.alpha = Math.min(1, cur.alpha + dt * 3.2); cur.mats.forEach(m => { m.opacity = cur.alpha; }); }
     fading = fading.filter((f) => { f.alpha = Math.max(0, f.alpha - dt * 4); f.mats.forEach(m => { m.opacity = f.alpha; }); if (!f.alpha) { scene.remove(f.group); return false; } return true; });
