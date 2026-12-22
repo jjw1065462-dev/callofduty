@@ -512,6 +512,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
       return s.concat(spotsOpen);
     })(),
     inPlay: (x, z) => Math.abs(x) < HALF - 2 && z < HALF - 2 && z > RZ + 2,
+    grid: cellsX.flatMap(([ax, bx], ci) => cellsZ.map(([az, bz], ri) => ({ ax, bx, az, bz, label: 'ABCDEF'[ci] + '-' + (6 - ri) }))),
     label: (x, z) => { const ci = cellsX.findIndex(([a, b]) => x >= a && x < b), ri = cellsZ.findIndex(([a, b]) => z >= a && z < b); return ci < 0 || ri < 0 ? '' : 'ABCDEF'[ci] + '-' + (6 - ri); },
   };
 

@@ -144,8 +144,10 @@ export class Economy {
   }
   // 판이 끝날 때 한 번: 크레딧 · 코인 · 미션
   finish(kind, r, rec) {
-    const credits = (rec.charger | 0) * 10 + (rec.giga | 0) * 50, coins = coinsFor(kind, r);
-    this.e.credits += credits; this.e.coins += coins;
+    // 샘플: 탈출에 성공해야 남음 (r.samples) · 하나당 크레딧 20 + 누적 기록
+    const smp = r.samples | 0;
+    const credits = (rec.charger | 0) * 10 + (rec.giga | 0) * 50 + smp * 20, coins = coinsFor(kind, r);
+    this.e.credits += credits; this.e.coins += coins; if (smp) this.e.samples = (this.e.samples | 0) + smp;
     const done = this.progress(rec);
     this.save();
     return { credits, coins, tokens: done.reduce((s, m) => s + m.tok, 0), done };

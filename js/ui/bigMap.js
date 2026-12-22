@@ -102,6 +102,11 @@ export class BigMap {
     const X = (x) => W / 2 + (x - this.cx) * s, Y = (z) => H / 2 + (z - this.cz) * s;
     c.imageSmoothingEnabled = true;
     c.drawImage(this.base, X(this.box.x0), Y(this.box.z0), this.box.w * s, this.box.d * s);
+    // 섹터 격자 (A-1 …): 가는 선 + 칸 왼쪽 위 이름
+    if (I.grid) {
+      c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 1; c.font = '700 10px ui-monospace, monospace'; c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.28)';
+      for (const g of I.grid) { c.strokeRect(X(g.ax), Y(g.az), (g.bx - g.ax) * s, (g.bz - g.az) * s); if ((g.bx - g.ax) * s > 34) c.fillText(g.label, X(g.ax) + 4, Y(g.az) + 12); }
+    }
     // 감염체 출현 지역: 가장자리가 흐린 붉은 원
     for (const zn of I.zones || []) {
       const r = zn.r * s, g = c.createRadialGradient(X(zn.x), Y(zn.z), r * 0.15, X(zn.x), Y(zn.z), r);
@@ -129,6 +134,18 @@ export class BigMap {
       c.font = '900 11px ui-monospace, monospace'; c.fillStyle = '#111'; c.fillText(t.done ? '✓' : t.side ? '+' : String(++mi), x, y + 4);
       c.font = '600 12px system-ui, sans-serif'; label((t.side ? '부가 · ' : '') + t.title, x, y - 15, t.done ? 'rgba(200,200,200,.75)' : t.side ? '#f3a46e' : '#ffd77a');
     });
+    // 적 거점 (붉은 사각 · 크기별 막대) · 관심 지점 (?)
+    for (const o of I.outposts || []) {
+      const x = X(o.x), y = Y(o.z);
+      c.fillStyle = o.done ? 'rgba(130,130,130,.8)' : '#d8322a'; c.strokeStyle = '#111'; c.lineWidth = 2; c.fillRect(x - 7, y - 7, 14, 14); c.strokeRect(x - 7, y - 7, 14, 14);
+      c.fillStyle = '#fff'; for (let i = 0; i < o.size; i++) c.fillRect(x - 5 + i * 4, y - 3, 2.5, 6);
+      c.font = '600 11px system-ui, sans-serif'; label(o.done ? '제압한 거점' : o.title, x, y + 21, o.done ? 'rgba(200,200,200,.7)' : '#ff8a80');
+    }
+    for (const P of I.pois || []) {
+      const x = X(P.x), y = Y(P.z);
+      c.fillStyle = P.done ? 'rgba(120,120,120,.7)' : '#3aa8e0'; c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#111'; c.lineWidth = 1.5; c.stroke();
+      c.font = '900 10px system-ui, sans-serif'; c.fillStyle = '#fff'; c.fillText('?', x, y + 3.5);
+    }
     // 강하 지점 (작전 지도)
     if (I.pick) {
       const x = X(I.pick.x), y = Y(I.pick.z), t = performance.now() / 1000, r = 13 + 3 * Math.sin(t * 4);

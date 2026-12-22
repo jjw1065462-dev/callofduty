@@ -34,7 +34,7 @@ import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Waves } from './modes/waves.js';
-import { StrikeOps, BLAST } from './modes/strike.js';
+import { StrikeOps, BLAST, OPS as OP_TYPES, MODS, makeOperations } from './modes/strike.js';
 import { Zombies } from './enemies/zombies.js';
 import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, CAT_NAME } from './modes/stratagems.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
@@ -51,7 +51,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.21.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -162,10 +162,13 @@ async function boot() {
     const I = { eye: camera.position, yaw: player.yaw };
     if (strike.active && gameMode === 'pve') {
       // 부가 목표는 알려진(발견한) 곳만
-      I.sites = strike.sites.filter(st => !st.side || st.known).map(st => ({ title: st.title, x: st.at[0], z: st.at[2], done: st.done, side: !!st.side }));
+      I.sites = strike.sites.filter(st => st.side ? st.known : st.seen !== false).map(st => ({ title: (st.pre ? '선행 · ' : st.final ? '최종 · ' : '') + st.title, x: st.at[0], z: st.at[2], done: st.done, side: !!st.side }));
       if (strike.exfil) I.exfil = { x: strike.exfil.x, z: strike.exfil.z, on: strike.phase === 'exfil' };
       I.zones = (strike.zones || []).filter(z => !z.site.side || z.site.known).map(z => ({ ...z, hot: !z.site.done }));
       if (strike.planning && planPick) I.pick = planPick;
+      I.grid = ZONE ? null : strike.cfg.grid;   // 격리구역은 바탕 그림에 이미 구역 이름이 있음
+      I.outposts = (strike.outposts || []).filter(o => o.known).map(o => ({ x: o.at[0], z: o.at[2], size: o.size, done: o.cleared, title: o.title }));
+      I.pois = (strike.pois || []).filter(P => P.known).map(P => ({ x: P.at.x, z: P.at.z, done: P.opened }));
     }
     return I;
   };
@@ -425,9 +428,14 @@ async function boot() {
   // 강습 작전 결과: 전사 창을 결과 창으로 씀
   const pveEnd = (res) => {
     const m = Math.floor(res.time / 60), sec = Math.floor(res.time % 60);
-    $('deadTitle').textContent = res.ok ? '작전 성공' : '작전 실패';
-    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why} 목표 ${res.done}/${res.total}${res.sideN ? ` (부가 ${res.side}/${res.sideN})` : ''} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
-    $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = '다시 출격';
+    const R = opRun, nM = R ? R.card.missions.length : 1, more = R && res.ok && R.k + 1 < nM;
+    if (R) R.res.push(res);
+    $('deadTitle').textContent = more ? `임무 ${R.k + 1}/${nM} 성공` : res.ok ? (nM > 1 ? `${R.card.name} 성공` : '작전 성공') : (nM > 1 ? `${R.card.name} 실패` : '작전 실패');
+    const smp = res.samples ? ` · 샘플 ${res.samples} 확보` : res.samplesLost ? ` · 샘플 ${res.samplesLost} 잃음` : '';
+    const opLine = R && nM > 1 ? (more ? ` — 다음 임무 ${R.k + 2}/${nM}: ${OP_TYPES[R.card.missions[R.k + 1]].name}. ` : res.ok ? ` — 연속 임무 ${nM}개 모두 완료! ` : ` — 임무 하나가 실패해 작전 전체가 실패. `) : '';
+    $('deadText').textContent = `${res.ok ? '탈출 완료.' : res.why}${opLine} 거점 ${res.outposts}/${res.outpostsN}${smp} · 목표 ${res.done}/${res.total}${res.sideN ? ` (부가 ${res.side}/${res.sideN})` : ''} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
+    $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = more ? `다음 임무 (${R.k + 2}/${nM})` : '새 작전';
+    if (R) R.next = more; if (R && !more) opRun = null;
     $('dead').classList.toggle('red', !res.ok);
     if (document.pointerLockElement) document.exitPointerLock();
     state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
@@ -482,9 +490,30 @@ async function boot() {
   // 맵이 다른 모드를 고르면 페이지를 새로 불러옴 → go=1 이면 로딩이 끝나자마자 그 모드로 바로 출격 (로비를 다시 거치지 않음)
   const goTail = (pt) => '&go=1&pt=' + (pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
   // ───── 작전 지도 (강습 투입 전) ─────
-  let planPick = null, planCtx = null;
+  let planPick = null, planCtx = null, opRun = null;   // opRun: { cards, card, k(지금 임무 번호), res[] } — 연속 임무 작전
+  const opOpts = () => ({ op: opRun.card.missions[opRun.k], mods: opRun.card.mods, mission: { k: opRun.k + 1, n: opRun.card.missions.length } });
+  const drawOps = () => {
+    const B = $('bmOps'), R = opRun; if (!R) { B.innerHTML = ''; return; }
+    if (R.k > 0) { B.innerHTML = `<div class="opCard on"><b>${R.card.name}</b><span>임무 ${R.k + 1}/${R.card.missions.length} · ${R.card.missions.map((m, i) => i < R.k ? `<s>${OP_TYPES[m].name}</s>` : i === R.k ? `<u>${OP_TYPES[m].name}</u>` : OP_TYPES[m].name).join(' → ')}</span>${R.card.mods.map(k => `<em title="${MODS[k].desc}">${MODS[k].name}</em>`).join('')}</div>`; return; }
+    B.innerHTML = R.cards.map((c, i) => `<button class="opCard${c === R.card ? ' on' : ''}" data-i="${i}"><b>${c.name}</b><span>난이도 ${c.diff} · 임무 ${c.missions.length}개 · ${c.missions.map(m => OP_TYPES[m].name).join(' → ')}</span>${c.mods.length ? c.mods.map(k => `<em>${MODS[k].name}<i>${MODS[k].desc}</i></em>`).join('') : '<em class="none">수정자 없음</em>'}</button>`).join('');
+  };
+  $('bmOps').addEventListener('click', (e) => {
+    const b = e.target.closest('.opCard[data-i]'); if (!b || state !== 'plan' || !opRun || opRun.k > 0) return;
+    const c = opRun.cards[+b.dataset.i]; if (c === opRun.card) return;
+    opRun.card = c; strike.start(planCtx.variant, planCtx.diff, opOpts());
+    planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]); drawOps(); drawPlanList(); audio.hudBlip?.(2);
+  });
+  // 연속 임무: 같은 지역에서 다음 임무 (지도 그대로 · 목표 · 적 새로 배치)
+  const nextMission = (pt) => {
+    opRun.k++; opRun.next = false; awarded = false; applyLoadout();
+    player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
+    projectiles.clear?.(); $('dead').classList.add('red'); menu.hideAll();
+    strike.start(planCtx.variant, planCtx.diff, opOpts());
+    openPlan(planCtx.variant, planCtx.diff, pt);
+  };
   const drawPlanList = () => {
-    const S = strike, items = S.sites.filter(st => !st.side).map(st => `<li>${st.title}</li>`);
+    const S = strike, O = S.op, pl = (st) => st.place ? ` <i>${st.place}</i>` : '';
+    const items = O ? [`<li class="op">작전 · ${O.name} <i>${O.desc}</i></li>`, ...O.pre.map((st, i) => `<li>선행 ${i + 1} · ${st.title}${pl(st)}</li>`), `<li class="fin">최종 · ${O.final.title}${pl(O.final)}${O.pre.length ? ' <i>선행을 다 끝내야 열림</i>' : ''}</li>`] : [];
     const kn = S.sites.filter(st => st.side && st.known), nSide = S.sites.filter(st => st.side).length;
     items.push(...kn.map(st => `<li class="side">부가 · ${st.title}</li>`));
     if (nSide > kn.length) items.push(`<li class="side">부가 목표 ${nSide - kn.length}곳 더 — 위치 모름</li>`);
@@ -499,6 +528,7 @@ async function boot() {
   const setPick = (x, z) => { planPick = strike.dropCheck(x, z); drawPlanList(); audio.hudBlip?.(1); };
   const openPlan = (variant, diff, pointerType) => {
     planCtx = { variant, diff, pt: pointerType };
+    drawOps();
     state = 'plan'; input.active = false; $('hud').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
     planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]);
@@ -513,8 +543,8 @@ async function boot() {
     play(pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
   };
   $('bmGo').addEventListener('click', planGo);
-  $('bmReroll').addEventListener('click', () => { if (state !== 'plan') return; strike.start(planCtx.variant, planCtx.diff); planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]); drawPlanList(); audio.hudBlip?.(2); });
-  $('bmLobby').addEventListener('click', () => { if (state !== 'plan') return; closePlan(); planPick = null; quit(); });
+  $('bmReroll').addEventListener('click', () => { if (state !== 'plan') return; if (opRun && opRun.k === 0) { opRun.cards = makeOperations(planCtx.diff); opRun.card = opRun.cards[0]; drawOps(); } strike.start(planCtx.variant, planCtx.diff, opRun ? opOpts() : {}); planPick = strike.dropCheck(strike.planD0[0], strike.planD0[1]); drawPlanList(); audio.hudBlip?.(2); });
+  $('bmLobby').addEventListener('click', () => { if (state !== 'plan') return; closePlan(); planPick = null; opRun = null; quit(); });
   addEventListener('keydown', e => { if (state === 'plan' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); planGo(null); } });
   const start = (mode, pointerType) => {
     awarded = false; applyLoadout();
@@ -542,7 +572,8 @@ async function boot() {
         await warmUp(renderer, camera, post.composer?.readBuffer || null, [[strike.ins.root, scene, true], [strike.root, scene, true]], (k) => bar(0.3 + k * 0.4, '수송기 준비 중… ' + Math.round(k * 100) + '%'));
         bar(0.75, '부대 배치 중…'); await nextFrame();
         physics.world.step();   // 바로 출격(로딩 직후)이면 물리 광선 구조가 아직 비어 있음 → 목표 · 강하 지점 계산 전에 갱신
-        strike.start(variant, diff);
+        { const cards = makeOperations(diff); opRun = { cards, card: cards[0], k: 0, res: [] }; }   // 작전 카드 3장 (첫 장을 골라 둠)
+        strike.start(variant, diff, opOpts());
         play(pointerType); state = 'loading'; input.active = false;
         for (let i = 0; i < 6; i++) { bar(0.75 + i / 6 * 0.25, '작전 지도 준비 중…'); placeCamera(1, 1 / 60); await nextFrame(); }
         bar(1, '완료'); L.hidden = true; L.classList.remove('op');
@@ -644,6 +675,7 @@ async function boot() {
   $('touch').addEventListener('touchmove', e => { if (state === 'playing' && e.cancelable) e.preventDefault(); }, { passive: false });
   const retry = (pt) => {
     if (gameMode === 'campaign') { mission.retry(); play(pt); }
+    else if (gameMode === 'pve' && opRun?.next) nextMission(pt);
     else if (gameMode === 'pve') start(strike.variant === 'zombie' ? 'pvez' : 'pve', pt);
     else start('wave', pt);
   };

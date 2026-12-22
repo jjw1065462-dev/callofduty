@@ -1045,3 +1045,21 @@ body.phone #bmPlan > b { font-size: 15px; } body.phone #bmPlan p:not(.bmNote) { 
 .penGrid b { font-weight: 600; } .penGrid i { font-style: normal; font-weight: 800; }
 #weaponName .penTag { font-size: 10px; }
 .pvMk.veh b { color: #ffb08a; } .pvMk.veh .hp { display: block; height: 3px; width: 46px; margin: 2px auto 0; background: rgba(255,255,255,.2); } .pvMk.veh .hp > u { display: block; height: 100%; background: #ff6a3a; }
+
+/* 작전 체인 */
+#bmPlanList li.op { color: var(--accent); font-weight: 800; } #bmPlanList li i { font-style: normal; color: #9aa0a6; font-size: .92em; margin-left: 4px; }
+#bmPlanList li.fin { color: #ffd27a; font-weight: 700; }
+#pvObjs li small { font-size: 9.5px; letter-spacing: .05em; color: #c9a45a; margin-right: 2px; }
+#pvObjs li.wait em { color: #9aa0a6; }
+.pvMk.lock i { border-color: #8a8f94; background: rgba(120,120,120,.25); } .pvMk.lock b { color: #b8bcc0; }
+#bmOps { display: grid; gap: 5px; margin: 6px 0 4px; }
+.opCard { display: block; width: 100%; text-align: left; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.14); border-radius: 6px; padding: 6px 8px; color: #e8e6e1; font: inherit; cursor: pointer; }
+.opCard.on { border-color: var(--accent); background: rgba(240,180,41,.12); box-shadow: inset 3px 0 0 var(--accent); }
+.opCard b { display: block; font-size: 13.5px; color: #fff; } .opCard span { display: block; font-size: 11.5px; color: #b9bdc1; margin: 1px 0 3px; }
+.opCard span u { text-decoration: none; color: var(--accent); font-weight: 700; } .opCard span s { opacity: .55; }
+.opCard em { display: inline-block; font-style: normal; font-size: 10.5px; font-weight: 700; color: #ffb4a0; background: rgba(216,50,42,.18); border: 1px solid rgba(216,50,42,.45); border-radius: 3px; padding: 0 5px; margin: 0 4px 2px 0; }
+.opCard em i { display: none; font-style: normal; font-weight: 400; color: #e8c8c0; margin-left: 4px; } .opCard.on em i { display: inline; }
+.opCard em.none { color: #9fd8a8; background: rgba(80,180,100,.12); border-color: rgba(80,180,100,.4); }
+body.phone .opCard { padding: 4px 6px; } body.phone .opCard span { font-size: 10.5px; }
+.opCard, .opCard * { letter-spacing: 0 !important; text-transform: none !important; word-break: keep-all; line-height: 1.35; }
+.opCard.on em i { display: block; margin: 1px 0 0; }
