@@ -688,7 +688,20 @@ body.phone #tNV { top: calc(112px + var(--sat)); right: auto; left: calc(186px +
 .diffRow button.sel i { color: var(--accent); }
 .diffRow button[data-d="5"].sel { border-color: rgba(255,70,50,.85); background: linear-gradient(160deg, rgba(255,70,50,.25), rgba(12,14,17,.6)); }
 #diffDesc { margin: 8px 0 0; font-size: 12.5px; color: var(--hud-dim); }
-#loading.op { background: radial-gradient(ellipse at 50% 60%, rgba(40,30,20,.85), #050505 70%); }
+/* 로딩 화면 · 로비 배경 그림 (assets/ui) */
+#loading, #loading.op { background: linear-gradient(0deg, rgba(5,6,8,.9) 0%, rgba(5,6,8,.45) 30%, rgba(5,6,8,0) 55%), url(assets/ui/bg_loading.jpg) center / cover no-repeat #111315;
+  place-content: end center; padding-bottom: max(6vh, var(--sab)); }
+#loading .logo { text-shadow: 0 2px 14px rgba(0,0,0,.8); }
+#loadText { text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+.lbg { position: absolute; inset: 0; z-index: 0; background: center / cover no-repeat #0a0c0e; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+.lbg.camp { background-image: url(assets/ui/bg_campaign.jpg); opacity: 1; }
+.lbg.zomb { background-image: url(assets/ui/bg_zombie.jpg); }
+#title.bgZ .lbg.zomb { opacity: 1; }
+#title.bg3d .lbg { opacity: 0 !important; }
+#title.camp::before { z-index: 1; } #title.camp #campLobby { z-index: 2; } #title.camp #a2hs { z-index: 4; }
+body.phone .lbg.camp { background-image: url(assets/ui/bg_campaign_s.jpg); }
+body.phone .lbg.zomb { background-image: url(assets/ui/bg_zombie_s.jpg); }
+body.phone #loading, body.phone #loading.op { background-image: linear-gradient(0deg, rgba(5,6,8,.9) 0%, rgba(5,6,8,.45) 30%, rgba(5,6,8,0) 55%), url(assets/ui/bg_loading_s.jpg); }
 
 /* ───────── 계정 · 계급 · 경험치 ───────── */
 #acct { z-index: 40; }
