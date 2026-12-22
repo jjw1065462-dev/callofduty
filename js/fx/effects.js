@@ -250,8 +250,10 @@ export class Effects {
 
   muzzleLight(pos) { this.flashLight.position.copy(pos); this.flashLight.intensity = 6; }
 
-  explosion(pos, flash = false) {
+  // size: 1 보통 · 1보다 작으면 작은 폭발(폭발탄 · 자탄), 크면 큰 폭발
+  explosion(pos, flash = false, size = 1) {
     const p = pos.clone();
+    if (!flash && size !== 1) return this.explosionSized(p, size);
     this.boomLight.position.copy(p).y += 1; this.boomLight.intensity = flash ? 90 : 60;
     this.boomLight.color.setHex(flash ? 0xeef4ff : 0xff9a40);
     if (flash) {
@@ -267,6 +269,16 @@ export class Effects {
     for (let i = 0; i < 14; i++) this.emit(p.clone().setY(p.y + 0.5), { vel: [(Math.random() - .5) * 4, 1.5 + Math.random() * 3, (Math.random() - .5) * 4], life: 2.2 + Math.random() * 1.6, size: [1.2, 4.4], tex: 'smokeDark', color: 0x8a837a, opacity: 0.8, drag: 1.4, gravity: -0.4 });
     for (let i = 0; i < 22; i++) this.emit(p, { vel: [(Math.random() - .5) * 18, Math.random() * 12, (Math.random() - .5) * 18], life: 0.5 + Math.random() * 0.5, size: [0.07, 0.03], tex: 'spark', additive: true, gravity: 12, color: 0xffc060 });
     for (let i = 0; i < 10; i++) this.emit(p, { vel: [(Math.random() - .5) * 6, Math.random() * 7, (Math.random() - .5) * 6], life: 1.2, size: [0.12, 0.1], tex: 'dust', color: 0x2b2722, gravity: 12 });
+  }
+  explosionSized(p, k) {
+    this.boomLight.position.copy(p).y += 1; this.boomLight.intensity = 60 * Math.min(2, k); this.boomLight.color.setHex(0xff9a40);
+    const n = (c) => Math.max(2, Math.round(c * Math.min(1.6, k)));
+    this.emit(p.clone().setY(p.y + 0.4 * k), { life: 0.3, size: [1 * k, 6 * k], tex: 'fire', additive: true });
+    this.emit(p.clone().setY(p.y + 0.5 * k), { life: 0.1, size: [2 * k, 7 * k], tex: 'flash', additive: true });
+    if (k >= 0.6) { this.ring.position.set(p.x, p.y + 0.05, p.z); this.ring.visible = true; this.ringT = 0; }
+    for (let i = 0; i < n(8); i++) this.emit(p.clone().setY(p.y + 0.3 * k), { vel: [(Math.random() - .5) * 7 * k, (1 + Math.random() * 5) * k, (Math.random() - .5) * 7 * k], life: 0.4 + Math.random() * 0.3, size: [0.8 * k, 2.6 * k], tex: 'fire', additive: true, drag: 4 });
+    for (let i = 0; i < n(8); i++) this.emit(p.clone().setY(p.y + 0.4 * k), { vel: [(Math.random() - .5) * 4 * k, (1.5 + Math.random() * 3) * k, (Math.random() - .5) * 4 * k], life: (2 + Math.random() * 1.4) * Math.min(1.5, 0.5 + k * 0.5), size: [1.2 * k, 4.4 * k], tex: 'smokeDark', color: 0x8a837a, opacity: 0.75, drag: 1.4, gravity: -0.4 });
+    for (let i = 0; i < n(14); i++) this.emit(p, { vel: [(Math.random() - .5) * 18 * k, Math.random() * 12 * k, (Math.random() - .5) * 18 * k], life: 0.4 + Math.random() * 0.4, size: [0.07, 0.03], tex: 'spark', additive: true, gravity: 12, color: 0xffc060 });
   }
   scorch(point, normal) {
     const d = this.scorches[this.si]; this.si = (this.si + 1) % this.scorches.length;

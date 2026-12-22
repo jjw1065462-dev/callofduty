@@ -4,6 +4,7 @@ import { R, PROJECTILE_GROUPS, PLAYER_QUERY } from '../physics.js';
 import { WEAPONS } from './config.js';
 
 const G = 9.81;
+const _rc = new THREE.Raycaster();
 
 // 목표 지점에 떨어지도록 발사 속도 계산 (낮은 궤도). 닿지 않으면 45°
 export function solveThrow(from, to, speed) {
@@ -55,13 +56,24 @@ function flashShape() {
   return { group: g, hull: new Float32Array(pts) };
 }
 
+// 점착 수류탄: 둥근 몸통 + 끈끈한 덮개(진녹색) + 빨간 신관 표시등
+function stickyShape() {
+  const base = grenadeShape(), g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 18, 14), new THREE.MeshStandardMaterial({ color: 0x2f3a22, roughness: 0.35, metalness: 0.1 })));
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2010, emissiveIntensity: 2 })); lamp.position.y = 0.04; g.add(lamp);
+  return { group: g, hull: base.hull, lamp };
+}
+
 export class Grenades {
   constructor(scene, physics, effects, audio) {
     this.scene = scene; this.physics = physics; this.effects = effects; this.audio = audio;
     this.list = [];
-    this.shapes = { grenade: grenadeShape(), flash: flashShape() };
+    this.shapes = { grenade: grenadeShape(), flash: flashShape(), sticky: stickyShape() };
+    this.shapes.frag = this.shapes.grenade;
     this.meshes = {
       grenade: () => this.shapes.grenade.group.clone(),
+      frag: () => { const m = this.shapes.grenade.group.clone(); m.scale.setScalar(1.08); return m; },
+      sticky: () => this.shapes.sticky.group.clone(),
       flash: () => this.shapes.flash.group.clone(),
     };
     // 궤적 미리보기
@@ -115,17 +127,47 @@ export class Grenades {
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
     this.physics.world.createCollider(desc.setMass(0.4).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
-    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), bounceCd: 0, landed: false });
+    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false });
+  }
+  // 점착: 몸체를 없애고 그 자리(적이면 그 몸을 따라)에 붙임
+  stick(g, at, dummy, vehicle) {
+    this.physics.world.removeRigidBody(g.body); g.body = null;
+    const base = dummy ? dummy.root.position : vehicle ? vehicle.pos : null;
+    g.stuck = { dummy: dummy || null, vehicle: vehicle || null, off: base ? at.clone().sub(base) : null, p: at.clone() };
+    g.mesh.position.copy(at); this.audio.bounce();
   }
 
-  update(dt, onExplode) {
+  update(dt, onExplode, { dummies, vehicles } = {}) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const g = this.list[i];
+      if (g.stuck) {
+        const S = g.stuck;
+        if (S.dummy && (S.dummy.alive || S.dummy.ragdoll)) S.p.copy(S.dummy.root.position).add(S.off);
+        else if (S.vehicle && !S.vehicle.dead) S.p.copy(S.vehicle.pos).add(S.off);
+        g.mesh.position.copy(S.p);
+        const lamp = g.mesh.children[1]; if (lamp?.material) lamp.material.emissiveIntensity = Math.sin(g.fuse * (g.fuse < 1 ? 30 : 12)) > 0 ? 3 : 0.2;
+        if ((g.fuse -= dt) <= 0) { this.scene.remove(g.mesh); this.list.splice(i, 1); onExplode(g.type, S.p.clone(), { dummy: S.dummy?.alive ? S.dummy : null, vehicle: S.vehicle && !S.vehicle.dead ? S.vehicle : null }); }
+        continue;
+      }
       const t = g.body.translation(), r = g.body.rotation(), v = g.body.linvel();
       g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(r.x, r.y, r.z, r.w);
       const nv = new THREE.Vector3(v.x, v.y, v.z);
       g.bounceCd -= dt;
       const hit = nv.distanceTo(g.lastV) > 2.5;
+      if (WEAPONS[g.type].sticky) {   // 점착 수류탄: 날아가다 적 몸에 닿거나 처음 어딘가에 부딪히면 붙음
+        const cur = new THREE.Vector3(t.x, t.y, t.z), seg = cur.clone().sub(g.lastP), L = seg.length();
+        if (dummies && L > 1e-4) {
+          _rc.set(g.lastP, seg.clone().divideScalar(L)); _rc.far = L + 0.1;
+          const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
+          if (dh) { this.stick(g, dh.point.clone(), dh.object.userData.dummy, null); continue; }
+        }
+        if (hit) {
+          const dir = g.lastV.clone().normalize(), h = this.physics.ray(g.lastP, dir, Math.max(0.3, L + 0.3), null, PLAYER_QUERY);
+          const veh = h && vehicles?.fromCollider(h.collider);
+          this.stick(g, h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : cur, null, veh && !veh.dead ? veh : null); continue;
+        }
+        g.lastP.copy(cur);
+      }
       if (hit && g.bounceCd <= 0) { this.audio.bounce(); g.bounceCd = 0.12; }
       // 처음 땅·벽에 닿으면 크게 감속 → 착탄 지점에서 한두 번 튀고 금방 멈춤 (멀리 굴러가지 않음)
       if (hit && !g.landed) { g.landed = true; g.body.setLinearDamping(4.5); g.body.setAngularDamping(10); g.body.setLinvel({ x: v.x * 0.3, y: v.y, z: v.z * 0.3 }, true); }

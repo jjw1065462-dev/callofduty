@@ -27,9 +27,9 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR, BLASTS } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
-const G_BASE = { count: WEAPONS.grenade.count, max: WEAPONS.grenade.max };
+const G_BASE = Object.fromEntries(['grenade', 'frag', 'sticky'].map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
@@ -51,7 +51,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -179,6 +179,21 @@ async function boot() {
   applyOperatorArms(settings.operator).catch((e) => console.warn('operator arms', e));   // 1인칭 팔: 고른 대원 모습
   weapons.vmScene.environment = light.env;
   ctx.onExplode = (type, pos) => explode(type, pos);
+  // 폭발탄 (폭발 DMR · 폭파 권총 · 소이 권총): delay 초 뒤 그 자리에서 (맞은 적이 있으면 그 몸을 따라)
+  const booms = [];
+  ctx.boom = (type, pos, o = {}) => {
+    if (!o.delay) { explode(type, pos, { dummy: o.dummy, dir: o.dir }); return; }
+    booms.push({ type, p: pos.clone(), t: o.delay, dummy: o.dummy || null, off: o.dummy ? pos.clone().sub(o.dummy.root.position) : null, dir: o.dir });
+    effects.emit(pos, { tex: 'spark', life: 0.12, size: [0.15, 0.05], additive: true, color: 0xffa040 });
+  };
+  const updateBooms = ctx.updateBooms = (dt) => {
+    for (let i = booms.length - 1; i >= 0; i--) {
+      const B = booms[i];
+      if (B.dummy && (B.dummy.alive || B.dummy.ragdoll)) B.p.copy(B.dummy.root.position).add(B.off);
+      if ((B.t -= dt) > 0) continue;
+      booms.splice(i, 1); explode(B.type, B.p, { dummy: B.dummy?.alive ? B.dummy : null, dir: B.dir });
+    }
+  };
   ctx.launch = (type, origin, vel) => projectiles.launch(type, origin, vel);
   mark('후처리');
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
@@ -454,6 +469,7 @@ async function boot() {
   let awarded = false;
   //   + 재화 (킬 크레딧 · 코인) · 매일 미션 진행 (미션 토큰)
   let runK = {};   // 이번 판에 잡은 좀비 종류별 수
+  let runBoom = 0;   // 폭파 숙련 증강 (내 폭발 피해 +)
   zombies && (zombies.onKill = (z) => { runK[z.kind] = (runK[z.kind] | 0) + 1; });
   const grant = (kind, r, win = false) => {
     if (awarded) return; awarded = true;
@@ -480,11 +496,14 @@ async function boot() {
   const applyLoadout = () => {
     runK = {};
     if (!eco.ownsPrimary(SLOT_ORDER[0])) weapons.setPrimary('rifle');
+    if (!eco.ownsSecondary(SLOT_ORDER[1])) weapons.setSecondary('pistol');
+    if (!eco.ownsGrenade(SLOT_ORDER[3])) weapons.setGrenade('grenade');
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
-    WEAPONS.grenade.count = G_BASE.count; WEAPONS.grenade.max = G_BASE.max;   // 수류탄은 모든 대원 6개로 통일
-    if (weapons.state.grenade) weapons.state.grenade.count = Math.max(weapons.state.grenade.count, WEAPONS.grenade.count);
+    for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade; }   // 수류탄 + 수류탄 주머니
+    player.blastMul *= 1 - b.blast; runBoom = b.boom;   // Volume 1 증강: 폭발 방호 · 폭파 숙련
+    const gk = SLOT_ORDER[3]; if (weapons.state[gk]) weapons.state[gk].count = Math.max(weapons.state[gk].count, WEAPONS[gk].count);
     hud.buildSlots?.();
   };
   // 맵이 다른 모드를 고르면 페이지를 새로 불러옴 → go=1 이면 로딩이 끝나자마자 그 모드로 바로 출격 (로비를 다시 거치지 않음)
@@ -764,6 +783,8 @@ async function boot() {
     if (id === 'opr') { if (panel0 && panel0 !== 'opr') oprBackTo = panel0; renderOpr(); opStage.start(); } else opStage.stop();
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
+    for (const c of document.querySelectorAll('.gearCard[data-sec]')) c.classList.toggle('sel', c.dataset.sec === SLOT_ORDER[1]);
+    for (const c of document.querySelectorAll('.gearCard[data-nade]')) c.classList.toggle('sel', c.dataset.nade === SLOT_ORDER[3]);
     ecoUI?.decorateGear(); if (id === 'pass') ecoUI?.renderPass();
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
     const sc = document.querySelector('.opCard.sel'), P = $('pOps');   // 방향키로 고른 카드가 보이게 (패널만 스크롤)
@@ -811,16 +832,18 @@ async function boot() {
   $('odBioBtn').onclick = () => { const b = $('odBio'); b.hidden = !b.hidden; $('odBioBtn').textContent = `배경 및 인간사 ${b.hidden ? '▾' : '▴'}`; };
   $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
   // 장갑 관통 표기: 주무기 카드마다 + 장비 화면 아래 전체 표 (무기 · 스트라타젬)
-  for (const c of document.querySelectorAll('.gearCard[data-gun]')) { const p = WEAPONS[c.dataset.gun].pen; c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
+  for (const c of document.querySelectorAll('.gearCard[data-gun], .gearCard[data-sec], .gearCard[data-nade]')) { const p = WEAPONS[c.dataset.gun || c.dataset.sec || c.dataset.nade].pen; c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
   {
     const cell = (name, p) => `<span class="p${p}"><b>${name}</b><i>${ARMOR[p]}</i></span>`;
-    const rows = ['rifle', 'shotgun', 'dmr', 'pistol', 'grenade', 'flash', 'knife', 'sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))
-      .concat(['strike', 'barrage', 'napalm', 'sentry', 'rsentry'].map(k => cell(STRATAGEMS[k].name, STRATAGEMS[k].pen)));
+    const rows = ['rifle', 'shotgun', 'dmr', 'xdmr', 'pistol', 'bpistol', 'dualinc', 'grenade', 'frag', 'sticky', 'flash', 'knife', 'sniper', 'launcher', 'stickygl', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'athe'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))
+      .concat(['strike', 'barrage', 'napalm', 'nuke', 'apmines', 'sentry', 'rsentry'].map(k => cell(STRATAGEMS[k].name, STRATAGEMS[k].pen)));
     const el = document.createElement('div'); el.className = 'penTable';
     el.innerHTML = `<div class="clKicker">장갑 관통 · 없음 &lt; 경 &lt; 일반 &lt; 중</div><p>관통이 맞힌 곳 장갑보다 높으면 피해 100% · 같으면 60% · 낮으면 튕김(0). 사람·좀비 = 없음 · 장갑차 = 경 · 전차 = 중 (뒤쪽 엔진 덮개는 일반)</p><div class="penGrid">${rows.join('')}</div>`;
     document.querySelector('#pGear .sgHelp')?.after(el);
   }
   const gearMsg = (t) => { let el = $('gearMsg'); if (!el) { el = document.createElement('p'); el.id = 'gearMsg'; el.className = 'ecoMsg'; document.querySelector('.gearCard[data-gun]').parentElement.after(el); } el.textContent = t; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ''; }, 3500); };
+  for (const c of document.querySelectorAll('.gearCard[data-sec]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsSecondary(c.dataset.sec)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.sec].name}: 잠김 — ${eco.where('secondary', c.dataset.sec)}`); return; } weapons.setSecondary(c.dataset.sec); audio.swap?.(); setPanel('gear'); });
+  for (const c of document.querySelectorAll('.gearCard[data-nade]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsGrenade(c.dataset.nade)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.nade].name}: 잠김 — ${eco.where('grenade', c.dataset.nade)}`); return; } weapons.setGrenade(c.dataset.nade); audio.swap?.(); setPanel('gear'); });
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
   const drawSg = () => {
@@ -866,30 +889,49 @@ async function boot() {
     const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
     return !physics.ray(from, dir, Math.max(0, len - 0.3), player.collider, PLAYER_QUERY);
   }
-  function explode(type, pos) {
-    const W = WEAPONS[type] || BLAST[type], flash = type === 'flash';
+  const ENEMY_BOOM = { tankgun: 1, vehboom: 1, mortar: 1, shell: 1 };   // 적이 쏜 폭발 (폭파 숙련 증강 안 받음 · 맞혀도 표시 안 함)
+  function explode(type, pos, info = {}) {
+    const W = BLASTS[type] || WEAPONS[type] || BLAST[type], flash = type === 'flash';
     const eye = camera.position, dist = pos.distanceTo(eye);
     const src = pos.clone(); src.y += 0.25;
-    effects.explosion(pos, flash); audio.explosion(dist, flash);
+    const mine = !ENEMY_BOOM[type];
+    const boost = mine ? 1 + (runBoom || 0) : 1;   // 폭파 숙련 (Volume 1 증강)
+    if (type === 'nuke') nukeFx(pos, dist); else effects.explosion(pos, flash, W.small || 1);
+    audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
     const tmp = new THREE.Vector3();
     if (!flash) {
       const h = physics.ray(src, { x: 0, y: -1, z: 0 }, 1.5, player.collider, PLAYER_QUERY);
-      if (h) effects.scorch(h.point, h.normal);
+      if (h && !(W.small < 0.4)) effects.scorch(h.point, h.normal);
       const fresh = new Set();
+      // 직격 (로켓 · 점착 수류탄): 맞은 대상 하나에 큰 피해 — 차량은 관통(pen)과 장갑 비교
+      if (W.direct && info.dummy?.alive) {
+        const d = info.dummy, killed = d.hit(W.direct * boost, { blast: pos, k: 1, force: 5, dir: info.dir ? info.dir.clone() : d.root.position.clone().sub(pos), stagger: 6 });
+        if (killed) { stats.kills++; fresh.add(d); hud.kill(false, type); audio.kill(); }
+        hud.hitmarker(killed, false);
+      }
+      if (W.direct && info.vehicle && !info.vehicle.dead) {
+        const r = vehicles.hit(info.vehicle, W.direct * boost, W.pen ?? 2, pos, info.dir || new THREE.Vector3(0, -1, 0));
+        if (r.mul > 0) hud.hitmarker(info.vehicle.dead, false); else vehicles.bounceNote(info.vehicle, W.pen ?? 2, r.armor);
+      }
+      const curve = W.curve || 0.9;
       for (const d of dummies.targets) {
-        if (!d.alive || !d.root.visible) continue;
+        if (!d.alive || !d.root.visible || fresh.has(d)) continue;
         const dd = d.blastPoint ? d.blastPoint(pos, tmp) : d.chest(tmp).distanceTo(pos);
-        if (dd < W.radius && los(src, tmp)) {
+        if (dd < W.radius && (dd < (W.noLos || 0) || los(src, tmp))) {
           const k = 1 - dd / W.radius;
+          const heavy = W.vsHeavy != null && (d.kind === 'charger' || d.kind === 'giga') ? W.vsHeavy : 1;
           // 피해: 약 4.3m 안은 거의 즉사, 그 밖은 다쳐서 쓰러지거나 총을 놓침
-          const killed = d.hit(W.damage * Math.pow(k, 0.9), { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos) });
+          const killed = d.hit(W.damage * Math.pow(k, curve) * heavy * boost, { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos) });
           if (killed) { stats.kills++; fresh.add(d); hud.kill(false, type); audio.kill(); }
-          hud.hitmarker(killed, false);
+          else if (W.burn) weapons.fire.ignite(d, W.burn);
+          if (mine) hud.hitmarker(killed, false);
         }
       }
+      if (W.burn && info.dummy?.alive) weapons.fire.ignite(info.dummy, W.burn + 1);
+      if (W.cone) coneBlast(W, pos, info.dir, fresh, boost);
       for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
-      if (dist < W.radius && los(src, eye)) { player.damage(W.damage * 0.85 * (1 - dist / W.radius), performance.now(), 'blast'); player.lastCause = 'grenade'; }
-      dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, 50);
+      if (dist < W.radius && (dist < (W.noLos || 0) || los(src, eye))) { player.damage(W.damage * 0.85 * (1 - dist / W.radius) * (W.playerMul ?? 1), performance.now(), 'blast'); player.lastCause = 'grenade'; }
+      dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, type === 'nuke' ? 200 : W.small ? 25 : 50);
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
         const d = v.length(); if (d > W.radius * 1.3) continue;
@@ -899,11 +941,12 @@ async function boot() {
         r.body.applyImpulse(v, true);
         r.body.applyTorqueImpulse({ x: (Math.random() - .5) * k * 0.1, y: (Math.random() - .5) * k * 0.1, z: (Math.random() - .5) * k * 0.1 }, true);
       }
-      effects.shake = Math.max(effects.shake, Math.max(0, 1.1 - dist / 22));
+      effects.shake = Math.max(effects.shake, Math.max(0, (W.small ? 0.5 : 1.1) - dist / 22));
       if (gameMode === 'pve') strike.blast(pos, W.radius, W.damage);
       // 차량: 폭발 관통(pen)과 맞은 쪽 장갑 비교 (적 포탄 · 차량 폭발 말고는 맞히면 표시)
-      if (vehicles.list.length) { const r = vehicles.blast(pos, W.radius, W.damage, W.pen ?? 2), mine = type !== 'tankgun' && type !== 'vehboom' && type !== 'mortar';
+      if (vehicles.list.length) { const r = vehicles.blast(pos, W.radius, W.damage * boost, W.pen ?? 2);
         if (mine) { if (r.some(x => x.mul > 0)) hud.hitmarker(r.some(x => x.v.dead), false); else if (r.length) vehicles.bounceNote(r[0].v, W.pen ?? 2, r[0].armor); } }
+      if (W.bomblets) projectiles.scatter(pos, info.dir || new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), W.bomblets);
     } else {
       for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
       if (dist < 26 && los(src, eye)) {
@@ -915,6 +958,35 @@ async function boot() {
       }
       effects.shake = Math.max(effects.shake, 0.3);
     }
+  }
+  // 대전차 고폭탄: 맞은 곳에서 날아온 방향 뒤쪽으로 원뿔 모양 산탄 폭발 + 충격파 (벽에 막힘)
+  function coneBlast(W, pos, dir, skip, boost) {
+    const C = W.cone, f = (dir ? dir.clone() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)); f.y = Math.max(f.y, -0.12); f.normalize();
+    const tmp = new THREE.Vector3(), cosA = Math.cos(C.ang), src = pos.clone().addScaledVector(f, -0.2);
+    for (const d of dummies.targets) {
+      if (!d.alive || !d.root.visible || skip.has(d)) continue;
+      const c = d.chest(tmp), v = c.clone().sub(pos), L = v.length(); if (L > C.len || L < 0.01) continue;
+      if (v.dot(f) / L < cosA || !los(src, c)) continue;
+      const k = 1 - L / C.len, killed = d.hit(C.damage * (0.35 + 0.65 * k) * boost, { blast: pos, k, force: C.force * (0.4 + k), dir: v.clone().normalize(), stagger: 5 });
+      if (killed) { stats.kills++; hud.kill(false, 'athe'); audio.kill(); }
+      hud.hitmarker(killed, false);
+    }
+    // 산탄 불꽃 + 충격파 고리
+    for (let i = 0; i < 26; i++) { const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * Math.tan(C.ang)).add(f).normalize().multiplyScalar(18 + Math.random() * 22);
+      effects.emit(pos, { vel: r.toArray(), life: 0.35 + Math.random() * 0.2, size: [0.12, 0.05], tex: 'spark', additive: true, gravity: 4, color: 0xffd080 }); }
+    for (let i = 0; i < 6; i++) effects.emit(pos.clone().addScaledVector(f, 1 + i * 1.6), { vel: f.clone().multiplyScalar(8).toArray(), life: 0.5, size: [0.8, 3.5], tex: 'fire', additive: true, drag: 3 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; effects.emit(pos, { vel: [Math.cos(a) * 14, 0.5, Math.sin(a) * 14], life: 0.6, size: [0.6, 3], tex: 'dust', color: 0x9a9080, opacity: 0.5, drag: 3 }); }
+    if (pos.distanceTo(camera.position) < C.len && los(src, camera.position)) { const v = camera.position.clone().sub(pos); if (v.dot(f) / v.length() > cosA) { player.damage(C.damage * 0.5, performance.now(), 'blast'); player.lastCause = 'grenade'; } }
+  }
+  // 공중 전술핵: 하얀 섬광 → 큰 불덩이 → 버섯구름 기둥 → 넓은 먼지 고리 (멀리서도 보이게)
+  function nukeFx(q, dist) {
+    effects.explosion(q, false, 2.5);
+    effects.emit(q.clone().setY(q.y + 8), { life: 0.6, size: [30, 120], tex: 'flash', additive: true, color: 0xfff4e0 });
+    for (let k = 0; k < 26; k++) effects.emit(q.clone().add(new THREE.Vector3((Math.random() - 0.5) * 14, 2 + Math.random() * 10, (Math.random() - 0.5) * 14)), { vel: [(Math.random() - 0.5) * 16, 8 + Math.random() * 20, (Math.random() - 0.5) * 16], life: 1.6 + Math.random(), size: [10, 30], tex: 'fire', additive: true, color: 0xffa050, drag: 1.2 });
+    for (let k = 0; k < 30; k++) effects.emit(q.clone().add(new THREE.Vector3((Math.random() - 0.5) * 10, 4 + Math.random() * 30, (Math.random() - 0.5) * 10)), { vel: [(Math.random() - 0.5) * 3, 14 + Math.random() * 10, (Math.random() - 0.5) * 3], life: 7 + Math.random() * 4, size: [14, 40], tex: 'smokeDark', color: 0x4a4038, opacity: 0.85, drag: 0.5 });
+    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.28; effects.emit(q.clone().setY(q.y + 1), { vel: [Math.cos(a) * 40, 2, Math.sin(a) * 40], life: 2.6, size: [4, 14], tex: 'dust', color: 0x9a8e7a, opacity: 0.6, drag: 1.2 }); }
+    if (dist < 160) hud.flashbang(Math.max(0.35, 1 - dist / 160));
+    effects.shake = Math.max(effects.shake, Math.max(0.6, 2.4 - dist / 60));
   }
 
   // ───── 상호작용 ─────
@@ -971,6 +1043,7 @@ async function boot() {
     if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
     if (input.tap.has('weapon')) weapons.next();
     if (input.hit('Space') || input.tap.has('jump')) player.jumpQueued = true;
+    if (input.hit('AltLeft') || input.hit('AltRight') || input.tap.has('dive')) player.diveQueued = true;   // 다이브
     // C 한 번: 앉기 ↔ 서기 (엎드린 상태면 앉기), 빠르게 두 번: 엎드리기 (엎드린 데서 두 번이면 일어섬)
     for (const now of input.presses('KeyC', 'tap:crouch')) {   // 실제로 누른 시각 기준
       const cur = player.stanceQueued >= 0 ? player.stanceQueued : player.stance;
@@ -1086,9 +1159,10 @@ async function boot() {
 
     placeCamera(acc / STEP, dt);
     const callBlock = strike.blocksFire(fire);
-    weapons.update(dt, { fire: fire && !td && !callBlock, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td && !callBlock, crawling: player.prone && player.moving > 0.3 });
-    grenades.update(dt, explode);
-    projectiles.update(dt, { dummies, collider: player.collider, onExplode: explode });
+    weapons.update(dt, { fire: fire && !td && !callBlock, ads, sprinting: player.sprinting, autoFire: aimRes.autoFire && !td && !callBlock, crawling: (player.prone && player.moving > 0.3) || !!player.dive });
+    grenades.update(dt, explode, { dummies, vehicles });
+    projectiles.update(dt, { dummies, collider: player.collider, onExplode: explode, vehicles });
+    updateBooms(dt);
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     zombies.update(dt);
     waves.update(dt);
@@ -1147,7 +1221,9 @@ async function boot() {
     camera.position.x += Math.cos(player.yaw) * Math.cos(player.bob) * 0.015 * bobK;
     camera.position.z -= Math.sin(player.yaw) * Math.cos(player.bob) * 0.015 * bobK;
     const sh = effects.shake * 0.03;
-    camera.rotation.set(player.pitch + weapons.recoil + weapons.scopeSway.y + (Math.random() - .5) * sh, player.yaw + weapons.recoilYaw + weapons.scopeSway.x + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5);
+    // 다이브: 몸이 날아가는 동안 시점이 기울고 출렁임 (축 늘어진 몸)
+    const dv = player.dive ? Math.sin(Math.min(1, player.dive.t / 0.55) * Math.PI) : 0, dvR = dv * 0.32 * (player.dive?.spin || 1);
+    camera.rotation.set(player.pitch + weapons.recoil + weapons.scopeSway.y + (Math.random() - .5) * sh - dv * 0.18, player.yaw + weapons.recoilYaw + weapons.scopeSway.x + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5 + dvR);
     strike.ins.applyCam(camera);   // 낙하산 강하: 수송기 안 시점 · 뛰어내릴 때 쏠림 · 낙하 흔들림
     const w = WEAPONS[weapons.current];
     const baseFov = settings.fov + (player.sprinting ? 4 : 0) + (strike.ins.on ? strike.ins.fovAdd : 0);
@@ -1282,7 +1358,7 @@ async function boot() {
       q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
       start(op, pt);
     } }
-  window.__game = { account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { projectiles, grenades, vehicles, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

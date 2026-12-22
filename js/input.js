@@ -3,7 +3,7 @@
 import { settings } from './settings.js';
 
 const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE', 'KeyV',
-  'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyX', 'KeyZ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab']);
+  'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyX', 'KeyZ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab', 'AltLeft', 'AltRight']);
 
 export class Input {
   constructor(canvas) {
@@ -31,7 +31,7 @@ export class Input {
       if (!e.repeat) { this.pressed.add(code); this.stamp(code, e.timeStamp); }
       this.keys.add(code);
     });
-    addEventListener('keyup', e => { this.keys.delete(codeOf(e)); });
+    addEventListener('keyup', e => { const c = codeOf(e); this.keys.delete(c); if ((c === 'AltLeft' || c === 'AltRight') && this.active) e.preventDefault(); });   // Alt 를 떼도 브라우저 메뉴로 안 넘어가게
     addEventListener('blur', () => { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); });
 
     // 마우스 (포인터 락 상태에서만 시점)

@@ -22,6 +22,7 @@ const ICON = {
   flash: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="11" height="16" rx="2"/><path d="M8 2h7v3H8zM15 3l6 5-1 1-6-4z"/></svg>',
   skull: '<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.4 4.6 3 5.6V20h3v-2h2v2h2v-2h2v2h3v-3.9c1.6-1 3-2.8 3-5.6C21 5.8 17.5 2 12 2zM8.5 13.5a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>',
 };
+Object.assign(ICON, { xdmr: ICON.dmr, bpistol: ICON.pistol, dualinc: ICON.pistol, stickygl: ICON.launcher, crocket: ICON.rocket, athe: ICON.rocket, frag: ICON.grenade, sticky: ICON.grenade });   // Volume 1 무기는 비슷한 실루엣
 
 const $ = id => document.getElementById(id);
 // 자세 아이콘 (서기 / 앉기 / 엎드리기)
@@ -115,7 +116,7 @@ export class Hud {
       this.set('mag', 'T' + s.count, () => { e.mag.textContent = s.count; e.mag.classList.remove('low'); });
       this.set('res', '-', () => { e.reserve.textContent = '–'; });
     }
-    const g = weapons.state.grenade.count, f = weapons.state.flash.count;
+    const g = weapons.state[SLOT_ORDER[3]].count, f = weapons.state.flash.count;
     this.set('g', g, v => { e.gCount.textContent = v; e.twG.classList.toggle('empty', v === 0); });
     this.set('f', f, v => { e.fCount.textContent = v; e.twF.classList.toggle('empty', v === 0); });
     this.set('slot', key + g + f + SLOT_ORDER[2], () => this.slotEls.forEach((el, i) => {

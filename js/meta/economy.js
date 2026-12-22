@@ -10,7 +10,7 @@
 import { settings } from '../settings.js';
 import { DIFF_MUL } from './progress.js';
 
-export const START = { primary: ['rifle'], secondary: ['pistol'], strat: ['mg', 'strike'] };   // 보조무기(기관권총 · 리볼버 등)는 나중에 패스에 추가
+export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], strat: ['mg', 'strike'] };
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
 
 // ───── 패스 ─────
@@ -18,7 +18,7 @@ export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '
 const W = (key, name, cost, type, desc) => ({ id: type[0] + ':' + key, type, key, name, cost, desc });
 const BOOST = (key, lv, name, cost, v, desc) => ({ id: 'b:' + key + lv, type: 'boost', key, lv, name, cost, v, desc });
 export const PASSES = [
-  { id: 'base', name: '기본 지급 패스', en: 'TF-09 FIELD ISSUE', price: 0, desc: '모든 대원에게 기본으로 지급되는 패스. 단계와 보상이 가장 많음',
+  { id: 'base', name: 'Volume 0: 사관학교', en: 'VOLUME 0 · ACADEMY', price: 0, desc: '모든 대원에게 기본으로 지급되는 패스. 단계와 보상이 가장 많음',
     tiers: [
       [W('dmr', '지정사수소총', 4, 'primary', '주무기 · 7.62mm 반자동 · 4배율'), W('launcher', '유탄발사기', 5, 'strat', '지원 무기 스트라타젬'), BOOST('hp', 1, '체력 증강 Ⅰ', 3, 0.1, '체력 +10% (받는 피해가 그만큼 덜 들어옴)'), BOOST('reload', 1, '재장전 숙련 Ⅰ', 4, 0.1, '탄창 재장전 10% 빠르게')],
       [W('shotgun', '펌프 산탄총', 5, 'primary', '주무기 · 12게이지 · 근거리 일격'), W('sniper', '저격소총', 5, 'strat', '지원 무기 스트라타젬'), BOOST('move', 1, '기동 증강 Ⅰ', 4, 0.05, '이동 속도 +5%'), BOOST('reload', 3, '재장전 숙련 Ⅲ', 5, 0.05, '탄창 재장전 5% 더 빠르게')],
@@ -26,8 +26,16 @@ export const PASSES = [
       [W('minigun', '미니건', 8, 'strat', '지원 무기 스트라타젬'), BOOST('reload', 2, '재장전 숙련 Ⅱ', 7, 0.1, '탄창 재장전 10% 더 빠르게'), BOOST('move', 2, '기동 증강 Ⅱ', 9, 0.05, '이동 속도 +5% 더'), BOOST('armor', 2, '방탄 증강 Ⅱ', 9, 0.08, '받는 피해 8% 더 감소')],
       [W('rocket', '로켓발사기', 10, 'strat', '지원 무기 스트라타젬'), BOOST('cd', 2, '지원 요청 숙련 Ⅱ', 10, 0.1, '스트라타젬 대기 시간 10% 더 짧게'), BOOST('armor', 3, '방탄 증강 Ⅲ', 8, 0.05, '받는 피해 5% 더 감소'), BOOST('hp', 3, '체력 증강 Ⅲ', 10, 0.1, '체력 +10% 더')],
     ] },
-  { id: 'op1', name: '작전 패스 Ⅰ', en: 'OPERATION PASS I', price: 300, soon: true, desc: '전용 보상 준비 중' },
-  { id: 'op2', name: '작전 패스 Ⅱ', en: 'OPERATION PASS II', price: 600, soon: true, desc: '전용 보상 준비 중' },
+  // Volume 1: 전장의 화신 — 폭파 (킬 크레딧으로 패스를 사고, 안의 보상은 미션 토큰)
+  { id: 'v1', name: 'Volume 1: 전장의 화신', en: 'VOLUME 1 · AVATAR OF WAR', price: 300, desc: '폭파 패스: 폭발 무기 · 집속탄 · 대전차 고폭탄 · 공중 전술핵 · 대인 지뢰',
+    tiers: [
+      [W('xdmr', '폭발 지정사수소총', 4, 'primary', '주무기 · 맞은 곳이 곧 좁게 터짐 · 탄 적음 · 재장전 느림'), W('frag', '세열 수류탄', 3, 'grenade', '수류탄 · 넓게 터지지만 피해는 조금 아쉬움'), BOOST('grenade', 1, '수류탄 주머니 Ⅰ', 4, 1, '수류탄 +1개'), BOOST('blast', 1, '폭발 방호 Ⅰ', 4, 0.15, '받는 폭발 피해 15% 감소')],
+      [W('stickygl', '점착 유탄 발사기', 6, 'strat', '지원 무기 · 맞은 자리에 붙어 잠깐 뒤 폭발'), W('dualinc', '쌍발 소이 권총', 5, 'secondary', '보조무기 · 양손 번갈아 2발 · 작은 폭발 + 불붙임'), W('apmines', '대인 지뢰 매설', 7, 'strat', '공중 지원 · 지뢰를 넓게 뿌림 · 중장갑엔 약함 · 나도 밟으면 터짐'), BOOST('boom', 1, '폭파 숙련 Ⅰ', 6, 0.1, '내 폭발 피해 +10%')],
+      [W('crocket', '집속탄 로켓 발사기', 8, 'strat', '지원 무기 · 직격 큰 피해 + 옆으로 집속탄 · 근접 신관 · 정지 재장전 · 8발'), W('bpistol', '전술 폭파 권총', 7, 'secondary', '보조무기 · 중장갑 관통 · 맞은 곳에 좁고 강한 폭발 · 3발'), W('sticky', '점착 수류탄', 7, 'grenade', '수류탄 · 붙은 대상 하나에 괴멸적 피해 · 중장갑 관통 · 늦게 터짐'), BOOST('blast', 2, '폭발 방호 Ⅱ', 8, 0.15, '받는 폭발 피해 15% 더 감소')],
+      [W('athe', '대전차 고폭탄 발사기', 10, 'strat', '지원 무기 · 직격 엄청난 피해 + 뒤로 산탄 폭발 · 2발 · 쿨타임 짧음'), W('nuke', '공중 전술핵', 14, 'strat', '공중 지원 · 아주 넓은 범위 · 가운데는 기가 워커도 빈사 · 쿨타임 15분'), BOOST('grenade', 2, '수류탄 주머니 Ⅱ', 9, 1, '수류탄 +1개 더'), BOOST('boom', 2, '폭파 숙련 Ⅱ', 10, 0.1, '내 폭발 피해 +10% 더')],
+    ] },
+  // Volume 2: 산업혁명 — 탈것 (준비 중)
+  { id: 'v2', name: 'Volume 2: 산업혁명', en: 'VOLUME 2 · INDUSTRIAL REVOLUTION', price: 600, soon: true, desc: '탈것 패스: 강습 작전에서 직접 모는 차량 — 준비 중', tiers: [] },
 ];
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
@@ -86,8 +94,9 @@ export class Economy {
   // ── 가진 것 ──
   ownsPrimary(k) { return this.all || START.primary.includes(k) || !!this.e.items['p:' + k]; }
   ownsSecondary(k) { return this.all || START.secondary.includes(k) || !!this.e.items['s:' + k]; }
+  ownsGrenade(k) { return this.all || START.grenade.includes(k) || !!this.e.items['g:' + k]; }
   ownsStrat(k) { return k === 'supply' || this.all || START.strat.includes(k) || !!this.e.items['s:' + k] || !!this.e.strat[k]; }
-  ownsItem(it) { return !!this.e.items[it.id] || (it.type === 'primary' && START.primary.includes(it.key)) || (it.type === 'secondary' && START.secondary.includes(it.key)); }
+  ownsItem(it) { return !!this.e.items[it.id] || (START[it.type] || []).includes(it.key) && it.type !== 'strat'; }
   ownsPass(id) { return id === 'base' || !!this.e.passes[id]; }
   // 어디서 얻는지 (잠긴 카드에 표시)
   where(type, key) {
@@ -97,8 +106,8 @@ export class Economy {
   }
   // ── 능력치 증강 합계 ──
   boosts() {
-    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0 };
-    for (const P of PASSES) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
+    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0 };
+    for (const P of PASSES) if (this.ownsPass(P.id)) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
     return b;
   }
   // ── 패스 ──

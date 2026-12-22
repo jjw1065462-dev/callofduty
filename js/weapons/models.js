@@ -26,10 +26,14 @@ export function buildViewmodels(kit) {
   for (const [k, v] of Object.entries(vm)) {
     const m = { group: v.group, hip: v.hip, ads: v.ads, hipRot: v.hipRot || [0, 0.03, 0], mag: v.mag || null, slide: v.slide || null, muzzle: v.muzzle || null, anim: v.anim || null, arms: v.arms || null, pilot: v.pilot || null, spin: v.spin || null };
     if (v.muzzle) { m.flash = flashSprite(v.muzzle); if (flameTex) m.flame = flameMesh(v.muzzle); }
+    if (v.alt) { m.alt = { muzzle: v.alt.muzzle, slide: v.alt.slide || null, flash: flashSprite(v.alt.muzzle), flame: flameTex ? flameMesh(v.alt.muzzle) : null }; if (m.alt.slide) m.alt.slide.userData.base = m.alt.slide.position.clone(); }   // 쌍발: 반대쪽 총
     for (const part of [m.mag, m.slide]) if (part) part.userData.base = part.position.clone();
     v.group.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     m.root = new THREE.Group(); m.root.add(v.group); m.root.visible = false;
     out[k] = m;
   }
+  // 같은 손 모델을 쓰는 무기 (한 번에 하나만 들 수 있는 칸끼리): 폭발 DMR = DMR, 집속탄·대전차 = 로켓, 점착 유탄 = 유탄, 세열·점착 수류탄 = 고폭 수류탄
+  const alias = { xdmr: 'dmr', crocket: 'rocket', athe: 'rocket', stickygl: 'launcher', frag: 'grenade', sticky: 'grenade' };
+  for (const [k, src] of Object.entries(alias)) if (out[src]) out[k] = out[src];
   return out;
 }

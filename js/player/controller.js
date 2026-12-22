@@ -32,6 +32,7 @@ export class Player {
     this.prevEye = new THREE.Vector3(); this.currEye = new THREE.Vector3();
     this.bob = 0; this.landDip = 0; this.airTime = 0;
     this.jumpQueued = false; this.crouchQueued = false; this.stanceQueued = -1; this.locked = 0;
+    this.diveQueued = false; this.dive = null;   // 다이브 (Alt): 몸을 날려 엎드림 · 공중에선 조작 불가 · 폭발 피해 감소
     this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
     // 대원 능력치: speedMul 이동 속도 · staminaRegen 스태미나 회복 · slowT 맞은 직후 잠깐 느려짐
     this.stims = 4; this.stimMax = 4; this.healT = 0;   // 치료 주사기 (X): 자연 회복 없음
@@ -84,6 +85,37 @@ export class Player {
     if (this.hold) { this.vel.set(0, 0, 0); this.grounded = false; this.computeEye(this.currEye); return; }
     let { move, sprint, ads } = intent;
     if (this.locked > 0) { this.locked -= dt; move = { x: 0, y: 0 }; sprint = false; }   // 제압 중: 제자리
+    // 다이브: 누르는 방향(없으면 앞)으로 몸을 날림 → 공중에선 조작 불가(축 늘어짐) → 땅에 닿으면 엎드림
+    if (this.diveQueued) {
+      this.diveQueued = false;
+      if (this.grounded && !this.dive && !this.chute && !this.carrying && this.locked <= 0 && this.stance !== 2) {
+        const f = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), r = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+        const d = Math.hypot(move.x, move.y) > 0.2 ? f.multiplyScalar(move.y).add(r.multiplyScalar(move.x)).normalize() : f;
+        const sp = 6.8 + Math.min(2, this.moving * 0.25);
+        this.setStance(1);   // 낮은 몸통으로 날아감
+        this.vel.set(d.x * sp, 4.2, d.z * sp); this.grounded = false; this.dive = { t: 0, dir: d.clone(), spin: Math.random() < 0.5 ? -1 : 1 };
+      }
+    }
+    if (this.dive) {
+      this.dive.t += dt; move = { x: 0, y: 0 }; sprint = false; ads = false;
+      if (this.dive.t > 0.12 && this.stance !== 2) this.setStance(2);
+      this.vel.y -= GRAVITY * dt;
+      const desired = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
+      this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, PLAYER_QUERY);
+      const mv = this.ctrl.computedMovement();
+      this.grounded = this.ctrl.computedGrounded();
+      const t = this.body.translation(), next = { x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z };
+      this.body.setNextKinematicTranslation(next);
+      if (dt > 0) { this.vel.x = mv.x / dt; this.vel.z = mv.z / dt; }
+      if ((this.grounded && this.dive.t > 0.15) || this.dive.t > 2.5) {   // 착지: 쿵 하고 엎드린 채 미끄러지다 멈춤
+        this.dive = null; this.landDip = 0.16; this.landed = 0.5; this.vel.set(this.vel.x * 0.25, -0.5, this.vel.z * 0.25);
+        if (this.stance !== 2) this.setStance(2);
+      }
+      this.eyeH += (EYE[this.stance] * (this.eyeK || 1) - this.eyeH) * (1 - Math.exp(-9 * dt));
+      this.moving = Math.hypot(this.vel.x, this.vel.z); this.airTime = 0;
+      this.currEye.set(next.x, next.y - this.hh - RADIUS + this.eyeH, next.z);
+      return;
+    }
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const wish = fwd.multiplyScalar(move.y).add(right.multiplyScalar(move.x));
@@ -163,7 +195,7 @@ export class Player {
   damage(amount, now, kind) {
     if (this.dead || this.hold) return;   // 수송기 안에서는 안 다침
     amount *= this.dmgMul ?? 1;            // 능력치 증강 (체력·방탄)
-    if (kind === 'blast') amount *= this.blastMul ?? 1;
+    if (kind === 'blast') amount *= (this.blastMul ?? 1) * (this.dive ? 0.35 : this.prone ? 0.7 : 1);   // 다이브 중 · 엎드리면 폭발 피해 감소
     if (this.hurtSlow) this.slowT = 0.35;
     const toArmor = Math.min(this.armor, amount * 0.6);
     this.armor -= toArmor;
@@ -189,7 +221,7 @@ export class Player {
   respawn() {
     const s = this.spawn;
     if (this.stance) { this.setStance(0); if (this.stance) { this.physics.world.removeCollider(this.collider, false); this.hh = HH_STAND; this.collider = this.makeCollider(HH_STAND); this.stance = 0; } }
-    this.locked = 0; this.stanceQueued = -1; this.eyeH = EYE_STAND * (this.eyeK || 1); this.chute = null; this.hold = false; this.chuteOpen = false;
+    this.locked = 0; this.stanceQueued = -1; this.dive = null; this.diveQueued = false; this.eyeH = EYE_STAND * (this.eyeK || 1); this.chute = null; this.hold = false; this.chuteOpen = false;
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;

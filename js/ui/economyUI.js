@@ -79,6 +79,8 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   // ───── 장비 카드: 잠금 표시 ─────
   function decorateGear() {
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) { const own = eco.ownsPrimary(c.dataset.gun); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('primary', c.dataset.gun); }
+    for (const c of document.querySelectorAll('.gearCard[data-sec]')) { const own = eco.ownsSecondary(c.dataset.sec); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('secondary', c.dataset.sec); }
+    for (const c of document.querySelectorAll('.gearCard[data-nade]')) { const own = eco.ownsGrenade(c.dataset.nade); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('grenade', c.dataset.nade); }
   }
   return { renderPass, decorateGear, wallet, toStore };
 }

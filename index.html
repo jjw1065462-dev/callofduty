@@ -93,6 +93,7 @@
   <button class="tb" id="tAds" data-act="ads">조준</button>
   <button class="tb sm" id="tJump" data-act="jump">점프</button>
   <button class="tb sm" id="tCrouch" data-act="crouch">앉기</button>
+  <button class="tb sm" id="tDive" data-act="dive">다이브</button>
   <button class="tb sm" id="tReload" data-act="reload">재장전</button>
   <button class="tb sm" id="tWeapon" data-act="weapon">무기</button>
   <button class="tb sm" id="tInteract" data-act="interact" hidden>보급</button>
@@ -169,8 +170,21 @@
           <button class="gearCard" data-gun="rifle"><i>AR</i><b>돌격소총</b><span>5.56mm · 30발 · 연사</span><em>근·중거리 만능</em></button>
           <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 7발 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
           <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 20발 · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
+          <button class="gearCard" data-gun="xdmr"><i>XDMR</i><b>폭발 지정사수소총</b><span>폭발탄 · 10발 · 4배율 · 재장전 느림</span><em>맞은 곳이 곧 좁게 터짐</em></button>
         </div>
-        <div class="gearFixed"><b>항상 휴대</b> 2 소음 권총 · 4 수류탄 · 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 (저격소총 · 유탄 · 기관총 · 미니건 · 화염방사기 · 로켓) · 잠긴 장비는 <b>스토어 › 패스</b>에서 미션 토큰으로 얻음</div>
+        <div class="clKicker sgKick">SIDEARM · 보조무기 선택 (2번)</div>
+        <div class="gearGrid" id="secGrid">
+          <button class="gearCard" data-sec="pistol"><i>SP</i><b>소음 권총</b><span>9mm · 15발 · 소음기</span><em>조용히 · 잠입용</em></button>
+          <button class="gearCard" data-sec="bpistol"><i>BP</i><b>전술 폭파 권총</b><span>폭발탄 · 3발 · 단발</span><em>맞은 곳에 좁고 강한 폭발</em></button>
+          <button class="gearCard" data-sec="dualinc"><i>DI</i><b>쌍발 소이 권총</b><span>양손 번갈아 · 2발 · 재장전 짧음</span><em>작은 폭발 + 불붙임</em></button>
+        </div>
+        <div class="clKicker sgKick">GRENADE · 수류탄 선택 (4번)</div>
+        <div class="gearGrid" id="nadeGrid">
+          <button class="gearCard" data-nade="grenade"><i>HE</i><b>고폭 수류탄</b><span>6개 · 반경 7.5m</span><em>기본 수류탄</em></button>
+          <button class="gearCard" data-nade="frag"><i>FR</i><b>세열 수류탄</b><span>6개 · 반경 11m</span><em>넓게 · 피해는 조금 약함</em></button>
+          <button class="gearCard" data-nade="sticky"><i>ST</i><b>점착 수류탄</b><span>4개 · 붙은 대상 하나</span><em>괴멸적 피해 · 늦게 터짐</em></button>
+        </div>
+        <div class="gearFixed"><b>항상 휴대</b> 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 · <b>Alt</b> 다이브 (공중에선 조작 불가 · 폭발 피해 감소) · 잠긴 장비는 <b>스토어 › 패스</b>에서 미션 토큰으로 얻음</div>
         <div class="clKicker sgKick">STRATAGEMS · 강습 작전에서 쓸 4개 <span id="sgCount"></span></div>
         <div class="sgGrid" id="sgGrid"></div>
         <div class="gearFixed sgHelp"><b>잠긴 스트라타젬</b> 지원 무기는 스토어의 패스(미션 토큰), 공중 지원·포탑은 스토어의 스트라타젬 상점(코인) · <b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 신호기를 던지면 떨어진 자리에 호출 · P 는 발밑에 바로 · 터치는 목록 탭 → 화살표 버튼 → 사격 버튼으로 던지기 · 보급 투하는 항상 있음</div>

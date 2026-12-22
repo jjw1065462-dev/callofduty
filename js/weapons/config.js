@@ -18,6 +18,25 @@ export const WEAPONS = {
     hipSpread: 2.0, adsSpread: 0.45, moveSpread: 1.2, bloom: 0.7, bloomMax: 2.5,
     recoilPitch: 0.9, recoilYaw: 0.35, adsFov: 63, adsTime: 0.15, impulse: 1.4, sound: 'pistolSup',
   },
+  // ─ 보조무기 선택지 (2번 칸) · Volume 1: 전장의 화신 ─
+  // 전술 폭파 권총: 탄 자체는 약하지만 맞은 곳에 좁고 강한 폭발 (중장갑 관통) · 3발마다 재장전
+  bpistol: {
+    pen: 3, slot: 2, name: '전술 폭파 권총', short: '폭파권총', kind: 'gun', auto: false, stagger: 2,
+    rpm: 170, damage: 22, headMul: 1.5, limbMul: 0.9, range: 90,
+    mag: 3, reserve: 18, reload: 1.9, reloadEmpty: 2.1,
+    hipSpread: 2.0, adsSpread: 0.3, moveSpread: 1.2, bloom: 1.1, bloomMax: 3,
+    recoilPitch: 3.0, recoilYaw: 0.7, adsFov: 62, adsTime: 0.16, impulse: 3, force: 2.4, sound: 'revolver',
+    boom: 'bpround',
+  },
+  // 쌍발 소이 권총: 양손에 한 자루씩 번갈아 · 작은 탄 피해 + 아주 좁은 폭발 + 불붙임 · 두 발마다 짧게 재장전
+  dualinc: {
+    pen: 1, slot: 2, name: '쌍발 소이 권총', short: '소이권총', kind: 'gun', auto: false, stagger: 1, dual: true,
+    rpm: 320, damage: 16, headMul: 1.5, limbMul: 0.9, range: 70,
+    mag: 2, reserve: 30, reload: 0.95, reloadEmpty: 0.95,
+    hipSpread: 2.2, adsSpread: 0.6, moveSpread: 1.2, bloom: 0.8, bloomMax: 3,
+    recoilPitch: 1.6, recoilYaw: 0.6, adsFov: 64, adsTime: 0.15, impulse: 1.6, sound: 'pistol',
+    boom: 'incend',
+  },
   // ─ 주무기 선택지 (로비 '장비'에서 하나 고름) ─
   shotgun: {
     pen: 1, slot: 1, name: '펌프 산탄총', short: '산탄총', kind: 'gun', auto: false, primary: true, stagger: 2,
@@ -34,6 +53,15 @@ export const WEAPONS = {
     mag: 20, reserve: 80, reload: 2.3, reloadEmpty: 2.75,
     hipSpread: 2.6, adsSpread: 0.03, moveSpread: 1.6, bloom: 0.5, bloomMax: 2.2,
     recoilPitch: 1.5, recoilYaw: 0.45, adsFov: 22, adsTime: 0.26, impulse: 3, force: 3, sound: 'dmr', scope: 'dmr', shell: 'dmr',
+  },
+  // 폭발 지정사수소총: 탄 피해는 조금 약하지만 맞은 곳이 곧 좁게 터짐 · 탄이 적고 재장전이 느림
+  xdmr: {
+    pen: 2, slot: 1, name: '폭발 지정사수소총', short: '폭발DMR', kind: 'gun', auto: false, primary: true, stagger: 2,
+    rpm: 260, damage: 38, headMul: 1.8, limbMul: 0.8, range: 240,
+    mag: 10, reserve: 40, reload: 3.2, reloadEmpty: 3.7,
+    hipSpread: 2.6, adsSpread: 0.04, moveSpread: 1.6, bloom: 0.6, bloomMax: 2.4,
+    recoilPitch: 1.9, recoilYaw: 0.5, adsFov: 22, adsTime: 0.26, impulse: 3, force: 3, sound: 'dmr', scope: 'dmr', shell: 'dmr',
+    boom: 'xround', boomDelay: 0.22,
   },
   sniper: {
     pen: 2, slot: 3, name: '저격소총', short: '저격', kind: 'gun', auto: false,
@@ -81,11 +109,50 @@ export const WEAPONS = {
     hipSpread: 1.6, adsSpread: 0.12, moveSpread: 1.4, bloom: 0, bloomMax: 0,
     recoilPitch: 3.0, recoilYaw: 0.8, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.84,
   },
+  // ─ Volume 1: 전장의 화신 지원 무기 ─
+  // 집속탄 로켓: 직격하면 큰 피해(중장갑 관통), 적 위·아래로 빗나가도 근접 신관으로 터짐 (이때 자체 폭발은 작음) → 옆으로 집속탄(경장갑 관통)을 흩뿌림
+  //   한 발씩 · 재장전은 멈춰 서서 (재장전 동안 못 움직임) · 모두 8발
+  crocket: {
+    pen: 3, slot: 3, name: '집속탄 로켓 발사기', short: '집속로켓', kind: 'gun', auto: false, support: true, stagger: 5,
+    rpm: 40, proj: { speed: 66, arm: 4, g: 0.1, rocket: true, prox: 2.2 }, direct: 900, radius: 3.2, damage: 90, range: 400,
+    bomblets: { n: 11, spread: 8, type: 'cbomblet' },
+    mag: 1, reserve: 7, reload: 3.6, reloadEmpty: 3.6, standReload: true,
+    hipSpread: 1.6, adsSpread: 0.12, moveSpread: 1.4, bloom: 0, bloomMax: 0,
+    recoilPitch: 3.0, recoilYaw: 0.8, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.84,
+  },
+  // 점착 유탄 발사기: 유탄발사기와 같은 성능 · 맞은 자리(적 몸 포함)에 붙어서 잠깐 뒤 터짐
+  stickygl: {
+    pen: 2, slot: 3, name: '점착 유탄 발사기', short: '점착유탄', kind: 'gun', auto: false, support: true, stagger: 4,
+    rpm: 75, proj: { speed: 46, arm: 0, sticky: 0.55 }, radius: 6.5, damage: 170, range: 300,
+    mag: 4, reserve: 12, perShell: { start: 0.4, per: 0.66, end: 0.36 },
+    hipSpread: 1.2, adsSpread: 0.3, moveSpread: 1.2, bloom: 0, bloomMax: 0,
+    recoilPitch: 4.2, recoilYaw: 1.2, adsFov: 58, adsTime: 0.25, impulse: 0, sound: 'launcher',
+    cycle: { dur: 0.75, at: 0.2, eject: null, sound: 'pump' },
+  },
+  // 대전차 고폭탄: 직격하면 엄청난 피해를 박아 넣고, 그 자리에서 날아온 방향 뒤쪽으로 산탄처럼 강한 폭발 + 충격파
+  //   한 발짜리 · 스트라타젬으로 두 발이 옴 · 쿨타임 짧음
+  athe: {
+    pen: 3, slot: 3, name: '대전차 고폭탄 발사기', short: '대전차', kind: 'gun', auto: false, support: true, stagger: 6,
+    rpm: 40, proj: { speed: 90, arm: 3, g: 0.06, rocket: true }, direct: 3400, radius: 3, damage: 160, range: 450,
+    cone: { len: 15, ang: 0.42, damage: 900, force: 9 },
+    mag: 1, reserve: 1, reload: 3.0, reloadEmpty: 3.0,
+    hipSpread: 1.6, adsSpread: 0.1, moveSpread: 1.4, bloom: 0, bloomMax: 0,
+    recoilPitch: 3.6, recoilYaw: 0.9, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.86,
+  },
   // 빈 지원 무기 칸 (스트라타젬으로 받기 전)
   nosupport: { slot: 3, name: '지원 무기 없음', short: '지원', kind: 'none' },
   grenade: {
-    pen: 2, slot: 3, name: '세열 수류탄', short: '수류탄', kind: 'throw', count: 6, max: 6,   // 모든 대원 6개
+    pen: 2, slot: 3, name: '고폭 수류탄', short: '수류탄', kind: 'throw', count: 6, max: 6,   // 모든 대원 6개
     fuse: 3.0, radius: 7.5, damage: 160, speed: 17,
+  },
+  // ─ 수류탄 선택지 (로비 '장비') · Volume 1 ─
+  frag: {   // 세열: 넓게 터지지만 한 곳 피해는 조금 아쉬움
+    pen: 2, slot: 3, name: '세열 수류탄', short: '세열', kind: 'throw', count: 6, max: 6,
+    fuse: 3.0, radius: 11, damage: 115, speed: 17,
+  },
+  sticky: {   // 점착: 처음 닿은 것에 붙음 · 붙은 대상 하나에만 괴멸적 피해 (중장갑 관통) · 늦게 터짐
+    pen: 3, slot: 3, name: '점착 수류탄', short: '점착', kind: 'throw', count: 4, max: 4, sticky: true,
+    fuse: 3.6, radius: 1.4, damage: 60, direct: 2600, speed: 18,
   },
   flash: {
     pen: 0, slot: 4, name: '섬광탄', short: '섬광탄', kind: 'throw', count: 1, max: 2,
@@ -98,15 +165,34 @@ export const WEAPONS = {
 };
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
-export const PRIMARIES = ['rifle', 'shotgun', 'dmr'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket'];
-const LKEY = 'cityfront.loadout';
-let primary = 'rifle';
+export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr'];
+export const SECONDARIES = ['pistol', 'bpistol', 'dualinc'];
+export const GRENADES = ['grenade', 'frag', 'sticky'];
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe'];
+const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3';
+let primary = 'rifle', secondary = 'pistol', grenade = 'grenade';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}
-export const SLOT_ORDER = [primary, 'pistol', 'nosupport', 'grenade', 'flash', 'knife'];
+try { const v = localStorage.getItem(SKEY); if (SECONDARIES.includes(v)) secondary = v; } catch (e) {}
+try { const v = localStorage.getItem(GKEY); if (GRENADES.includes(v)) grenade = v; } catch (e) {}
+export const SLOT_ORDER = [primary, secondary, 'nosupport', grenade, 'flash', 'knife'];
 export const loadout = {
   get primary() { return SLOT_ORDER[0]; },
+  get secondary() { return SLOT_ORDER[1]; },
+  get grenade() { return SLOT_ORDER[3]; },
   get support() { return SLOT_ORDER[2] === 'nosupport' ? null : SLOT_ORDER[2]; },
   set(p) { if (!PRIMARIES.includes(p)) return; SLOT_ORDER[0] = p; try { localStorage.setItem(LKEY, p); } catch (e) {} },
+  setSecondary(p) { if (!SECONDARIES.includes(p)) return; SLOT_ORDER[1] = p; try { localStorage.setItem(SKEY, p); } catch (e) {} },
+  setGrenade(g) { if (!GRENADES.includes(g)) return; SLOT_ORDER[3] = g; try { localStorage.setItem(GKEY, g); } catch (e) {} },
   setSupport(k) { SLOT_ORDER[2] = SUPPORT.includes(k) ? k : 'nosupport'; },
+};
+
+// 무기가 일으키는 폭발 (main.js explode 가 WEAPONS 다음으로 여기서 찾음)
+//   small: 작은 폭발 연출 · burn: 불붙임(초) · vsHeavy: 큰 적(차저 · 기가 워커)과 전차에 주는 피해 배율 · curve: 거리별 감소 곡선
+export const BLASTS = {
+  xround: { radius: 2.3, damage: 110, pen: 2, small: 0.45 },      // 폭발 DMR 탄
+  bpround: { radius: 2.0, damage: 290, pen: 3, small: 0.5 },      // 전술 폭파 권총 탄
+  incend: { radius: 1.3, damage: 55, pen: 1, small: 0.3, burn: 4 },   // 쌍발 소이 권총 탄
+  cbomblet: { radius: 3.8, damage: 150, pen: 1, small: 0.55 },    // 집속탄 로켓 자탄
+  apmine: { radius: 7, damage: 420, pen: 1, vsHeavy: 0.06 },      // 대인 지뢰: 넓고 강하지만 중장갑엔 거의 안 들어감
+  nuke: { radius: 46, damage: 3900, pen: 3, curve: 2.1, noLos: 16, playerMul: 0.05 },   // 공중 전술핵: 가운데는 기가 워커도 빈사 · 16m 안은 벽 뒤도
 };

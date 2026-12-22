@@ -120,6 +120,13 @@ export class Audio {
       this.noiseHit({ f0: 2600, f1: 1900, type: 'bandpass', q: 4, peak: 0.22, dec: 0.03, delay: 0.075 });
       return;
     }
+    if (kind === 'revolver' && this.buf.gunshot) {   // 리볼버: 묵직한 '탕' + 긴 울림
+      const now = this.ctx.currentTime;
+      for (const o of this.voices) { o.g.gain.cancelScheduledValues(now); o.g.gain.setValueAtTime(o.g.gain.value, now); o.g.gain.linearRampToValueAtTime(0.0001, now + 0.08); try { o.s.stop(now + 0.09); } catch (e) {} }
+      const v = this.play('gunshot', { off: 0.03, vol: 1, rate: 0.9 * (0.97 + Math.random() * 0.05) }); this.voices = v ? [v] : [];
+      this.tone({ f0: 130, f1: 42, dec: 0.18, peak: 0.6 });
+      return;
+    }
     if (kind === 'flamer') return;   // 화염방사기: 따로 이어지는 소리 (flame)
     if (kind === 'rocket') {          // 로켓: 짧은 '펑' + 쉭 하고 날아가는 소리
       this.tone({ f0: 120, f1: 36, dec: 0.35, peak: 0.9 });

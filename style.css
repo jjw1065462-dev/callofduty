@@ -131,7 +131,7 @@ body.touchUI #fps { top: calc(46px + var(--sat)); }
 #touch { position: fixed; inset: 0; z-index: 1; touch-action: none; }
 #lookZone { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 #joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 62%; }
-body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tReload, body.hybrid #tWeapon { display: none; }
+body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tDive, body.hybrid #tReload, body.hybrid #tWeapon { display: none; }
 #joyBase { position: absolute; width: calc(130px * var(--bs)); height: calc(130px * var(--bs)); margin: calc(-65px * var(--bs)) 0 0 calc(-65px * var(--bs)); border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.18); opacity: var(--bo); left: calc(110px + var(--sal)); top: calc(100% - 120px - var(--sab)); }
 #joyBase.floating:not(.active) { opacity: calc(var(--bo) * .55); }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(255,255,255,.75); }
@@ -143,6 +143,7 @@ body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tRe
 .tb.sm { width: calc(56px * var(--bs)); height: calc(56px * var(--bs)); font-size: calc(12px * var(--bs)); }
 #tJump { right: calc(54px * var(--bs) + 34px + var(--sar)); bottom: calc(186px * var(--bs) + var(--sab)); }
 #tCrouch { right: calc(118px * var(--bs) + 34px + var(--sar)); bottom: calc(24px * var(--bs) + var(--sab)); }
+#tDive { right: calc(122px * var(--bs) + 34px + var(--sar)); bottom: calc(198px * var(--bs) + var(--sab)); }
 #tReload { right: calc(186px * var(--bs) + 34px + var(--sar)); bottom: calc(40px * var(--bs) + var(--sab)); }
 #tWeapon { right: calc(4px * var(--bs) + 34px + var(--sar)); bottom: calc(6px + var(--sab)); }
 #tNV { right: calc(16px + var(--sar)); top: calc(172px + var(--sat)); width: calc(48px * var(--bs)); height: calc(48px * var(--bs)); }
@@ -824,7 +825,7 @@ body.touchUI #mapBtn { display: block; }
 .pItem.can { border-color: rgba(111,211,138,.6); } .pItem.can:hover { background: rgba(111,211,138,.1); }
 .pItem.own { border-color: rgba(240,180,41,.6); background: rgba(240,180,41,.1); } .pItem.own em { color: var(--accent); }
 .pItem:disabled { cursor: default; }
-.gearCard.locked { opacity: .55; } .gearCard.locked::before { content: attr(data-where); position: absolute; left: 14px; bottom: 8px; font-size: 10.5px; font-weight: 700; color: #ffb27a; }
+.gearCard.locked { opacity: .55; padding-bottom: 28px; } .gearCard.locked::before { content: attr(data-where); position: absolute; left: 14px; bottom: 8px; font-size: 10.5px; font-weight: 700; color: #ffb27a; }
 .gearCard.locked em { visibility: hidden; }
 .sgCard.locked { opacity: .5; cursor: not-allowed; } .sgCard.locked small { color: #ffb27a; }
 .shop h3 { display: flex; align-items: center; gap: 10px; } .shopWal .cur { margin: 0; }

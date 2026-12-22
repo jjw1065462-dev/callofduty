@@ -214,6 +214,13 @@ export function makeOperations(diff) {
   });
 }
 
+// 대인 지뢰: 납작한 원판 + 깜박이는 작동등
+function mineModel() {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.07, 14), mat(0x3b4232, { metalness: 0.4, roughness: 0.7 })); b.position.y = 0.035; b.castShadow = true; g.add(b);
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 0 })); l.position.y = 0.08; g.add(l);
+  return g;
+}
 // 적 거점 생산 구조물 (병사): 천막 막사 + 무전 안테나 — 살아 있으면 가까이 간 동안 병력이 계속 나옴
 function tentModel() {
   const g = new THREE.Group(), cloth = mat(0x4f5640, { roughness: 0.95, metalness: 0 }), dark = mat(0x1d2022, { metalness: 0.5 });
@@ -349,7 +356,7 @@ export class StrikeOps {
     this.modCd = MD('cd') ? 1.5 : 1; this.patrolMul = MD('patrol') ? 1.5 : 1; this.fog = MD('fog'); this.timeMul = MD('time') ? 0.75 : 1;
     this.mission = opts.mission || null;
     this.lives = D.lives - (MD('lives') ? 1 : 0); this.phase = 'ops'; this.exfilT = null; this.ship = null;
-    this.flareCd = 25; this.patrolT = 45; this.calm = { on: false, t: rnd(85, 110) }; this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = [];
+    this.flareCd = 25; this.patrolT = 45; this.calm = { on: false, t: rnd(85, 110) }; this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = [];
     this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] })); this.nCalls = 0;
     if (MD('calls') && this.calls.length > 1) this.calls.splice(this.calls.length - 2, 1);   // 통신 제한: 보급 투하(마지막)는 남기고 한 칸 뺌
     this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
@@ -450,7 +457,7 @@ export class StrikeOps {
     this.active = true; this.support = true; this.variant = 'soldier'; this.over = false; this.t = 0; this.phase = 'support';
     this.D = DIFFS[3]; this.maxAlive = MAX_ALIVE; this.guardsN = GUARDS; this.zAlive = Z_ALIVE;
     this.lives = LIVES; this.exfilT = null; this.ship = null; this.sites = []; this.cur = null; this.drop = null; this.calm = { on: false, t: 1e9 };
-    this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = []; this.items = [];
+    this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = []; this.items = [];
     this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] })); this.nCalls = 0;
     this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
     this.renderCalls();
@@ -1124,8 +1131,9 @@ export class StrikeOps {
       const dr = new THREE.Mesh(new THREE.RingGeometry(C.danger - 0.35, C.danger, 72), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
       dr.rotation.x = -Math.PI / 2; dr.position.y = 0.08; b.g.add(dr);
     }
-    audio.wristTap?.(); comms.triggerRadioComms(C.cat === 'air' ? '전투기 HAWK' : 'TF-09 HQ', C.cat === 'air' ? `${C.name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.` : `${C.name} 요청 확인. ${delay}초.`, 2.4);
-    if (C.cat === 'air') this.c.hud.toast(`⚠ ${C.name} — 위험 반경 ${C.danger}m · 나도 다침`, 2.6);
+    const msg = C.mines ? `${C.name} 진입 ${delay}초. 지뢰 지대 표시 — 밟지 마.` : C.nuke ? `${C.name} 투하 ${delay}초! 반경 ${C.danger}m 밖으로 — 엎드려라!` : C.cat === 'air' ? `${C.name} 진입 ${delay}초. 위험 반경 ${C.danger}m, 엄폐하라.` : `${C.name} 요청 확인. ${delay}초.`;
+    audio.wristTap?.(); comms.triggerRadioComms(C.cat === 'air' ? '전투기 HAWK' : 'TF-09 HQ', msg, 2.4);
+    if (C.cat === 'air') this.c.hud.toast(C.mines ? `⚠ ${C.name} — 지뢰는 나도 밟으면 터짐` : `⚠ ${C.name} — 위험 반경 ${C.danger}m · 나도 다침${C.nuke ? ' · Alt 다이브로 피해 감소' : ''}`, 2.8);
     if (C.cat === 'air') this.airRun(C, pos, delay);
     else {
       this.events.push({ t: delay - 1.4, fn: () => this.dropPod(pos.clone(), C.cat === 'weapon' ? 'weapon:' + C.weapon : C.id) });
@@ -1140,12 +1148,12 @@ export class StrikeOps {
     const dir = V(dx, 0, dz), side = V(-dz, 0, dx), SPD = 150, ALT = 48, FALL = 1.2, n = C.bombs, gap = C.gap;
     const jets = C.jets || 1;
     for (let j = 0; j < jets; j++) {
-      const lat = jets > 1 ? (j - (jets - 1) / 2) * 12 : 0;
+      const lat = jets > 1 ? (j - (jets - 1) / 2) * (C.mines ? 9 : 12) : 0;
       for (let i = 0; i < n; i++) {
-        const o = (i - (n - 1) / 2) * gap, q = pos.clone().addScaledVector(dir, o).addScaledVector(side, lat + rnd(-1, 1));
+        const o = (i - (n - 1) / 2) * gap, q = pos.clone().addScaledVector(dir, o).addScaledVector(side, lat + (C.mines ? rnd(-5, 5) : rnd(-1, 1)));
         const g = physics.ray({ x: q.x, y: q.y + 20, z: q.z }, { x: 0, y: -1, z: 0 }, 40); if (g) q.y = g.point.y;
         const tImpact = delay + (o + (n - 1) / 2 * gap) / SPD + j * 0.35;
-        this.events.push({ t: tImpact - FALL, fn: () => this.flyers.push({ kind: 'bomb', g: (() => { const b = bombModel(C.napalm); this.root.add(b); return b; })(), from: q.clone().addScaledVector(dir, -SPD * FALL * 0.45).setY(q.y + ALT), to: q, t: 0, dur: FALL,
+        this.events.push({ t: tImpact - FALL, fn: () => this.flyers.push({ kind: 'bomb', g: (() => { const b = bombModel(C.napalm); if (C.mines) b.scale.setScalar(0.3); if (C.nuke) b.scale.setScalar(1.6); this.root.add(b); return b; })(), from: q.clone().addScaledVector(dir, -SPD * FALL * 0.45).setY(q.y + ALT), to: q, t: 0, dur: FALL,
           fn: () => this.airHit(C, q) }) });
       }
       // 전투기: 조준점 위를 지나는 시각 = 가운데 폭탄을 놓는 시각
@@ -1157,7 +1165,9 @@ export class StrikeOps {
   }
   airHit(C, q) {
     const { effects, camera, weapons, soldiers } = this.c;
+    if (C.mines) { this.layMine(q); return; }   // 대인 지뢰: 떨어진 자리에 박힘
     this.c.explode(C.blast, q);
+    if (C.nuke) return;   // 전술핵 연출은 main.js explode 쪽
     // 큰 폭발: 불기둥 몇 개 + 넓은 먼지 고리
     // 공중 폭탄: 건물 높이만 한 불덩이 + 솟는 검은 연기 기둥 (멀리서도 보이게)
     const big = C.blast === 'airbomb' ? 1.25 : 1;
@@ -1227,6 +1237,37 @@ export class StrikeOps {
       const rk = F.kind === 'rsentry';
       const m = turretModel(rk); m.g.position.copy(F.pos).add(V(1.4, 0, 0)); m.g.scale.setScalar(0.01); this.root.add(m.g);
       this.turrets.push({ ...m, t: 0, life: rk ? 75 : 60, ammo: rk ? 12 : 180, fireT: 0.8, target: null, scanT: 0, rocket: rk });
+    }
+  }
+  // 대인 지뢰 하나 놓기: 바닥에 박힘 · 1.5초 뒤 작동 · 4분 뒤 저절로 꺼짐
+  layMine(q) {
+    const { physics } = this.c;
+    const h = physics.ray({ x: q.x, y: q.y + 3, z: q.z }, { x: 0, y: -1, z: 0 }, 8);
+    const p = h ? V(h.point.x, h.point.y, h.point.z) : q.clone();
+    if (this.mines.some(m => m.p.distanceTo(p) < 1.2)) return;
+    const g = mineModel(); g.position.copy(p); g.rotation.y = rnd(0, 6.28); this.root.add(g);
+    this.mines.push({ p, g, t: -1.5 - Math.random() * 0.5, life: 240 });
+    while (this.mines.length > 90) { const M = this.mines.shift(); this.root.remove(M.g); }
+    this.c.effects.emit(p.clone().setY(p.y + 0.2), { vel: [0, 1, 0], life: 0.8, size: [0.3, 1.2], tex: 'dust', color: 0x8d8576, opacity: 0.5, drag: 2 });
+  }
+  // 지뢰: 적이 밟거나(큰 적은 몸 둘레) 차량이 지나가거나 내가 밟으면 터짐
+  updateMines(dt) {
+    if (!this.mines.length) return;
+    const { soldiers, player } = this.c;
+    const foes = soldiers.targets.filter(d => d.alive && d.root.visible);
+    const vs = (this.c.vehicles?.list || []).filter(v => !v.dead);
+    const pp = player.position(), pf = player.feetY();
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const M = this.mines[i]; M.t += dt;
+      M.g.children[1].material.emissiveIntensity = M.t < 0 ? 0 : (Math.sin(this.t * 4 + i) > 0.6 ? 3 : 0.3);
+      let boom = false;
+      if (M.t > M.life) { this.root.remove(M.g); this.mines.splice(i, 1); continue; }
+      if (M.t > 0) boom = foes.some(d => Math.hypot(d.root.position.x - M.p.x, d.root.position.z - M.p.z) < 0.9 + (d.D?.r || 0) * 0.5 && Math.abs(d.root.position.y - M.p.y) < 2)
+        || vs.some(v => Math.hypot(v.pos.x - M.p.x, v.pos.z - M.p.z) < 3.2)
+        || (!player.dead && !player.hold && Math.hypot(pp.x - M.p.x, pp.z - M.p.z) < 0.75 && Math.abs(pf - M.p.y) < 0.6);
+      if (!boom) continue;
+      this.root.remove(M.g); this.mines.splice(i, 1);
+      this.c.explode('apmine', M.p.clone().setY(M.p.y + 0.15));
     }
   }
   updateTurrets(dt) {
@@ -1588,7 +1629,7 @@ export class StrikeOps {
     if (!this.over && !this.support) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
     if (!this.support) this.updateVehicles(dt);
     if (!this.support && !this.over) this.updateOutposts(dt);
-    this.updateTurrets(dt);
+    this.updateTurrets(dt); this.updateMines(dt);
     // 지원 요청 지정
     // 신호기 들고 있음: 궤적 미리보기 → 사격(K · 터치 사격)으로 던짐 → 떨어진 자리에서 발동 (P: 발밑에 바로)
     const GR = this.c.weapons.ctx.grenades;
