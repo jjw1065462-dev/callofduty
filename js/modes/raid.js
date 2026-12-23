@@ -1,0 +1,158 @@
+// 급습 작전 (R1): 실내 근접 전술 — 천천히 걷기 · 몸 기울이기 · 총 손전등 · 문 열기/살짝 열기/차기
+//   PC: Q/E 기울이기(누르고 있는 동안) · F 문(톡: 열기/닫기, 누르고 있기: 살짝 열기, 문이 없으면 대거) · G 문 차기 · T 손전등
+//   터치: ◀ ▶ 기울이기 · 문 버튼(톡/누르고 있기) · 대거 버튼이 문 앞에선 '차기' · 손전등 버튼
+//   R2 부터: 사람(적 · 민간인) · 외치기 · 수갑 · 교전 규칙 / R3: 작전 지도 · 장비 · 점수
+import * as THREE from 'three';
+
+const LEAN = 0.4, LEAN_ROLL = 0.15, HOLD = 0.24;
+const fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), tmp = new THREE.Vector3();
+
+export class Raid {
+  constructor(o) {
+    this.o = o;   // { level, player, camera, physics, hud, audio, weapons, effects, scene, lite }
+    this.active = false;
+    this.doors = o.level.raid?.doors || null;
+    this.lean = 0; this.leanMax = LEAN; this.aim = null;
+    this.f = { down: false, t: 0, door: null, peek: false };
+    this.kickCd = 0; this.kickT = 0;
+    this.light = null; this.lightOn = false;
+    if (this.doors) {
+      this.doors.blockers.push(() => { const p = o.player.position(); return [{ x: p.x, y: o.player.feetY() + 1, z: p.z, r: 0.36 }]; });
+      this.doors.onSound = (k, d, p) => this.doorSound(k, d, p);
+      this.doors.onNoise = (p, r) => o.onNoise?.(p, r);
+      this.doors.onBreak = (d) => { const c = this.doors.center(d); for (let i = 0; i < 14; i++) o.effects.emit(c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.8 - 0.3, (Math.random() - 0.5) * 0.6)), { vel: [(Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3], life: 0.9, size: [0.08, 0.5], tex: 'dust', color: 0x8a7a66, opacity: 0.6, drag: 2 }); };
+    }
+  }
+  get on() { return this.active; }
+
+  // 총에 단 손전등 (이 맵에서만 만듦 → 켜고 꺼도 셰이더를 다시 만들지 않게 세기만 바꿈)
+  makeLight() {
+    if (this.light) return;
+    const L = new THREE.SpotLight(0xfff2e0, 0, 30, 0.36, 0.55, 1.5);
+    if (!this.o.lite) { L.castShadow = true; L.shadow.autoUpdate = false; L.shadow.mapSize.set(512, 512); L.shadow.camera.near = 0.25; L.shadow.camera.far = 30; L.shadow.bias = -0.0006; L.shadow.normalBias = 0.03; }
+    this.o.scene.add(L, L.target);
+    this.light = L;
+  }
+  setLight(on, sound = true) {
+    this.lightOn = on; this.makeLight();
+    this.light.intensity = on ? 70 : 0; this.light.shadow.autoUpdate = on && this.light.castShadow;   // 꺼져 있으면 그림자 지도도 안 그림
+    if (sound) this.o.audio.click(0, on ? 2600 : 1900);
+    this.o.onLight?.(on);
+  }
+
+  start() {
+    const { player } = this.o;
+    this.active = true;
+    player.walkMul = 0.72;   // 기본 걸음 약 3.1m/s · 빠른 걸음 4.9m/s
+    this.lean = 0; this.f = { down: false, t: 0, door: null, peek: false };
+    this.doors?.reset();
+    this.makeLight(); this.setLight(false, false);
+    this.buttons(true);
+  }
+  buttons(on) { for (const id of ['tLight', 'tLeanL', 'tLeanR']) { const e = document.getElementById(id); if (e) e.hidden = !on; } }
+  stop() {
+    const { player } = this.o;
+    this.active = false;
+    player.walkMul = 1; player.noSprint = false;
+    this.lean = 0; this.aim = null;
+    if (this.light) this.setLight(false, false);
+    this.buttons(false);
+  }
+
+  // 입력 (handleActions 에서 매 프레임). 반환: 문을 겨누고 있으면 그 문
+  handle(dt, input) {
+    const { player, camera, hud } = this.o;
+    if (!this.active) return null;
+    // 기울이기: Q 왼쪽 · E 오른쪽 (터치: 누르고 있는 동안)
+    const want = (input.down('KeyE') || input.held.has('leanR') ? 1 : 0) - (input.down('KeyQ') || input.held.has('leanL') ? 1 : 0);
+    const tgt = player.prone || player.dead ? 0 : want;
+    this.lean += (tgt - this.lean) * Math.min(1, dt * 9);
+    if (Math.abs(this.lean) < 0.002) this.lean = 0;
+    player.noSprint = Math.abs(this.lean) > 0.15;
+    player.walkMul = 0.72 * (Math.abs(this.lean) > 0.3 ? 0.65 : 1);
+    // 겨눈 문
+    camera.getWorldDirection(fwd);
+    const eye = player.currEye;
+    const d = this.doors && !player.dead ? this.doors.pick(eye, fwd, 2.1, player.collider) : null;
+    this.aim = d;
+    // F (터치: 문 버튼): 톡 = 열기/닫기 · 누르고 있기 = 살짝 열기
+    const fDown = input.down('KeyF') || input.held.has('interact');
+    if (fDown && !this.f.down) this.f = { down: true, t: 0, door: d, peek: false };
+    if (fDown && this.f.door) {
+      this.f.t += dt;
+      if (this.f.t > HOLD) { this.f.peek = true; this.doors.nudge(this.f.door, player.position(), dt); }
+    }
+    if (!fDown && this.f.down) {
+      const fd = this.f.door;
+      if (fd && !this.f.peek) {
+        const r = this.doors.toggle(fd, player.position());
+        if (r === 'locked') hud.toast('잠긴 문 · G(터치: 차기)로 부수기', 1.6);
+      }
+      if (fd) this.doors.release(fd);
+      this.f.down = false;
+    }
+    // 문 차기: G (터치: 문 앞에서 대거 버튼)
+    this.kickCd -= dt;
+    if ((input.hit('KeyG') || (d && input.tap.has('melee'))) && this.kickCd <= 0) {
+      if (d) this.kick(d);
+      else if (input.hit('KeyG')) hud.toast('찰 문이 없습니다', 0.8);
+    }
+    // 손전등: T (터치: 손전등 버튼)
+    if (input.hit('KeyT') || input.tap.has('light')) this.setLight(!this.lightOn);
+    return d;
+  }
+  kick(d) {
+    const { player, effects, hud } = this.o;
+    this.kickCd = 0.95; this.kickT = 0.5;
+    player.locked = Math.max(player.locked, 0.42);
+    const r = this.doors.kick(d, player.position());
+    effects.shake = Math.max(effects.shake, r === 'hold' ? 0.25 : 0.4);
+    if (r === 'hold') hud.toast(`문이 버팁니다 (${d.kickHits}번째)`, 0.9);
+    else if (r === 'break') hud.toast('잠금 부숨', 1);
+  }
+
+  update(dt) {
+    if (!this.active) return;
+    this.doors?.update(dt);
+    if (this.kickT > 0) this.kickT -= dt;
+  }
+
+  // 카메라: 기울이기 (옆으로 비켜 서며 고개를 기울임 · 벽에 막히면 덜 나감) + 문 차기 때 앞으로 쏠림
+  applyCam(camera) {
+    if (!this.active) return;
+    const { player, physics } = this.o;
+    const k = this.lean;
+    if (k) {
+      rgt.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).multiplyScalar(Math.sign(k));
+      const h = physics.ray(camera.position, rgt, LEAN + 0.2, player.collider);
+      const room = h ? Math.max(0, h.toi - 0.2) : LEAN;
+      this.leanMax += (Math.min(LEAN, room) - this.leanMax) * 0.35;
+      camera.position.addScaledVector(rgt, Math.abs(k) * this.leanMax);
+      camera.position.y -= Math.abs(k) * 0.07;
+      camera.rotation.z -= k * LEAN_ROLL;
+    }
+    if (this.kickT > 0) { const t = 1 - this.kickT / 0.5, s = Math.sin(Math.min(1, t * 1.6) * Math.PI); camera.rotation.x -= s * 0.12; camera.position.y -= s * 0.06; }
+    // 손전등: 총구 오른쪽 아래에서 시선 방향
+    if (this.light && this.lightOn) {
+      camera.updateMatrixWorld();
+      const q = camera.quaternion;
+      this.light.position.copy(camera.position).add(tmp.set(0.17, -0.14, -0.25).applyQuaternion(q));
+      this.light.target.position.copy(camera.position).add(tmp.set(0, 0, -10).applyQuaternion(q));
+      this.light.target.updateMatrixWorld();
+    }
+  }
+
+  doorSound(kind, d, p) {
+    const a = this.o.audio, dist = p.distanceTo(this.o.camera.position), k = Math.max(0.15, 1 - dist / 30);
+    a.door?.(kind, k, d.mat);
+  }
+  // HUD 안내 문구 (겨눈 문)
+  prompt(touch) {
+    const d = this.aim; if (!d || !this.active) return null;
+    const open = Math.abs(d.a) > 0.3;
+    if (touch === 'btn') return open ? '문 닫기' : d.locked && !d.broken ? '잠김' : '문 열기';
+    if (touch) return open ? '문 닫기 · 차기 버튼' : d.locked && !d.broken ? '잠긴 문 · 차기 버튼으로 부수기' : '문 열기 · 길게 누르면 살짝 · 차기 버튼';
+    if (d.locked && !d.broken && !open) return '잠긴 문 · G 차기';
+    return open ? '문 닫기 · G 차기' : '문 열기 · 길게 누르면 살짝 · G 차기';
+  }
+}

@@ -221,10 +221,10 @@ export class Night {
     s.userData.lamp = l;
     const pw = l.power || 1, hk = (l.h || 7.6) / 7.6;
     s.color.set(l.color || LAMP_COLOR); s.intensity = 48 * pw;
-    s.distance = l.indoor ? 8 : 30 * hk; s.angle = l.indoor ? 1.3 : (l.angle || 1.12);
+    s.distance = l.dist || (l.indoor ? 8 : 30 * hk); s.angle = l.indoor ? 1.3 : (l.angle || 1.12);   // dist: 여러 층 건물 — 아래층까지 비치지 않게 짧게
     s.position.copy(l.head).y -= 0.1;
-    s.target.position.set(l.head.x, l.head.y < -5 ? l.head.y - (l.h || 3) : 0, l.head.z); s.target.updateMatrixWorld();   // 지하 단지 조명은 그 층 바닥을 비춤
-    if (s.castShadow) { s.shadow.camera.far = l.indoor ? 9 : 26 * hk; s.shadow.camera.updateProjectionMatrix(); }
+    s.target.position.set(l.head.x, l.ty ?? (l.head.y < -5 ? l.head.y - (l.h || 3) : 0), l.head.z); s.target.updateMatrixWorld();   // 지하 단지 조명은 그 층 바닥을 비춤 (ty: 비출 바닥 높이)
+    if (s.castShadow) { s.shadow.camera.far = l.dist || (l.indoor ? 9 : 26 * hk); s.shadow.camera.updateProjectionMatrix(); }
   }
   // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
   updatePool(cam, fwd) {

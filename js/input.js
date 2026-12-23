@@ -3,7 +3,7 @@
 import { settings } from './settings.js';
 
 const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE', 'KeyV',
-  'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyX', 'KeyZ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab', 'AltLeft', 'AltRight', 'KeyT']);
+  'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyX', 'KeyZ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab', 'AltLeft', 'AltRight', 'KeyT', 'KeyG']);
 
 export class Input {
   constructor(canvas) {
@@ -20,6 +20,7 @@ export class Input {
     this.active = false;           // 게임 플레이 중일 때만 입력 처리
     this.touch = { mx: 0, my: 0, fire: false, ads: false, sprint: false };
     this.tap = new Set();          // 터치 버튼 탭: jump, crouch, reload, weapon, interact, nv
+    this.held = new Set();         // 누르고 있는 터치 버튼 (급습 작전: 기울이기 · 문 살짝 열기)
     this.grenadeDrag = 0;          // 수류탄 거리 수동 조절 누적값
 
     // iPad 사파리는 Esc 를 code 없이 key='UIKeyInputEscape' 로 보내는 경우가 있어 맞춰 줌
@@ -123,20 +124,20 @@ export class Input {
         if (act === 'ads') { // 탭할 때마다 정조준 켜기/끄기 (손을 떼도 유지)
           this.touch.ads = !this.touch.ads; btn.classList.toggle('on', this.touch.ads); return;
         }
-        btn.classList.add('on');
+        btn.classList.add('on'); this.held.add(act);
         if (act === 'fire') { this.touch.fire = true; look.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
         else { this.tap.add(act); this.stamp('tap:' + act, e.timeStamp); }
       });
       btn.addEventListener('pointermove', e => { if (act === 'fire') lookMove(e); });
       const up = e => {
         if (act === 'ads') return;
-        btn.classList.remove('on');
+        btn.classList.remove('on'); this.held.delete(act);
         if (act === 'fire') { this.touch.fire = false; lookEnd(e); }
       };
       btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
     }
     this.releaseTouches = () => {
-      look.clear(); this.touch.fire = this.touch.ads = false;
+      look.clear(); this.touch.fire = this.touch.ads = false; this.held.clear();
       if (joyId !== null) this.releaseJoy();
       document.querySelectorAll('#touch .tb.on').forEach(b => b.classList.remove('on'));
     };

@@ -11,6 +11,8 @@ import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
 import { buildZoneLevel, ZONE as ZCFG } from './world/zoneMap.js';
+import { buildRaidLevel } from './world/raidMap.js';
+import { Raid } from './modes/raid.js';
 import { DIFFS, getDiff, setDiff, mapSeed } from './modes/difficulty.js';
 import { FarHorde } from './enemies/farHorde.js';
 import { CorpseField } from './enemies/corpseField.js';
@@ -56,7 +58,7 @@ import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 
-export const VERSION = '0.25.0';
+export const VERSION = '0.26.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -66,6 +68,7 @@ const MAPID = new URLSearchParams(location.search).get('map');
 const CAMP = MAPID === 'campaign';   // 캠페인 맵 (넓은 항구)
 const SHIPMAP = MAPID === 'ship';    // 임무 2 화물선 맵 (기본 항구 + 올라갈 수 있는 화물선)
 const ZONE = MAPID === 'zone';       // 격리구역 7지구 (강습 작전 ② 좀비 전용: 넓은 폐허 들판)
+const RAID = MAPID === 'raid';       // 급습 작전 실내 맵 (항만 물류 사무동)
 const MPMAP = ZONE && new URLSearchParams(location.search).get('mp') === '1';   // 멀티용 격리구역: 기기와 상관없이 같은 맵
 const CAMPUI = CAMP || SHIPMAP;      // 캠페인 로비·임무 진행을 쓰는 맵
 const $ = id => document.getElementById(id);
@@ -111,13 +114,13 @@ async function boot() {
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
   const BUILT_DIFF = getDiff(), SEED = mapSeed();   // 좀비 작전 맵: 판마다 새 seed · 난이도별 무너짐 정도
-  const level = ZONE ? buildZoneLevel(scene, physics, M, kit, { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP }) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
+  const level = RAID ? buildRaidLevel(scene, physics, M, kit, { seed: SEED }) : ZONE ? buildZoneLevel(scene, physics, M, kit, { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP }) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
   const light = await setupLighting(scene, settings.quality, renderer, ZONE ? 'zone' : null);
   mark('도시: 밤');
-  const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor, quayZ: ZONE ? ZCFG.river : -36 });
+  const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor || level.indoor, quayZ: ZONE ? ZCFG.river : -36 });
   mark('도시: 항구');
-  const harbor = ZONE ? { update() {} } : buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP, ship: !SHIPMAP, gap: SHIPMAP ? SHIP.quayGap : null });
+  const harbor = ZONE || RAID ? { update() {} } : buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP, ship: !SHIPMAP, gap: SHIPMAP ? SHIP.quayGap : null });
   // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시
   mark('도시: 배치');
   const bt = batchStatic(scene, ZONE ? { cell: 64 } : undefined);
@@ -234,7 +237,7 @@ async function boot() {
   ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); };
   ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
   hud.onAlarm = (full) => audio.detect(full);
-  if (CAMPUI || ZONE) dummies.setCampaign();   // 격리구역: 병사 없음
+  if (CAMPUI || ZONE || RAID) dummies.setCampaign();   // 격리구역 · 급습(R1): 병사 없음
   // ───── 캠페인 임무 ─────
   const comms = new Comms(audio), objective = new ObjectiveHud(audio);
   comms.compass.hidden = true;
@@ -248,6 +251,8 @@ async function boot() {
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res) });
+  // ───── 급습 작전 (실내 근접 전술 · 이 맵에서만 문이 있음) ─────
+  const raid = new Raid({ level, player, camera, physics, hud, audio, weapons, effects, scene, lite: LITE, onNoise: (p, r) => dummies.noise(p, r, 'loud'), onLight: (on) => $('tLight').classList.toggle('lit', on) });
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
@@ -320,7 +325,7 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', coop: '합동 정찰 · 멀티 시험' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · R1 시험판', coop: '합동 정찰 · 멀티 시험' };
   const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
@@ -646,8 +651,12 @@ async function boot() {
   };
   const start = (mode, pointerType) => {
     if (mode === 'coop') {   // 같이 하기: 방 화면 (출격은 방장이 방에서)
-      if (CAMPUI) { location.href = location.pathname + '?op=coop' + goTail(pointerType); return; }   // 캠페인 맵 말고 기본 항구 · 격리구역에서
+      if (CAMPUI || RAID) { location.href = location.pathname + '?op=coop' + goTail(pointerType); return; }   // 캠페인 맵 말고 기본 항구 · 격리구역에서
       coop.open(); return;
+    }
+    if (mode === 'raid') {   // 급습 작전: 실내 맵에서만 (다른 맵이면 불러옴)
+      if (!RAID) { location.href = location.pathname + '?map=raid&op=raid&seed=' + (1 + Math.floor(Math.random() * 2e9)) + goTail(pointerType); return; }
+      beginRaid(pointerType); return;
     }
     awarded = false; applyLoadout();
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
@@ -683,7 +692,7 @@ async function boot() {
       })().catch(e => { console.error(e); L.hidden = true; L.classList.remove('op'); state = 'playing'; input.active = true; });
       return;
     }
-    if (CAMPUI || ZONE) { location.href = location.pathname + '?op=' + mode + goTail(pointerType); return; }   // 교전·사격장·웨이브는 기본 맵에서
+    if (CAMPUI || ZONE || RAID) { location.href = location.pathname + '?op=' + mode + goTail(pointerType); return; }   // 교전·사격장·웨이브는 기본 맵에서
     if (gameMode === 'pve') { strike.stop(); zombies.clear(); player.spawn = level.spawn; }
     strike.stop(); weapons.clearSupport();
     if (gameMode === 'wave' || mode === 'wave') { // 웨이브는 매번 새 판: 체력·탄약·점수 처음부터
@@ -719,6 +728,20 @@ async function boot() {
     player.respawn(); weapons.refill();
     play(pt);
   };
+  // 급습 작전 (R1): 사람 없이 건물을 돌아다니며 문 · 기울이기 · 손전등을 써 봄. 건물 남쪽 주차장에서 시작
+  const beginRaid = (pt) => {
+    awarded = false; applyLoadout();
+    if (gameMode === 'campaign') mission.stop();
+    strike.stop(); zombies.clear(); weapons.clearSupport(); waves.stop(); projectiles.clear?.();
+    gameMode = 'raid'; hud.stealthMode = false; campUi(false); fx.env?.({});
+    dummies.setCampaign();
+    hud.killLabel = '처치'; hud.scoreFn = null; $('dead').classList.add('red');
+    $('modeLabel').textContent = MODE_LABEL.raid;
+    player.spawn = level.spawn; player.respawn(); weapons.refill();
+    raid.start();
+    play(pt);
+    hud.toast(pt === 'touch' ? '급습 작전 시험판 — 문 버튼(길게: 살짝) · 문 앞 차기 · ◀ ▶ 기울이기 · 손전등' : '급습 작전 시험판 — 문: F(길게: 살짝) · G 차기 · Q/E 기울이기 · T 손전등', 5);
+  };
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
     return { ts: Math.round(performance.now()), p: [r2(p.x), r2(player.feetY()), r2(p.z)], v: [r2(v.x), r2(v.z)], yaw: r3(player.yaw), pitch: r3(player.pitch),
@@ -745,13 +768,14 @@ async function boot() {
     if (gameMode === 'wave' && waves.wave) grant('wave', { kills: stats.kills, heads: stats.heads, wave: waves.wave });
     else if (gameMode !== 'campaign' && stats.kills) grant(gameMode === 'range' ? 'range' : 'combat', stats);
     if (gameMode === 'coop' || cs.on) coop.quitGame();
+    raid.stop();
     cs.end();
     saveRecord(); waves.stop(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
     if (document.pointerLockElement) document.exitPointerLock();
     player.spawn = level.spawn; player.respawn(); weapons.refill();
-    if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else if (ZONE) dummies.setCampaign(); else dummies.setAI(false);
+    if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else if (ZONE || RAID) dummies.setCampaign(); else dummies.setAI(false);
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest(); lobbyPanel?.();
   };
@@ -879,6 +903,7 @@ async function boot() {
     range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
     wave: { sub: '포트 발틱 // 생존', desc: '점점 많아지고 강해지는 적을 버텨냅니다. 웨이브 사이에 보급을 받습니다.', foot: [['맵', '포트 발틱'], ['적', '웨이브마다 증가'], ['보급', '웨이브 사이']] },
     pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
+    raid: { sub: '항만 물류 사무동 // 시험판 R1', bdg: 'R1', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 이번 시험판은 사람 없이 3층 건물(지하 · 1층 · 2층)을 돌며 문 열기 · 살짝 열기 · 차기, 몸 기울이기, 손전등을 써 보는 단계입니다.', foot: [['맵', '물류 사무동'], ['조작', 'F 문 · G 차기 · Q/E 기울이기 · T 손전등'], ['인원', '혼자']] },
     pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
@@ -891,7 +916,7 @@ async function boot() {
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
   drawDiff();
-  const OPS = ['combat', 'range', 'wave', 'pve', 'pvez', 'coop'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비', coop: '합동 정찰 · 같이 하기' };
+  const OPS = ['combat', 'range', 'wave', 'raid', 'pvez', 'coop'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', raid: '급습 작전', pvez: '강습 작전 ② 좀비', coop: '합동 정찰 · 같이 하기' };
   let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
     const panel0 = panel; panel = id;
@@ -913,7 +938,7 @@ async function boot() {
       const r = sc.getBoundingClientRect(), q = row.getBoundingClientRect();
       if (r.left < q.left) row.scrollLeft += r.left - q.left - 6; else if (r.right > q.right) row.scrollLeft += r.right - q.right + 6; } }
     const m = lobby?.current();
-    $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? '맵을 불러옵니다' : '매칭 대기 중');
+    $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'raid' ? !RAID : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE || RAID) ? '맵을 불러옵니다' : '매칭 대기 중');
     if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
     if (id === 'ops') drawOpDetail();
     if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
@@ -999,8 +1024,8 @@ async function boot() {
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
-  $('btnPve').addEventListener('pointerdown', (e) => { $('btnPve').pt = e.pointerType; });
-  $('btnPve').addEventListener('click', () => start('pve', $('btnPve').pt || 'mouse'));
+  $('btnRaid').addEventListener('pointerdown', (e) => { $('btnRaid').pt = e.pointerType; });
+  $('btnRaid').addEventListener('click', () => start('raid', $('btnRaid').pt || 'mouse'));
   $('btnPvez').addEventListener('pointerdown', (e) => { $('btnPvez').pt = e.pointerType; });
   $('btnPvez').addEventListener('click', () => start('pvez', $('btnPvez').pt || 'mouse'));
   $('btnCoop').addEventListener('click', () => start('coop', 'mouse'));
@@ -1171,8 +1196,9 @@ async function boot() {
     if (input.hit('Digit4')) weapons.selectSlot(4);
     if (input.hit('Digit5')) weapons.selectSlot(5);
     if (input.hit('Digit6')) weapons.selectSlot(6);
-    if ((input.hit('KeyF') || input.tap.has('melee')) && !td) weapons.quickMelee();
-    if (input.hit('KeyQ')) weapons.quickSwap();
+    // 급습 작전: F 는 문(겨눈 문이 없을 때만 대거) · 터치 대거는 문 앞에서 '차기' · Q 는 기울이기
+    if ((input.hit('KeyF') || input.tap.has('melee')) && !td && !(raid.on && raid.aim)) weapons.quickMelee();
+    if (input.hit('KeyQ') && !raid.on) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
     if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
     if (input.tap.has('weapon')) weapons.next();
@@ -1187,6 +1213,7 @@ async function boot() {
       cTap.t = now;
     }
     interactCd -= dt;
+    raid.handle(dt, input);
     tdTarget = null;   // 맨손 제압 삭제
     // 내 차량: 가까우면 E 타기 · 타고 있으면 E 내리기 · T 좌석 바꾸기
     vPrompt = state === 'playing' ? pveh.prompt() : null;
@@ -1200,7 +1227,7 @@ async function boot() {
     $('tSeat').hidden = true;
     const it = tdTarget ? null : nearbyInteract();
     if (!it && vPrompt && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.enter(); }
-    if (it && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
+    if (it && !raid.on && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
       if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
         const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
@@ -1276,8 +1303,10 @@ async function boot() {
   function updateGame(dt, now) {
     const it = handleActions(dt);
     if (state !== 'playing') return;
-    $('tInteract').hidden = !it && !tdTarget && !vPrompt;
-    if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? '내리기' : '타기') : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
+    const rp = raid.prompt(uiMode === 'touch' ? 'btn' : false);
+    $('tInteract').hidden = !it && !tdTarget && !vPrompt && !rp;
+    if (rp) { if ($('tInteract').textContent !== rp) $('tInteract').textContent = rp; }
+    else if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? '내리기' : '타기') : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
     { const h = input.locked || uiMode !== 'keyboard'; if ($('clickHint').hidden !== h) $('clickHint').hidden = h; }
     { const t = ['앉기', '앉음', '엎드림'][player.stance]; if ($('tCrouch').textContent !== t) { $('tCrouch').textContent = t; $('tCrouch').classList.toggle('lit', player.stance > 0); } }
     const kind = WEAPONS[weapons.current].kind;
@@ -1320,12 +1349,15 @@ async function boot() {
     zombies.update(dt);
     waves.update(dt);
     mission.update(dt);
+    raid.update(dt);
     if (gameMode !== 'pve' && strike.active) strike.update(dt, { fire: fire || input.hit('KeyK') });
     if (gameMode === 'pve') { strike.update(dt, { fire: fire || input.hit('KeyK') }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
     if (gameMode === 'campaign') { comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.active ? mission.target() : null }); objective.update(dt, camera.position); fx.update(dt); }
     effects.update(dt);
     weapons.shells.update(dt);
-    hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
+    { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
+    { const t = raid.on && raid.aim ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; }
+    hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
 
     if (player.dead && pveh.ride) pveh.eject();
     if (player.dead && gameMode === 'pve') {
@@ -1378,6 +1410,7 @@ async function boot() {
     // 다이브: 몸이 날아가는 동안 시점이 기울고 출렁임 (축 늘어진 몸)
     const dv = player.dive ? Math.sin(Math.min(1, player.dive.t / 0.55) * Math.PI) : 0, dvR = dv * 0.32 * (player.dive?.spin || 1);
     camera.rotation.set(player.pitch + weapons.recoil + weapons.scopeSway.y + (Math.random() - .5) * sh - dv * 0.18, player.yaw + weapons.recoilYaw + weapons.scopeSway.x + (Math.random() - .5) * sh, (Math.random() - .5) * sh * 0.5 + dvR);
+    raid.applyCam(camera);   // 급습: 기울이기 · 문 차기 · 손전등
     strike.ins.applyCam(camera);   // 낙하산 강하: 수송기 안 시점 · 뛰어내릴 때 쏠림 · 낙하 흔들림
     if (pveh.applyCam(camera, alpha)) camera.rotation.z += (Math.random() - .5) * sh * 0.5;   // 운전석 · 전차 포수: 3인칭
     const w = WEAPONS[weapons.current];
@@ -1524,12 +1557,12 @@ async function boot() {
   requestAnimationFrame(frame);
   // 로비에서 고른 모드로 바로 (페이지를 옮겨 온 경우): 같은 작업 안에서 시작해 로비가 한 번도 보이지 않음
   { const q = new URLSearchParams(location.search), op = q.get('op');
-    if (q.get('go') === '1' && ['combat', 'range', 'wave', 'pve', 'pvez'].includes(op)) {
+    if (q.get('go') === '1' && ['combat', 'range', 'wave', 'pve', 'pvez', 'raid'].includes(op)) {
       const pt = q.get('pt') || (device.isTouch ? 'touch' : 'mouse');
       q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
       start(op, pt);
     } }
-  window.__game = { coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { raid, level, coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

@@ -465,6 +465,23 @@ export class Audio {
     else this.tone({ f0: 520, f1: 600, dec: 0.16, peak: 0.08, type: 'triangle' });
   }
   swap() { if (this.ok) this.click(0, 1400); }
+  // 문 (급습 작전): k 거리 감쇠 · mat 'wood' | 'metal' | 'glass'
+  door(kind, k = 1, mat = 'wood') {
+    if (!this.ok) return;
+    const m = mat === 'metal', g = mat === 'glass', v = Math.max(0.1, k);
+    const latch = (d = 0) => { this.click(d, m ? 3200 : 2200); this.noiseHit({ f0: m ? 2600 : 1500, f1: m ? 1800 : 900, type: 'bandpass', q: 4, peak: 0.25 * v, dec: 0.05, delay: d + 0.03 }); };
+    const creak = (d = 0, len = 0.5, p = 0.12) => { if (!g) this.noiseHit({ f0: m ? 900 : 520, f1: m ? 1300 : 760, type: 'bandpass', q: 9, peak: p * v, dec: len, delay: d }); };
+    const thud = (p = 0.5, d = 0) => { this.tone({ f0: m ? 130 : 95, f1: m ? 70 : 48, dec: 0.18, peak: p * v, delay: d }); this.noiseHit({ f0: m ? 1600 : 700, f1: 150, peak: p * 0.6 * v, dec: 0.12, q: 0.8, delay: d }); if (m) this.ping(420, { dec: 0.35, peak: 0.05 * v, delay: d }); if (g) this.ping(2600, { dec: 0.2, peak: 0.04 * v, delay: d }); };
+    if (kind === 'open') { latch(); creak(0.08, 0.45); }
+    else if (kind === 'swing') creak(0, 0.35, 0.08);
+    else if (kind === 'creak') creak(0, 1.1, 0.1);
+    else if (kind === 'close') { creak(0, 0.3, 0.06); thud(0.3, 0.32); latch(0.32); }
+    else if (kind === 'latch') latch();
+    else if (kind === 'locked') { for (const d of [0, 0.09, 0.17]) this.click(d, m ? 2800 : 1900); this.noiseHit({ f0: 1400, f1: 900, type: 'bandpass', q: 3, peak: 0.18 * v, dec: 0.2 }); }
+    else if (kind === 'kick') { thud(1.0); this.noiseHit({ f0: 2400, f1: 600, type: 'bandpass', q: 1.2, peak: 0.45 * v, dec: 0.1 }); thud(0.45, 0.16); }
+    else if (kind === 'kickFail') { thud(0.9); for (const d of [0.05, 0.12]) this.click(d, 1700); }
+    else if (kind === 'bump') thud(0.35);
+  }
 
   // ───── 캠페인 연출음 (블랙 타이드) — 전부 합성음 ─────
   // 무전 시작: 짧은 잡음(스쿼크) + 딸깍 (적 무전은 더 거칠고 낮게)

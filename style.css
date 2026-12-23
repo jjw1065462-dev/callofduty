@@ -149,6 +149,11 @@ body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tDi
 #tWeapon { right: calc(4px * var(--bs) + 34px + var(--sar)); bottom: calc(6px + var(--sab)); }
 #tNV { right: calc(16px + var(--sar)); top: calc(172px + var(--sat)); width: calc(48px * var(--bs)); height: calc(48px * var(--bs)); }
 #tNV.lit { background: rgba(70,220,110,.45); border-color: #6dff9a; opacity: 1; }
+/* 급습 작전: 손전등 · 기울이기 (누르고 있는 동안) */
+#tLight { left: calc(16px + var(--sal)); top: calc(196px + var(--sat)); width: calc(52px * var(--bs)); height: calc(52px * var(--bs)); font-size: calc(10px * var(--bs)); }
+#tLight.lit { background: rgba(255,230,160,.45); border-color: #ffe7a0; opacity: 1; }
+#tLeanL { right: calc(190px * var(--bs) + 34px + var(--sar)); bottom: calc(262px * var(--bs) + var(--sab)); }
+#tLeanR { right: calc(54px * var(--bs) + 34px + var(--sar)); bottom: calc(262px * var(--bs) + var(--sab)); }
 #nvTag { position: absolute; left: calc(50% - 64px); top: calc(14px + var(--sat)); transform: translateX(-100%); font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #8dffaa; padding: 3px 8px; border: 1px solid rgba(141,255,170,.5); border-radius: 3px; background: rgba(0,0,0,.3); }
 #tMelee { right: calc(252px * var(--bs) + 34px + var(--sar)); bottom: calc(26px * var(--bs) + var(--sab)); }
 body.hybrid #tMelee { display: none; }
@@ -705,6 +710,7 @@ body.phone #waveBanner { top: calc(130px + var(--sat)); }
 body.phone #radio { font-size: 12px; max-width: 46vw; }
 body.phone #pvCalls { left: calc(50% - 40px); }
 body.phone #tNV { top: calc(112px + var(--sat)); right: auto; left: calc(186px + var(--sal)); }
+body.phone #tLight { top: calc(112px + var(--sat)); left: calc(240px + var(--sal)); }
 
 /* 강습 작전 난이도 1~5 */
 .diffBox { margin: 12px 0 4px; padding: 12px 14px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; max-width: 640px; }
