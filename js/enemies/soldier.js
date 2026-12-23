@@ -104,6 +104,13 @@ export class Soldier {
       this.bind[s] = { K, N, q: h.getWorldQuaternion(new THREE.Quaternion()), basis: basisQuat(K, N) };
       this.bind[s + 'Fingers'] = this.b[s + 'Fingers'].flat().concat(this.b[s + 'Thumb']).map(b => b.quaternion.clone());
     }
+    // 민간인: 총 든 병사 대기 자세 대신 똑바로 선 편한 자세 (기본 자세 = 곧은 다리 · 곧은 허리) 로 끌어당김
+    this.relaxed = !!this.look?.civ;
+    if (this.relaxed) {
+      this.rest = ['Hips', 'Spine', 'Spine1', 'Spine2', ...['Left', 'Right'].flatMap(s => ['UpLeg', 'Leg', 'Foot'].map(n => s + n))]
+        .map(n => [bone(n), bone(n).quaternion.clone()]);
+      this.restHip = bone('Hips').position.clone(); this.breath = idx * 1.7;
+    }
     this.mixer = new THREE.AnimationMixer(this.model);
     this.act = {
       idle: this.mixer.clipAction(tpl.clips.Idle),
@@ -707,6 +714,15 @@ export class Soldier {
     this.act.walk.timeScale = (0.8 + wk * 0.4) * (this.brain?.back ? -1 : 1);   // 동료 아바타: 뒷걸음은 걷기를 거꾸로
     this.mixer.update(dt);
     this.body.position.y = 0;
+    if (this.relaxed) {   // 선 자세: 다리 · 허리를 기본 자세로 (걸을 땐 다리는 애니메이션대로, 허리만 펴서)
+      const kl = 1 - clamp(speed / 0.8, 0, 1), ks = 0.75;
+      this.breath += dt;
+      for (const [b, q] of this.rest) b.quaternion.slerp(q, /Leg|Foot/.test(b.name) ? kl : b.name.endsWith('Hips') ? kl * 0.9 : ks);
+      this.b.Hips.position.lerp(this.restHip, kl);
+      // 숨 쉬기 · 무게 중심 옮기기 (가만히 서 있어도 살아 있게)
+      this.b.Spine2.rotateX(Math.sin(this.breath * 1.6) * 0.012 * kl); this.b.Spine.rotateZ(Math.sin(this.breath * 0.45) * 0.02 * kl);
+      this.b.Head.rotateY(Math.sin(this.breath * 0.31) * 0.12 * kl);
+    }
     if (this.down) {
       this.downK = Math.min(1, this.downK + dt * 2.4);
       this.sitPose(1 - (1 - this.downK) ** 3);

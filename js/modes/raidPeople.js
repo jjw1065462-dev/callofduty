@@ -15,8 +15,8 @@ const HP0 = 65;
 const TRAITS = { coward: { p: 0.55, fake: 0 }, normal: { p: 0.3, fake: 0.25 }, fanatic: { p: 0.07, fake: 0.6 } };
 const TRAIT_N = { coward: '겁쟁이', normal: '보통', fanatic: '광신' };
 const YELLS = ['TF-09! 손 들어!', '무기 버려! 엎드려!', '경찰이다! 꼼짝 마!', '손 보이게 들어!'];
-const SHIRTS = [0x6d8fb3, 0xd9d4c7, 0x9b3b32, 0x3d5a3a, 0x8b8f96, 0xc9a35a, 0x2f3c57, 0xe6e2da];
-const PANTS = [0x2b3447, 0x3a3630, 0x55504a, 0x1f2024, 0x6b5d48];
+const SHIRTS = [0x5f7f9f, 0xb7b2a6, 0x8a3a33, 0x3d5a3a, 0x7d8188, 0xb08f52, 0x2f3c57, 0xc2beb5, 0x6a4b5e, 0x9fb3c4];   // 셔츠 · 티셔츠 (흰색은 손전등에 날아가지 않게 조금 어둡게)
+const PANTS = [0x2b3447, 0x3a3630, 0x55504a, 0x1f2024, 0x6b5d48, 0x34405a];   // 청바지 · 면바지 · 정장 바지
 const ETH = ['white', 'white', 'asian', 'asian', 'latino', 'black', 'mideast'];
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -24,7 +24,12 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 // 민간인 겉모습 (dressSoldier 의 look): 맨얼굴 · 걷은 소매 · 사람마다 옷 색
 export function civLooks(n, seed = 7) {
   const r = mulberry(seed * 977 + 13), pick = (a) => a[Math.floor(r() * a.length) % a.length];
-  return Array.from({ length: n }, (_, i) => ({ build: i % 2 ? 'lean' : 'athletic', eth: pick(ETH), face: r() < 0.25 ? 'beard' : 'open', pack: 0, sleeve: 'rolled', h: 0.94 + r() * 0.1, shirt: pick(SHIRTS), pants: pick(PANTS) }));
+  const builds = ['athletic', 'lean', 'heavy'];
+  return Array.from({ length: n }, (_, i) => {
+    const collar = r() < 0.55;
+    return { civ: true, build: builds[i % 3], eth: pick(ETH), face: 'open', beard: r() < 0.25, hair: r() < 0.4 ? 'full' : 'short', glasses: r() < 0.3,
+      collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: 0.94 + r() * 0.1, shirt: pick(SHIRTS), pants: pick(PANTS) };
+  });
 }
 
 export class RaidPeople {

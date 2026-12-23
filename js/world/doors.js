@@ -4,6 +4,7 @@
 //   사람이 문짝 길에 서 있으면 그 자리에서 멈춤
 import * as THREE from 'three';
 import { R } from '../physics.js';
+import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 
 const MAXA = 1.75;   // 최대 열림 (약 100°)
 const T = 0.045;     // 문짝 두께
@@ -15,14 +16,7 @@ export class Doors {
     this.list = []; this.byHandle = new Map(); this.moving = new Set();
     this.blockers = [];   // 문짝을 막는 사람들: () => [{ x, y, z, r }] (플레이어 · 나중에 적 · 민간인)
     this.onNoise = null; this.onSound = null;
-    this.mats = {
-      wood: new THREE.MeshStandardMaterial({ color: 0x8a6a4c, roughness: 0.62 }),
-      metal: new THREE.MeshStandardMaterial({ color: 0x5e676d, roughness: 0.5, metalness: 0.45 }),
-      frame: new THREE.MeshStandardMaterial({ color: 0x9ea4a8, roughness: 0.35, metalness: 0.75 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x7d929e, transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false }),
-      handle: new THREE.MeshStandardMaterial({ color: 0xb8bcbf, roughness: 0.25, metalness: 0.9 }),
-      broken: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }),
-    };
+    this.mats = doorMats();
     this.geo = new Map();
   }
 
@@ -30,25 +24,24 @@ export class Doors {
   add({ hinge, dir, w, h, y, mat = 'wood', locked = false, ext = false }) {
     const base = Math.atan2(-dir[1], dir[0]);   // 문짝 로컬 +x 가 dir 을 향하는 회전
     const d = { id: this.list.length, hx: hinge[0], hz: hinge[1], ux: dir[0], uz: dir[1], w, h, y, mat, locked, ext, base, a: 0, target: 0, speed: 0, broken: false, kickHits: 0, pair: null };
-    // 모양: 경첩 원점 그룹 → 문짝 (+ 손잡이 · 유리문은 알루미늄 틀)
+    // 모양: 경첩 원점 그룹 → 문짝 (재질별로 합친 메시 몇 개)
     const g = new THREE.Group(); g.position.set(d.hx, y, d.hz); g.rotation.y = base;
     const leaf = new THREE.Group(); g.add(leaf);
-    const geo = (key, make) => { if (!this.geo.has(key)) this.geo.set(key, make()); return this.geo.get(key); };
-    const add = (gg, m, x, yy, z) => { const o = new THREE.Mesh(gg, m); o.position.set(x, yy, z); o.castShadow = m !== this.mats.glass; o.receiveShadow = true; leaf.add(o); return o; };
-    if (mat === 'glass') {
-      const k = w.toFixed(2) + ':' + h.toFixed(2);
-      for (const e of [-1, 1]) add(geo('gs' + k, () => new THREE.BoxGeometry(0.06, h, T + 0.02)), this.mats.frame, w / 2 + e * (w / 2 - 0.03), h / 2, 0);
-      add(geo('gt' + k, () => new THREE.BoxGeometry(w, 0.1, T + 0.02)), this.mats.frame, w / 2, h - 0.05, 0);
-      add(geo('gb' + k, () => new THREE.BoxGeometry(w, 0.22, T + 0.02)), this.mats.frame, w / 2, 0.11, 0);
-      add(geo('gg' + k, () => new THREE.BoxGeometry(w - 0.12, h - 0.32, 0.012)), this.mats.glass, w / 2, h / 2 + 0.06, 0);
-      for (const s of [-1, 1]) add(geo('gh', () => new THREE.BoxGeometry(0.025, 0.7, 0.025)), this.mats.handle, w - 0.12, 1.05, s * 0.06);
-    } else {
-      d.leafMesh = add(geo('l' + w.toFixed(2) + ':' + h.toFixed(2), () => new THREE.BoxGeometry(w, h, T)), this.mats[mat], w / 2, h / 2, 0);
-      for (const s of [-1, 1]) {
-        add(geo('hb', () => new THREE.BoxGeometry(0.06, 0.16, 0.012)), this.mats.handle, w - 0.08, 1.0, s * (T / 2 + 0.006));
-        add(geo('hl', () => new THREE.BoxGeometry(0.13, 0.022, 0.03)), this.mats.handle, w - 0.13, 1.02, s * (T / 2 + 0.03));
-      }
-      if (mat === 'metal') add(geo('kp' + w.toFixed(2), () => new THREE.BoxGeometry(w - 0.1, 0.25, T + 0.006)), this.mats.frame, w / 2, 0.16, 0);
+    const r = this.rand();
+    const style = mat === 'glass' ? 'glass' : mat === 'metal' ? (h > 2.3 ? 'plain' : r < 0.3 ? 'window' : r < 0.45 && y < -1 ? 'louvre' : 'plain') : (r < 0.45 ? 'panel' : r < 0.75 ? 'vision' : 'flush');
+    const tint = mat === 'wood' ? (this.rand() < 0.5 ? 'oak' : 'walnut') : mat === 'metal' ? (y < -1 ? 'steelG' : this.rand() < 0.5 ? 'steel' : 'steelB') : 'alu';
+    d.style = style;
+    const key = [style, tint, w.toFixed(2), h.toFixed(2)].join(':');
+    if (!this.geo.has(key)) this.geo.set(key, buildLeaf(style, w, h));
+    for (const [m, geo] of this.geo.get(key)) {
+      const o = new THREE.Mesh(geo, m === 'body' ? this.mats[tint] : this.mats[m]);
+      o.castShadow = m !== 'glass'; o.receiveShadow = true; leaf.add(o);
+      if (m === 'body') d.leafMesh = o;
+    }
+    // 호실 번호판 (사무실 · 지하 나무/철문의 미는 쪽)
+    if (mat !== 'glass' && !ext && h < 2.3) {
+      const fl = y < -1 ? 'B1' : y < 1 ? '1' : '2', no = `${fl}${String(d.id % 40 + 1).padStart(2, '0')}`;
+      const pl = new THREE.Mesh(PLATE_GEO, plateMat(no)); pl.position.set(w / 2, 1.55, T / 2 + 0.004); leaf.add(pl);
     }
     g.userData.dyn = true;   // 정적 배치 합치기에서 빼기 (움직이는 문짝)
     this.scene.add(g); d.g = g;
@@ -126,7 +119,8 @@ export class Doors {
   }
   breakOpen(d) {
     d.broken = true; d.locked = false;
-    if (d.leafMesh) d.leafMesh.material = d.mat === 'wood' ? this.mats.broken : d.leafMesh.material;
+    if (d.leafMesh && d.mat === 'wood') d.leafMesh.material = this.mats.broken;
+    if (d.g) { d.g.children[0].rotation.z = (this.rand() - 0.5) * 0.03; d.g.children[0].position.y = -0.012; }   // 부서진 문: 경첩이 헐거워져 살짝 처짐
     this.onBreak?.(d);
   }
   go(d, target, speed) { d.target = target; d.speed = speed; this.moving.add(d); }
@@ -171,4 +165,156 @@ export class Doors {
   state(d) { return [d.id, Math.round(d.a * 100), d.locked ? 1 : 0, d.broken ? 1 : 0]; }
   apply([id, a100, lk, br]) { const d = this.list[id]; if (!d) return; d.locked = !!lk; if (br && !d.broken) this.breakOpen(d); this.go(d, a100 / 100, 6); }
   reset() { for (const d of this.list) { d.a = d.target = 0; d.kickHits = 0; this.pose(d); } this.moving.clear(); }
+}
+
+// ───── 질감 (한 번만 그림) ─────
+function cv(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
+function tex(c, srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+let rs = 1234567; const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+// 나무 무늬목: 세로 결 + 물결 + 옹이 줄 (색 · 굴곡을 같은 그림으로)
+function woodCanvas(base, dark) {
+  return cv(256, 512, (x, W, H) => {
+    x.fillStyle = base; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 150; i++) {
+      const x0 = rnd() * W, a = 2 + rnd() * 6, f = 0.004 + rnd() * 0.01, ph = rnd() * 6, wdt = 0.5 + rnd() * 2.2;
+      x.strokeStyle = `rgba(${dark},${0.05 + rnd() * 0.22})`; x.lineWidth = wdt; x.beginPath();
+      for (let y = 0; y <= H; y += 8) { const xx = x0 + Math.sin(y * f + ph) * a + Math.sin(y * 0.031 + ph * 2) * 1.2; y ? x.lineTo(xx, y) : x.moveTo(xx, y); }
+      x.stroke();
+    }
+    for (let i = 0; i < 4; i++) {   // 결이 모인 어두운 무늬
+      const cx = rnd() * W, cy = rnd() * H; const gr = x.createRadialGradient(cx, cy, 1, cx, cy, 10 + rnd() * 18);
+      gr.addColorStop(0, `rgba(${dark},0.35)`); gr.addColorStop(1, `rgba(${dark},0)`); x.fillStyle = gr; x.fillRect(cx - 40, cy - 40, 80, 80);
+    }
+    const sh = x.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, 'rgba(255,255,255,0.05)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.06)');
+    x.fillStyle = sh; x.fillRect(0, 0, W, H);
+  });
+}
+// 도장한 철판: 오렌지 껍질 같은 잔무늬 + 손잡이 · 아래쪽 긁힘과 때
+function steelCanvas(base) {
+  return cv(256, 512, (x, W, H) => {
+    x.fillStyle = base; x.fillRect(0, 0, W, H);
+    const id = x.getImageData(0, 0, W, H), D = id.data;
+    for (let i = 0; i < D.length; i += 4) { const n = (rnd() - 0.5) * 10; D[i] += n; D[i + 1] += n; D[i + 2] += n; }
+    x.putImageData(id, 0, 0);
+    const g = x.createLinearGradient(0, H, 0, H * 0.8); g.addColorStop(0, 'rgba(40,34,28,0.35)'); g.addColorStop(1, 'rgba(40,34,28,0)'); x.fillStyle = g; x.fillRect(0, H * 0.8, W, H * 0.2);
+    for (let i = 0; i < 70; i++) {   // 긁힘: 손잡이 둘레(오른쪽 가운데)와 발로 차는 아래쪽에 모임
+      const hand = rnd() < 0.5, cx = hand ? W * (0.78 + rnd() * 0.2) : rnd() * W, cy = hand ? H * (0.5 + (rnd() - 0.5) * 0.12) : H * (0.85 + rnd() * 0.15);
+      const l = 3 + rnd() * 14, an = (rnd() - 0.5) * 1.2;
+      x.strokeStyle = rnd() < 0.5 ? 'rgba(70,72,74,0.45)' : 'rgba(230,230,225,0.35)'; x.lineWidth = 0.6 + rnd();
+      x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(an) * l, cy + Math.sin(an) * l); x.stroke();
+    }
+    for (let i = 0; i < 3; i++) { const cx = W * (0.8 + rnd() * 0.15), cy = H * (0.47 + rnd() * 0.06); const gr = x.createRadialGradient(cx, cy, 1, cx, cy, 16); gr.addColorStop(0, 'rgba(50,40,30,0.18)'); gr.addColorStop(1, 'rgba(50,40,30,0)'); x.fillStyle = gr; x.fillRect(cx - 20, cy - 20, 40, 40); }
+  });
+}
+function brushedCanvas() {
+  return cv(256, 64, (x, W, H) => { x.fillStyle = '#9c9fa2'; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,20'},${0.05 + rnd() * 0.12})`; x.lineWidth = 0.5; const y = rnd() * H; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y + (rnd() - 0.5) * 2); x.stroke(); } });
+}
+let MATS = null;
+function doorMats() {
+  if (MATS) return MATS;
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const wood = (base, dark) => { const c = woodCanvas(base, dark), t = tex(c); return std({ map: t, bumpMap: tex(c, false), bumpScale: 0.6, roughness: 0.48, metalness: 0 }); };
+  const steel = (base) => { const c = steelCanvas(base), t = tex(c); return std({ map: t, bumpMap: tex(c, false), bumpScale: 0.25, roughness: 0.42, metalness: 0.15 }); };
+  const br = tex(brushedCanvas());
+  MATS = {
+    oak: wood('#a8805a', '70,44,22'), walnut: wood('#6e4a32', '35,20,10'),
+    steel: steel('#8e979c'), steelB: steel('#5f7180'), steelG: steel('#6b7563'), alu: std({ color: 0xa9aeb2, roughness: 0.32, metalness: 0.8 }),
+    frame: std({ color: 0x9ea4a8, roughness: 0.35, metalness: 0.75 }),
+    glass: std({ color: 0x8fa3ad, transparent: true, opacity: 0.26, roughness: 0.04, metalness: 0.2, depthWrite: false }),
+    wired: std({ color: 0x95a6ad, transparent: true, opacity: 0.38, roughness: 0.08, metalness: 0.15, depthWrite: false, map: tex(cv(64, 64, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#555'; x.lineWidth = 1; for (let i = 0; i < 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); } })) }),
+    chrome: std({ color: 0xc8cbce, roughness: 0.18, metalness: 0.95 }),
+    plate: std({ color: 0xb4b7ba, map: br, roughness: 0.3, metalness: 0.85 }),
+    dark: std({ color: 0x1c1d1f, roughness: 0.55, metalness: 0.3 }),
+    rubber: std({ color: 0x151515, roughness: 0.9, metalness: 0 }),
+    closer: std({ color: 0x8a8d90, roughness: 0.35, metalness: 0.6 }),
+    broken: (() => { const c = woodCanvas('#4a3626', '20,12,6'), t = tex(c); return std({ map: t, bumpMap: tex(c, false), bumpScale: 1.2, roughness: 0.85 }); })(),
+  };
+  MATS.metal = MATS.steel; MATS.wood = MATS.oak;
+  return MATS;
+}
+// 호실 번호판
+const PLATE_GEO = new THREE.BoxGeometry(0.15, 0.06, 0.006);
+const plateCache = new Map();
+function plateMat(no) {
+  if (plateCache.has(no)) return plateCache.get(no);
+  const c = cv(160, 64, (x, W, H) => { x.fillStyle = '#2a2d31'; x.fillRect(0, 0, W, H); x.strokeStyle = '#8d9196'; x.lineWidth = 3; x.strokeRect(2, 2, W - 4, H - 4); x.fillStyle = '#e8e8e4'; x.font = 'bold 36px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(no, W / 2, H / 2 + 2); });
+  const m = new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.4, metalness: 0.3 });
+  const mats = [MATS.dark, MATS.dark, MATS.dark, MATS.dark, m, m]; plateCache.set(no, mats); return mats;
+}
+
+// ───── 문짝 모양 (재질 이름 → 합친 geometry) ─────
+// 'body' = 문짝 판 (나무 · 철 · 알루미늄 틀) — 경첩 원점, +x 방향으로 폭 w
+function buildLeaf(style, w, h) {
+  const parts = new Map(), put = (m, g) => { if (!parts.has(m)) parts.set(m, []); parts.get(m).push(g); };
+  // 판 조각: 앞뒤 면 UV 를 문짝 전체 기준으로 (여러 조각이어도 결이 이어지게)
+  const slab = (m, x0, x1, y0, y1, z0 = -T / 2, z1 = T / 2) => {
+    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    const p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) { const az = Math.abs(n.getZ(i)) > 0.5; uv.setXY(i, az ? p.getX(i) / w : (p.getZ(i) + p.getX(i)) / w, p.getY(i) / h); }
+    put(m, g); return g;
+  };
+  const cyl = (m, r, len, x, y, z, axis = 'z', seg = 14) => { const g = new THREE.CylinderGeometry(r, r, len, seg); if (axis === 'z') g.rotateX(Math.PI / 2); else if (axis === 'x') g.rotateZ(Math.PI / 2); g.translate(x, y, z); put(m, g); return g; };
+  const hole = (m, hx0, hx1, hy0, hy1, z0, z1) => {   // 구멍 뚫린 판 = 네 조각
+    slab(m, 0, w, 0, hy0, z0, z1); slab(m, 0, w, hy1, h, z0, z1); slab(m, 0, hx0, hy0, hy1, z0, z1); slab(m, hx1, w, hy0, hy1, z0, z1);
+  };
+  const bead = (m, x0, x1, y0, y1, b = 0.018, dz = 0.006) => {   // 창 둘레 테두리 (양면)
+    for (const s of [-1, 1]) { const z0 = s * T / 2, z1 = s * (T / 2 + dz), lo = Math.min(z0, z1), hi = Math.max(z0, z1);
+      slab(m, x0 - b, x1 + b, y0 - b, y0, lo, hi); slab(m, x0 - b, x1 + b, y1, y1 + b, lo, hi); slab(m, x0 - b, x0, y0, y1, lo, hi); slab(m, x1, x1 + b, y0, y1, lo, hi); }
+  };
+  if (style === 'glass') {   // 알루미늄 틀 유리문 + 미는 막대 / 당기는 손잡이
+    const fw = 0.07, z0 = -T / 2 - 0.01, z1 = T / 2 + 0.01;
+    slab('body', 0, fw, 0, h, z0, z1); slab('body', w - fw, w, 0, h, z0, z1); slab('body', fw, w - fw, h - 0.1, h, z0, z1); slab('body', fw, w - fw, 0, 0.24, z0, z1);
+    slab('glass', fw, w - fw, 0.24, h - 0.1, -0.006, 0.006);
+    slab('rubber', fw, w - fw, 0.24, 0.255, -0.012, 0.012); slab('rubber', fw, w - fw, h - 0.115, h - 0.1, -0.012, 0.012);
+    cyl('chrome', 0.016, w - 0.2, w / 2, 1.0, T / 2 + 0.07, 'x');   // 미는 쪽 가로 막대
+    for (const x of [0.12, w - 0.12]) cyl('chrome', 0.009, 0.07, x, 1.0, T / 2 + 0.035);
+    cyl('chrome', 0.014, 0.6, w - 0.13, 1.0, -T / 2 - 0.065, 'y');   // 당기는 쪽 세로 손잡이
+    for (const y of [0.75, 1.25]) cyl('chrome', 0.008, 0.06, w - 0.13, y, -T / 2 - 0.03);
+  } else {
+    const steel = style === 'plain' || style === 'window' || style === 'louvre';
+    if (style === 'panel') {   // 4판 문: 둘레 틀(두꺼움) + 들어간 판
+      const st = 0.12, rt = 0.12, rm = 0.16, rb = 0.22, ym = h * 0.55;
+      slab('body', 0, st, 0, h); slab('body', w - st, w, 0, h); slab('body', st, w - st, h - rt, h); slab('body', st, w - st, 0, rb); slab('body', st, w - st, ym - rm / 2, ym + rm / 2);
+      slab('body', w / 2 - 0.05, w / 2 + 0.05, rb, ym - rm / 2); slab('body', w / 2 - 0.05, w / 2 + 0.05, ym + rm / 2, h - rt);
+      slab('body', st, w - st, rb, h - rt, -T / 2 + 0.012, T / 2 - 0.012);
+      for (const [y0, y1] of [[rb, ym - rm / 2], [ym + rm / 2, h - rt]]) for (const [x0, x1] of [[st, w / 2 - 0.05], [w / 2 + 0.05, w - st]]) {   // 판 가장자리 경사 (돋운 판)
+        const ix = 0.035; slab('body', x0 + ix, x1 - ix, y0 + ix, y1 - ix, -T / 2 + 0.006, T / 2 - 0.006);
+      }
+    } else if (style === 'vision' || style === 'window') {
+      const vx0 = style === 'vision' ? w - 0.3 : w / 2 - 0.16, vx1 = style === 'vision' ? w - 0.18 : w / 2 + 0.16, vy0 = style === 'vision' ? 1.15 : 1.3, vy1 = style === 'vision' ? 1.85 : 1.75;
+      hole('body', vx0, vx1, vy0, vy1, -T / 2, T / 2);
+      slab(style === 'window' ? 'wired' : 'glass', vx0, vx1, vy0, vy1, -0.004, 0.004);
+      bead(style === 'window' ? 'rubber' : 'chrome', vx0, vx1, vy0, vy1, style === 'window' ? 0.02 : 0.012);
+    } else if (style === 'louvre') {   // 아래 환기 그릴
+      const lx0 = 0.15, lx1 = w - 0.15, ly0 = 0.3, ly1 = 0.62;
+      hole('body', lx0, lx1, ly0, ly1, -T / 2, T / 2);
+      for (let y = ly0 + 0.02; y < ly1 - 0.01; y += 0.04) { const g = new THREE.BoxGeometry(lx1 - lx0, 0.035, 0.006); g.rotateX(0.7); g.translate((lx0 + lx1) / 2, y, 0); put('dark', g); }
+      bead('dark', lx0, lx1, ly0, ly1, 0.015, 0.004);
+    } else slab('body', 0, w, 0, h);
+    if (steel) {   // 철문: 가장자리 접힘선 · 킥 플레이트(양면) · 도어 클로저(미는 쪽 위)
+      for (const s of [-1, 1]) slab('plate', 0.03, w - 0.03, 0.02, 0.27, s > 0 ? T / 2 : -T / 2 - 0.0025, s > 0 ? T / 2 + 0.0025 : -T / 2);
+      slab('closer', 0.08, 0.36, h - 0.13, h - 0.07, T / 2, T / 2 + 0.06);
+      cyl('closer', 0.022, 0.07, 0.1, h - 0.1, T / 2 + 0.03, 'x');
+      slab('closer', 0.32, 0.34, h - 0.06, h - 0.02, T / 2 + 0.03, T / 2 + 0.045);
+    } else {   // 나무문: 아래 킥 플레이트(미는 쪽)만
+      slab('plate', 0.04, w - 0.04, 0.02, 0.22, T / 2, T / 2 + 0.002);
+    }
+    // 레버 손잡이 (양면) + 잠금 실린더 + 장식판
+    const hx = w - 0.075;
+    for (const s of [-1, 1]) {
+      const zf = s * T / 2;
+      slab('chrome', hx - 0.022, hx + 0.022, 0.82, 1.08, Math.min(zf, zf + s * 0.007), Math.max(zf, zf + s * 0.007));   // 긴 장식판
+      cyl('chrome', 0.017, 0.05, hx, 1.0, zf + s * 0.03);                      // 레버 목
+      const lev = new THREE.CapsuleGeometry(0.011, 0.11, 4, 10); lev.rotateZ(Math.PI / 2); lev.translate(hx - 0.06, 1.0, zf + s * 0.055); put('chrome', lev);
+      cyl('chrome', 0.014, 0.012, hx, 0.88, zf + s * 0.012);                  // 잠금 실린더
+      const kh = new THREE.BoxGeometry(0.0035, 0.012, 0.004); kh.translate(hx, 0.88, zf + s * 0.019); put('dark', kh);
+    }
+    // 경첩 3개 (경첩 쪽 모서리, 한쪽 면에 마디가 보임)
+    for (const y of [0.22, h / 2 + 0.1, h - 0.22]) {
+      cyl('chrome', 0.008, 0.1, 0.0, y, T / 2 + 0.004, 'y', 10);
+      for (const yy of [y - 0.052, y + 0.052]) cyl('chrome', 0.0085, 0.006, 0.0, yy, T / 2 + 0.004, 'y', 10);
+      slab('chrome', 0.004, 0.035, y - 0.05, y + 0.05, T / 2, T / 2 + 0.002);
+    }
+  }
+  return [...parts].map(([m, gs]) => [m, mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g))]);
 }

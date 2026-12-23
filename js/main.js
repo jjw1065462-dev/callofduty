@@ -152,7 +152,7 @@ async function boot() {
   let civs = [];
   if (RAID) {
     mark('민간인 모델');
-    const civTpl = { athletic: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), lean: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'lean' }) };
+    const civTpl = {}; for (const b of ['athletic', 'lean', 'heavy']) civTpl[b] = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: b });
     civs = civLooks(5, SEED).map((lk, i) => new Soldier(scene, civTpl[lk.build], { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
     dummies.addMore(civs); dummies.noDots = true;
   }
@@ -749,6 +749,8 @@ async function boot() {
     hud.killLabel = '처치'; hud.scoreFn = null; $('dead').classList.add('red');
     $('modeLabel').textContent = MODE_LABEL.raid;
     player.spawn = level.spawn; player.respawn(); weapons.refill();
+    weapons.banned = new Set(['knife', SLOT_ORDER[3]]);   // 급습: 대거 · 수류탄 없음 (섬광탄만)
+    if (weapons.banned.has(weapons.current)) weapons.select(SLOT_ORDER[0]);
     raid.start(); people?.setup(SEED);
     play(pt);
     hud.toast(pt === 'touch' ? '급습 작전 — 행동 버튼: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / 문 앞 차기 · ◀ ▶ 기울이기 · 손전등' : '급습 작전 — F: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / G 차기 · Q/E 기울이기 · T 손전등', 6);
@@ -779,7 +781,7 @@ async function boot() {
     if (gameMode === 'wave' && waves.wave) grant('wave', { kills: stats.kills, heads: stats.heads, wave: waves.wave });
     else if (gameMode !== 'campaign' && stats.kills) grant(gameMode === 'range' ? 'range' : 'combat', stats);
     if (gameMode === 'coop' || cs.on) coop.quitGame();
-    raid.stop();
+    raid.stop(); weapons.banned = new Set();
     cs.end();
     saveRecord(); waves.stop(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
@@ -1208,7 +1210,7 @@ async function boot() {
     if (input.hit('Digit5')) weapons.selectSlot(5);
     if (input.hit('Digit6')) weapons.selectSlot(6);
     // 급습 작전: F 는 문(겨눈 문이 없을 때만 대거) · 터치 대거는 문 앞에서 '차기' · Q 는 기울이기
-    if (((input.hit('KeyF') && !raid.on) || (input.tap.has('melee') && !(raid.on && raid.aim))) && !td) weapons.quickMelee();   // 급습: F 는 외치기 · 문 · 수갑 (대거는 5번 · 터치 버튼)
+    if (!raid.on && (input.hit('KeyF') || input.tap.has('melee')) && !td) weapons.quickMelee();   // 급습: 대거 없음 — F 는 외치기 · 문 · 수갑, 터치 대거 버튼은 차기
     if (input.hit('KeyQ') && !raid.on) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
     if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
@@ -1368,7 +1370,7 @@ async function boot() {
     effects.update(dt);
     weapons.shells.update(dt);
     { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
-    { const t = raid.on && raid.aim ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; }
+    { const t = raid.on ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
       const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 수갑 ${c.cuffs}`;

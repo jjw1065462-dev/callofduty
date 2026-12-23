@@ -112,6 +112,14 @@ export function buildRaidLevel(scene, physics, M, kit, { seed = 1 } = {}) {
         seg(o0, o1, top, h);
         for (const s of [-1, 1]) P(tm + s * (w / 2 + 0.03), yF + top / 2, 0, 0.06, top, th + 0.05, MT.frame);
         P(tm, yF + top + 0.03, 0, w + 0.12, 0.06, th + 0.05, MT.frame);
+        if (kind === 'door') {   // 문틀 테두리(양쪽 벽면) + 바닥 문지방
+          for (const f of [-1, 1]) {
+            const o = f * (th / 2 + 0.031);
+            for (const s of [-1, 1]) P(tm + s * (w / 2 + 0.075), yF + (top + 0.1) / 2, o, 0.07, top + 0.1, 0.014, MT.frame);
+            P(tm, yF + top + 0.085, o, w + 0.22, 0.07, 0.014, MT.frame);
+          }
+          P(tm, yF + 0.004, 0, w, 0.008, th + 0.06, MT.sill);
+        }
         if (kind === 'door') {
           // 문짝: 경첩은 t0 쪽 (양문이면 양쪽 끝)
           const at = (tt) => alongX ? [ax + tt, az] : [ax, az + tt];

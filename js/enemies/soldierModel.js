@@ -184,6 +184,7 @@ export const BUILDS = {
   lean: { w: 0.92, d: 0.91, waist: 0.92, arm: 0.89, leg: 0.91, sh: -0.01, neck: 0.94 },   // 키 크고 호리호리한 달리기형
   broad: { w: 1.12, d: 1.1, waist: 1.03, arm: 1.17, leg: 1.08, sh: 0.02, neck: 1.13 },   // 어깨 넓고 팔 굵은 근력형
   stocky: { w: 1.08, d: 1.15, waist: 1.13, arm: 1.1, leg: 1.13, sh: 0.01, neck: 1.15 },   // 작고 다부진 체형 (두꺼운 몸통·허벅지)
+  heavy: { w: 1.07, d: 1.2, waist: 1.3, arm: 1.06, leg: 1.1, sh: 0, neck: 1.12 },   // 배 나온 중년 (민간인)
 };
 // 인종별 피부·머리색 (sRGB). 같은 인종 안에서도 병사마다 조금씩 다름
 const TONES = {
@@ -236,13 +237,19 @@ function hookVariant(m, U, depth = false) {
 export function dressSoldier(model, look, idx = 0) {
   const T = TONES[look.eth] || TONES.white, pick = (a, k) => a[(idx * 7 + k) % a.length];
   const f = look.face;
-  const U = {
+  const U = look.civ ? {   // 민간인: 1 숱 많은 머리 · 2 맨얼굴 · 3 수염 · 4 짧은 머리 / 5 안경 · 6 반팔 · 7 긴팔 · 8 깃 셔츠
+    uPartA: { value: new THREE.Vector4(look.hair === 'full' ? 1 : 0, 1, look.beard ? 1 : 0, look.hair === 'full' ? 0 : 1) },
+    uPartB: { value: new THREE.Vector4(look.glasses ? 1 : 0, look.sleeve === 'short' ? 1 : 0, look.sleeve === 'short' ? 0 : 1, look.collar ? 1 : 0) },
+    uMouth: { value: 1 },
+  } : {
     uPartA: { value: new THREE.Vector4(f === 'mask' ? 1 : 0, f === 'mask' ? 0 : 1, f === 'beard' ? 1 : 0, f === 'gaiter' || f === 'half' ? 1 : 0) },
     uPartB: { value: new THREE.Vector4(look.pack ? 1 : 0, look.sleeve === 'down' ? 0 : 1, look.sleeve === 'down' ? 1 : 0, f === 'half' ? 1 : 0) },
     uMouth: { value: f === 'open' || f === 'beard' ? 1 : 0 },   // 턱끝·코·입술: 게이터를 올리면 숨김
+  };
+  Object.assign(U, {
     uSkin: { value: new THREE.Color(pick(T.skin, 0)) }, uHair: { value: new THREE.Color(pick(T.hair, 3)) },
     uShirt: { value: new THREE.Color(look.shirt ?? 0x777777) }, uPants: { value: new THREE.Color(look.pants ?? 0x333333) },   // 민간인 옷 (tone 4 · 5)
-  };
+  });
   model.traverse(o => {
     if (!o.isSkinnedMesh || !o.geometry.attributes.aPart) return;
     o.material = hookVariant(o.material.clone(), U);
@@ -336,7 +343,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     hair: L.flat(0x2b211a, 0.85, 0), lip: L.flat(0x8a5a4c, 0.5, 0),
     gaiter: pbr.detail('denim_fabric', 0x6a6350, { repeat: [9, 9], normal: 0.8, rough: 1 }),
     leather: pbr.detail('brown_leather', PL ? 0x1c1b1a : 0x3a2e22, { repeat: [5, 5], normal: 1.4 }),
-    boot: pbr.detail('brown_leather', PL ? 0x23211f : 0x4a3a2a, { repeat: [4, 4], normal: 1.8 }),
+    boot: pbr.detail('brown_leather', PL ? 0x23211f : CIV ? 0x2a211b : 0x4a3a2a, { repeat: [4, 4], normal: 1.8 }),
     sole: L.flat(0x2b2724, 0.92, 0),
     black: L.flat(0x1b1c1d, 0.5, 0.25),
     lens: L.flat(0x060708, 0.04, 0.9),
@@ -367,12 +374,14 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     for (const b of batches.values()) b.remap = remap;
   }
   // part: 병사마다 켜고 끄는 부위 (VAR 모델만), tone: 피부/머리색 정점 (기본은 재질로 정함)
-  const CIV_SKIP = CIV ? new Set([mat.helmet, mat.gear, mat.pad, mat.lens, mat.olive, mat.black, mat.nylon, mat.red]) : null;
+  const civMat = CIV ? { eye: L.flat(0xd6cec2, 0.25, 0), iris: L.flat(0x3b2a1d, 0.2, 0), pupil: L.flat(0x060505, 0.1, 0), frame: L.flat(0x1a1714, 0.35, 0.4),
+    lens: L.flat(0x9aa4a8, 0.05, 0.6), button: L.flat(0xe6e1d6, 0.35, 0), buckle: L.flat(0xb0aea6, 0.3, 0.85), belt: L.flat(0x1d1814, 0.6, 0.05) } : null;
+  const CIV_SKIP = CIV ? new Set([mat.helmet, mat.gear, mat.pad, mat.lens, mat.olive, mat.black, mat.nylon, mat.red, mat.mask, mat.gaiter]) : null;
   const add = (m, geo, wf, part = 0, tone = null) => {
     if (!VAR) part = 0;
     if (CIV) {   // 민간인: 장비 · 헬멧 · 선글라스 · 무릎 보호대 빼고, 전투복은 무늬 없는 옷 (허리 위 = 상의, 아래 = 바지)
       if (CIV_SKIP.has(m)) return;
-      if (m === mat.camo) { batches.get('flat').add(geo, wf, _white, 1, part, (v) => v.y < 0.965 ? 5 : 4); return; }
+      if (m === mat.camo) { batches.get('flat').add(geo, wf, _white, 1, part, (v) => v.y < 1.0 ? 5 : 4); return; }
     }
     const tn = tone ?? (VAR ? (m === mat.skin ? 1 : m === mat.hair ? 2 : m === mat.lip ? 3 : 0) : 0);
     if (m.map && m.map.image === camoImg) batches.get('camo').add(geo, wf, m.color, m.map.repeat.x / camoRep, part, tn);
@@ -418,8 +427,24 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   ];
   const torso = loft(T.map(([y, hw, f, b, n]) => ({ c: V(0, y, zc(y)), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: hw * kw(y), ryP: f * kd(y), ryN: b * kd(y), n })), 28, { capStart: true });
   add(mat.camo, torso, torsoW);
+  if (CIV) {   // 민간인 옷: 둥근 목둘레 · (깃 셔츠) 깃 · 단추 여밈 · 가슴 주머니 / 가죽 벨트 + 버클
+    const ti = (y, k) => { for (let i = 0; i < T.length - 1; i++) if (y >= T[i][0] && y <= T[i + 1][0]) { const t = (y - T[i][0]) / (T[i + 1][0] - T[i][0]); return lerp(T[i][k], T[i + 1][k], t); } return T[y < T[0][0] ? 0 : T.length - 1][k]; };
+    const fz = (y, x = 0) => zc(y) - ti(y, 2) * kd(y) * Math.sqrt(Math.max(0, 1 - (x / (ti(y, 1) * kw(y))) ** 2)) - 0.002;   // 몸통 앞면 z
+    add(mat.camo, loft([[1.498, 0.083, 0.078, 0.08], [1.522, 0.073, 0.068, 0.074]].map(([y, rx, f, b]) => ({ c: V(0, y, zc(y)), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: rx * K.neck, ryP: f * K.neck, ryN: b * K.neck, n: 2 })), 22), torsoW);
+    const CL = PART.half;
+    add(mat.camo, loft([[1.5, 0.08, 0.074, 0.08], [1.565, 0.072, 0.064, 0.074]].map(([y, rx, f, b]) => ({ c: V(0, y, zc(y) + 0.004), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: rx * K.neck, ryP: f * K.neck, ryN: b * K.neck, n: 2 })), 22), torsoW, CL);
+    for (const sx of [-1, 1]) {   // 깃 끝 (앞으로 접혀 내려온 삼각)
+      const g = roundBox(0.055, 0.045, 0.006, 0.003); g.rotateZ(sx * 0.75); g.rotateX(-0.35); g.translate(sx * 0.03 * K.neck, 1.515, zc(1.515) - 0.07 * K.neck);
+      add(mat.camo, g, torsoW, CL);
+    }
+    for (let y = 1.0; y < 1.47; y += 0.02) { const g = roundBox(0.024, 0.021, 0.004, 0.0015); g.translate(0, y, fz(y)); add(mat.camo, g, torsoW, CL); }   // 단추 여밈 띠
+    for (const y of [1.44, 1.34, 1.23, 1.12, 1.02]) { const g = new THREE.CylinderGeometry(0.0055, 0.0055, 0.003, 10); g.rotateX(Math.PI / 2); g.translate(0, y, fz(y) - 0.004); add(civMat.button, g, torsoW, CL); }
+    { const x = 0.085 * K.w, y = 1.36, g = roundBox(0.095, 0.11, 0.004, 0.003); g.translate(x, y, fz(y, x) - 0.001); add(mat.camo, g, torsoW, CL); }
+    add(civMat.belt, loft([0.985, 1.02].map(y => ({ c: V(0, y, zc(y)), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: 0.175 * kw(y) + 0.004, ryP: 0.111 * kd(y) + 0.004, ryN: 0.124 * kd(y) + 0.004, n: 2.6 })), 28), torsoW);
+    add(civMat.buckle, place(roundBox(0.048, 0.03, 0.008, 0.003), 0, 1.0025, zc(1.0) - 0.111 * kd(1.0) - 0.008), torsoW);
+  }
   // 깃 (스탠드 칼라)
-  add(mat.camo, loft([0, 1].map(k => ({ c: V(0, 1.515 + k * 0.06, zc(1.53) + 0.005), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: (0.078 - k * 0.006) * K.neck, ryP: (0.07 - k * 0.004) * K.neck, ryN: 0.074 * K.neck, n: 2 })), 20), torsoW);
+  if (!CIV) add(mat.camo, loft([0, 1].map(k => ({ c: V(0, 1.515 + k * 0.06, zc(1.53) + 0.005), e1: V(1, 0, 0), e2: V(0, 0, -1), rx: (0.078 - k * 0.006) * K.neck, ryP: (0.07 - k * 0.004) * K.neck, ryN: 0.074 * K.neck, n: 2 })), 20), torsoW);
 
   // ───── 팔 ─────
   for (const s of ['Left', 'Right']) {
@@ -427,8 +452,14 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     const dirA = f.clone().sub(a).normalize();
     // 위팔 + 어깨(삼각근): 관절 위 둥근 덩어리를 어깨뼈/위팔뼈 반반으로 묶음
     const ka = K.arm, kf = lerp(1, K.arm, 0.7);
-    add(mat.camo, limb(a, f, sc([[0, 0.062, 0.064], [0.2, 0.064, 0.062], [0.55, 0.056, 0.054], [0.85, 0.05, 0.048], [1.02, 0.047, 0.046]], ka), V(0, 0, -1), 18),
-      limbW(a, f, s + 'Shoulder', s + 'Arm', s + 'ForeArm', 0.03, 0.035));
+    const uaW = limbW(a, f, s + 'Shoulder', s + 'Arm', s + 'ForeArm', 0.03, 0.035);
+    if (CIV) {   // 민간인 위팔: 소매 윗부분(항상) + 반팔이면 맨살·소매 단 / 긴팔이면 소매
+      add(mat.camo, limb(a, f, sc([[0, 0.064, 0.066], [0.2, 0.066, 0.064], [0.45, 0.06, 0.058]], ka), V(0, 0, -1), 18), uaW);
+      add(mat.skin, limb(a, f, sc([[0.4, 0.054, 0.052], [0.6, 0.051, 0.049], [0.85, 0.046, 0.044], [1.02, 0.043, 0.042]], ka), V(0, 0, -1), 16), uaW, PART.rolled);
+      add(mat.camo, limb(a, f, sc([[0.4, 0.06, 0.058], [0.6, 0.057, 0.055], [0.85, 0.051, 0.049], [1.02, 0.048, 0.047]], ka), V(0, 0, -1), 18), uaW, PART.down);
+      const hem = new THREE.TorusGeometry(0.0595 * ka, 0.0055, 6, 20); hem.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dirA));
+      hem.translate(...a.clone().lerp(f, 0.445).toArray()); add(mat.camo, hem, uaW, PART.rolled);
+    } else add(mat.camo, limb(a, f, sc([[0, 0.062, 0.064], [0.2, 0.064, 0.062], [0.55, 0.056, 0.054], [0.85, 0.05, 0.048], [1.02, 0.047, 0.046]], ka), V(0, 0, -1), 18), uaW);
     if (HD) { // 어깨: 몸통 안쪽(가슴·등 근육)에서 위팔까지 한 관으로 이어서, 팔을 들어도 몸과 떨어지지 않게 (가중치: 가슴 → 어깨 → 위팔)
       const sx = Math.sign(a.x), I = V(a.x - sx * 0.1, a.y - 0.005, a.z), E = a.clone().addScaledVector(dirA, 0.11);
       const yoke = limb(I, E, sc([[0, 0.08, 0.098, 0.09], [0.3, 0.075, 0.09, 0.085], [0.5, 0.068, 0.072, 0.07], [0.72, 0.064, 0.064], [1, 0.061, 0.063]], ka), V(0, 0, -1), 20);
@@ -446,10 +477,13 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
       for (const dz of [-0.012, 0.012]) add(mat.red, place(roundBox(0.07, 0.004, 0.009, 0.001), pc.x, pc.y + 0.003, pc.z + dz, 0, 0.5), rigid(s + 'Arm'));
     }
     // 아래팔: 걷어 올린 소매 → 맨살 → 장갑 손목
-    add(mat.camo, limb(f, h, sc([[-0.03, 0.049, 0.047], [0.2, 0.048, 0.045], [0.42, 0.046, 0.042]], kf), V(0, 0, -1), 18), limbW(f, h, s + 'Arm', s + 'ForeArm', null, 0.035, 0));
+    add(mat.camo, limb(f, h, sc([[-0.03, 0.049, 0.047], [0.2, 0.048, 0.045], [0.42, 0.046, 0.042]], kf), V(0, 0, -1), 18), limbW(f, h, s + 'Arm', s + 'ForeArm', null, 0.035, 0), CIV ? PART.down : 0);
+    if (CIV) add(mat.skin, limb(f, h, sc([[-0.03, 0.043, 0.041], [0.2, 0.042, 0.039], [0.45, 0.04, 0.036]], kf), V(0, 0, -1), 14), limbW(f, h, s + 'Arm', s + 'ForeArm', null, 0.035, 0), PART.rolled);
+    if (!CIV) {
     const cuff = new THREE.TorusGeometry(0.046 * kf, 0.012, 8, 18); cuff.rotateY(Math.PI / 2);
     cuff.translate(...f.clone().lerp(h, 0.44).toArray());
     add(mat.camo, cuff, rigid(s + 'ForeArm'), PART.rolled);
+    }
     add(mat.skin, limb(f, h, sc([[0.4, 0.04, 0.037], [0.7, 0.036, 0.031], [0.95, 0.031, 0.025]], kf), V(0, 0, -1), 14), limbW(f, h, null, s + 'ForeArm', s + 'Hand', 0, 0.03), PART.rolled);
     if (VAR) { // 소매 내림: 손목까지 덮는 소매 + 소매 끝 단
       add(mat.camo, limb(f, h, sc([[0.4, 0.0465, 0.0425], [0.7, 0.043, 0.038], [0.93, 0.0405, 0.035]], kf), V(0, 0, -1), 18), limbW(f, h, null, s + 'ForeArm', s + 'Hand', 0, 0.03), PART.down);
@@ -488,10 +522,12 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     add(mat.camo, limb(u0, k, sc([[0, 0.104, 0.108], [0.2, 0.103, 0.104], [0.55, 0.089, 0.09], [0.9, 0.071, 0.073], [1.05, 0.067, 0.07]], kl), V(0, 0, -1), 18),
       limbW(u0, k, 'Hips', s + 'UpLeg', s + 'Leg', 0.09, 0.05));
     // 카고 주머니
+    if (!CIV) {
     const pk = roundBox(0.032, 0.17, 0.15, 0.012); pk.translate(u.x + sx * 0.088 * kl, lerp(u.y, k.y, 0.5), u.z - 0.005);
     add(mat.camo, pk, rigid(s + 'UpLeg'));
     const flap = roundBox(0.036, 0.035, 0.155, 0.008); flap.translate(u.x + sx * 0.09 * kl, lerp(u.y, k.y, 0.5) + 0.08, u.z - 0.005);
     add(mat.camo, flap, rigid(s + 'UpLeg'));
+    }
     add(mat.camo, limb(k, f, sc([[-0.04, 0.068, 0.074, 0.068], [0.25, 0.064, 0.072, 0.06], [0.6, 0.056, 0.06, 0.055], [0.82, 0.053, 0.055]], kc), V(0, 0, -1), 18),
       limbW(k, f, s + 'UpLeg', s + 'Leg', null, 0.05, 0));
     // 무릎 보호대: 앞쪽 껍데기 + 고무 테두리 + 끈
@@ -499,15 +535,16 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     kp.scale(kc, 1.35 * kc, 0.75 * kc); kp.translate(k.x, k.y - 0.025, k.z - 0.03);
     add(mat.pad, kp, anat ? rigid('anat_Patella_' + s[0]) : rigid(s + 'Leg'));   // 무릎 보호대는 무릎뼈를 따라 (굽히면 넙다리·정강이 사이에 남음)
     for (const dy of [0.05, -0.1]) { const st = new THREE.TorusGeometry(0.066 * kc, 0.0055, 5, 20); st.rotateX(Math.PI / 2); st.translate(k.x, k.y + dy, k.z); add(mat.black, st, rigid(s + 'Leg')); }
-    // 부츠 목
+    // 부츠 목 (민간인: 바짓단이 구두 위까지 내려옴)
     const bt = f.clone().add(V(0, 0.15, 0));
-    add(mat.boot, limb(bt, f.clone().add(V(0, -0.03, 0)), [[0, 0.056, 0.06], [0.5, 0.054, 0.058], [1, 0.055, 0.06]], V(0, 0, -1), 16),
+    if (CIV) add(mat.camo, limb(k, f, sc([[0.78, 0.054, 0.056], [0.93, 0.057, 0.061], [1.0, 0.059, 0.063]], kc), V(0, 0, -1), 18), limbW(k, f, s + 'UpLeg', s + 'Leg', null, 0.05, 0));
+    else add(mat.boot, limb(bt, f.clone().add(V(0, -0.03, 0)), [[0, 0.056, 0.06], [0.5, 0.054, 0.058], [1, 0.055, 0.06]], V(0, 0, -1), 16),
       (p) => { const w = smooth(f.y + 0.06, f.y + 0.15, p.y); return [[B(s + 'Leg'), w], [B(s + 'Foot'), 1 - w]]; });
     // 부츠 발 (옆모습 돌출) + 밑창
     const prof = [[0.1, 0.02], [0.108, 0.07], [0.09, 0.15], [0.02, 0.16], [-0.05, 0.11], [-0.13, 0.08], [-0.19, 0.06], [-0.212, 0.035], [-0.2, 0.02]].map(([z, y]) => [-z, y]);
     let foot;
     if (HD) { // 둥근 옆모습(모서리 깎기) + 굵은 모서리 + 앞코는 좁고 뒤꿈치는 둥글게
-      let pts = prof.map(([z, y]) => [z * 0.93, y * 0.92]);
+      let pts = prof.map(([z, y]) => [z * 0.93, y * (CIV ? 0.58 : 0.92)]);   // 민간인: 낮은 구두
       for (let it = 0; it < 2; it++) pts = pts.flatMap(([x0, y0], i) => { const [x1, y1] = pts[(i + 1) % pts.length]; return [[0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1], [0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1]]; });
       pts = pts.map(([x, y]) => [x, Math.max(0.012, y)]);
       foot = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.1 - 0.06, bevelEnabled: true, bevelSize: 0.026, bevelThickness: 0.03, bevelSegments: 4, curveSegments: 4 });
@@ -527,7 +564,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     if (HD) { // 부츠 목 끈 고리 + 위쪽 패드 테두리 + 뒤꿈치 보강
       for (let i = 0; i < 4; i++) { const e = roundBox(0.044, 0.007, 0.01, 0.003); e.translate(f.x, f.y + 0.03 + i * 0.034, f.z - 0.058); add(mat.black, e, (p) => { const w = smooth(f.y + 0.06, f.y + 0.15, p.y); return [[B(s + 'Leg'), w], [B(s + 'Foot'), 1 - w]]; }); }
       const col = new THREE.TorusGeometry(0.058, 0.009, 6, 20); col.rotateX(Math.PI / 2); col.scale(1, 1, 1.06); col.translate(bt.x, bt.y - 0.005, bt.z);
-      add(mat.boot, col, rigid(s + 'Leg'));
+      if (!CIV) add(mat.boot, col, rigid(s + 'Leg'));
       const heel = new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); heel.rotateX(-Math.PI / 2); heel.scale(0.85, 0.7, 0.5); heel.translate(f.x, 0.05, f.z + 0.085);
       add(mat.sole, heel, rigid(s + 'Foot'));
     }
@@ -570,6 +607,44 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     for (const y of [-0.05, -0.078]) { const e = Math.sqrt(1 - ((y + 0.02) / 0.12) ** 2), fold = new THREE.TorusGeometry(1, 0.028, 5, 26, Math.PI * 1.1);
       fold.rotateX(Math.PI / 2); fold.rotateY(Math.PI * 0.95); fold.scale(0.089 * e + 0.001, 0.09, 0.11 * e + 0.001); fold.translate(hc.x, hc.y + y, hc.z - 0.005);
       add(mat.gaiter, fold, headW, PART.half); }
+  }
+  if (CIV) {   // 민간인 얼굴: 눈(흰자 · 홍채 · 눈꺼풀) · 귀 · 머리카락(짧은 머리 / 숱 많은 머리) · 안경
+    const ball = (r, x, y, z, sx, sy, sz, ws = 16, hs = 12) => { const g = new THREE.SphereGeometry(r, ws, hs); g.scale(sx, sy, sz); g.translate(hc.x + x, hc.y + y, hc.z + z); return g; };
+    for (const sx of [-1, 1]) {
+      const ex = sx * 0.0305, ey = 0.016, ez = -0.0795;
+      add(civMat.eye, ball(0.0118, ex, ey, ez, 1, 1, 1), headW);
+      add(civMat.iris, ball(0.0062, ex, ey, ez - 0.0098, 1, 1, 0.45, 12, 8), headW);
+      add(civMat.pupil, ball(0.0027, ex, ey, ez - 0.0114, 1, 1, 0.35, 8, 6), headW);
+      const lid = new THREE.SphereGeometry(0.0128, 16, 8, 0, Math.PI * 2, 0, 1.25); lid.rotateX(-0.55); lid.translate(hc.x + ex, hc.y + ey + 0.0004, hc.z + ez); add(mat.skin, lid, headW);   // 윗눈꺼풀
+      const low = new THREE.SphereGeometry(0.0124, 16, 6, 0, Math.PI * 2, 2.25, 0.9); low.rotateX(0.2); low.translate(hc.x + ex, hc.y + ey, hc.z + ez); add(mat.skin, low, headW);   // 아랫눈꺼풀
+      add(mat.skin, ball(0.014, sx * 0.03, 0.03, -0.083, 1.5, 0.55, 0.7, 12, 8), headW);   // 눈두덩
+      const ear = ball(1, sx * 0.0815, -0.004, 0.006, 0.011, 0.029, 0.018, 14, 10); add(mat.skin, ear, headW);
+      add(mat.skin, ball(1, sx * 0.0745, -0.004, 0.006, 0.008, 0.016, 0.011, 10, 8), headW);   // 귀 뿌리
+      add(mat.skin, ball(1, sx * 0.045, -0.025, -0.072, 0.024, 0.02, 0.018, 12, 8), headW, PART.open);   // 광대
+    }
+    // 머리카락 덮개: 앞 이마선 · 옆(귀 위) · 뒤(목덜미)까지만 남기고 나머지는 머리 속으로 넣음 + 결 덩어리 굴곡
+    const cap = (sx0, sy0, sz0, front, nape, lift, bump, seg = 36) => {
+      const g = new THREE.SphereGeometry(1, seg, 22, 0, Math.PI * 2, 0, 2.3), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);   // 단위 구 (-z = 얼굴)
+        const keepF = smooth(front - 0.12, front + 0.05, y + Math.max(0, z) * 0.9 + Math.abs(x) * 0.25);   // 이마선 (옆으로 갈수록 조금 내려옴)
+        const keepB = smooth(-0.25, 0.25, z) * smooth(nape - 0.15, nape + 0.1, y);   // 뒤통수 아래
+        const keepS = smooth(-0.35, -0.1, y) * smooth(0.55, 0.75, Math.abs(x)) * smooth(-0.55, -0.25, z);   // 구레나룻
+        const k = Math.max(keepF, keepB, keepS * 0.85);
+        const n = 1 + bump * (Math.sin(x * 23 + z * 7) * Math.sin(y * 19 - x * 5) + 0.5 * Math.sin(z * 41 + y * 13));
+        const sc_ = lerp(0.9, 1, k) * n;
+        p.setXYZ(i, hc.x + x * sx0 * sc_, hc.y + lift * Math.max(0, y) * k + y * sy0 * sc_, hc.z + z * sz0 * sc_);
+      }
+      g.computeVertexNormals(); return g;
+    };
+    add(mat.hair, cap(0.0855, 0.1125, 0.1025, 0.42, -0.35, 0.004, 0.012), headW, PART.gaiter);    // 짧은 머리
+    add(mat.hair, cap(0.0905, 0.119, 0.108, 0.36, -0.55, 0.012, 0.022), (p) => { const w = smooth(hc.y - 0.06, hc.y - 0.12, p.y); return [[B('Head'), 1 - w * 0.5], [B('Neck'), w * 0.5]]; }, PART.mask);   // 숱 많은 머리
+    // 안경: 얇은 테 두 개 + 코다리 + 다리
+    for (const sx of [-1, 1]) {
+      const rim = new THREE.TorusGeometry(0.0175, 0.0016, 5, 22); rim.scale(1, 0.78, 1); rim.translate(hc.x + sx * 0.031, hc.y + 0.016, hc.z - 0.098); add(civMat.frame, rim, headW, PART.pack);
+      add(civMat.frame, rod([hc.x + sx * 0.048, hc.y + 0.02, hc.z - 0.095], [hc.x + sx * 0.084, hc.y + 0.012, hc.z + 0.0], 0.0013, 4), headW, PART.pack);
+    }
+    add(civMat.frame, rod([hc.x - 0.0135, hc.y + 0.02, hc.z - 0.099], [hc.x + 0.0135, hc.y + 0.02, hc.z - 0.099], 0.0014, 4), headW, PART.pack);
   }
   const face = new THREE.SphereGeometry(1, 18, 10, Math.PI * 1.5 - 0.95, 1.9, 0.95, 0.72); face.scale(0.0835, 0.11, 0.0995); face.translate(hc.x, hc.y, hc.z);
   add(mat.skin, face, headW);

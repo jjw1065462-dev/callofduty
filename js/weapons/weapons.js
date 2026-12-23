@@ -14,6 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Weapons {
   constructor(kit, ctx) {
+    this.banned = new Set();   // 모드가 막은 무기 (급습: 대거 · 수류탄)
     this.ctx = ctx; // { physics, effects, audio, dummies, grenades, hud, player, camera, input, aim, stats }
     this.vmScene = new THREE.Scene();
     this.vmCam = new THREE.PerspectiveCamera(46, 1, 0.01, 10); this.vmFov = 45; this.vmFovAds = 38;
@@ -106,6 +107,7 @@ export class Weapons {
   select(key) {
     if (key === this.current && !this.switchTo) return;
     if (this.stabT >= 0) return;
+    if (this.banned.has(key)) return;
     const w = WEAPONS[key];
     if (w.kind === 'none') { this.ctx.hud.toast('지원 무기 없음 · 강습 작전에서 스트라타젬으로 요청'); return; }
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
@@ -118,12 +120,12 @@ export class Weapons {
   next() {
     const i = SLOT_ORDER.indexOf(this.switchTo || this.current);
     const n = SLOT_ORDER.length;
-    for (let k = 1; k <= n; k++) { const key = SLOT_ORDER[(i + k) % n]; if (WEAPONS[key].kind !== 'none' && (WEAPONS[key].kind !== 'throw' || this.state[key].count > 0)) { this.select(key); return; } }
+    for (let k = 1; k <= n; k++) { const key = SLOT_ORDER[(i + k) % n]; if (!this.banned.has(key) && WEAPONS[key].kind !== 'none' && (WEAPONS[key].kind !== 'throw' || this.state[key].count > 0)) { this.select(key); return; } }
   }
   quickSwap() { this.select(this.previous); }
   // 빠른 근접 공격 (F): 대거를 꺼내 한 번 찌르고 원래 무기로
   quickMelee() {
-    if (this.cookT >= 0 || this.stabT >= 0) return;
+    if (this.cookT >= 0 || this.stabT >= 0 || this.banned.has('knife')) return;
     if (this.current === 'knife' && !this.switchTo) { this.quickPending = true; return; }
     this.quickBack = this.switchTo || this.current; this.quickPending = true; this.select('knife');
   }

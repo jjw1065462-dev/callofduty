@@ -118,10 +118,10 @@ export class Hud {
       this.set('res', '-', () => { e.reserve.textContent = '–'; });
     }
     const g = weapons.state[SLOT_ORDER[3]].count, f = weapons.state.flash.count;
-    this.set('g', g, v => { e.gCount.textContent = v; e.twG.classList.toggle('empty', v === 0); });
+    this.set('g', g + (weapons.banned?.has(SLOT_ORDER[3]) ? 'x' : ''), v => { e.gCount.textContent = g; e.twG.classList.toggle('empty', g === 0); e.twG.style.display = String(v).endsWith('x') ? 'none' : ''; });
     this.set('f', f, v => { e.fCount.textContent = v; e.twF.classList.toggle('empty', v === 0); });
-    this.set('slot', key + g + f + SLOT_ORDER[2], () => this.slotEls.forEach((el, i) => {
-      const k = SLOT_ORDER[i]; el.classList.toggle('on', k === key);
+    this.set('slot', key + g + f + SLOT_ORDER[2] + (weapons.banned?.size || 0), () => this.slotEls.forEach((el, i) => {
+      const k = SLOT_ORDER[i]; el.classList.toggle('on', k === key); el.style.display = weapons.banned?.has(k) ? 'none' : '';
       el.classList.toggle('empty', (WEAPONS[k].kind === 'throw' && weapons.state[k].count === 0) || WEAPONS[k].kind === 'none');
     }));
     const needReload = w.kind === 'gun' && s.mag < w.mag && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();

@@ -1135,3 +1135,4 @@ body.touch #vehHud .vh-help { display: none; }
 #raidRes li.bad { color: #f08a7a; }
 #raidRes p { font-size: 12px; opacity: .6; margin: 6px 0 12px; }
 #raidRes button { font: inherit; font-weight: 700; padding: 8px 18px; border-radius: 6px; border: 0; background: #f0b429; color: #111; cursor: pointer; }
+#touch .tb.dim { opacity: .4; }
