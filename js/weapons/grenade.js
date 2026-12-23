@@ -142,7 +142,8 @@ export class Grenades {
   }
   hidePreview() { this.preview.visible = false; this.marker.visible = false; }
 
-  throw(type, origin, vel, fuse) {
+  // ghost: 동료가 던진 것 (모양 · 튕김만, 터지지 않음 → 진짜 폭발은 던진 사람이 알려 줌)
+  throw(type, origin, vel, fuse, ghost = false) {
     const mesh = this.meshes[type](); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
     mesh.position.copy(origin); this.scene.add(mesh);
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(origin.x, origin.y, origin.z)
@@ -150,7 +151,15 @@ export class Grenades {
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
     this.physics.world.createCollider(desc.setMass(0.4).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
-    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false, age: 0 });
+    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false, age: 0, ghost });
+  }
+  clearGhosts() { for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].ghost) this.dropGhost(i); }
+  dropGhost(i) { const g = this.list[i]; if (g.body) this.physics.world.removeRigidBody(g.body); this.scene.remove(g.mesh); this.list.splice(i, 1); }
+  // 동료 수류탄이 터졌다는 소식: 그 근처 (4m 안) 가장 가까운 유령 수류탄을 치움
+  popGhost(type, p) {
+    let bi = -1, bd = 16;
+    for (let i = 0; i < this.list.length; i++) { const g = this.list[i]; if (!g.ghost || g.type !== type) continue; const d = g.mesh.position.distanceToSquared(p); if (d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) this.dropGhost(bi);
   }
   // 점착: 몸체를 없애고 그 자리(적이면 그 몸을 따라)에 붙임
   stick(g, at, dummy, vehicle) {
@@ -167,6 +176,15 @@ export class Grenades {
   update(dt, onExplode, { dummies, vehicles } = {}) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const g = this.list[i];
+      if (g.ghost) {   // 동료 수류탄: 굴러가기만, 신관 + 1초 뒤 (폭발 소식이 늦으면) 치움
+        const t = g.body.translation(), r = g.body.rotation(), v = g.body.linvel();
+        g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+        const nv = new THREE.Vector3(v.x, v.y, v.z); g.bounceCd -= dt;
+        if (nv.distanceTo(g.lastV) > 2.5 && g.bounceCd <= 0) { this.audio.bounce(); g.bounceCd = 0.12; if (!g.landed) { g.landed = true; g.body.setLinearDamping(4.5); g.body.setAngularDamping(10); } }
+        g.lastV.copy(nv);
+        if ((g.fuse -= dt) < -1 || t.y < -20) this.dropGhost(i);
+        continue;
+      }
       if (g.stuck) {
         const S = g.stuck;
         if (S.dummy && (S.dummy.alive || S.dummy.ragdoll)) S.p.copy(S.dummy.root.position).add(S.off);

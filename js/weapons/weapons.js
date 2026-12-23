@@ -296,6 +296,7 @@ export class Weapons {
     let end;
     if (w.flame) {   // 화염: 원뿔 판정 + 불꽃 줄기 (fire.js)
       this.fire.stream(origin, dir, this.muzzleWorld(), w);
+      this.ctx.onShotFx?.(this.current, null, dir);   // 멀티: 동료 화면에 불꽃 줄기
       this.afterShot(w, null);
       return;
     }
@@ -308,16 +309,19 @@ export class Weapons {
       let hit = false;
       const pd = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       const ps = w.pelletSpread ? lerp(w.pelletSpread[0], w.pelletSpread[1], this.adsT) * DEG : 0;
+      const fxE = [];   // 멀티: 동료 화면에 그릴 탄 끝 (최대 3줄기) · 1 몸 / 2 벽 / 0 허공
       for (let i = 0; i < n; i++) {
         pd.copy(dir);
         if (n > 1) { const pa = (i / n) * Math.PI * 2 + Math.random() * 0.7, pr = (i === 0 ? 0.15 : 0.45 + Math.random() * 0.55) * ps; pd.addScaledVector(rt, Math.cos(pa) * Math.tan(pr)).addScaledVector(up, Math.sin(pa) * Math.tan(pr)).normalize(); }
         const res = this.trace(origin, pd, w, i === 0 || Math.random() < 0.3);
         if (res.hit) hit = true;
         if (i === 0) end = res.end;
+        if (i < 3) fxE.push([res.end, res.hit ? 1 : res.struck ? 2 : 0]);
         // 폭발탄: 맞은 곳(적 몸이면 그 몸을 따라감)에서 터짐
         if (w.boom && res.struck) this.ctx.boom?.(w.boom, res.struck.point.clone().addScaledVector(pd, -0.12), { dummy: res.struck.dummy, delay: w.boomDelay || 0, dir: pd.clone() });
       }
       if (hit) stats.hits++;
+      this.ctx.onShotFx?.(this.current, fxE);
     }
     this.afterShot(w, end);
   }
@@ -521,6 +525,7 @@ export class Weapons {
       if (!fire) {
         const { origin, vel } = this.throwVelocity();
         grenades.throw(this.current, origin, vel, left);
+        this.ctx.onThrowFx?.(this.current, origin, vel, left);
         s.count--; this.cookT = -1; this.throwSince = 0; this.throwAnim = 1;
         audio.throwWhoosh?.();
         grenades.hidePreview();

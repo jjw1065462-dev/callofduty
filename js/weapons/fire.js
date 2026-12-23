@@ -14,7 +14,8 @@ export class Fire {
   constructor(ctx) { this.c = ctx; this.patches = []; this.burning = new Set(); this.patchCd = 0; this.markCd = 0; }
 
   // 한 번(0.1초) 분사: origin = 눈, dir = 조준 방향, muzzle = 노즐 월드 좌표
-  stream(origin, dir, muzzle, w, src = 'flamer') {
+  // ghost: 동료의 화염 (모양 · 바닥 불만, 적 피해 없음 — 피해는 쏜 사람이 계산)
+  stream(origin, dir, muzzle, w, src = 'flamer', ghost = false) {
     const { physics, player, effects, dummies, camera } = this.c;
     const F = w.flame, R = F.range;
     // 줄기: 노즐 가까이는 희고 노란 심(빠르고 가늘게), 멀어질수록 굵고 붉은 불꽃 덩어리 → 끊기지 않는 굵은 불기둥
@@ -39,8 +40,9 @@ export class Fire {
         const g = physics.ray({ x: p.x, y: p.y + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }, 4, player.collider, PLAYER_QUERY);
         if (g) at = V(g.point.x, g.point.y, g.point.z);
       }
-      if (at && at.distanceTo(camera.position) > 2.5) { this.patch(at, 1.4, 5, src); this.patchCd = 0.3; }
+      if (at && at.distanceTo(camera.position) > 2.5) { this.patch(at, 1.4, 5, src, ghost); this.patchCd = 0.3; }
     }
+    if (ghost) return;
     // 원뿔 안의 적 (가려진 적은 제외)
     for (const d of dummies.targets) {
       if (!d.alive || !d.root.visible) continue;
@@ -55,9 +57,9 @@ export class Fire {
     }
   }
   // 바닥 불 자리: r 반경, life 초
-  patch(p, r, life, src = 'flamer') {
+  patch(p, r, life, src = 'flamer', ghost = false) {
     if (this.patches.length > 28) this.patches.shift();
-    this.patches.push({ p, r, t: 0, life, k: 0, tick: 0, src });
+    this.patches.push({ p, r, t: 0, life, k: 0, tick: 0, src, ghost });
   }
   ignite(d, sec) { d.burnT = Math.max(d.burnT || 0, sec); this.burning.add(d); }
   damage(d, dmg, dir, src) {
@@ -80,7 +82,7 @@ export class Fire {
         effects.emit(_t.set(P.p.x + Math.cos(a) * r, P.p.y + 0.15, P.p.z + Math.sin(a) * r), { vel: [0, 1.6 + Math.random(), 0], life: 0.6 + Math.random() * 0.3, size: [0.5 * fade, 0.15], tex: 'fire', additive: true, color: COLORS[(Math.random() * 4) | 0], opacity: 0.9, drag: 1, gravity: -1 });
         if (Math.random() < 0.15) effects.emit(_t.set(P.p.x, P.p.y + 1.2, P.p.z), { vel: [0, 1.5, 0], life: 2, size: [0.6, 2.5], tex: 'smoke', color: 0x24211e, opacity: 0.3 * fade, drag: 0.6 });
       }
-      if ((P.tick -= dt) <= 0) {   // 0.25초마다 위에 선 적에게 불
+      if (!P.ghost && (P.tick -= dt) <= 0) {   // 0.25초마다 위에 선 적에게 불 (동료 불은 모양만)
         P.tick = 0.25;
         for (const d of dummies.targets) {
           if (!d.alive || !d.root.visible) continue;

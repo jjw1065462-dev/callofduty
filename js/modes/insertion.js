@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { planeModel, heliModel } from '../assets/aircraft.js';
 import { makeArms } from '../assets/arms.js';
 export { planeModel, heliModel };
+export { canopyModel };   // 멀티: 동료 아바타 낙하산
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15, ...o });

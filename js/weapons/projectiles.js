@@ -47,7 +47,7 @@ export class Projectiles {
   // origin: 총구 월드 좌표, vel: 초기 속도
   launch(type, origin, vel, owner) {
     const mesh = (WEAPONS[type]?.proj?.rocket ? this.rocketProto : this.proto).clone(); mesh.position.copy(origin); this.scene.add(mesh);
-    this.list.push({ type, p: origin.clone(), v: vel.clone(), mesh, dist: 0, t: 0, owner, dud: false, smokeT: 0 });
+    this.list.push({ type, p: origin.clone(), v: vel.clone(), mesh, dist: 0, t: 0, owner, dud: false, smokeT: 0, ghost: owner === 'ghost' });   // ghost: 동료가 쏜 탄 (날아가는 모습만)
   }
   // 근접 신관: 이번 구간(a→b)이 살아 있는 적의 바로 위·아래(가로 prox m 안, 세로 6m 안)를 지나는지
   proxHit(a, b, r, dummies) {
@@ -90,6 +90,7 @@ export class Projectiles {
           const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
           if (dh && (!hit || dh.distance < hit.toi)) hit = { toi: dh.distance, point: dh.point.clone(), normal: _n.copy(_d).negate().clone(), dummy: dh.object.userData.dummy };
         }
+        if (hit && P.ghost) { this.remove(i); done = true; break; }   // 동료 탄: 닿으면 조용히 사라짐 (폭발은 쏜 사람이 알려 줌)
         if (hit) {
           P.dist += hit.toi;
           if (P.dist < (W.proj.arm || 0) && !P.dud) {
@@ -113,7 +114,7 @@ export class Projectiles {
           this.remove(i); onExplode(P.type, at, { dummy: hit.dummy || null, vehicle: veh && !veh.dead ? veh : null, dir: _d.clone() }); done = true;
           break;
         }
-        if (W.proj.prox && dummies && !P.dud && P.dist > (W.proj.arm || 0)) {   // 근접 신관: 적 바로 위·아래를 지나면 그 자리에서
+        if (W.proj.prox && dummies && !P.dud && !P.ghost && P.dist > (W.proj.arm || 0)) {   // 근접 신관: 적 바로 위·아래를 지나면 그 자리에서
           const q = this.proxHit(P.p, np, W.proj.prox, dummies);
           if (q) { this.remove(i); onExplode(P.type, q, { dir: _d.clone(), prox: true }); done = true; break; }
         }
@@ -149,5 +150,11 @@ export class Projectiles {
     }
   }
   remove(i) { const P = this.list[i]; this.scene.remove(P.mesh); this.list.splice(i, 1); }
+  // 동료 탄이 터졌다는 소식: 6m 안 가장 가까운 유령 탄을 치움
+  popGhost(type, p) {
+    let bi = -1, bd = 36;
+    for (let i = 0; i < this.list.length; i++) { const P = this.list[i]; if (!P.ghost || P.type !== type) continue; const d = P.p.distanceToSquared(p); if (d < bd) { bd = d; bi = i; } }
+    if (bi >= 0) this.remove(bi);
+  }
   clear() { for (let i = this.list.length - 1; i >= 0; i--) this.remove(i); for (const B of this.bomblets) this.scene.remove(B.mesh); this.bomblets = []; }
 }

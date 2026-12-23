@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { Soldier } from '../enemies/soldier.js';
 import { SQUAD, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
+import { canopyModel } from '../modes/insertion.js';
 
 const DELAY = 100, MAX_EXTRA = 200, SNAP = 3;
 const BUILD = { base: [1, 1], heavy: [1.055, 1.1], colossal: [1.14, 1.24] };   // [키, 너비]
@@ -41,9 +42,9 @@ class NetBrain {
 }
 
 class Avatar {
-  constructor(scene, tpl, slot, info) {
+  constructor(scene, tpl, slot, info, physics) {
     this.slot = slot; this.scene = scene;
-    this.s = new Soldier(scene, tpl, { p: [0, -50, 0], yaw: 0 }, 10 + slot);
+    this.s = new Soldier(scene, tpl, { p: [0, -50, 0], yaw: 0 }, 10 + slot, { physics });   // physics: 쓰러질 때 래그돌 · 총 떨어뜨리기에만
     this.s.ring.visible = false; this.s.hitMeshes.length = 0;
     this.s.brain = new NetBrain(); this.s.manual = true;
     this.target = new THREE.Vector3();
@@ -60,7 +61,21 @@ class Avatar {
     this.plate.material.map?.dispose(); this.plate.material.map = plateTex(this.tag, col); this.plate.material.needsUpdate = true;
     this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col, this.tag); this.dia.material.needsUpdate = true;
   }
+  // 낙하산: 처음 펼칠 때 만듦
+  chute(on, P, yaw, dt) {
+    if (!on) { if (this.can) this.can.g.visible = false; this.canK = 0; return; }
+    if (!this.can) { this.can = canopyModel(); this.scene.add(this.can.g); }
+    const C = this.can, g = C.g;
+    if (!g.visible) { g.visible = true; g.rotation.set(0, yaw, 0); this.canK = 0; }
+    this.canK = Math.min(1, (this.canK || 0) + dt / 0.6);
+    const s = this.canK, o = 1 + Math.sin(s * Math.PI) * 0.12;
+    C.wing.scale.set((0.15 + 0.85 * s) * o, 0.4 + 0.6 * s, 0.3 + 0.7 * s); C.sync();
+    g.position.set(P.x, P.y + 1.62 * this.h - 0.3, P.z);
+    let dy = yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 1.5);
+  }
   dispose() {
+    if (!this.s.alive) this.s.reset?.(false);   // 래그돌 · 떨어진 총 물리 몸체 치우기
+    if (this.can) this.scene.remove(this.can.g);
     this.scene.remove(this.s.root, this.plate, this.dia);
     this.plate.material.map?.dispose(); this.dia.material.map?.dispose();
   }
@@ -84,10 +99,10 @@ export class Avatars {
     if (A && B.ts > A.ts && T <= B.ts) {
       const k = Math.max(0, Math.min(1, (T - A.ts) / (B.ts - A.ts)));
       return { x: A.p[0] + (B.p[0] - A.p[0]) * k, y: A.p[1] + (B.p[1] - A.p[1]) * k, z: A.p[2] + (B.p[2] - A.p[2]) * k,
-        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop };
+        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop, ch: B.ch | 0, vy: (B.p[1] - A.p[1]) / Math.max(1, B.ts - A.ts) * 1000 };
     }
     const L = buf[buf.length - 1].s, ex = Math.max(0, Math.min(MAX_EXTRA, T - L.ts)) / 1000;   // 늦음: 마지막 속도로 조금만 앞으로
-    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop };
+    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop, ch: L.ch | 0, vy: 0 };
   }
 
   update(dt, net, camera, exclude = null, filter = undefined) {
@@ -96,11 +111,22 @@ export class Avatars {
     // 명단에 맞춰 만들기 · 지우기
     const want = new Map(net.roster.filter(r => r.slot !== net.slot).map(r => [r.slot, r]));
     for (const [s, a] of this.list) if (!want.has(s)) { a.dispose(); this.list.delete(s); }
-    for (const [s, r] of want) { let a = this.list.get(s); if (!a) this.list.set(s, a = new Avatar(this.scene, this.tpl, s, r)); else a.setInfo(r); }
+    for (const [s, r] of want) { let a = this.list.get(s); if (!a) this.list.set(s, a = new Avatar(this.scene, this.tpl, s, r, this.physics)); else a.setInfo(r); }
     const doLos = (this.losT -= dt) <= 0; if (doLos) this.losT = 0.25;
     for (const [s, a] of this.list) {
       const buf = net.remote.get(s) || [], S = this.sample(s, buf, now), root = a.s.root;
-      if (!S || S.dead || S.drop) { root.visible = false; a.plate.visible = a.dia.visible = false; continue; }
+      const air = !!(S && S.drop && S.ch >= 2);   // 강하 중 (자유 낙하 · 낙하산)
+      if (!S || (S.drop && !air) || (S.dead && !a.cur)) { root.visible = false; a.plate.visible = a.dia.visible = false; a.chute(false); if (S && !S.dead && !a.s.alive) a.s.reset?.(false); continue; }
+      if (S.dead) {   // 쓰러짐: 그 자리에서 앞이나 옆으로 무너져 누움 (증원으로 다시 내려오면 일어선 모습으로)
+        if (a.s.alive) {   // 적 병사와 같은 래그돌: 몸이 힘없이 무너지고 총은 손에서 떨어짐
+          a.s.alive = false; a.s.deathT = 0; a.s.fallDir = Math.random() < 0.5 ? -1 : 1; a.s.body.rotation.set(0, 0, 0); a.chute(false); a.ff = false;
+          const f = new THREE.Vector3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)).multiplyScalar(-1);   // 뒤로 넘어짐 (앞에서 맞은 것처럼)
+          try { a.s.die({ dir: f, force: 1.4 }); } catch (e) { console.warn('avatar ragdoll', e); }
+        }
+        root.visible = true; a.plate.visible = a.dia.visible = false;
+        a.s.update(dt, a.target);
+        continue;
+      }
       root.visible = true;
       const P = root.position;
       if (!a.cur || Math.hypot(P.x - S.x, P.z - S.z) > SNAP || Math.abs(P.y - S.y) > SNAP) P.set(S.x, S.y, S.z);
@@ -113,8 +139,12 @@ export class Avatars {
       // 시선: 눈높이에서 pitch 방향 20m 앞 (Soldier 는 이 점을 향해 총을 겨눔; 가슴 높이 보정 0.45 를 되돌림)
       const eye = S.y + (1.62 - 0.6 * a.crouchK) * a.h, cp = Math.cos(S.pitch);
       a.target.set(S.x + fx * cp * 20, eye + Math.sin(S.pitch) * 20 - 0.45, S.z + fz * cp * 20);
-      if (!a.s.alive) a.s.reset?.(false);
+      if (!a.s.alive) { a.s.reset?.(false); a.s.ring.visible = false; P.set(S.x, S.y, S.z); }
       a.s.update(dt, a.target);
+      // 강하: 자유 낙하는 엎드린 자세로 기울임 · 낙하산은 몸 위에 캐노피
+      const ff = air && S.ch === 2;
+      if (ff || a.ff) { a.s.body.rotation.x = ff ? -1.25 : 0; if (ff) a.s.body.position.y = 0.9 * a.h; a.ff = ff; }
+      a.chute(air && S.ch === 3, P, Math.hypot(S.vx, S.vz) > 0.8 ? Math.atan2(-S.vx, -S.vz) : S.yaw, dt);
       // 이름표 · 마름모
       const d = camera.position.distanceTo(P), top = P.y + 1.95 * a.h - 0.45 * a.crouchK;
       if (doLos) {
