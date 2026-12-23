@@ -55,7 +55,7 @@ import { Avatars } from './net/avatars.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 
-export const VERSION = '0.24.1';
+export const VERSION = '0.24.2';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -629,7 +629,11 @@ async function boot() {
       bar(1, '완료'); L.hidden = true; L.classList.remove('op');
       openPlan('zombie', op.diff, pt, cs.guest);
       if (cs.guest) { cs.send({ k: 'hello2' }, 0); if (coopGo) { const g = coopGo; coopGo = null; guestGo(g[0], g[1]); } }
-    })().catch(e => { console.error(e); L.hidden = true; L.classList.remove('op'); state = 'playing'; input.active = true; });
+    })().catch(e => {   // 작전을 못 세우면 로딩에 멈추지 않고 방으로 돌아감 (오류 내용을 알림)
+      console.error(e); L.hidden = true; L.classList.remove('op');
+      try { quit(); } catch (e2) { console.error(e2); }
+      coop.open(); hud.toast('작전을 시작하지 못했습니다: ' + (e?.message || e), 5);
+    });
   };
   const start = (mode, pointerType) => {
     if (mode === 'coop') {   // 같이 하기: 방 화면 (출격은 방장이 방에서)
