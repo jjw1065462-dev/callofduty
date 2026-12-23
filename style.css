@@ -1169,9 +1169,9 @@ body.touch #vehHud .vh-help { display: none; }
 .rpChip:disabled { opacity: .35; cursor: default; }
 .rpFoot { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .rpHint { flex: 1; font-size: 11.5px; color: var(--hud-dim); text-align: right; }
-.rpFoot .btn.primary { padding-left: 34px; padding-right: 34px; font-size: 16px; letter-spacing: .1em; }
+.rpFoot .btn.primary { margin-left: auto; padding-left: 34px; padding-right: 34px; font-size: 16px; letter-spacing: .1em; }
 .gS, .gA { color: #f0b429; } .gB, .gC { color: #cfd6dd; } .gD, .gF { color: #e05a47; }
-body.phone .rpHead h2 { font-size: 18px; } body.phone .rpSub, body.phone .rpKick { font-size: 10px; }
+body.phone .rpHead h2 { font-size: 18px; } body.phone .rpKick { font-size: 10px; } body.phone .rpSub { display: none; } body.phone .rpHead { padding-bottom: 6px; }
 body.phone .rpBody { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 8px; padding: 6px 0; }
 body.phone .rpTabs button { padding: 4px 6px; font-size: 12px; } body.phone .rpLegend { display: none; }
 body.phone .rpSide section { padding: 6px 8px; } body.phone .rpSide p { font-size: 11.5px; }
