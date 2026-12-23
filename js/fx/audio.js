@@ -80,6 +80,26 @@ export class Audio {
     s.start(t, off, len ?? undefined);
     return { s, g, t };
   }
+  // 대원 목소리 (assets/sfx/voice/<대원>/<대사>.mp3 — 공개 음성 모델로 만든 외침 · 대원마다 한 목소리)
+  //   급습에서만 쓰므로 필요할 때 받아 둠. 대사: y1~y6 외침 · c1 c2 수갑 · w1 무기 회수 · f1 인질 · rs rc rh rd rx 보고 · ok 확보
+  loadVoice(op) {
+    this.vbuf ??= {};
+    if (this.vbuf[op]) return this.vbuf[op].ready;
+    const V = this.vbuf[op] = { b: {} }, keys = ['y1', 'y2', 'y3', 'y4', 'y5', 'y6', 'c1', 'c2', 'w1', 'f1', 'rs', 'rc', 'rh', 'rd', 'rx', 'ok'];
+    V.ready = Promise.all(keys.map(k => fetch(`${SFX}voice/${op}/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+      .then(ab => ab && this.ctx && new Promise((res, rej) => { const p = this.ctx.decodeAudioData(ab, res, rej); p?.catch?.(rej); }))
+      .then(b => { if (b) V.b[k] = b; }).catch(() => {})));
+    return V.ready;
+  }
+  // 말하기: 하던 말은 끊고 새 말 (겹치면 웅얼거림). 없으면 false (불러오는 중)
+  voice(op, key, { vol = 0.85, delay = 0 } = {}) {
+    const b = this.vbuf?.[op]?.b[key]; if (!b || !this.ok) return false;
+    try { this.talk?.s.stop(); } catch (e) {}
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), g = c.createGain();
+    s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(this.master); s.start(t);
+    this.talk = { s }; s.onended = () => { if (this.talk?.s === s) this.talk = null; };
+    return true;
+  }
   // 소리 켜기: 브라우저는 사용자의 탭·클릭·키 입력 안에서만 소리를 허용 → 입력마다 불러도 됨 (이미 켜져 있으면 바로 끝)
   init() {
     if (!this.ctx) { this.setup(); if (!this.ctx) return; }

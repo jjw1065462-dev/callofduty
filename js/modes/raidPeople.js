@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
 import { PEOPLE } from '../enemies/people.js';
+import { settings } from '../settings.js';
+import { opById } from '../meta/operators.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -15,7 +17,8 @@ const CUFF_T = 1.1, COLLECT_T = 0.6, FREE_T = 1.4;
 const HP0 = 65;
 const TRAITS = { coward: { p: 0.55, fake: 0 }, normal: { p: 0.3, fake: 0.25 }, fanatic: { p: 0.07, fake: 0.6 } };
 const TRAIT_N = { coward: '겁쟁이', normal: '보통', fanatic: '광신' };
-const YELLS = ['TF-09! 손 들어!', '무기 버려! 엎드려!', '경찰이다! 꼼짝 마!', '손 보이게 들어!'];
+// 외침: 대원 목소리 파일(y1~y6) + 자막
+const YELLS = [['y1', '경찰이다! 엎드려!'], ['y2', '바닥에 엎드려! 당장!'], ['y3', '손 보여!'], ['y4', '무기 버려!'], ['y5', '손 들어! 움직이지 마!'], ['y6', '엎드려! 엎드려!']];
 const SHIRTS = [0x5f7f9f, 0xb7b2a6, 0x8a3a33, 0x3d5a3a, 0x7d8188, 0xb08f52, 0x2f3c57, 0xc2beb5, 0x6a4b5e, 0x9fb3c4];   // 셔츠 · 티셔츠 (흰색은 손전등에 날아가지 않게 조금 어둡게)
 const PANTS = [0x2b3447, 0x3a3630, 0x55504a, 0x1f2024, 0x6b5d48, 0x34405a];   // 청바지 · 면바지 · 정장 바지
 const ETH = ['white', 'white', 'asian', 'asian', 'latino', 'black', 'mideast'];
@@ -48,6 +51,7 @@ export class RaidPeople {
   // ───── 배치 (seed 마다 같은 자리) ─────
   setup(seed) {
     const { level, dummies, civs, physics } = this.o, R = level.raid, rnd = mulberry((seed | 0) ^ 0x5eed);
+    this.o.audio.loadVoice?.(this.op);
     this.on = true; this.done = false; this.cuffs = 6; this.events = []; this.act = null; this.list = []; this.byD.clear();
     const rooms = R.rooms.filter(r => !/복도/.test(r.name) && r.name !== '로비');
     const halls = R.rooms.filter(r => /복도/.test(r.name));
@@ -97,14 +101,19 @@ export class RaidPeople {
     this.hideResult();
   }
 
+  // 대원 목소리 (고른 대원마다 한 목소리)
+  get op() { return opById(settings.operator).id; }
+  say(key, o) { return this.o.audio.voice?.(this.op, key, o); }
+
   // ───── 외치기 ─────
   yell() {
     if (this.yellCd > 0) return;
     this.yellCd = 0.9;
     const { camera, audio, hud, physics, player } = this.o;
     const eye = camera.position, fwd = camera.getWorldDirection(V());
-    audio.shout?.();
-    hud.toast(YELLS[Math.floor(Math.random() * YELLS.length)], 1.1);
+    let k = Math.floor(Math.random() * YELLS.length); if (k === this.lastYell) k = (k + 1) % YELLS.length; this.lastYell = k;
+    if (!this.say(YELLS[k][0])) audio.shout?.();   // 목소리를 아직 못 받았으면 예전 소리
+    hud.toast(YELLS[k][1], 1.1);
     let n = 0;
     for (const P of this.list) {
       const d = P.d; if (!d.alive || !d.root.visible) continue;
@@ -328,13 +337,13 @@ export class RaidPeople {
       this.cuffs--; P.st = 'cuffed'; P.cuffed = true; P.secured = P.kind !== 'sus'; d.poseK = 0.2;
       if (P.kind === 'sus') d.ctl = (dt) => this.susCtl(P, dt);
       for (let i = 0; i < 4; i++) audio.click?.(i * 0.07, 3000 - i * 200);
-      hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3);
+      hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3); this.say(Math.random() < 0.5 ? 'c1' : 'c2', { delay: 0.1 });
     } else if (A.kind === 'free') {
-      P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3);
+      P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3); this.say('f1', { delay: 0.1 });
     } else if (A.kind === 'collect') {
       if (d.rifleBody) { d.physics.world.removeRigidBody(d.rifleBody); d.rifleBody = null; }
       d.rifle.visible = false; P.weapon = { collected: true };
-      audio.click?.(0, 1200); audio.click?.(0.08, 900); hud.toast('무기 회수', 0.9);
+      audio.click?.(0, 1200); audio.click?.(0.08, 900); hud.toast('무기 회수', 0.9); this.say('w1', { delay: 0.15 });
     }
   }
   report(P) {
@@ -342,6 +351,7 @@ export class RaidPeople {
     P.reported = true;
     const what = !P.d.alive ? (P.kind === 'sus' ? '용의자 사망' : P.kind === 'hos' ? '인질 사망' : '민간인 사망') : P.kind === 'sus' ? '용의자 체포' : P.kind === 'hos' ? '인질 확보' : '민간인 확보';
     this.o.audio.radio?.(); this.o.hud.toast(`본부, ${what} 보고`, 1.3);
+    this.say(!P.d.alive ? (P.kind === 'sus' ? 'rd' : 'rx') : P.kind === 'sus' ? 'rs' : P.kind === 'hos' ? 'rh' : 'rc', { delay: 0.25 });
   }
 
   // ───── 매 프레임 ─────
@@ -387,7 +397,7 @@ export class RaidPeople {
     this.done = true;
     const s = this.score();
     this.o.hud.waveBanner?.(`건물 확보 · 등급 ${s.grade}`, true);
-    this.o.audio.radio?.();
+    this.o.audio.radio?.(); this.say('ok', { delay: 0.3 });
     this.showResult(s);
   }
   showResult(s) {
