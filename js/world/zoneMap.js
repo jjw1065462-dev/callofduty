@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Kit, boxGeo } from './kit.js';
 import { R } from '../physics.js';
 import { Instancer, mat4 } from './instancer.js';
-import { LITE } from '../settings.js';
+import { LITE as LITE_DEV } from '../settings.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { makeContainerT } from './level.js';
 import { buggyModel, lightTankModel } from '../assets/playerVehicles.js';
@@ -16,7 +16,9 @@ export const ZONE = { bound: 300, river: -262 };
 const HALF = ZONE.bound;
 const FH = 3.3;   // 층 높이
 
-export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN = 0.55 } = {}) {
+export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN = 0.55, mp = false } = {}) {
+  // 멀티(mp): 기기 종류(PC · 아이패드 · 폰)와 상관없이 같은 seed 면 똑같은 맵 — 모두 줄인 판(LITE) 구성으로 지음 (아이패드 GPU 메모리 · 그림자만 기기대로)
+  const LITE = LITE_DEV || mp;
   const k = new Kit(scene, physics, M);
   const L = kit.lib, P = kit.props, Port = kit.port;
   const inst = new Instancer(scene, 48);   // 칸을 작게: 먼 곳 숨기기(반경 60m 미만)가 차 묶음에도 걸리게
@@ -728,7 +730,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   }
 
   // ───── 인스턴싱 마무리 ─────
-  if (MG.length) { const gm = new THREE.Mesh(mergeGeometries(MG), moundMat); gm.castShadow = !LITE; gm.receiveShadow = true; gm.matrixAutoUpdate = false; scene.add(gm); }
+  if (MG.length) { const gm = new THREE.Mesh(mergeGeometries(MG), moundMat); gm.castShadow = !LITE_DEV; gm.receiveShadow = true; gm.matrixAutoUpdate = false; scene.add(gm); }
   inst.build();
   for (const b of scat.values()) {
     const im = new THREE.InstancedMesh(b.geo, b.mat, b.list.length);

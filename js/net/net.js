@@ -109,6 +109,11 @@ export class Net {
     } else if (m.t === 'ping') P.ev.send({ t: 'pong', k: m.k });
     else if (m.t === 'pong') { P.ping = Math.round(performance.now() - m.k); }
     else if (m.t === 'me') { P.op = m.op || P.op; this._roster(); }
+    else if (m.t === 'g') {   // 게임 사건: to 가 없으면 다른 참가자에게도 중계 · to 가 참가자면 그 사람에게만
+      m.from = P.slot;
+      if (m.to == null || m.to > 0) for (const [s, Q] of this.peers) if (s !== P.slot && (m.to == null || m.to === s) && Q.ev?.open) Q.ev.send(m);
+      if (m.to == null || m.to === 0) this.emit('msg', m);
+    }
   }
   _hostState(P, m) {
     if (!m || m.t !== 's') return;
@@ -119,7 +124,7 @@ export class Net {
   _roster() {
     if (this.role !== 'host') return;
     this.roster = [{ slot: 0, name: this.me.name, op: this.me.op, ping: 0 }, ...[...this.peers.values()].filter(p => p.ready).map(p => ({ slot: p.slot, name: p.name, op: p.op, ping: p.ping }))].sort((a, b) => a.slot - b.slot);
-    for (const P of this.peers.values()) if (P.ev?.open) P.ev.send({ t: 'roster', roster: this.roster });
+    for (const P of this.peers.values()) if (P.ev?.open) P.ev.send({ t: 'roster', roster: this.roster, mode: this.op?.mode });
     this.emit('roster', this.roster);
   }
   startOp() {   // 방장: 출격 → 모두 같은 작전으로
@@ -147,16 +152,17 @@ export class Net {
       const ev = this.peer.connect(hid, { label: 'evt', reliable: true, serialization: 'json' });
       const st = this.peer.connect(hid, { label: 'state', reliable: false, serialization: 'json' });
       this.host = { ev, st };
-      st.on('data', (m) => { if (m && m.t === 's') this._store(m.slot, m); });
+      st.on('data', (m) => { if (!m) return; if (m.t === 's') this._store(m.slot, m); else if (m.t === 'z') this.emit('zs', m); });
       ev.on('open', () => ev.send({ t: 'hello', name: this.me.name, op: this.me.op, ver: this.me.ver }));
       ev.on('data', (m) => {
         if (!m) return;
         if (m.t === 'welcome') { clearTimeout(t); this.slot = m.slot; this.op = m.op; this.setStatus('연결됨'); ok(m); }
         else if (m.t === 'reject') fail(m.why);
         else if (m.t === 'full') fail('방이 꽉 찼습니다 (최대 4명).');
-        else if (m.t === 'roster') { this.roster = m.roster; for (const s of [...this.remote.keys()]) if (!m.roster.some(r => r.slot === s)) this.remote.delete(s); this.emit('roster', this.roster); }
+        else if (m.t === 'roster') { this.roster = m.roster; if (m.mode && this.op) this.op.mode = m.mode; for (const s of [...this.remote.keys()]) if (!m.roster.some(r => r.slot === s)) this.remote.delete(s); this.emit('roster', this.roster); }
         else if (m.t === 'start') { this.op = m.op; this.playing = true; this.emit('start', m.op); }
         else if (m.t === 'end') { this.playing = false; this.emit('end'); }
+        else if (m.t === 'g') { if (m.to == null || m.to === this.slot) this.emit('msg', m); }
         else if (m.t === 'ping') ev.send({ t: 'pong', k: m.k });
         else if (m.t === 'pong') { const me = this.roster.find(r => r.slot === this.slot); this.myPing = Math.round(performance.now() - m.k); if (me) me.ping = this.myPing; }
       });
@@ -191,6 +197,15 @@ export class Net {
     if (this.role === 'host') { for (const P of this.peers.values()) if (P.st?.open) P.st.send(m); }
     else if (this.host?.st?.open) this.host.st.send(m);
   }
+  // 게임 사건 (신뢰 채널): 방장 → 모두 (to 를 주면 그 사람만) · 참가자 → 방장 (방장이 다른 참가자에게 중계, to: 0 이면 방장만)
+  send(m, to) {
+    if (!this.role) return;
+    m.t = 'g'; m.from = this.slot; if (to != null) m.to = to;
+    if (this.role === 'host') { for (const [s, P] of this.peers) if ((to == null || to === s) && P.ev?.open) P.ev.send(m); }
+    else if (this.host?.ev?.open) this.host.ev.send(m);
+  }
+  // 방장 → 모두, 늦으면 버리는 채널 (좀비 위치 등)
+  sendState(m) { if (this.role === 'host') for (const P of this.peers.values()) if (P.st?.open) P.st.send(m); }
   pingOf(slot) { return this.roster.find(r => r.slot === slot)?.ping ?? 0; }
   leave() {
     const was = this.role; this.role = null; this.playing = false;

@@ -84,10 +84,10 @@ export class Avatars {
     if (A && B.ts > A.ts && T <= B.ts) {
       const k = Math.max(0, Math.min(1, (T - A.ts) / (B.ts - A.ts)));
       return { x: A.p[0] + (B.p[0] - A.p[0]) * k, y: A.p[1] + (B.p[1] - A.p[1]) * k, z: A.p[2] + (B.p[2] - A.p[2]) * k,
-        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead };
+        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop };
     }
     const L = buf[buf.length - 1].s, ex = Math.max(0, Math.min(MAX_EXTRA, T - L.ts)) / 1000;   // 늦음: 마지막 속도로 조금만 앞으로
-    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead };
+    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop };
   }
 
   update(dt, net, camera, exclude = null, filter = undefined) {
@@ -100,7 +100,7 @@ export class Avatars {
     const doLos = (this.losT -= dt) <= 0; if (doLos) this.losT = 0.25;
     for (const [s, a] of this.list) {
       const buf = net.remote.get(s) || [], S = this.sample(s, buf, now), root = a.s.root;
-      if (!S || S.dead) { root.visible = false; a.plate.visible = a.dia.visible = false; continue; }
+      if (!S || S.dead || S.drop) { root.visible = false; a.plate.visible = a.dia.visible = false; continue; }
       root.visible = true;
       const P = root.position;
       if (!a.cur || Math.hypot(P.x - S.x, P.z - S.z) > SNAP || Math.abs(P.y - S.y) > SNAP) P.set(S.x, S.y, S.z);
