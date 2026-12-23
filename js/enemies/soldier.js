@@ -692,7 +692,7 @@ export class Soldier {
     // 애니메이션: 대기/걷기/달리기 섞기
     const rk = run ? clamp(speed / 3, 0, 1) : 0, wk = run ? 0 : clamp(speed / 1.2, 0, 1);
     this.act.run.setEffectiveWeight(rk); this.act.walk.setEffectiveWeight(wk); this.act.idle.setEffectiveWeight(Math.max(0, 1 - wk - rk));
-    this.act.walk.timeScale = 0.8 + wk * 0.4;
+    this.act.walk.timeScale = (0.8 + wk * 0.4) * (this.brain?.back ? -1 : 1);   // 동료 아바타: 뒷걸음은 걷기를 거꾸로
     this.mixer.update(dt);
     this.body.position.y = 0;
     if (this.down) {

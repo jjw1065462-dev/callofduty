@@ -51,8 +51,10 @@ import { createOperatorStage } from './ui/operatorStage.js';
 import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
+import { Avatars } from './net/avatars.js';
+import { setupCoop } from './net/coopUI.js';
 
-export const VERSION = '0.23.4';
+export const VERSION = '0.23.5';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -147,6 +149,7 @@ async function boot() {
   const OP = ZONE ? { x: 3, z: 30 } : level.campaign?.bt ? { x: level.campaign.bt.BT.rib.x + 3.4, z: -33.4 } : { x: 1.2, z: 35 };   // 캠페인 맵: 서쪽 외곽 부두, 계류된 고무보트 옆
   const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
   operator.ring.visible = false; operator.hitMeshes.length = 0;
+  const avatars = new Avatars(scene, operatorTpl, physics);   // 멀티: 동료 대원 (같은 플레이어 모델)
   const effects = new Effects(scene, kit.vfx.textures);
   effects.physics = physics;
   // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
@@ -306,7 +309,7 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', coop: '합동 정찰 · 멀티 시험' };
   const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
@@ -574,6 +577,10 @@ async function boot() {
   $('bmLobby').addEventListener('click', () => { if (state !== 'plan') return; closePlan(); planPick = null; opRun = null; quit(); });
   addEventListener('keydown', e => { if (state === 'plan' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); planGo(null); } });
   const start = (mode, pointerType) => {
+    if (mode === 'coop') {   // 같이 하기: 방 화면 (출격은 방장이 방에서)
+      if (CAMPUI) { location.href = location.pathname + '?op=coop' + goTail(pointerType); return; }   // 캠페인 맵 말고 기본 항구 · 격리구역에서
+      coop.open(); return;
+    }
     awarded = false; applyLoadout();
     if (mode === 'pve' || mode === 'pvez') {   // 강습 작전 (1 병사 · 2 좀비): 캠페인 맵에서만 (다른 맵이면 불러옴)
       const want = mode === 'pvez' ? 'zone' : 'campaign';   // ① 병사: 캠페인 항구 · ② 좀비: 격리구역 7지구
@@ -630,6 +637,25 @@ async function boot() {
     state = 'playing'; input.active = true; operator.root.visible = false;
     if (pointerType === 'mouse') lockPointer();
   };
+  // 합동 정찰 (멀티 M1): 적 · 목표 없이 같은 맵을 같이 돌아다님. 모두 시작 지점 옆에 분대 순서대로 섬
+  const beginCoop = (pt) => {
+    awarded = false; applyLoadout();
+    if (gameMode === 'campaign') mission.stop();
+    strike.stop(); zombies.clear(); weapons.clearSupport(); waves.stop(); projectiles.clear?.();
+    gameMode = 'coop'; hud.stealthMode = false; campUi(false); fx.env?.({});
+    if (!ZONE) dummies.setAI(false);
+    hud.killLabel = '표적 처치'; hud.scoreFn = null; $('dead').classList.add('red');
+    $('modeLabel').textContent = MODE_LABEL.coop;
+    const s = level.spawn, k = (coop.net?.slot || 0) - 1.5, a = s.yaw || 0;
+    player.spawn = { ...s, x: s.x + Math.cos(a) * k * 1.8, z: s.z - Math.sin(a) * k * 1.8 };
+    player.respawn(); weapons.refill();
+    play(pt);
+  };
+  const myNetState = () => {
+    const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
+    return { ts: Math.round(performance.now()), p: [r2(p.x), r2(player.feetY()), r2(p.z)], v: [r2(v.x), r2(v.z)], yaw: r3(player.yaw), pitch: r3(player.pitch),
+      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead ? 1 : 0 };
+  };
   const pause = () => {
     if (state !== 'playing') return;
     $('clickHint').hidden = true;
@@ -648,6 +674,7 @@ async function boot() {
   const quit = () => {
     if (gameMode === 'wave' && waves.wave) grant('wave', { kills: stats.kills, heads: stats.heads, wave: waves.wave });
     else if (gameMode !== 'campaign' && stats.kills) grant(gameMode === 'range' ? 'range' : 'combat', stats);
+    if (gameMode === 'coop') coop.quitGame();
     saveRecord(); waves.stop(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
     operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
@@ -701,7 +728,8 @@ async function boot() {
   // 플레이 중 손가락 끌기가 브라우저 동작(전체화면 끄기·뒤로 가기·당겨서 새로고침)으로 넘어가지 않게
   $('touch').addEventListener('touchmove', e => { if (state === 'playing' && e.cancelable) e.preventDefault(); }, { passive: false });
   const retry = (pt) => {
-    if (gameMode === 'campaign') { mission.retry(); play(pt); }
+    if (gameMode === 'coop') beginCoop(pt);
+    else if (gameMode === 'campaign') { mission.retry(); play(pt); }
     else if (gameMode === 'pve' && opRun?.next) nextMission(pt);
     else if (gameMode === 'pve') start(strike.variant === 'zombie' ? 'pvez' : 'pve', pt);
     else start('wave', pt);
@@ -709,6 +737,12 @@ async function boot() {
   const menu = new Menu({ start, resume: play, retry, quit, fullscreen,
     campaign: () => { location.href = location.pathname + '?map=campaign'; },
     resultRetry: (pt) => startMission(missionDef, null, pt) });
+  const coop = setupCoop({ ver: VERSION, account, settings, audio,
+    mapOp: () => ({ map: ZONE ? 'zone' : '', seed: ZONE ? SEED : 0, diff: ZONE ? BUILT_DIFF : 0 }),
+    onStart: () => { menu.hideAll(); beginCoop(device.isTouch ? 'touch' : coop.pt); },
+    onEnd: () => { if (gameMode === 'coop' && state !== 'title') quit(); },
+    toast: (m) => hud.toast(m, 2.5) });
+  coop.setDist((slot) => avatars.dist(slot, camera));
   // 터치는 click 이 늦거나 안 오는 경우가 있어 누르는 즉시 일시정지
   $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
   $('fullBtn').addEventListener('pointerdown', e => e.stopPropagation());
@@ -770,6 +804,7 @@ async function boot() {
     wave: { sub: '포트 발틱 // 생존', desc: '점점 많아지고 강해지는 적을 버텨냅니다. 웨이브 사이에 보급을 받습니다.', foot: [['맵', '포트 발틱'], ['적', '웨이브마다 증가'], ['보급', '웨이브 사이']] },
     pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
     pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
+    coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
   const drawOpDetail = () => {
     const I = OPINFO[opSel], d = getDiff(), D = DIFFS[d];
@@ -780,7 +815,7 @@ async function boot() {
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
   drawDiff();
-  const OPS = ['combat', 'range', 'wave', 'pve', 'pvez'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비' };
+  const OPS = ['combat', 'range', 'wave', 'pve', 'pvez', 'coop'], OPN = { combat: '교전', range: '사격장', wave: '웨이브 서바이벌', pve: '강습 작전 ① 병사', pvez: '강습 작전 ② 좀비', coop: '합동 정찰 · 같이 하기' };
   let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
     const panel0 = panel; panel = id;
@@ -798,6 +833,9 @@ async function boot() {
     const sc = document.querySelector('.opCard.sel'), P = $('pOps');   // 방향키로 고른 카드가 보이게 (패널만 스크롤)
     if (id === 'ops' && sc && P.clientHeight) { const r = sc.getBoundingClientRect(), q = P.getBoundingClientRect();
       if (r.top < q.top) P.scrollTop += r.top - q.top - 6; else if (r.bottom > q.bottom) P.scrollTop += r.bottom - q.bottom + 6; }
+    { const row = sc?.parentElement; if (id === 'ops' && row && row.scrollWidth > row.clientWidth + 4) {   // 카드 줄이 가로로 넘치면 고른 카드가 보이게 (6번 같이 하기)
+      const r = sc.getBoundingClientRect(), q = row.getBoundingClientRect();
+      if (r.left < q.left) row.scrollLeft += r.left - q.left - 6; else if (r.right > q.right) row.scrollLeft += r.right - q.right + 6; } }
     const m = lobby?.current();
     $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? '맵을 불러옵니다' : '매칭 대기 중');
     if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
@@ -811,7 +849,7 @@ async function boot() {
   const opStage = createOperatorStage($('oprStage'));
   const opKey = (id = settings.operator) => `${opById(id).id}_off`;   // 선택 화면은 헬멧 벗은 모습
   // 키 표시: 머리 꼭대기 높이에 점선 + 키 (선택 화면 캔버스 위치 기준)
-  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); applyOpStats(); renderOpr(dir); };
+  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); applyOpStats(); renderOpr(dir); coop.opChanged(); };
   const stepOp = (d) => { const i = OPERATORS.findIndex(o => o.id === opById(settings.operator).id); pickOp(OPERATORS[(i + d + OPERATORS.length) % OPERATORS.length].id, d); };
   function renderOpr(dir = 0) {
     const L = $('oprList');
@@ -875,7 +913,7 @@ async function boot() {
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
   $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
   addEventListener('keydown', (e) => {
-    if (state !== 'title' || menu.current !== 'title' || e.repeat) return;
+    if (state !== 'title' || menu.current !== 'title' || e.repeat || coop.isOpen()) return;
     if (panel === 'opr') {   // 대원 선택 화면: ↑↓(←→) 대원 · Esc 로비
       if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); setPanel(oprBackTo); }
       else if (/^Arrow(Up|Left)$/.test(e.code)) { e.preventDefault(); stepOp(-1); }
@@ -889,6 +927,8 @@ async function boot() {
   $('btnPve').addEventListener('click', () => start('pve', $('btnPve').pt || 'mouse'));
   $('btnPvez').addEventListener('pointerdown', (e) => { $('btnPvez').pt = e.pointerType; });
   $('btnPvez').addEventListener('click', () => start('pvez', $('btnPvez').pt || 'mouse'));
+  $('btnCoop').addEventListener('click', () => start('coop', 'mouse'));
+  $('clCoop').addEventListener('click', () => { audio.init(); start('coop', 'mouse'); });
   { const q = new URLSearchParams(location.search).get('op');   // 다른 맵에서 고른 모드로 바로
     if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI && !CAMP_LOCK ? 'camp' : 'ops'); }
 
@@ -1308,6 +1348,10 @@ async function boot() {
     if (dyn.pending) { dyn.pending = false; resize(); }
     updateUiMode();
     if (state === 'playing') updateGame(dt, now);
+    if (coop.net?.active) {   // 멀티: 내 상태 보내기 · 동료 아바타 · 분대 목록
+      const ig = coop.inGame && gameMode === 'coop' && state !== 'title';
+      coop.net.tick(dt, ig ? myNetState() : null); avatars.update(dt, ig ? coop.net : null, camera, player.collider, PLAYER_QUERY); coop.update(dt);
+    } else if (avatars.list.size) avatars.clear();
     if (bigMap.open) { if (state === 'playing' || state === 'plan') bigMap.update(dt); else mapShow(false); }
     else if (state === 'title' && !window.__camHold) titleCamera(dt);
     else if (state === 'intro') cineFrame(dt);
@@ -1401,7 +1445,7 @@ async function boot() {
       q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
       start(op, pt);
     } }
-  window.__game = { projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { coop, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

@@ -1078,3 +1078,31 @@ body.phone .opCard { padding: 4px 6px; } body.phone .opCard span { font-size: 10
 #vehHud .vh-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 #vehHud .vh-help { margin-top: 4px; opacity: .6; font-size: 11px; }
 body.touch #vehHud .vh-help { display: none; }
+
+/* ───── 멀티 M1: 같이 하기 방 화면 · 게임 중 분대 목록 ───── */
+#coop { z-index: 40; }
+.coopP { width: min(520px, 94vw); background: rgba(14,16,19,.96); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 18px 20px; color: #e8e6e1; overflow: auto; }
+.coopHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.coopHead b { font-size: 20px; letter-spacing: .02em; } .coopHead span { color: #9aa0a6; font-size: 13px; flex: 1; }
+.coopX { background: none; border: 0; color: #aaa; font-size: 20px; cursor: pointer; padding: 2px 6px; }
+.coopName { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #b9bcc0; margin-bottom: 12px; }
+.coopP input { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); border-radius: 5px; color: #fff; font: 600 16px/1 system-ui, sans-serif; padding: 9px 10px; min-width: 0; }
+.coopName input { flex: 1; }
+.coopRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.coopJoin { display: flex; gap: 6px; flex: 1; min-width: 220px; } .coopJoin input { flex: 1; letter-spacing: .25em; text-transform: uppercase; }
+.coopNote { font-size: 12.5px; color: #9aa0a6; line-height: 1.55; margin: 14px 0 0; }
+.coopCodeBox { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(242,194,48,.08); border: 1px solid rgba(242,194,48,.35); border-radius: 6px; margin-bottom: 12px; }
+.coopCodeBox span { font-size: 12px; color: #c9b98a; } .coopCodeBox b { font: 800 28px/1 ui-monospace, Menlo, monospace; letter-spacing: .18em; color: #f2c230; flex: 1; }
+.coopList { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.coopList li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 5px; font-size: 14px; }
+.coopList i { width: 12px; height: 12px; border-radius: 50%; flex: none; } .coopList i.empty { border: 1px dashed #666; }
+.coopList b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .coopList b.dim { color: #666; font-weight: 400; }
+.coopList em { font-style: normal; font-size: 11px; color: #9aa0a6; letter-spacing: .08em; } .coopList span { font-size: 11px; color: #c9b98a; } .coopList small { font-size: 11px; color: #7fd18b; min-width: 44px; text-align: right; }
+.coopStatus { font-size: 13px; color: #b9bcc0; margin-bottom: 12px; min-height: 1.2em; }
+.coopErr { margin-top: 12px; padding: 8px 10px; background: rgba(200,60,50,.15); border: 1px solid rgba(200,60,50,.5); border-radius: 5px; color: #ffb3a8; font-size: 13px; line-height: 1.45; }
+#squadHud { position: absolute; left: max(12px, var(--sal)); top: 34%; display: grid; gap: 4px; pointer-events: none; font: 600 12.5px/1.2 system-ui, sans-serif; color: #eee; text-shadow: 0 1px 2px #000; }
+#squadHud div { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.32); padding: 4px 8px; border-radius: 4px; }
+#squadHud div.me { opacity: .75; } #squadHud i { width: 9px; height: 9px; border-radius: 50%; } #squadHud span { color: #ddd; font-weight: 400; } #squadHud small { color: #9bd8a4; font-weight: 400; }
+#campLobby .clCoop, body.phone #campLobby .clCoop { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 0 0 8px; padding: 9px 14px; border: 1px solid rgba(242,194,48,.55); border-radius: 0; background: rgba(12,14,17,.78); color: #f2c230; cursor: pointer; text-align: left; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+#campLobby .clCoop b { font: 700 16px/1 var(--lzF); letter-spacing: .02em; } #campLobby .clCoop span { font-size: 11.5px; color: #c9c3b0; }
+#campLobby .clCoop:hover { background: rgba(242,194,48,.14); }
