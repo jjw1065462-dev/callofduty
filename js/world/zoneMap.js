@@ -10,7 +10,6 @@ import { Instancer, mat4 } from './instancer.js';
 import { LITE } from '../settings.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { makeContainerT } from './level.js';
-import { makePortMaterials } from '../assets/portMaterials.js';
 import { buggyModel, lightTankModel } from '../assets/playerVehicles.js';
 
 export const ZONE = { bound: 300, river: -262 };
@@ -388,7 +387,8 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     return B;
   };
 
-  const PMz = L.pbr ? makePortMaterials(L.pbr) : null, contT = makeContainerT(k, L, PMz);
+  // 컨테이너: 사진 재질(PM)은 색마다 1024² 텍스처를 새로 만들어 아이패드 GPU 메모리가 넘침(v0.23.3 문맥 손실) → 공용 골판 재질에 색만 입힘
+  const contT = makeContainerT(k, L, null, { shareTex: true });
   const CTZ = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, rust: 0x7a4a34, burnt: 0x3a3430 };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const mtx = (x, y, z, ry, rx = 0, rz = 0, pre = null) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1)); return pre ? m.multiply(pre) : m; };
@@ -432,13 +432,14 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   };
   const fob = (x, z) => {   // 버려진 군 검문 초소: 현장 사무실 + 모래주머니 진지 + 물통 방벽 + 조명탑 + 컨테이너 + 보급 팔레트
     const r = rand() * 6.28, at = LP(x, z, r);
-    { const [px, pz] = at(0, 0); big('cabin', Port.portacabin, px, pz, r, [3.0, 1.35, 1.2], { map: '#d8d4c8' }); }
+    if (!LITE) { const [px, pz] = at(0, 0); big('cabin', Port.portacabin, px, pz, r, [3.0, 1.35, 1.2], { map: '#d8d4c8' }); }   // 아이패드판: 사진 재질 소품(현장 사무실 · 조명탑 · 팔레트)은 뺌 (GPU 메모리)
+    else { const [px, pz] = at(0, 0); container(px, pz, r, pick(['green', 'rust'])); }
     for (let i = -2; i <= 2; i++) { const [px, pz] = at(i * 2.4, 5); prop('sandbags', px, pz, r); }
     for (let i = -1; i <= 1; i++) { const [px, pz] = at(-6.5, i * 2.4 + 1); prop('sandbags', px, pz, r + Math.PI / 2); }
     for (const lx of [5.5, 7.8]) { const [px, pz] = at(lx, 3.2); prop('waterBarrier', px, pz, r); }
-    { const [px, pz] = at(-5, -3.5); prop('lightMast', px, pz, r); }
+    if (!LITE) { const [px, pz] = at(-5, -3.5); prop('lightMast', px, pz, r); }
     { const [px, pz] = at(rr(-1, 1), -5.2); container(px, pz, r + rr(-0.05, 0.05), pick(['green', 'green', 'rust', 'burnt'])); }
-    for (const [lx, lz, key] of [[4.5, -1.5, 'drumPallet'], [5.8, -1.5, 'cargoPallet'], [4.6, 0.2, 'crate'], [-4.2, 2.5, 'ammoCrate']]) { const [px, pz] = at(lx, lz); prop(key, px, pz, r + rr(-0.2, 0.2)); }
+    for (const [lx, lz, key] of LITE ? [[4.5, -1.5, 'crate'], [5.8, -1.2, 'barrelRust'], [4.6, 0.2, 'crate'], [-4.2, 2.5, 'ammoCrate']] : [[4.5, -1.5, 'drumPallet'], [5.8, -1.5, 'cargoPallet'], [4.6, 0.2, 'crate'], [-4.2, 2.5, 'ammoCrate']]) { const [px, pz] = at(lx, lz); prop(key, px, pz, r + rr(-0.2, 0.2)); }
     if (rand() < 0.6) { const [px, pz] = at(rr(8, 10), rr(-4, 4)); wreck(px, pz, r + rr(-0.5, 0.5), false); }
     occ.push({ x, z, r: 12, t: 'fob' });
   };
@@ -454,7 +455,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     occ.push({ x, z, r: 10, t: 'yard' });
   };
   for (let i = 0, n = LITE ? 3 : 6; i < n; i++) { const sp = findSpot(11); if (sp) fob(sp[0], sp[1]); }   // 큰 것부터 (자리가 남을 때)
-  for (let i = 0, n = LITE ? 3 : 5; i < n; i++) { const sp = findSpot(9.5); if (sp) yard(sp[0], sp[1]); }
+  for (let i = 0, n = LITE ? 0 : 5; i < n; i++) { const sp = findSpot(9.5); if (sp) yard(sp[0], sp[1]); }   // 하역장(사진 재질 지게차 · 팔레트)은 PC만
   for (let i = 0, n = LITE ? 10 : 18; i < n; i++) { const sp = findSpot(8.5); if (sp) contGroup(sp[0], sp[1]); }
   // 대로 위 불탄 군용 차량 (버려진 차들 사이에 섞임)
   for (let i = 0, n = LITE ? 3 : 6; i < n; i++) for (let k2 = 0; k2 < 30; k2++) {

@@ -52,7 +52,7 @@ import { setupAccountUI, showXp, insignia, lvLine } from './ui/accountUI.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 
-export const VERSION = '0.23.3';
+export const VERSION = '0.23.4';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -88,6 +88,7 @@ async function boot() {
   let ctxLost = false;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; if (window.__diag) window.__diag.lost(); else if (document.visibilityState === 'visible') setTimeout(() => location.reload(), 300); });
   document.addEventListener('visibilitychange', () => { if (ctxLost && document.visibilityState === 'visible') location.reload(); });
+  canvas.addEventListener('webglcontextrestored', () => { window.__diag?.add('그래픽 문맥 복구', '이 상태로는 그릴 수 없음 → 다시 불러오기 필요'); });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE && settings.quality !== 'low', powerPreference: 'high-performance' });   // 아이패드판: 화면 버퍼 MSAA 끔 (후처리 버퍼가 이미 MSAA → 1.5배 해상도에서 약 85MB 낭비, 튕김 원인)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = settings.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -1300,6 +1301,7 @@ async function boot() {
   let inGameCls = null;
   function frame(now) {
     requestAnimationFrame(frame); const fT0 = performance.now();
+    if (ctxLost) return;   // 그래픽 문맥을 잃은 뒤: 버린 CPU 사본을 다시 올리려다 매 프레임 오류가 쏟아지며 멈추던 것 → 그리지 않고 다시 불러오기를 기다림
     if ((state === 'playing') !== inGameCls) { inGameCls = state === 'playing'; document.body.classList.toggle('inGame', inGameCls);
       if (!inGameCls && weapons.spinV) { weapons.spinV = 0; audio.spin?.(0); } }   // 메뉴·로비에서는 터치 스크롤 허용
     const dt = Math.min(0.1, (now - last) / 1000); last = now;

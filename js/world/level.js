@@ -17,12 +17,16 @@ const CURB = 0.15;          // 인도 높이
 const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
 // 해상 컨테이너 (40ft 의 절반, 6m) 틀: 색(tint)마다 템플릿 함수. 좀비 맵에서도 씀
-export function makeContainerT(k, L, PM) {
+// shareTex: 색마다 텍스처를 새로 굽지 않고 골판 텍스처 한 벌 + 재질 색으로 칠함 (좀비 맵 · 아이패드 GPU 메모리)
+export function makeContainerT(k, L, PM, { shareTex = false } = {}) {
   const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
   const paint = (m) => { m.metalness = 0.2; m.roughness = 0.75; return m; };
+  const shared = {};
+  const body = (tint) => PM ? PM.container(tint) : !shareTex ? paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] }))
+    : shared[tint] ||= (() => { const m = paint(L.get('corrugated', { repeat: [0.45, 0.45] }).clone()); const c = new THREE.Color(tint).multiplyScalar(1.7); m.color.setRGB(Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)); return m; })();
   return (tint) => () => {
   const g = new THREE.Group();
-  k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
+  k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: body(tint), u: 1, v: 1 });
   const door = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 };
   const hw = { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 };
   const dk = { mat: flat(0x141516, 0.85, 0.2), u: 1, v: 1 };
