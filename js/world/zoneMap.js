@@ -202,7 +202,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   const rest = cells.filter(c => c.type === 'gen');
   for (const t of ['mart', 'depot', 'hospital', 'tall', 'tall', 'park']) { const c = rest.shift(); if (c) c.type = t; }
   // 상대적으로 멀쩡한 건물 몇 채 (판마다 4~6곳): 일반·고층 블록 한 귀퉁이에
-  cells.filter(c => c.type === 'gen' || c.type === 'tall').slice(0, 4 + Math.floor(rand() * 3)).forEach(c => { c.intact = 1 + (rand() < 0.3 ? 1 : 0); });
+  cells.filter(c => c.type === 'gen' || c.type === 'tall').slice(0, 1 + Math.floor(rand() * 2)).forEach(c => { c.intact = 1; });   // 판마다 1~2채만 (그마저 윗단은 부서짐)
   const sitesOut = [];
   for (const C of cells) {
     const { ax, bx, az, bz, cx, cz, W, D } = C;
@@ -247,14 +247,14 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     }
     // 일반 블록: 2×2 칸으로 나눠 건물·잔해·빈터를 섞음. 난이도가 높을수록(RUIN) 더 무너지고 막힘
     const tallCell = C.type === 'tall';
-    const pIntact = 0.03 + 0.18 * (1 - RUIN), pHalf = pIntact + 0.43, pRubble = pHalf + 0.08 + 0.25 * RUIN;
+    const pIntact = 0.02 + 0.06 * (1 - RUIN), pHalf = pIntact + 0.5, pRubble = pHalf + 0.08 + 0.25 * RUIN;
     let qi = 0;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const px = cx + sx * W / 4, pz = cz + sz * D / 4, pw = W / 2 - 6, pd = D / 2 - 6;
       const roll = (C.intact || 0) > qi++ ? -1 : rand();
       const tall = tallCell ? 6 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 4);
-      if (roll < 0) ruin(px, pz, pw * rr(0.75, 0.95), pd * rr(0.75, 0.95), tall + 1, rr(0, 0.04), pick(WALLS), rr(-0.05, 0.05));                    // 꼭 세우는 멀쩡한 건물
-      else if (roll < pIntact) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0, 0.12), pick(WALLS), rr(-0.08, 0.08));            // 멀쩡한 편 (드묾)
+      if (roll < 0) ruin(px, pz, pw * rr(0.75, 0.95), pd * rr(0.75, 0.95), tall + 1, rr(0.16, 0.26), pick(WALLS), rr(-0.05, 0.05));                  // 꼭 세우는 건물 (서 있지만 윗단 · 귀퉁이는 무너짐)
+      else if (roll < pIntact) ruin(px, pz, pw * rr(0.7, 0.95), pd * rr(0.7, 0.95), tall, rr(0.2, 0.34), pick(WALLS), rr(-0.08, 0.08));          // 덜 무너진 편 (드묾)
       else if (roll < pHalf) ruin(px, pz, pw * rr(0.6, 0.95), pd * rr(0.6, 0.95), tall, rr(0.45, 0.95), pick(WALLS), rr(-0.1, 0.1));   // 반쯤 무너짐
       else if (roll < pRubble) rubbleLot(px, pz, pw * 0.8, pd * 0.8);                                                                     // 다 무너짐
       else { spotsOpen.push([px, pz]); if (rand() < 0.5) crater(px + rr(-6, 6), pz + rr(-6, 6), rr(3, 6)); else if (rand() < 0.5) car(px, pz, rand() * 6, true); }   // 빈터
@@ -437,23 +437,51 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
       for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; if (!fw[f]) { uv.setXY(i, 0.01, 0.99); continue; } uv.setXY(i, uv.getX(i) * fw[f] / 14, (uv.getY(i) * h + y0) / 13.2); }
       return g;
     };
-    // 무너진 건물: 아래 몸통만 온전 → 위는 귀퉁이 기둥 몇 개만 들쭉날쭉 남고, 꺾인 바닥판이 튀어나옴
+    // 무너진 건물: 아래 몇 층만 남은 몸통 + 위로 얇은 벽 조각(계단처럼 깨진 윗단) · 드러난 바닥판 · 앙상한 기둥 · 매달린 바닥판
+    //   멀리서 봐도 윤곽이 들쭉날쭉하고 하늘이 비쳐 보이게 (두꺼운 덩어리는 남기지 않음)
+    const FH = 3.3, flat = (g) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.01, 0.99); return g; };
     const ruinTmpl = (w, h, d) => {
-      const base = Math.max(6.6, Math.round(h * rr(0.35, 0.7) / 3.3) * 3.3), parts = [tmpl(w, base, d)];
-      for (const qx of [-1, 1]) for (const qz of [-1, 1]) {
-        if (rand() < 0.3) continue;
-        const ex = (h - base) * rr(0.25, 1.05) + rr(1, 4); const qw = w / 2 * rr(0.45, 0.95), qd = d / 2 * rr(0.45, 0.95);
-        const g = tmpl(qw, ex, qd, base); g.translate(qx * (w / 2 - qw / 2), base, qz * (d / 2 - qd / 2)); parts.push(g);
+      const base = Math.max(2 * FH, Math.round(h * rr(0.18, 0.45) / FH) * FH), parts = [tmpl(w, base, d)];
+      const top = h - base;
+      // 벽 조각: 귀퉁이에서 두 면을 따라 (ㄱ자), 끝으로 갈수록 낮게 계단처럼 부서짐
+      const nFrag = top > 8 ? 1 + (rand() < 0.6 ? 1 : 0) : (rand() < 0.6 ? 1 : 0);
+      for (let f = 0; f < nFrag; f++) {
+        const qx = rand() < 0.5 ? -1 : 1, qz = rand() < 0.5 ? -1 : 1, H0 = top * rr(0.45, 1);
+        for (const along of ['x', 'z']) {
+          const L = (along === 'x' ? w : d) * rr(0.3, 0.6), segs = 3 + Math.floor(rand() * 2), t = rr(0.5, 0.9);
+          for (let k = 0; k < segs; k++) {
+            const sh = Math.max(1.2, H0 * (1 - k / segs * rr(0.7, 1.1)) + rr(-1.5, 1.5)), sl = L / segs;
+            const g = along === 'x' ? tmpl(sl, sh, t, base) : tmpl(t, sh, sl, base);
+            const off = (k + 0.5) * sl;
+            if (along === 'x') g.translate(qx * (w / 2 - off), base, qz * (d / 2 - t / 2)); else g.translate(qx * (w / 2 - t / 2), base, qz * (d / 2 - off));
+            parts.push(g);
+          }
+        }
+        // 조각 안쪽으로 드러난 바닥판 (층마다, 위로 갈수록 짧게)
+        for (let y = base + FH; y < base + H0 - 1; y += FH) {
+          if (rand() < 0.3) continue;
+          const k2 = 1 - (y - base) / (H0 + 1), sw = w * rr(0.2, 0.45) * (0.5 + k2), sd = d * rr(0.2, 0.45) * (0.5 + k2);
+          const g = flat(new THREE.BoxGeometry(sw, 0.3, sd)); g.translate(qx * (w / 2 - sw / 2), y, qz * (d / 2 - sd / 2)); parts.push(g);
+        }
       }
-      for (let i = 0; i < 2; i++) if (rand() < 0.7) {   // 꺾여 매달린 바닥판
-        const sw = w * rr(0.3, 0.6), g = new THREE.BoxGeometry(sw, 0.4, rr(2, 4)); g.translate(0, 0, 1.2);
-        g.rotateX(rr(0.2, 0.7)); g.rotateY(rand() < 0.5 ? 0 : Math.PI); g.translate(rr(-w / 4, w / 4), base - 0.2, (rand() < 0.5 ? 1 : -1) * d / 2);
-        const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.01, 0.99); parts.push(g);
+      // 앙상한 기둥 몇 개
+      for (let k = 0; k < 2 + Math.floor(rand() * 3); k++) {
+        const ph = top * rr(0.1, 0.7) + 1; if (ph < 1.5) continue;
+        const g = flat(new THREE.BoxGeometry(0.55, ph, 0.55)); g.translate(rr(-w / 2 + 1, w / 2 - 1), base + ph / 2, rr(-d / 2 + 1, d / 2 - 1)); parts.push(g);
       }
+      // 꺾여 매달린 바닥판
+      for (let k = 0; k < 2; k++) if (rand() < 0.7) {
+        const sw = w * rr(0.3, 0.6), g = flat(new THREE.BoxGeometry(sw, 0.4, rr(2, 4))); g.translate(0, 0, 1.2);
+        g.rotateX(rr(0.3, 0.9)); g.rotateY(rand() < 0.5 ? 0 : Math.PI); g.translate(rr(-w / 4, w / 4), base - 0.2, (rand() < 0.5 ? 1 : -1) * d / 2); parts.push(g);
+      }
+      // 몸통 꼭대기 잔해 턱 (평평한 지붕 선을 깸)
+      for (let k = 0; k < 3; k++) { const g = flat(new THREE.BoxGeometry(rr(2, w * 0.4), rr(0.8, 2.5), rr(2, d * 0.4))); g.rotateY(rand() * 3); g.rotateX(rr(-0.25, 0.25)); g.translate(rr(-w / 3, w / 3), base + 0.4, rr(-d / 3, d / 3)); parts.push(g); }
       return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
     };
+    // 같은 크기라도 판마다 모양이 다르게 무너진 틀 3가지
+    const RUIN_VARS = 3;
     const SIZES = [[18, 13.2, 16], [24, 19.8, 18], [16, 26.4, 16], [30, 13.2, 22], [20, 39.6, 20], [14, 9.9, 14], [26, 52.8, 22], [22, 33, 30], [36, 16.5, 28], [18, 66, 18]];
-    const lists = SIZES.map(() => []), lists2 = SIZES.map(() => []), roofs = [], ruinsT = [], mounds = [];
+    const lists = SIZES.map(() => []), lists2 = SIZES.map(() => Array.from({ length: RUIN_VARS }, () => [])), roofs = [], ruinsT = [], mounds = [];
     const E2 = LITE ? 700 : 860, STEP = 110, STR = 18;
     const blocked = (x, z) => (Math.abs(x) < HALF + 16 && z > RZ - 6 && z < HALF + 16) || (Math.abs(z - 240) < 24 && Math.abs(x) < HALF + 50) || (z < RZ + 4 && z > RZ - 84 && Math.abs(x) < HALF + 34);   // 플레이 구역 · 강
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), ts = new THREE.Vector3(1, 1, 1), tp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -469,15 +497,15 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
         let t = Math.floor(rand() * SIZES.length); if (dc < 420 && SIZES[t][1] > 40 && rand() < 0.6) t = Math.floor(rand() * 4);
         const [w, h, d] = SIZES[t]; if (Math.max(w, d) > cell + 6) continue;
         const ry = Math.floor(rand() * 4) * Math.PI / 2, roll = rand();
-        if (roll < 0.2) { mounds.push([x, z, w, d]); continue; }   // 다 무너져 잔해 더미만
+        if (roll < 0.25) { mounds.push([x, z, w, d]); continue; }   // 다 무너져 잔해 더미만
         tq.setFromAxisAngle(up, ry); tp.set(x, 0, z); tm.compose(tp, tq, ts);
         const col = pick([0x9c968c, 0x8c8478, 0x7a756e, 0xa69c8c, 0x857868, 0x6e6a64, 0x928a80]);   // 그을려 칙칙한 벽
-        if (roll < 0.32) { lists[t].push([tm.clone(), col]); if (rand() < 0.5) roofs.push([x + rr(-w / 4, w / 4), h, z + rr(-d / 4, d / 4), rr(2, 5), rr(1.2, 3), rr(2, 4)]); }   // 겉은 버틴 건물
-        else { lists2[t].push([tm.clone(), col]); ruinsT.push([x, h * 0.4, z, w, d]); }
+        if (h <= 20 && roll < 0.36) { lists[t].push([tm.clone(), col]); if (rand() < 0.4) ruinsT.push([x, h, z, w, d]); }   // 낮은 건물만 가끔 겉이 버팀 (옥상에 잔해)
+        else lists2[t][Math.floor(rand() * RUIN_VARS)].push([tm.clone(), col]);
       }
     }
     SIZES.forEach(([w, h, d], t) => {
-      for (const [L2, geo] of [[lists[t], () => tmpl(w, h, d)], [lists2[t], () => ruinTmpl(w, h, d)]]) {
+      for (const [L2, geo] of [[lists[t], () => tmpl(w, h, d)], ...lists2[t].map(l => [l, () => ruinTmpl(w, h, d)])]) {
         if (!L2.length) continue;
         const im = new THREE.InstancedMesh(geo(), cityM, L2.length);
         L2.forEach(([m, c], i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color(c)); });
