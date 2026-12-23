@@ -16,6 +16,54 @@ const ROAD = 7;             // 도로 반폭
 const CURB = 0.15;          // 인도 높이
 const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
+// 해상 컨테이너 (40ft 의 절반, 6m) 틀: 색(tint)마다 템플릿 함수. 좀비 맵에서도 씀
+export function makeContainerT(k, L, PM) {
+  const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
+  const paint = (m) => { m.metalness = 0.2; m.roughness = 0.75; return m; };
+  return (tint) => () => {
+  const g = new THREE.Group();
+  k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
+  const door = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 };
+  const hw = { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 };
+  const dk = { mat: flat(0x141516, 0.85, 0.2), u: 1, v: 1 };
+  k.part(g, 3.035, 1.3, 0, 0.04, 2.5, 2.3, door);
+  // 문 (면 x = 3.055): 두 짝, 가운데 고무 패킹, 짝마다 가로 골 5줄
+  k.part(g, 3.059, 1.3, 0, 0.012, 2.46, 0.03, dk);
+  for (const sz of [-1, 1]) for (let i = 0; i < 5; i++) k.part(g, 3.062, 0.36 + i * 0.47, sz * 0.58, 0.016, 0.09, 1.04, door);
+  // 잠금봉 4개: 봉 + 위·아래 캠 걸쇠 + 중간 가이드 2개 + 손잡이(짝 가운데를 향해 눕힘) + 손잡이 고정쇠
+  for (const zr of [-0.84, -0.36, 0.36, 0.84]) {
+    k.cyl(g, 3.1, 1.31, zr, 0.021, 0.021, 2.36, hw, 8);
+    for (const y of [0.14, 2.48]) k.part(g, 3.09, y, zr, 0.07, 0.075, 0.095, hw);
+    for (const y of [0.62, 1.95]) k.part(g, 3.085, y, zr, 0.06, 0.045, 0.075, hw);
+    const toC = Math.sign(zr) * 0.58 - zr, hy = Math.abs(zr) > 0.5 ? 1.0 : 1.12, L = 0.22;
+    k.part(g, 3.145, hy, zr + Math.sign(toC) * L / 2, 0.03, 0.035, L, hw);
+    k.part(g, 3.08, hy, zr + Math.sign(toC) * (L - 0.015), 0.05, 0.07, 0.04, hw);
+  }
+  // 경첩: 짝마다 바깥 가장자리에 4개 (몸통 판 + 세로 핀)
+  for (const sz of [-1, 1]) for (const y of [0.38, 0.98, 1.62, 2.22]) {
+    k.part(g, 3.078, y, sz * 1.1, 0.045, 0.1, 0.09, hw);
+    k.cyl(g, 3.1, y, sz * 1.15, 0.016, 0.016, 0.13, hw, 6);
+  }
+  const post = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.7).getHex(), 0.5, 1.2) : flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
+  // 모서리 기둥: 틀(레일)보다 1cm 바깥·2cm 위로 → 면이 겹치지 않음 (지붕 깜빡임 방지)
+  for (const x of [-2.975, 2.975]) for (const z of [-1.165, 1.165]) {
+    k.part(g, x, 1.3125, z, 0.17, 2.615, 0.17, post);
+    // 모서리 주물 (위·아래): 기둥보다 1.25cm씩 크고, 위 주물은 기둥보다 1cm 높음 → 면이 겹치지 않음. 바깥 두 면에 긴 구멍
+    for (const [y, hh] of [[0.064, 0.118], [2.571, 0.118]]) {
+      k.part(g, x, y, z, 0.195, hh, 0.195, post);
+      k.part(g, x + Math.sign(x) * 0.1, y, z, 0.006, 0.05, 0.1, dk);
+      k.part(g, x, y, z + Math.sign(z) * 0.1, 0.1, 0.05, 0.006, dk);
+    }
+  }
+  const rail = { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
+  k.part(g, 0, 0.05, 0, 6.1, 0.1, 2.48, rail);                                   // 바닥 틀
+  // 지붕 틀: 테두리 레일만 (가운데는 몸체의 골판 지붕이 2cm 아래에 보임)
+  for (const z of [-1.18, 1.18]) k.part(g, 0, 2.545, z, 6.1, 0.11, 0.12, rail);
+  for (const x of [-2.99, 2.99]) k.part(g, x, 2.545, 0, 0.12, 0.11, 2.24, rail);
+  g.userData.collider = [3.03, 1.3, 1.22]; return g;
+};
+}
+
 export function buildLevel(scene, physics, M, kit, opts = {}) {
   const C = !!opts.campaign, SH = !C && !!opts.ship;   // SH: 임무 2 화물선 맵 (기본 항구 + 안벽에 붙은 올라갈 수 있는 화물선)   // 캠페인 맵: 이 항구를 가운데 두고 북쪽 시가지 · 서쪽 야적장/사무소 · 동쪽 안벽으로 넓힘
   const k = new Kit(scene, physics, M);
@@ -404,48 +452,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   // ───── 컨테이너 야적장 ─────
   const CT = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, grey: 0x8a8f94, white: 0xd8d4cc, maroon: 0x7a3d32, navy: 0x2f5f8a };
   const CN = Object.keys(CT);
-  const containerT = (tint) => () => {
-    const g = new THREE.Group();
-    k.part(g, 0, 1.295, 0, 6.06, 2.57, 2.44, { mat: PM ? PM.container(tint) : paint(L.get('corrugated', { tint, repeat: [0.45, 0.45] })), u: 1, v: 1 });
-    const door = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.8).getHex(), 0.4, 1.2) : flat(0x2d3135, 0.5, 0.7), u: 1, v: 1 };
-    const hw = { mat: PM ? PM.rustySteel(0x9aa0a4, 0.45) : flat(0x9aa0a4, 0.4, 0.8), u: 1, v: 1 };
-    const dk = { mat: flat(0x141516, 0.85, 0.2), u: 1, v: 1 };
-    k.part(g, 3.035, 1.3, 0, 0.04, 2.5, 2.3, door);
-    // 문 (면 x = 3.055): 두 짝, 가운데 고무 패킹, 짝마다 가로 골 5줄
-    k.part(g, 3.059, 1.3, 0, 0.012, 2.46, 0.03, dk);
-    for (const sz of [-1, 1]) for (let i = 0; i < 5; i++) k.part(g, 3.062, 0.36 + i * 0.47, sz * 0.58, 0.016, 0.09, 1.04, door);
-    // 잠금봉 4개: 봉 + 위·아래 캠 걸쇠 + 중간 가이드 2개 + 손잡이(짝 가운데를 향해 눕힘) + 손잡이 고정쇠
-    for (const zr of [-0.84, -0.36, 0.36, 0.84]) {
-      k.cyl(g, 3.1, 1.31, zr, 0.021, 0.021, 2.36, hw, 8);
-      for (const y of [0.14, 2.48]) k.part(g, 3.09, y, zr, 0.07, 0.075, 0.095, hw);
-      for (const y of [0.62, 1.95]) k.part(g, 3.085, y, zr, 0.06, 0.045, 0.075, hw);
-      const toC = Math.sign(zr) * 0.58 - zr, hy = Math.abs(zr) > 0.5 ? 1.0 : 1.12, L = 0.22;
-      k.part(g, 3.145, hy, zr + Math.sign(toC) * L / 2, 0.03, 0.035, L, hw);
-      k.part(g, 3.08, hy, zr + Math.sign(toC) * (L - 0.015), 0.05, 0.07, 0.04, hw);
-    }
-    // 경첩: 짝마다 바깥 가장자리에 4개 (몸통 판 + 세로 핀)
-    for (const sz of [-1, 1]) for (const y of [0.38, 0.98, 1.62, 2.22]) {
-      k.part(g, 3.078, y, sz * 1.1, 0.045, 0.1, 0.09, hw);
-      k.cyl(g, 3.1, y, sz * 1.15, 0.016, 0.016, 0.13, hw, 6);
-    }
-    const post = { mat: PM ? PM.paintedSteel(new THREE.Color(tint).multiplyScalar(0.7).getHex(), 0.5, 1.2) : flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
-    // 모서리 기둥: 틀(레일)보다 1cm 바깥·2cm 위로 → 면이 겹치지 않음 (지붕 깜빡임 방지)
-    for (const x of [-2.975, 2.975]) for (const z of [-1.165, 1.165]) {
-      k.part(g, x, 1.3125, z, 0.17, 2.615, 0.17, post);
-      // 모서리 주물 (위·아래): 기둥보다 1.25cm씩 크고, 위 주물은 기둥보다 1cm 높음 → 면이 겹치지 않음. 바깥 두 면에 긴 구멍
-      for (const [y, hh] of [[0.064, 0.118], [2.571, 0.118]]) {
-        k.part(g, x, y, z, 0.195, hh, 0.195, post);
-        k.part(g, x + Math.sign(x) * 0.1, y, z, 0.006, 0.05, 0.1, dk);
-        k.part(g, x, y, z + Math.sign(z) * 0.1, 0.1, 0.05, 0.006, dk);
-      }
-    }
-    const rail = { mat: flat(0x34383b, 0.6, 0.6), u: 1, v: 1 };
-    k.part(g, 0, 0.05, 0, 6.1, 0.1, 2.48, rail);                                   // 바닥 틀
-    // 지붕 틀: 테두리 레일만 (가운데는 몸체의 골판 지붕이 2cm 아래에 보임)
-    for (const z of [-1.18, 1.18]) k.part(g, 0, 2.545, z, 6.1, 0.11, 0.12, rail);
-    for (const x of [-2.99, 2.99]) k.part(g, x, 2.545, 0, 0.12, 0.11, 2.24, rail);
-    g.userData.collider = [3.03, 1.3, 1.22]; return g;
-  };
+  const containerT = makeContainerT(k, L, PM);
   const container = (x, y, z, rot, color) => prop('container:' + color, containerT(CT[color]), x, y, z, rot, { map: y > 0 ? null : '#' + new THREE.Color(CT[color]).multiplyScalar(0.7).getHexString() });
   const stack = (x, z, rot, h) => { for (let i = 0; i < h; i++) container(x + (rand() - 0.5) * 0.12, i * 2.6, z + (rand() - 0.5) * 0.12, rot + (rand() - 0.5) * 0.03, CN[Math.floor(rand() * CN.length)]); };
   // [x 목록, z 목록, 회전, 높이표]

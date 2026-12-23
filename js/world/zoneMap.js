@@ -9,6 +9,9 @@ import { R } from '../physics.js';
 import { Instancer, mat4 } from './instancer.js';
 import { LITE } from '../settings.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
+import { makeContainerT } from './level.js';
+import { makePortMaterials } from '../assets/portMaterials.js';
+import { buggyModel, lightTankModel } from '../assets/playerVehicles.js';
 
 export const ZONE = { bound: 300, river: -262 };
 const HALF = ZONE.bound;
@@ -16,7 +19,7 @@ const FH = 3.3;   // 층 높이
 
 export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN = 0.55 } = {}) {
   const k = new Kit(scene, physics, M);
-  const L = kit.lib, P = kit.props;
+  const L = kit.lib, P = kit.props, Port = kit.port;
   const inst = new Instancer(scene, 48);   // 칸을 작게: 먼 곳 숨기기(반경 60m 미만)가 차 묶음에도 걸리게
   const rand = (() => { let s = (seed % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
   const rr = (a, b) => a + rand() * (b - a);
@@ -99,7 +102,45 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   }
   // 폭격 구덩이 (어두운 그을린 원판 + 둘레 잔해)
   const scorchMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, depthWrite: false });
-  const crater = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), scorchMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); scene.add(m); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rr(-0.2, 0.2); scatter(chunkGeo, chunkMat, x + Math.cos(a) * r * rr(0.8, 1.15), 0.15, z + Math.sin(a) * r * rr(0.8, 1.15), rr(0.4, 1), rr(0.3, 0.7), rr(0.4, 1), rand() * 6, 0, 0, 0x5d5953); } };
+  // ───── 땅 굴곡: 흙 둔덕 · 구덩이 둘레 턱 (보이는 면 그대로 충돌 삼각형) ─────
+  //   바닥은 평평한 y=0 판이라 그 위로만 솟음. 경사는 30° 아래 → 플레이어 · 좀비 · 차량이 그대로 넘어 다님
+  const MG = [], occ = [], bumps = [];   // occ: 굴곡 · 큰 소품 자리 (원) → 소품 무더기 · 좀비 출현 자리가 피함
+  const moundMat = WM.dirt.mat.clone(); moundMat.vertexColors = true; moundMat.polygonOffset = true; moundMat.polygonOffsetFactor = 1; moundMat.polygonOffsetUnits = 2;
+  const bump = (x, z, Rr, H, { sx = 1, rot = 0, t0 = 0, dark = 0 } = {}) => {
+    // 높이 윤곽: 둔덕 (1-t²)², 턱(t0 > 0)은 안쪽 가장자리~바깥 가장자리 사이 sin² 봉우리
+    const prof = t0 ? (t) => H * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - t0) / (1 - t0)))) ** 2 : (t) => H * (1 - t * t) ** 2;
+    const nS = 30, nR = 8, cs = Math.cos(rot), sn = Math.sin(rot), ph = rand() * 6.28, pos = [], col = [], uv = [], idx = [];
+    const vert = (t, a) => {
+      const rj = t * (1 + 0.07 * Math.sin(5 * a + ph)), lx = Rr * rj * Math.cos(a) * sx, lz = Rr * rj * Math.sin(a);
+      const n = 1 + 0.16 * Math.sin(3 * a + ph) * Math.sin(t * 3.1) + 0.07 * Math.sin(8 * a + 2 * ph + t * 6);
+      const wx = x + lx * cs + lz * sn, wz = z - lx * sn + lz * cs, h = prof(t) * n;
+      pos.push(wx, h, wz); uv.push(wx, wz);
+      const c = 1 - (dark ? dark * Math.max(0, 1 - (t - t0) / (1 - t0) * 2.2) : 0) + 0.38 * Math.min(1, h / 2.5);   // 턱 안쪽은 그을림, 높은 곳은 파헤쳐진 밝은 흙
+      col.push(c * 1.06, c * 0.97, c * 0.84);
+    };
+    let base = 0;
+    if (!t0) { vert(0, 0); base = 1; }
+    for (let i = t0 ? 0 : 1; i <= nR; i++) for (let j = 0; j < nS; j++) vert(t0 + (1 - t0) * i / nR, j / nS * Math.PI * 2);
+    const V = (i, j) => base + (i - (t0 ? 0 : 1)) * nS + (j % nS);
+    if (!t0) for (let j = 0; j < nS; j++) idx.push(0, V(1, j + 1), V(1, j));
+    for (let i = t0 ? 0 : 1; i < nR; i++) for (let j = 0; j < nS; j++) idx.push(V(i, j), V(i, j + 1), V(i + 1, j), V(i, j + 1), V(i + 1, j + 1), V(i + 1, j));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    if (g.attributes.normal.getY(base ? 0 : nS * 2) < 0) { for (let k2 = 0; k2 < idx.length; k2 += 3) { const t = idx[k2 + 1]; idx[k2 + 1] = idx[k2 + 2]; idx[k2 + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+    MG.push(g);
+    physics.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx)));
+    const B = { x, z, Rr, sx, cs, sn, t0, prof }; bumps.push(B); occ.push({ x, z, r: Rr * Math.max(1, sx) * 0.9, t: t0 ? 'rim' : 'hill' });
+    return B;
+  };
+  // 그 자리 굴곡 높이 (잔해 조각을 겉면에 얹을 때)
+  const hAt = (x, z) => { let h = 0; for (const b of bumps) { const dx = x - b.x, dz = z - b.z, lx = dx * b.cs - dz * b.sn, lz = dx * b.sn + dz * b.cs, t = Math.hypot(lx / b.sx, lz) / b.Rr; if (t < 1 && t >= b.t0) h = Math.max(h, b.prof(t)); } return h; };
+  // 폭격 구덩이: 그을린 원판 + 흙이 밀려 올라간 둘레 턱 + 턱 위 잔해
+  const crater = (x, z, r) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), scorchMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); scene.add(m);
+    bump(x, z, r * 1.75, Math.min(1.1, r * 0.13), { t0: 0.45, dark: 0.55 });
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28 + rr(-0.2, 0.2), px = x + Math.cos(a) * r * rr(0.95, 1.4), pz = z + Math.sin(a) * r * rr(0.95, 1.4); scatter(chunkGeo, chunkMat, px, hAt(px, pz) + 0.05, pz, rr(0.4, 1), rr(0.3, 0.7), rr(0.4, 1), rand() * 6, rr(-0.3, 0.3), rr(-0.3, 0.3), 0x5d5953); }
+  };
 
   // ───── 무너진 건물 ─────
   //   dmg 0 = 멀쩡한 껍데기 (드묾), 1 = 거의 다 무너짐. 벽은 3m 칸마다: 남은 높이가 들쭉날쭉, 일부는 통째로 빠져 들어갈 수 있음
@@ -299,10 +340,11 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   }
   // ───── 맵 채우기: 빈터 · 길가에 격리 검문소 흔적 · 쓰레기 · 드럼통 · 상자 · 차 더 ─────
   const colCache = {};
-  const prop = (key, x, z, rot) => {
-    if (!P[key]) return;
-    inst.add('zp:' + key, P[key], mat4(x, 0, z, rot));
-    const c = colCache[key] ||= (P[key]().userData.collider || null);
+  let fill = false;   // 소품 무더기 채우기 단계: 굴곡 · 큰 소품 자리는 건너뜀
+  const prop = (key, x, z, rot, fac = P[key] || Port[key]) => {
+    if (!fac || (fill && occ.some(o => Math.hypot(o.x - x, o.z - z) < o.r))) return;
+    inst.add('zp:' + key, fac, mat4(x, 0, z, rot));
+    const c = colCache[key] ||= (fac().userData.collider || null);
     if (c) physics.addStaticBox(x, c[1], z, c[0], c[1], c[2], rot);
   };
   const cluster = (x, z) => {   // 한 무더기 (가운데를 조금 비켜서)
@@ -321,6 +363,113 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
       for (let i = 0; i < 5; i++) prop('crowdBarrier', cx + Math.cos(r) * i * 2.3, cz + Math.sin(r) * i * 2.3, r + rr(-0.15, 0.15));
     }
   };
+  // ───── 땅 굴곡 · 큰 소품으로 빈 땅 채우기 ─────
+  //   흙 둔덕(길쭉한 둑 포함) · 컨테이너 무더기 · 군 검문 초소 · 하역장(지게차 · 팔레트) · 불탄 군용 차량 잔해
+  const onRoad = (x, z, pad) => roads.some(r => Math.abs(x - r.x) < r.w / 2 + pad && Math.abs(z - r.z) < r.d / 2 + pad);
+  const freeAt = (x, z, r) => {
+    if (Math.abs(x) > HALF - 8 - r || z > 198 - r || z < ZONE.river + 12 + r || onRoad(x, z, r + 1.5)) return false;
+    if (sitesOut.some(o => Math.hypot(o.at[0] - x, o.at[2] - z) < 26 + r) || occ.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false;
+    return !k.footprints.some(f => { const c = Math.abs(Math.cos(f.rot || 0)), sn = Math.abs(Math.sin(f.rot || 0)); return Math.abs(f.x - x) < (c * f.w + sn * f.d) / 2 + r && Math.abs(f.z - z) < (sn * f.w + c * f.d) / 2 + r; });
+  };
+  const findSpot = (r, box = null, tries = 160) => {
+    for (let i = 0; i < tries; i++) {
+      const x = box ? rr(box.ax + r, box.bx - r) : rr(-HALF + 10, HALF - 10), z = box ? rr(box.az + r, box.bz - r) : rr(ZONE.river + 14, 196);
+      if (freeAt(x, z, r)) return [x, z];
+    }
+    return null;
+  };
+  const hill = (x, z, Rr, sx = 1) => {
+    const B = bump(x, z, Rr, Math.min(3.6, Rr * rr(0.16, 0.24)), { sx, rot: rand() * 6.28 });
+    for (let i = 0; i < 14; i++) {   // 겉에 박힌 잔해 · 철근 몇 개
+      const a = rand() * 6.28, d = Math.sqrt(rand()) * Rr * 0.8, px = x + Math.cos(a) * d * sx, pz = z + Math.sin(a) * d, py = hAt(px, pz), sz = rr(0.3, 0.9);
+      if (i < 11) scatter(chunkGeo, chunkMat, px, py - 0.05, pz, sz, sz * 0.6, sz, rand() * 6, rr(-0.4, 0.4), rr(-0.4, 0.4), pick(GREYS));
+      else scatter(rebarGeo, rebarMat, px, py - 0.1, pz, 1, rr(0.6, 1.4), 1, rand() * 6, rr(-0.6, 0.6), rr(-0.6, 0.6));
+    }
+    return B;
+  };
+
+  const PMz = L.pbr ? makePortMaterials(L.pbr) : null, contT = makeContainerT(k, L, PMz);
+  const CTZ = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, rust: 0x7a4a34, burnt: 0x3a3430 };
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  const mtx = (x, y, z, ry, rx = 0, rz = 0, pre = null) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1)); return pre ? m.multiply(pre) : m; };
+  const big = (key, fac, x, z, rot, c, { y = 0, m = null, map = null, fw = c[0] * 2, fd = c[2] * 2 } = {}) => {
+    inst.add('zb:' + key, fac, m || mat4(x, y, z, rot));
+    physics.addStaticBox(x, y + c[1], z, c[0], c[1], c[2], rot);
+    if (map) k.footprints.push({ x, z, w: fw, d: fd, rot, c: map });
+  };
+  const toppled = new THREE.Matrix4().makeTranslation(0, 1.22, -1.285).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+  const container = (x, z, rot, color, { y = 0, side = false, tilt = 0 } = {}) => {
+    const key = 'cont:' + color + (side ? ':s' : ''), fac = contT(CTZ[color]), hx = '#' + new THREE.Color(CTZ[color]).multiplyScalar(0.7).getHexString();
+    if (side) big(key, fac, x, z, rot, [3.03, 1.22, 1.3], { m: mtx(x, 0, z, rot, 0, 0, toppled), map: hx });
+    else big(key, fac, x, z, rot, [3.03, 1.3, 1.22], { y, m: tilt ? mtx(x, y, z, rot, 0, tilt) : null, map: y > 0 ? null : hx });
+  };
+  const LP = (x, z, r) => (lx, lz) => [x + lx * Math.cos(r) + lz * Math.sin(r), z - lx * Math.sin(r) + lz * Math.cos(r)];
+  const CN = ['red', 'blue', 'green', 'orange', 'rust', 'rust', 'burnt'];
+  const contGroup = (x, z) => {   // 컨테이너 2~4개: 나란히 · 2단으로 쌓임 · 하나는 옆으로 넘어짐
+    const r = rand() * 6.28, at = LP(x, z, r), n = 2 + Math.floor(rand() * 3);
+    for (let i = 0; i < n; i++) {
+      const [px, pz] = at(rr(-0.5, 0.5), (i - (n - 1) / 2) * 2.65), rot = r + rr(-0.06, 0.06), c = pick(CN);
+      container(px, pz, rot, c);
+      if (rand() < 0.3) container(px + rr(-0.1, 0.1), pz + rr(-0.1, 0.1), rot + rr(-0.08, 0.08), pick(CN), { y: 2.6 });
+    }
+    if (rand() < 0.55) { const [px, pz] = at(rr(5, 6.5) * (rand() < 0.5 ? -1 : 1), rr(-2, 2)); container(px, pz, r + rr(0.6, 2.4), pick(CN), { side: true }); }
+    occ.push({ x, z, r: 9, t: 'cont' });
+  };
+  const shardGeo = chunkGeo.clone();   // 튄 철판 조각 (잔해 조각과 재질이 달라 기하를 따로: scatter 묶음 열쇠가 기하)
+  const burntMats = new Map(), _rust = new THREE.Color(0x3a2418);
+  const burnt = (m) => { let b = burntMats.get(m); if (!b) { b = m.clone(); if (b.color) b.color.multiplyScalar(0.3).lerp(_rust, 0.25); if (b.emissive) b.emissive.setHex(0); b.roughness = 1; b.metalness = 0.2; burntMats.set(m, b); } return b; };
+  const wreckT = (make, turn = 0) => () => {
+    const v = make(), g = v.g, sp = [];
+    if (v.turret) v.turret.rotation.y = turn; if (v.gun) v.gun.rotation.x = 0.12;
+    g.traverse(o => { if (o.isSprite) sp.push(o); else if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(burnt) : burnt(o.material); });
+    sp.forEach(o => o.removeFromParent()); return g;
+  };
+  const wreck = (x, z, rot, tank) => {
+    if (tank) big('tankW:' + (rand() < 0.5 ? 0 : 1), wreckT(lightTankModel, rand() < 0.5 ? 0.9 : -2.3), x, z, rot, [1.55, 1.05, 3.0], { m: mtx(x, -0.08, z, rot, rr(-0.06, 0.06), rr(-0.08, 0.08)), map: '#2e2c28' });
+    else big('lavW', wreckT(() => buggyModel('lav')), x, z, rot, [1.1, 0.85, 2.2], { m: mtx(x, -0.05, z, rot, rr(-0.05, 0.05), rr(-0.15, 0.15)), map: '#2e2c28' });
+    const sc = new THREE.Mesh(new THREE.CircleGeometry(tank ? 5 : 3.5, 16), scorchMat); sc.rotation.x = -Math.PI / 2; sc.position.set(x, 0.05, z); scene.add(sc);
+    for (let i = 0; i < 6; i++) { const a = rand() * 6.28, d = rr(2.5, 5); scatter(shardGeo, rebarMat, x + Math.cos(a) * d, 0.05, z + Math.sin(a) * d, rr(0.2, 0.5), rr(0.1, 0.25), rr(0.2, 0.6), rand() * 6, 0, 0); }   // 튄 철판 조각
+  };
+  const fob = (x, z) => {   // 버려진 군 검문 초소: 현장 사무실 + 모래주머니 진지 + 물통 방벽 + 조명탑 + 컨테이너 + 보급 팔레트
+    const r = rand() * 6.28, at = LP(x, z, r);
+    { const [px, pz] = at(0, 0); big('cabin', Port.portacabin, px, pz, r, [3.0, 1.35, 1.2], { map: '#d8d4c8' }); }
+    for (let i = -2; i <= 2; i++) { const [px, pz] = at(i * 2.4, 5); prop('sandbags', px, pz, r); }
+    for (let i = -1; i <= 1; i++) { const [px, pz] = at(-6.5, i * 2.4 + 1); prop('sandbags', px, pz, r + Math.PI / 2); }
+    for (const lx of [5.5, 7.8]) { const [px, pz] = at(lx, 3.2); prop('waterBarrier', px, pz, r); }
+    { const [px, pz] = at(-5, -3.5); prop('lightMast', px, pz, r); }
+    { const [px, pz] = at(rr(-1, 1), -5.2); container(px, pz, r + rr(-0.05, 0.05), pick(['green', 'green', 'rust', 'burnt'])); }
+    for (const [lx, lz, key] of [[4.5, -1.5, 'drumPallet'], [5.8, -1.5, 'cargoPallet'], [4.6, 0.2, 'crate'], [-4.2, 2.5, 'ammoCrate']]) { const [px, pz] = at(lx, lz); prop(key, px, pz, r + rr(-0.2, 0.2)); }
+    if (rand() < 0.6) { const [px, pz] = at(rr(8, 10), rr(-4, 4)); wreck(px, pz, r + rr(-0.5, 0.5), false); }
+    occ.push({ x, z, r: 12, t: 'fob' });
+  };
+  const yard = (x, z) => {   // 하역장: 지게차 + 팔레트 더미 + 드럼통 팔레트 + IBC 통 + 케이블 드럼 + 컨테이너
+    const r = rand() * 6.28, at = LP(x, z, r);
+    { const [px, pz] = at(0.5, 0); const ld = rand() < 0.5; big('fork:' + ld, () => Port.forklift(ld), px, pz, r + rr(-0.6, 0.6), [0.62, 1.2, 1.4], { map: '#d9a521' }); }
+    for (let i = 0; i < 4; i++) { const [px, pz] = at(-4 + i * 1.35, 3.6 + rr(-0.15, 0.15)); prop('palletStack', px, pz, r + rr(-0.1, 0.1)); }
+    for (let i = 0; i < 2; i++) { const [px, pz] = at(3.8 + i * 1.3, 3.4); prop('drumPallet', px, pz, r + rr(-0.15, 0.15)); }
+    for (let i = 0; i < 3; i++) { const [px, pz] = at(-4.5 + i * 1.3, -3.2); prop('ibc', px, pz, r + rr(-0.1, 0.1)); }
+    { const [px, pz] = at(3.5, -2.8); prop('cableReel', px, pz, r + rr(0, 3)); }
+    { const [px, pz] = at(2.2, -1); prop('cargoPallet', px, pz, r + 0.3); }
+    { const [px, pz] = at(rr(-1, 1), -6.8); container(px, pz, r, pick(CN)); }
+    occ.push({ x, z, r: 10, t: 'yard' });
+  };
+  for (let i = 0, n = LITE ? 3 : 6; i < n; i++) { const sp = findSpot(11); if (sp) fob(sp[0], sp[1]); }   // 큰 것부터 (자리가 남을 때)
+  for (let i = 0, n = LITE ? 3 : 5; i < n; i++) { const sp = findSpot(9.5); if (sp) yard(sp[0], sp[1]); }
+  for (let i = 0, n = LITE ? 10 : 18; i < n; i++) { const sp = findSpot(8.5); if (sp) contGroup(sp[0], sp[1]); }
+  // 대로 위 불탄 군용 차량 (버려진 차들 사이에 섞임)
+  for (let i = 0, n = LITE ? 3 : 6; i < n; i++) for (let k2 = 0; k2 < 30; k2++) {
+    const onX = rand() < 0.5, v = pick([0, 90, -90, 180, -180]), t = rr(-HALF + 20, 190), lane = rr(-5, 5), x = onX ? v + lane : t, z = onX ? Math.max(ZONE.river + 14, t) : v + lane;
+    if (k.footprints.some(f => Math.hypot(f.x - x, f.z - z) < Math.hypot(f.w, f.d) / 2 + 3) || occ.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 3)) continue;
+    wreck(x, z, (onX ? 0 : Math.PI / 2) + rr(-0.4, 0.4) + (rand() < 0.5 ? Math.PI : 0), rand() < 0.3); occ.push({ x, z, r: 4, t: 'roadW' }); break;
+  }
+  for (let i = 0, n = LITE ? 4 : 7; i < n; i++) { const sp = findSpot(5.5); if (sp) { wreck(sp[0], sp[1], rand() * 6.28, i < (LITE ? 2 : 3)); occ.push({ x: sp[0], z: sp[1], r: 6, t: 'wreck' }); } }
+  // 남은 빈 땅에 흙 둔덕 · 구덩이
+  for (const C of cells.filter(c => c.type === 'park')) for (let i = 0; i < 4; i++) { const Rr = rr(7, 12), sp = findSpot(Rr, C); if (sp) hill(sp[0], sp[1], Rr, rr(1, 1.6)); }   // 공원: 큰 둔덕
+  for (let i = 0, n = LITE ? 40 : 70; i < n; i++) { const sx = rand() < 0.35 ? rr(1.5, 2.4) : rr(0.9, 1.2), Rr = rr(6, 14), sp = findSpot(Rr * sx); if (sp) hill(sp[0], sp[1], Rr, sx); }
+  for (let i = 0, n = LITE ? 14 : 24; i < n; i++) { const r = rr(3, 6), sp = findSpot(r * 1.8); if (sp) crater(sp[0], sp[1], r); }   // 빈 땅 구덩이 더
+  // 굴곡 · 큰 소품 자리에 걸린 빈터는 좀비 출현 · 소품 무더기 후보에서 뺌
+  for (let i = spotsOpen.length - 1; i >= 0; i--) if (occ.some(o => Math.hypot(o.x - spotsOpen[i][0], o.z - spotsOpen[i][1]) < o.r + 1)) spotsOpen.splice(i, 1);
+  fill = true;
   for (const [x, z] of spotsOpen.slice()) if (rand() < 0.8) cluster(x, z);
   for (let i = 0; i < (LITE ? 24 : 44); i++) {   // 길가 (차도 가장자리)
     const onX = rand() < 0.5, side = rand() < 0.5 ? -1 : 1, t = rr(-HALF + 20, HALF - 20), v = pick([0, 90, -90, 180, -180]), off = side * ((v === 0 ? 13 : 7) + rr(1, 3));
@@ -578,6 +727,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   }
 
   // ───── 인스턴싱 마무리 ─────
+  if (MG.length) { const gm = new THREE.Mesh(mergeGeometries(MG), moundMat); gm.castShadow = !LITE; gm.receiveShadow = true; gm.matrixAutoUpdate = false; scene.add(gm); }
   inst.build();
   for (const b of scat.values()) {
     const im = new THREE.InstancedMesh(b.geo, b.mat, b.list.length);
@@ -603,6 +753,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     })(),
     inPlay: (x, z) => Math.abs(x) < HALF - 2 && z < HALF - 2 && z > RZ + 2,
     grid: cellsX.flatMap(([ax, bx], ci) => cellsZ.map(([az, bz], ri) => ({ ax, bx, az, bz, label: 'ABCDEF'[ci] + '-' + (6 - ri) }))),
+    feat: occ,   // 굴곡 · 큰 소품 자리 (시험 · 디버그용)
     label: (x, z) => { const ci = cellsX.findIndex(([a, b]) => x >= a && x < b), ri = cellsZ.findIndex(([a, b]) => z >= a && z < b); return ci < 0 || ri < 0 ? '' : 'ABCDEF'[ci] + '-' + (6 - ri); },
   };
 
