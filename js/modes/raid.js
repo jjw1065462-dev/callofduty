@@ -12,12 +12,15 @@ export class Raid {
     this.o = o;   // { level, player, camera, physics, hud, audio, weapons, effects, scene, lite }
     this.active = false;
     this.doors = o.level.raid?.doors || null;
+    this.people = o.people || null; this.tgt = null; this.prog = null;
     this.lean = 0; this.leanMax = LEAN; this.aim = null;
     this.f = { down: false, t: 0, door: null, peek: false };
     this.kickCd = 0; this.kickT = 0;
     this.light = null; this.lightOn = false;
     if (this.doors) {
       this.doors.blockers.push(() => { const p = o.player.position(); return [{ x: p.x, y: o.player.feetY() + 1, z: p.z, r: 0.36 }]; });
+      // 사람(용의자 · 민간인)도 문짝 길을 막음
+      if (this.people) this.doors.blockers.push(() => this.people.list.filter(P => P.d.alive && P.d.root.visible).map(P => { const q = P.d.root.position; return { x: q.x, y: q.y + 1, z: q.z, r: 0.32 }; }));
       this.doors.onSound = (k, d, p) => this.doorSound(k, d, p);
       this.doors.onNoise = (p, r) => o.onNoise?.(p, r);
       this.doors.onBreak = (d) => { const c = this.doors.center(d); for (let i = 0; i < 14; i++) o.effects.emit(c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.8 - 0.3, (Math.random() - 0.5) * 0.6)), { vel: [(Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3], life: 0.9, size: [0.08, 0.5], tex: 'dust', color: 0x8a7a66, opacity: 0.6, drag: 2 }); };
@@ -35,7 +38,7 @@ export class Raid {
   }
   setLight(on, sound = true) {
     this.lightOn = on; this.makeLight();
-    this.light.intensity = on ? 70 : 0; this.light.shadow.autoUpdate = on && this.light.castShadow;   // 꺼져 있으면 그림자 지도도 안 그림
+    this.light.intensity = on ? 34 : 0; this.light.shadow.autoUpdate = on && this.light.castShadow;   // 꺼져 있으면 그림자 지도도 안 그림
     if (sound) this.o.audio.click(0, on ? 2600 : 1900);
     this.o.onLight?.(on);
   }
@@ -57,6 +60,7 @@ export class Raid {
     this.lean = 0; this.aim = null;
     if (this.light) this.setLight(false, false);
     this.buttons(false);
+    this.people?.stop(); this.tgt = null; this.prog = null;
   }
 
   // 입력 (handleActions 에서 매 프레임). 반환: 문을 겨누고 있으면 그 문
@@ -73,16 +77,27 @@ export class Raid {
     // 겨눈 문
     camera.getWorldDirection(fwd);
     const eye = player.currEye;
-    const d = this.doors && !player.dead ? this.doors.pick(eye, fwd, 2.1, player.collider) : null;
+    let d = this.doors && !player.dead ? this.doors.pick(eye, fwd, 2.1, player.collider) : null;
+    // 사람 · 무기 (수갑 · 보고 · 회수 · 인질 풀기): 문보다 가까우면 그쪽
+    const t = this.people && !player.dead ? (this.f.act && this.people.act ? this.people.act : this.people.target(eye, fwd)) : null;   // 누르는 중이면 그 대상 유지
+    if (t && d && !this.f.act && t.dist > this.doors.center(d).distanceTo(eye) + 0.3) this.tgt = null; else this.tgt = t;
+    if (this.tgt) d = null;
     this.aim = d;
-    // F (터치: 문 버튼): 톡 = 열기/닫기 · 누르고 있기 = 살짝 열기
-    const fDown = input.down('KeyF') || input.held.has('interact');
-    if (fDown && !this.f.down) this.f = { down: true, t: 0, door: d, peek: false };
+    // F (터치: 행동 버튼): 사람 = 수갑(길게) · 보고 / 문 = 톡 열기·닫기 · 누르고 있기 살짝 / 아무것도 없으면 외치기
+    const fDown = (input.down('KeyF') || input.held.has('interact')) && !player.dead;
+    const fHit = (input.hit('KeyF') || input.tap?.has('interact')) && !player.dead;   // 프레임 사이에 짧게 톡 누른 것도 놓치지 않게
+    if ((fDown || fHit) && !this.f.down) {
+      if (this.tgt) { this.f = { down: true, t: 0, door: null, peek: false, act: true }; this.prog = this.people.press(this.tgt); }
+      else if (d) this.f = { down: true, t: 0, door: d, peek: false };
+      else { this.f = { down: true, t: 0, door: null, peek: false }; this.people?.yell(); }
+    }
+    if (fDown && this.f.act && this.prog != null) this.prog = this.people.hold(dt);
     if (fDown && this.f.door) {
       this.f.t += dt;
       if (this.f.t > HOLD) { this.f.peek = true; this.doors.nudge(this.f.door, player.position(), dt); }
     }
     if (!fDown && this.f.down) {
+      if (this.f.act) { this.people.release(); this.prog = null; }
       const fd = this.f.door;
       if (fd && !this.f.peek) {
         const r = this.doors.toggle(fd, player.position());
@@ -114,6 +129,7 @@ export class Raid {
   update(dt) {
     if (!this.active) return;
     this.doors?.update(dt);
+    this.people?.update(dt);
     if (this.kickT > 0) this.kickT -= dt;
   }
 
@@ -148,7 +164,11 @@ export class Raid {
   }
   // HUD 안내 문구 (겨눈 문)
   prompt(touch) {
-    const d = this.aim; if (!d || !this.active) return null;
+    if (!this.active) return null;
+    if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
+    if (this.tgt) return this.people.label(this.tgt, touch);
+    const d = this.aim;
+    if (!d) return touch === 'btn' && this.people ? '외치기' : null;
     const open = Math.abs(d.a) > 0.3;
     if (touch === 'btn') return open ? '문 닫기' : d.locked && !d.broken ? '잠김' : '문 열기';
     if (touch) return open ? '문 닫기 · 차기 버튼' : d.locked && !d.broken ? '잠긴 문 · 차기 버튼으로 부수기' : '문 열기 · 길게 누르면 살짝 · 차기 버튼';

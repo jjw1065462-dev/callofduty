@@ -111,6 +111,7 @@ function capsule(A, B, r) {
 }
 
 // variant: 'enemy'(밝은 멀티캠, 코요테 장비) | 'player'(어두운 멀티캠, 검은 장비, 넥 게이터, 빨간 어깨 패치)
+//   | 'civ'(민간인: 헬멧 · 조끼 · 장비 없음, 위아래 옷은 사람마다 다른 색 — dressSoldier 의 look.shirt / pants)
 // 1인칭 팔 모델(arms.js)의 장갑 손을 병사 뼈대에 옮겨 붙임.
 //  - 병사 손가락 뼈(Mixamo)의 관절 위치를 1인칭 손의 관절 위치로 옮김 → 쥘 때 같은 자리에서 굽음
 //  - 장갑 표면(손바닥·손가락·손목 띠)의 정점을 손 크기에 맞춰 옮기고, 뼈 가중치를 Mixamo 뼈 이름으로 바꿈
@@ -209,7 +210,7 @@ export const LOOKS = [
 const rifleCache = {};   // 소총은 모든 체형이 같이 씀
 const PART = { mask: 1, open: 2, beard: 3, gaiter: 4, pack: 5, rolled: 6, down: 7, half: 8, mouth: 9 };
 // 부위 끄기(정점을 한 점으로 모음) + 피부/머리색 바꾸기 셰이더. 재질은 병사마다 복제하지만 셰이더 프로그램은 하나
-const VAR_VS_HEAD = `attribute float aPart; attribute float aTone; uniform vec4 uPartA, uPartB; uniform float uMouth; uniform vec3 uSkin, uHair; varying float vTone;
+const VAR_VS_HEAD = `attribute float aPart; attribute float aTone; uniform vec4 uPartA, uPartB; uniform float uMouth; uniform vec3 uSkin, uHair, uShirt, uPants; varying float vTone;
 float partVis() { if (aPart < 0.5) return 1.0;
   return dot(uPartA, step(abs(vec4(aPart) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5))) + dot(uPartB, step(abs(vec4(aPart) - vec4(5.0, 6.0, 7.0, 8.0)), vec4(0.5))) + uMouth * step(abs(aPart - 9.0), 0.5); }`;
 function hookVariant(m, U, depth = false) {
@@ -220,10 +221,10 @@ function hookVariant(m, U, depth = false) {
     if (depth) return;
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
       vTone = aTone;
-      if (aTone > 0.5) vColor.rgb = aTone < 1.5 ? uSkin : aTone < 2.5 ? uHair : uSkin * vec3(0.74, 0.56, 0.54);`);
+      if (aTone > 0.5) vColor.rgb = aTone < 1.5 ? uSkin : aTone < 2.5 ? uHair : aTone < 3.5 ? uSkin * vec3(0.74, 0.56, 0.54) : aTone < 4.5 ? uShirt : uPants;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        if (vTone > 0.5) roughnessFactor = vTone < 1.5 ? 0.55 : vTone < 2.5 ? 0.85 : 0.45;`)
+        if (vTone > 0.5) roughnessFactor = vTone < 1.5 ? 0.55 : vTone < 2.5 ? 0.85 : vTone < 3.5 ? 0.45 : 0.92;`)
       .replace('#include <normal_fragment_maps>', `vec3 varGeoN = normal;
         #include <normal_fragment_maps>
         if (vTone > 0.5 && vTone < 1.5) normal = varGeoN;`);
@@ -240,6 +241,7 @@ export function dressSoldier(model, look, idx = 0) {
     uPartB: { value: new THREE.Vector4(look.pack ? 1 : 0, look.sleeve === 'down' ? 0 : 1, look.sleeve === 'down' ? 1 : 0, f === 'half' ? 1 : 0) },
     uMouth: { value: f === 'open' || f === 'beard' ? 1 : 0 },   // 턱끝·코·입술: 게이터를 올리면 숨김
     uSkin: { value: new THREE.Color(pick(T.skin, 0)) }, uHair: { value: new THREE.Color(pick(T.hair, 3)) },
+    uShirt: { value: new THREE.Color(look.shirt ?? 0x777777) }, uPants: { value: new THREE.Color(look.pants ?? 0x333333) },   // 민간인 옷 (tone 4 · 5)
   };
   model.traverse(o => {
     if (!o.isSkinnedMesh || !o.geometry.attributes.aPart) return;
@@ -271,7 +273,7 @@ export async function loadSoldierSet(kit, pbr, { uniform = false, atlasSize = 20
 // legacy: 비교 시트용 이전 모양 (헬멧·이어컵·부츠·위장 무늬 크기)
 // rifle: false = 소총 안 만듦 (해부도 뷰어처럼 총이 필요 없을 때 1인칭 총 모델 만들기 ~0.7초 생략)
 export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy = false, build = 'athletic', rifle: wantRifle = true } = {}) {
-  const PL = variant === 'player', HD = !legacy, CR = HD ? 4.4 : 3.2;
+  const PL = variant === 'player', CIV = variant === 'civ', HD = !legacy, CR = HD ? 4.4 : 3.2;
   const VAR = HD && !PL, K = VAR ? BUILDS[build] : BUILDS.athletic;   // VAR: 병사마다 얼굴·장비·피부색을 바꿀 수 있는 모델
   const gltf = await new GLTFLoader().loadAsync(URL_GLB);
   const root = gltf.scene;
@@ -365,8 +367,13 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     for (const b of batches.values()) b.remap = remap;
   }
   // part: 병사마다 켜고 끄는 부위 (VAR 모델만), tone: 피부/머리색 정점 (기본은 재질로 정함)
+  const CIV_SKIP = CIV ? new Set([mat.helmet, mat.gear, mat.pad, mat.lens, mat.olive, mat.black, mat.nylon, mat.red]) : null;
   const add = (m, geo, wf, part = 0, tone = null) => {
     if (!VAR) part = 0;
+    if (CIV) {   // 민간인: 장비 · 헬멧 · 선글라스 · 무릎 보호대 빼고, 전투복은 무늬 없는 옷 (허리 위 = 상의, 아래 = 바지)
+      if (CIV_SKIP.has(m)) return;
+      if (m === mat.camo) { batches.get('flat').add(geo, wf, _white, 1, part, (v) => v.y < 0.965 ? 5 : 4); return; }
+    }
     const tn = tone ?? (VAR ? (m === mat.skin ? 1 : m === mat.hair ? 2 : m === mat.lip ? 3 : 0) : 0);
     if (m.map && m.map.image === camoImg) batches.get('camo').add(geo, wf, m.color, m.map.repeat.x / camoRep, part, tn);
     else batches.get('flat').add(geo, wf, avgColor(m), 1, part, tn);
@@ -453,7 +460,8 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     // 장갑: 1인칭 손 모델과 같은 장갑 (HD) / 이전: 손목 커프 + 손바닥 + 손가락 + 너클 보호대
     if (HD) {
       const H = hands[s], put = (P_, c) => batches.get('flat').add(P_.geo, (p, i) => P_.w[i].map(([n, w]) => [B(n), w]), c);
-      put(H.glove, new THREE.Color(0.78, 0.78, 0.74));
+      if (CIV) batches.get('flat').add(H.glove.geo, (p, i) => H.glove.w[i].map(([n, w]) => [B(n), w]), _white, 1, 0, 1);   // 민간인: 맨손 (피부색)
+      else put(H.glove, new THREE.Color(0.78, 0.78, 0.74));
       continue;
     }
     add(mat.leather, limb(h, h.clone().addScaledVector(dirA, 0.05), [[-0.25, 0.035, 0.03], [1, 0.036, 0.024]], V(0, 0, -1), 14, { capStart: true }), rigid(s + 'Hand'));

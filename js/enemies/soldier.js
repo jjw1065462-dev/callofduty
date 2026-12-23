@@ -19,6 +19,7 @@ const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 �
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const _a = V(), _b = V(), _c = V(), _t = V(), _m = V(), _e = V();
+const _pf = V(), _pr = V(), _pu = V();   // posePerson (twoBoneIK 가 _a~_e 를 씀)
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _mat = new THREE.Matrix4(), _mat2 = new THREE.Matrix4();
 
@@ -186,6 +187,7 @@ export class Soldier {
   // 추가 info: zone/part(대거처럼 판정 메시 없이 부위를 알 때), k(폭발에 가까운 정도 0~1), melee
   hit(dmg, info = {}) {
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
+    this.onHurt?.(this, dmg, info);   // 급습: 맞기 직전 상태로 교전 규칙 판정
     const zone = info.zone || info.proxy?.userData.zone;
     if (zone === 'head') dmg = Math.max(dmg, this.hp + 1);   // 헤드샷은 한 방
     this.hp -= dmg;
@@ -268,7 +270,7 @@ export class Soldier {
   }
   // 총을 놓침: 소총이 물리로 떨어짐. 다리가 멀쩡하면 주우러 감
   disarm(dir) {
-    if (this.disarmed || !this.physics) return;
+    if (this.disarmed || !this.physics || this.noRifle) return;
     this.disarmed = true;
     this.dropRifle(dir && dir.lengthSq() > 0 ? dir.clone().normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 1.6);
     if (this.brain) { this.brain.fetchT = 0; this.brain.pickT = 0; }
@@ -523,7 +525,7 @@ export class Soldier {
       this.ragdoll.push(V(0, -0.8, 0), ['pelvis']);
     }
     // 소총: 손에서 놓쳐서 따로 떨어짐 (이미 놓쳤으면 그대로)
-    if (!this.rifleBody) this.dropRifle(dir, 1.2);
+    if (!this.rifleBody && !this.noRifle && !this.disarmed) this.dropRifle(dir, 1.2);
   }
 
   // 맨손 제압: 피 없이 축 늘어져 앞으로 쓰러짐
@@ -655,6 +657,16 @@ export class Soldier {
       this.aimT += (0 - this.aimT) * Math.min(1, dt * 6);
       this.pitch += (-0.3 - this.pitch) * Math.min(1, dt * 6);
       this.body.rotation.z = Math.sin(performance.now() * 0.025) * 0.04;   // 버둥거림
+    } else if (this.ctl) {
+      // 급습: 항복 · 수갑 · 민간인처럼 밖에서 조종 (raidPeople). { speed, run, crouch, face }
+      const c = this.ctl(dt, playerPos) || {};
+      speed = c.speed || 0; run = !!c.run; crouch = c.crouch || 0;
+      if (this.down) { speed = 0; run = false; crouch = 0; }
+      if (c.face != null) {
+        let d = c.face - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.root.rotation.y += d * Math.min(1, dt * (run ? 9 : 4));
+      }
+      this.aimT += (0 - this.aimT) * Math.min(1, dt * 6);
     } else if (this.brain?.on) {
       // 교전 모드: AI가 위치·방향·자세를 정함
       const B = this.brain;
@@ -713,9 +725,37 @@ export class Soldier {
       this.b.Head.rotateX(-0.18 * k * back);
     } else this.flinch = 0;
     this.root.updateMatrixWorld(true);
-    if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
+    if (this.pose && this.poseK > 0.01) this.posePerson(this.pose, this.poseK);
+    else if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);
     if (this.anat && this.root.visible) this.anat.update();
+  }
+
+  // 사람 팔 자세 (급습): up = 두 손 들기, head = 머리 감싸기(웅크림), back = 뒷짐(수갑), side = 팔 내림
+  //   k: 0 = 애니메이션 그대로 ~ 1 = 자세. 손 위치를 어깨 · 머리 · 엉덩이 기준으로 정하고 팔 IK
+  posePerson(kind, k) {
+    const yaw = this.root.rotation.y, fwd = _pf.set(-Math.sin(yaw), 0, -Math.cos(yaw)), right = _pr.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    const up = _pu.set(0, 1, 0);
+    this.root.updateMatrixWorld(true);
+    for (const sd of ['Left', 'Right']) {
+      const sx = sd === 'Right' ? 1 : -1;
+      const sp = this.b[sd + 'Arm'].getWorldPosition(V()), cur = this.b[sd + 'Hand'].getWorldPosition(V());
+      let t, pole;
+      if (kind === 'up') {
+        t = sp.clone().addScaledVector(up, 0.4).addScaledVector(right, sx * 0.13).addScaledVector(fwd, 0.08);
+        pole = sp.clone().addScaledVector(right, sx * 0.6).addScaledVector(up, 0.05).addScaledVector(fwd, -0.15);
+      } else if (kind === 'head') {
+        t = this.b.Head.getWorldPosition(V()).addScaledVector(up, this.headOff * 0.6).addScaledVector(right, sx * 0.09).addScaledVector(fwd, 0.02);
+        pole = sp.clone().addScaledVector(right, sx * 0.45).addScaledVector(fwd, 0.35);
+      } else if (kind === 'back') {
+        t = this.b.Hips.getWorldPosition(V()).addScaledVector(up, 0.06).addScaledVector(fwd, -0.19).addScaledVector(right, sx * 0.045);
+        pole = sp.clone().addScaledVector(right, sx * 0.35).addScaledVector(fwd, -0.45).addScaledVector(up, -0.25);
+      } else {
+        t = sp.clone().addScaledVector(up, -0.5).addScaledVector(right, sx * 0.07).addScaledVector(fwd, 0.04);
+        pole = sp.clone().addScaledVector(up, -0.25).addScaledVector(fwd, -0.5).addScaledVector(right, sx * 0.1);
+      }
+      twoBoneIK(this.b[sd + 'Arm'], this.b[sd + 'ForeArm'], this.b[sd + 'Hand'], cur.lerp(t, k), pole);
+    }
   }
 }
 
@@ -742,6 +782,14 @@ export class Soldiers {
     this.ai = false; this.corpses = [];
     for (const d of this.list) d.onCorpse = (c) => this.addCorpse(d, c);
     this.home = this.list.map(d => ({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 }));   // 웨이브 모드가 바꾼 자리 되돌리기용
+  }
+  // 추가 인원 (급습 민간인): 같은 목록 · 사격 판정에 붙임. AI 두뇌는 없음 (밖에서 ctl 로 조종)
+  addMore(list) {
+    for (const d of list) {
+      d.idx = this.list.length; this.list.push(d); this.home.push({ base: d.base.clone(), patrol: d.patrol, yaw0: d.yaw0 });
+      d.onCorpse = (c) => this.addCorpse(d, c);
+    }
+    this.hitMeshes = this.list.flatMap(d => d.hitMeshes); this._tv = -1;
   }
   // 좀비 무리(zombies.js)를 같은 표적 목록에 더함: 총·폭발·불·조준 보조는 targets / hitAll 을 씀
   setExtra(z) { this.extra = z; this._tv = -1; }
@@ -872,7 +920,7 @@ export class Soldiers {
       }
       d.acc = 0; d.update(dt, playerPos, alpha);
       // 작전(수동 관리) 병사: 래그돌이 멈추고 한참 지나면 싼 굳은 시체로 바꾸고 객체는 비워 둠 (물리·스키닝 부담 제거)
-      if (d.manual && !d.alive && d.root.visible && d.ragdoll && d.deathT > 9 && d.deathT < 1e3 && d.ragdoll.sleeping() && !d.held) this.hide(d);
+      if (d.manual && !d.keep && !d.alive && d.root.visible && d.ragdoll && d.deathT > 9 && d.deathT < 1e3 && d.ragdoll.sleeping() && !d.held) this.hide(d);   // keep: 급습 (보고 · 무기 회수할 몸)
     }
   }
   afterStep() { for (const d of this.list) d.ragdoll?.snap(); }

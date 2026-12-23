@@ -13,6 +13,7 @@ import { buildHarbor } from './world/harbor.js';
 import { buildZoneLevel, ZONE as ZCFG } from './world/zoneMap.js';
 import { buildRaidLevel } from './world/raidMap.js';
 import { Raid } from './modes/raid.js';
+import { RaidPeople, civLooks } from './modes/raidPeople.js';
 import { DIFFS, getDiff, setDiff, mapSeed } from './modes/difficulty.js';
 import { FarHorde } from './enemies/farHorde.js';
 import { CorpseField } from './enemies/corpseField.js';
@@ -58,7 +59,7 @@ import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -147,6 +148,14 @@ async function boot() {
   mark('병사 모델');
   const soldierSet = await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? [14, 36] : [8, 24], gore: !LITE });   // 체형 4가지 × 병사별 인종·얼굴·키·장비
   const dummies = new Soldiers(scene, soldierSet, level.dummySpots, { physics, effects: null });
+  // 급습: 민간인 · 인질 (헬멧 · 장비 없는 맨얼굴 모델, 체형 2가지)
+  let civs = [];
+  if (RAID) {
+    mark('민간인 모델');
+    const civTpl = { athletic: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), lean: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'lean' }) };
+    civs = civLooks(5, SEED).map((lk, i) => new Soldier(scene, civTpl[lk.build], { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
+    dummies.addMore(civs); dummies.noDots = true;
+  }
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
@@ -223,6 +232,7 @@ async function boot() {
     physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
     onPlayerHit: (dmg, from) => playerHit(dmg, from),
   });
+  for (const c of civs) c.brain = null;   // 민간인: AI 두뇌 없음 (raidPeople 이 조종)
   function playerHit(dmg, from, kind) {
     if (player.dead || state !== 'playing' || strike.boarded) return;
     player.damage(dmg, performance.now(), kind); player.lastCause = 'enemy';
@@ -234,7 +244,7 @@ async function boot() {
     audio.hurt(); effects.shake = Math.max(effects.shake, 0.25 * pk);
   }
   // 총소리: 소총은 멀리까지 (들은 적은 교전), 소음 권총은 가까운 적만 '의심'. 소음 권총 탄착음도 바로 옆 적에게 들림
-  ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); };
+  ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); people?.heard(pos, quiet ? 5 : 22); };
   ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
   hud.onAlarm = (full) => audio.detect(full);
   if (CAMPUI || ZONE || RAID) dummies.setCampaign();   // 격리구역 · 급습(R1): 병사 없음
@@ -252,7 +262,8 @@ async function boot() {
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res) });
   // ───── 급습 작전 (실내 근접 전술 · 이 맵에서만 문이 있음) ─────
-  const raid = new Raid({ level, player, camera, physics, hud, audio, weapons, effects, scene, lite: LITE, onNoise: (p, r) => dummies.noise(p, r, 'loud'), onLight: (on) => $('tLight').classList.toggle('lit', on) });
+  const people = RAID ? new RaidPeople({ level, physics, player, camera, hud, audio, dummies, civs, effects }) : null;
+  const raid = new Raid({ level, player, camera, physics, hud, audio, weapons, effects, scene, lite: LITE, people, onNoise: (p, r) => { dummies.noise(p, r, 'loud'); people?.heard(p, r); }, onLight: (on) => $('tLight').classList.toggle('lit', on) });
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind) });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
@@ -325,7 +336,7 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · R1 시험판', coop: '합동 정찰 · 멀티 시험' };
+  const MODE_LABEL = { range: '사격장 · 베타', combat: '교전 · 베타', wave: '웨이브 서바이벌 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · R2 시험판', coop: '합동 정찰 · 멀티 시험' };
   const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
@@ -738,9 +749,9 @@ async function boot() {
     hud.killLabel = '처치'; hud.scoreFn = null; $('dead').classList.add('red');
     $('modeLabel').textContent = MODE_LABEL.raid;
     player.spawn = level.spawn; player.respawn(); weapons.refill();
-    raid.start();
+    raid.start(); people?.setup(SEED);
     play(pt);
-    hud.toast(pt === 'touch' ? '급습 작전 시험판 — 문 버튼(길게: 살짝) · 문 앞 차기 · ◀ ▶ 기울이기 · 손전등' : '급습 작전 시험판 — 문: F(길게: 살짝) · G 차기 · Q/E 기울이기 · T 손전등', 5);
+    hud.toast(pt === 'touch' ? '급습 작전 — 행동 버튼: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / 문 앞 차기 · ◀ ▶ 기울이기 · 손전등' : '급습 작전 — F: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / G 차기 · Q/E 기울이기 · T 손전등', 6);
   };
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
@@ -903,7 +914,7 @@ async function boot() {
     range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
     wave: { sub: '포트 발틱 // 생존', desc: '점점 많아지고 강해지는 적을 버텨냅니다. 웨이브 사이에 보급을 받습니다.', foot: [['맵', '포트 발틱'], ['적', '웨이브마다 증가'], ['보급', '웨이브 사이']] },
     pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
-    raid: { sub: '항만 물류 사무동 // 시험판 R1', bdg: 'R1', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 이번 시험판은 사람 없이 3층 건물(지하 · 1층 · 2층)을 돌며 문 열기 · 살짝 열기 · 차기, 몸 기울이기, 손전등을 써 보는 단계입니다.', foot: [['맵', '물류 사무동'], ['조작', 'F 문 · G 차기 · Q/E 기울이기 · T 손전등'], ['인원', '혼자']] },
+    raid: { sub: '항만 물류 사무동 // 시험판 R2', bdg: 'R2', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 용의자 8명 · 민간인 4명 · 인질 1명. 외쳐서 항복시키고 수갑을 채우세요. 무기를 든 용의자만 쏠 수 있습니다 — 항복한 사람 · 민간인을 쏘면 크게 감점. 모두 체포 · 확보하고 보고하면 건물 확보.', foot: [['맵', '물류 사무동'], ['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 차기 / Q·E 기울이기 / T 손전등'], ['인원', '혼자']] },
     pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
@@ -1105,7 +1116,7 @@ async function boot() {
         if (mine) { if (r.some(x => x.mul > 0)) hud.hitmarker(r.some(x => x.v.dead), false); else if (r.length) vehicles.bounceNote(r[0].v, W.pen ?? 2, r[0].armor); } }
       if (W.bomblets) projectiles.scatter(pos, info.dir || new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), W.bomblets);
     } else {
-      if (!ghost) for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
+      if (!ghost) { for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun; people?.flashed(); }
       if (dist < 26 && los(src, eye)) {
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
         const facing = (fwd.dot(pos.clone().sub(eye).normalize()) + 0.4) / 1.4;
@@ -1197,7 +1208,7 @@ async function boot() {
     if (input.hit('Digit5')) weapons.selectSlot(5);
     if (input.hit('Digit6')) weapons.selectSlot(6);
     // 급습 작전: F 는 문(겨눈 문이 없을 때만 대거) · 터치 대거는 문 앞에서 '차기' · Q 는 기울이기
-    if ((input.hit('KeyF') || input.tap.has('melee')) && !td && !(raid.on && raid.aim)) weapons.quickMelee();
+    if (((input.hit('KeyF') && !raid.on) || (input.tap.has('melee') && !(raid.on && raid.aim))) && !td) weapons.quickMelee();   // 급습: F 는 외치기 · 문 · 수갑 (대거는 5번 · 터치 버튼)
     if (input.hit('KeyQ') && !raid.on) weapons.quickSwap();
     if (input.hit('KeyR') || input.tap.has('reload')) weapons.reload();
     if (input.hit('KeyV') || input.tap.has('nv')) setNV(!nvOn);
@@ -1247,6 +1258,7 @@ async function boot() {
   let lensZoom = 0;   // 조준경 렌즈 배율 → 감도
   let td = null, tdTarget = null, vPrompt = null;
   function takedownTarget() {
+    if (raid.on) return null;   // 급습: 맨손 제압 없음 (F 는 외치기 · 수갑)
     if (td || weapons.busy() || player.dead || player.prone || !dummies.ai) return null;
     const p = player.position(), fy = player.feetY(), fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
     let best = null, bd = 1.8;
@@ -1301,7 +1313,7 @@ async function boot() {
   let acc = 0;
   const eyeTmp = new THREE.Vector3();
   function updateGame(dt, now) {
-    const it = handleActions(dt);
+    const it0 = handleActions(dt), it = raid.on ? null : it0;   // 급습: E 는 기울이기 → 보급 · 조작 안내 없음
     if (state !== 'playing') return;
     const rp = raid.prompt(uiMode === 'touch' ? 'btn' : false);
     $('tInteract').hidden = !it && !tdTarget && !vPrompt && !rp;
@@ -1358,6 +1370,10 @@ async function boot() {
     { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
     { const t = raid.on && raid.aim ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
+    if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
+      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 수갑 ${c.cuffs}`;
+      if ($('score').textContent !== t) $('score').textContent = t;
+    }
 
     if (player.dead && pveh.ride) pveh.eject();
     if (player.dead && gameMode === 'pve') {
@@ -1562,7 +1578,7 @@ async function boot() {
       q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
       start(op, pt);
     } }
-  window.__game = { raid, level, coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { raid, people, level, coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, waves, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

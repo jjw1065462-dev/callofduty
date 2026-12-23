@@ -20,7 +20,7 @@ export class Aim {
     let best = null, bestScore = Infinity;
     const p = new THREE.Vector3();
     for (const d of (dummies.targets || dummies.list)) {
-      if (!d.alive) continue;
+      if (!d.alive || d.noAim) continue;   // noAim: 급습 민간인 · 항복한 용의자
       d.chest(p);
       const dx = p.x - eye.x, dz = p.z - eye.z, dist = Math.hypot(dx, dz);
       if (dist > 70 || dist < 0.5) continue;

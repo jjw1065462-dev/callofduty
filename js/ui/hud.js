@@ -232,7 +232,7 @@ export class Hud {
     if (!this.scanV) this.scanV = new THREE.Vector3();
     const v = this.scanV, ep = camera.position, W = innerWidth, H = innerHeight, a = Math.min(1, -this.scanT * 4, (3 + this.scanT) * 2);
     let n = 0;
-    for (const d of (dummies.targets || dummies.list)) {
+    for (const d of (dummies.noDots ? [] : (dummies.targets || dummies.list))) {
       if (!d.alive || !d.root.visible || n >= 40) continue;
       const p = d.root.position; if (p.distanceTo(ep) > 40) continue;
       v.set(p.x, p.y + 1.2 * (d.s || 1), p.z).project(camera);
@@ -255,7 +255,7 @@ export class Hud {
       c.save(); c.translate(f.x, f.z); c.rotate(-f.rot); c.fillStyle = f.c; c.fillRect(-f.w / 2, -f.d / 2, f.w, f.d); c.restore();
     }
     c.fillStyle = '#ff4b3a';
-    for (const d of (dummies.targets || dummies.list)) if (d.alive && d.root.visible) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, 0.9, 0, Math.PI * 2); c.fill(); }
+    if (!dummies.noDots) for (const d of (dummies.targets || dummies.list)) if (d.alive && d.root.visible) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, 0.9, 0, Math.PI * 2); c.fill(); }
     c.setTransform(1, 0, 0, 1, 0, 0);
     // 플레이어 화살표
     c.translate(W / 2, W / 2);

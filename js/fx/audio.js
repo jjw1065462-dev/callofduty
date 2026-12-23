@@ -465,6 +465,16 @@ export class Audio {
     else this.tone({ f0: 520, f1: 600, dec: 0.16, peak: 0.08, type: 'triangle' });
   }
   swap() { if (this.ok) this.click(0, 1400); }
+  // 급습: 외치기 (거친 목소리 덩어리) · 민간인 비명
+  shout() {
+    if (!this.ok) return;
+    for (const [d, f] of [[0, 150], [0.2, 135]]) { this.tone({ f0: f, f1: f * 0.8, dec: 0.18, peak: 0.22, type: 'sawtooth', delay: d }); this.noiseHit({ f0: 900, f1: 600, type: 'bandpass', q: 2.2, peak: 0.35, dec: 0.16, delay: d }); }
+  }
+  scream(pan = 0) {
+    if (!this.ok) return;
+    const f = 620 + Math.random() * 260;
+    this.tone({ f0: f, f1: f * 0.78, dec: 0.55, peak: 0.07, type: 'sawtooth' }); this.noiseHit({ f0: f * 2.2, f1: f * 1.6, type: 'bandpass', q: 3, peak: 0.1, dec: 0.5 });
+  }
   // 문 (급습 작전): k 거리 감쇠 · mat 'wood' | 'metal' | 'glass'
   door(kind, k = 1, mat = 'wood') {
     if (!this.ok) return;
