@@ -9,6 +9,8 @@ const PREFIX = 'cityfront-m1-';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 헷갈리는 글자(0 O 1 I) 뺌
 export const MAX_PLAYERS = 4;
 export const SQUAD = [{ name: '노랑', css: '#f2c230', hex: 0xf2c230 }, { name: '하늘', css: '#56c8f5', hex: 0x56c8f5 }, { name: '분홍', css: '#f27ab8', hex: 0xf27ab8 }, { name: '초록', css: '#7ee06a', hex: 0x7ee06a }];
+// 머리 위 · 분대 목록 표시: 이름 첫 글자 + 번호 (방장 1, 들어온 순서대로 2 · 3 · 4) — 예: 알1 · B2
+export const tagOf = (name, slot) => (Array.from(String(name || '').trim())[0] || '?').toUpperCase() + (slot + 1);
 export const newCode = () => Array.from({ length: 6 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 

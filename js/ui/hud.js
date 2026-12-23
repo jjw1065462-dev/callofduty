@@ -100,6 +100,7 @@ export class Hud {
       if (pp) pp.innerHTML = Array.from({ length: m }, (_, i) => `<b class="${i < n ? 'on' : ''}"></b>`).join('');
       document.getElementById('tHeal')?.classList.toggle('empty', n <= 0);
     });
+    this.set('stamFail', (player.diveFail || 0) > 0, v => document.getElementById('stamBar')?.parentElement?.classList.toggle('fail', v));   // 스태미나가 모자라 다이브 못 함
     this.set('stam', Math.round(player.stamina ?? 100), v => { const b = document.getElementById('stamBar'); if (b) { b.style.width = v + '%'; b.classList.toggle('low', !!player.winded); } });
     this.set('vig', Math.round((1 - player.health / 100) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
 

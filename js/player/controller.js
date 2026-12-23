@@ -7,6 +7,7 @@ const HH_STAND = 0.55, HH_CROUCH = 0.22, HH_PRONE = 0.03;   // 캡슐 반높이 
 const EYE_STAND = 1.57, EYE_CROUCH = 0.98, EYE_PRONE = 0.42;   // 적 병사 눈높이(≈1.56m)와 맞춤
 const HH = [HH_STAND, HH_CROUCH, HH_PRONE], EYE = [EYE_STAND, EYE_CROUCH, EYE_PRONE];
 const GRAVITY = 20, JUMP_V = 6.4;
+const DIVE_COST = 25, DIVE_REC = 0.45, DIVE_CD = 0.9;   // 다이브: 스태미나 · 착지 후 회복(초) · 재사용 대기(초, 착지부터)
 const SPEED = { walk: 4.3, sprint: 6.8, crouch: 2.2, ads: 2.7, prone: 0.95 };
 
 export class Player {
@@ -32,7 +33,7 @@ export class Player {
     this.prevEye = new THREE.Vector3(); this.currEye = new THREE.Vector3();
     this.bob = 0; this.landDip = 0; this.airTime = 0;
     this.jumpQueued = false; this.crouchQueued = false; this.stanceQueued = -1; this.locked = 0;
-    this.diveQueued = false; this.dive = null;   // 다이브 (Alt): 몸을 날려 엎드림 · 공중에선 조작 불가 · 폭발 피해 감소
+    this.diveQueued = false; this.dive = null; this.diveRec = 0; this.diveCD = 0; this.diveFail = 0;   // 다이브 (Alt): 몸을 날려 엎드림 · 공중에선 조작 불가 · 폭발 피해 감소
     this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
     // 대원 능력치: speedMul 이동 속도 · staminaRegen 스태미나 회복 · slowT 맞은 직후 잠깐 느려짐
     this.stims = 4; this.stimMax = 4; this.healT = 0;   // 치료 주사기 (X): 자연 회복 없음
@@ -78,8 +79,14 @@ export class Player {
     this.prevEye.copy(this.currEye);
     if (this.dead) { this.computeEye(this.currEye); return; }
 
-    if (this.crouchQueued) { this.crouchQueued = false; this.setCrouch(!this.crouched); }
-    if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
+    // 다이브 착지 직후 회복 (엎드린 채 잠깐 못 움직임): 자세 바꾸기는 끝날 때까지 미뤄 둠
+    if (this.diveCD > 0) this.diveCD -= dt;
+    if (this.diveFail > 0) this.diveFail -= dt;
+    if (this.diveRec > 0) this.diveRec -= dt;
+    else {
+      if (this.crouchQueued) { this.crouchQueued = false; this.setCrouch(!this.crouched); }
+      if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
+    }
 
     // 차량 탑승: 몸 · 눈은 차량 쪽(playerVehicles.seatPlayer)에서 좌석에 맞춰 옮김
     if (this.ride) { this.grounded = true; this.moving = 0; this.sprinting = false; this.airTime = 0; return; }
@@ -87,10 +94,16 @@ export class Player {
     if (this.hold) { this.vel.set(0, 0, 0); this.grounded = false; this.computeEye(this.currEye); return; }
     let { move, sprint, ads } = intent;
     if (this.locked > 0) { this.locked -= dt; move = { x: 0, y: 0 }; sprint = false; }   // 제압 중: 제자리
+    if (this.diveRec > 0) { move = { x: 0, y: 0 }; sprint = false; this.jumpQueued = false; }   // 다이브 착지 회복 중: 제자리 (조준은 됨)
     // 다이브: 누르는 방향(없으면 앞)으로 몸을 날림 → 공중에선 조작 불가(축 늘어짐) → 땅에 닿으면 엎드림
     if (this.diveQueued) {
       this.diveQueued = false;
-      if (this.grounded && !this.dive && !this.chute && !this.carrying && this.locked <= 0 && this.stance !== 2) {
+      // 다이브: 스태미나 25 소모 (모자라거나 숨이 차면 못 함) · 착지 후 0.45초 회복 + 다시 하려면 0.9초 대기
+      //   → 한 번 날아 약 3.5m · 한 주기 약 0.9초 = 초속 4m 안팎 → 같은 거리는 달리기(초속 6.8m)가 훨씬 빠름
+      const can = this.grounded && !this.dive && !this.chute && !this.carrying && this.locked <= 0 && this.stance !== 2 && this.diveRec <= 0 && this.diveCD <= 0;
+      if (can && (this.winded || this.stamina < DIVE_COST)) this.diveFail = 0.6;   // HUD: 스태미나 칸 깜빡임
+      else if (can) {
+        this.stamina -= DIVE_COST; this.staminaT = 1.1;
         const f = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), r = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
         const d = Math.hypot(move.x, move.y) > 0.2 ? f.multiplyScalar(move.y).add(r.multiplyScalar(move.x)).normalize() : f;
         const sp = 6.8 + Math.min(2, this.moving * 0.25);
@@ -111,6 +124,7 @@ export class Player {
       if (dt > 0) { this.vel.x = mv.x / dt; this.vel.z = mv.z / dt; }
       if ((this.grounded && this.dive.t > 0.15) || this.dive.t > 2.5) {   // 착지: 쿵 하고 엎드린 채 미끄러지다 멈춤
         this.dive = null; this.landDip = 0.16; this.landed = 0.5; this.vel.set(this.vel.x * 0.25, -0.5, this.vel.z * 0.25);
+        this.diveRec = DIVE_REC; this.diveCD = DIVE_CD; this.staminaT = Math.max(this.staminaT, 0.8);
         if (this.stance !== 2) this.setStance(2);
       }
       this.eyeH += (EYE[this.stance] * (this.eyeK || 1) - this.eyeH) * (1 - Math.exp(-9 * dt));
@@ -224,7 +238,7 @@ export class Player {
   respawn() {
     const s = this.spawn;
     if (this.stance) { this.setStance(0); if (this.stance) { this.physics.world.removeCollider(this.collider, false); this.hh = HH_STAND; this.collider = this.makeCollider(HH_STAND); this.stance = 0; } }
-    this.locked = 0; this.stanceQueued = -1; this.dive = null; this.diveQueued = false; this.eyeH = EYE_STAND * (this.eyeK || 1); this.chute = null; this.hold = false; this.chuteOpen = false;
+    this.locked = 0; this.stanceQueued = -1; this.dive = null; this.diveQueued = false; this.diveRec = 0; this.diveCD = 0; this.eyeH = EYE_STAND * (this.eyeK || 1); this.chute = null; this.hold = false; this.chuteOpen = false;
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;

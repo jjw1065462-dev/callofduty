@@ -1,6 +1,6 @@
 // 멀티 M1 로비: '같이 하기' 방 화면 (방 만들기 · 코드로 참가 · 초대 링크 · 명단 · 출격) + 게임 중 분대 목록
 //   방장이 지금 있는 맵(기본 항구 · 격리구역 seed)이 작전 맵. 참가자의 맵이 다르면 ?room=코드 로 그 맵을 다시 불러와 자동 참가
-import { Net, SQUAD, MAX_PLAYERS, newCode, cleanCode } from './net.js';
+import { Net, SQUAD, MAX_PLAYERS, newCode, cleanCode, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
 
 const NAME_KEY = 'cityfront.netName';
@@ -53,7 +53,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
       const r = net.roster.find(x => x.slot === s), li = document.createElement('li');
       if (r) {
         const op = opById(r.op), mine = s === net.slot, ping = mine || (s === 0 && net.role === 'guest') ? (net.myPing || 0) : r.ping;   // 참가자가 보는 방장 핑 = 내 왕복 시간
-        li.innerHTML = `<i style="background:${SQUAD[s].css}"></i><b>${esc(r.name)}</b><em>${esc(op.code)}</em><span>${s === 0 ? '방장' : ''}${mine ? (s === 0 ? ' · ' : '') + '나' : ''}</span><small>${s === 0 && net.role === 'host' ? '' : ping + 'ms'}</small>`;
+        li.innerHTML = `<i style="background:${SQUAD[s].css}"></i><u>${esc(tagOf(r.name, s))}</u><b>${esc(r.name)}</b><em>${esc(op.code)}</em><span>${s === 0 ? '방장' : ''}${mine ? (s === 0 ? ' · ' : '') + '나' : ''}</span><small>${s === 0 && net.role === 'host' ? '' : ping + 'ms'}</small>`;
       } else li.innerHTML = `<i class="empty"></i><b class="dim">빈 자리</b>`;
       L.appendChild(li);
     }
@@ -130,7 +130,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
     sq.hidden = false;
     sq.innerHTML = net.roster.map(r => {
       const mine = r.slot === net.slot, d = mine ? null : distFn?.(r.slot), ping = mine || (r.slot === 0 && net.role === 'guest') ? (net.role === 'host' ? null : net.myPing) : r.ping;
-      return `<div class="${mine ? 'me' : ''}"><i style="background:${SQUAD[r.slot].css}"></i><b>${esc(r.name)}</b>${d != null ? `<span>${Math.round(d)}m</span>` : ''}${ping != null && !(r.slot === 0 && net.role === 'host') ? `<small>${ping}ms</small>` : ''}</div>`;
+      return `<div class="${mine ? 'me' : ''}"><i style="background:${SQUAD[r.slot].css}"></i><b>${esc(tagOf(r.name, r.slot))}</b><em>${esc(r.name)}</em>${d != null ? `<span>${Math.round(d)}m</span>` : ''}${ping != null && !(r.slot === 0 && net.role === 'host') ? `<small>${ping}ms</small>` : ''}</div>`;
     }).join('');
   };
 

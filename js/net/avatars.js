@@ -4,28 +4,30 @@
 //   움직임: 받은 상태를 100ms 뒤에서 앞뒤 두 개 사이 보간 (늦으면 200ms 까지만 앞으로 예측, 3m 넘게 어긋나면 순간이동)
 //   하체: 이동 속도로 대기 · 걷기 · 달리기 섞기 (뒷걸음은 걷기를 거꾸로) · 앉기/엎드리기 → 앉은 자세
 //   상체: 받은 시선 pitch 로 총을 겨눔
-//   이름표: 분대 색 점 + 이름 + 대원 코드 (25m 넘으면 이름만), 120m 넘거나 벽 뒤면 분대 색 마름모 + 거리
+//   이름표: 분대 색 점 + 이름 첫 글자 + 번호(방장 1), 120m 넘거나 벽 뒤면 분대 색 마름모 + 같은 표시
 import * as THREE from 'three';
 import { Soldier } from '../enemies/soldier.js';
-import { SQUAD } from './net.js';
+import { SQUAD, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
 
 const DELAY = 100, MAX_EXTRA = 200, SNAP = 3;
 const BUILD = { base: [1, 1], heavy: [1.055, 1.1], colossal: [1.14, 1.24] };   // [키, 너비]
 const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-function plateTex(name, code, color, small) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
-  x.font = '700 50px system-ui, sans-serif'; x.textBaseline = 'middle';
-  const t = small ? name : `${name}  ${code}`, w = Math.min(470, x.measureText(t).width + 76);
-  x.fillStyle = 'rgba(8,10,12,.55)'; x.beginPath(); x.roundRect?.(256 - w / 2, 22, w, 84, 14); if (!x.roundRect) x.rect(256 - w / 2, 22, w, 84); x.fill();
-  x.fillStyle = color; x.beginPath(); x.arc(256 - w / 2 + 34, 64, 13, 0, 7); x.fill();
-  x.fillStyle = '#f2f2ee'; x.fillText(t, 256 - w / 2 + 60, 66, w - 70);
+function plateTex(tag, color) {   // 분대 색 점 + 짧은 표시 (첫 글자 + 번호)
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.font = '800 60px system-ui, sans-serif'; x.textBaseline = 'middle';
+  const w = Math.min(240, x.measureText(tag).width + 74);
+  x.fillStyle = 'rgba(8,10,12,.55)'; x.beginPath(); if (x.roundRect) x.roundRect(128 - w / 2, 22, w, 84, 16); else x.rect(128 - w / 2, 22, w, 84); x.fill();
+  x.fillStyle = color; x.beginPath(); x.arc(128 - w / 2 + 32, 64, 13, 0, 7); x.fill();
+  x.fillStyle = '#f2f2ee'; x.fillText(tag, 128 - w / 2 + 56, 67, w - 62);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
-function diamondTex(color) {
+function diamondTex(color, tag) {   // 멀거나 벽 뒤: 분대 색 마름모 + 아래에 짧은 표시
   const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
-  x.translate(64, 52); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-22, -22, 44, 44); x.fillStyle = color; x.fillRect(-17, -17, 34, 34);
+  x.font = '800 30px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.7)';
+  x.strokeText(tag, 64, 104); x.fillStyle = '#f2f2ee'; x.fillText(tag, 64, 104);
+  x.translate(64, 44); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-22, -22, 44, 44); x.fillStyle = color; x.fillRect(-17, -17, 34, 34);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
 const sprite = (map) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true })); s.renderOrder = 999; return s; };
@@ -54,13 +56,13 @@ class Avatar {
     if (key === this.key) return; this.key = key; this.info = info;
     const op = opById(info.op), col = SQUAD[this.slot % SQUAD.length].css;
     const [h, w] = BUILD[op.id] || BUILD.base; this.s.body.scale.set(w, h, w); this.h = h;
-    for (const [s, small] of [['full', false], ['name', true]]) { this[s]?.dispose(); this[s] = plateTex(info.name, op.code, col, small); }
-    this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col); this.dia.material.needsUpdate = true;
-    this.plate.material.map = this.full; this.plate.material.needsUpdate = true;
+    this.tag = tagOf(info.name, this.slot);
+    this.plate.material.map?.dispose(); this.plate.material.map = plateTex(this.tag, col); this.plate.material.needsUpdate = true;
+    this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col, this.tag); this.dia.material.needsUpdate = true;
   }
   dispose() {
     this.scene.remove(this.s.root, this.plate, this.dia);
-    this.full?.dispose(); this.name?.dispose(); this.dia.material.map?.dispose();
+    this.plate.material.map?.dispose(); this.dia.material.map?.dispose();
   }
 }
 
@@ -123,9 +125,8 @@ export class Avatars {
       a.plate.visible = !far; a.dia.visible = far;
       const k = Math.max(0.5, d * 0.062);   // 멀어져도 화면에서 거의 같은 크기
       if (!far) {
-        const m = d > 25 ? a.name : a.full; if (a.plate.material.map !== m) { a.plate.material.map = m; a.plate.material.needsUpdate = true; }
-        a.plate.position.set(P.x, top + 0.15 + k * 0.12, P.z); a.plate.scale.set(k * 2.2, k * 0.55, 1);
-      } else { a.dia.position.set(P.x, top + 0.3, P.z); a.dia.scale.set(k * 0.7, k * 0.7, 1); }
+        a.plate.position.set(P.x, top + 0.15 + k * 0.12, P.z); a.plate.scale.set(k * 1.35, k * 0.68, 1);
+      } else { a.dia.position.set(P.x, top + 0.3, P.z); a.dia.scale.set(k * 0.8, k * 0.8, 1); }
     }
   }
   // HUD 용: 화면에 그릴 동료 목록 (거리)
