@@ -172,6 +172,8 @@ export class CampaignLobby {
 // ───── 결과 보고 ─────
 export function showResult(def, res, prevBest) {
   const MED = res.medal;
+  $('btnResNext').hidden = false; $('btnResQuit').textContent = '작전 목록'; $('btnResRetry').textContent = '다시 하기'; $('result').classList.remove('raid');   // 급습 결과 화면과 같은 틀
+  { const st = document.querySelector('#result .dbStamp'); st.textContent = '작전 성공'; st.classList.remove('fail'); }
   $('resKicker').textContent = `작전 ${String(def.no).padStart(2, '0')} · 결과 보고`;
   $('resTitle').textContent = def.title;
   $('resMedal').innerHTML = medalSVG(MED);

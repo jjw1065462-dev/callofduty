@@ -32,6 +32,10 @@ export function xpFor(kind, r) {
     if (r.ok) lines.push(['탈출 성공', 1000]);
     const base = lines.reduce((s, l) => s + l[1], 0), mul = DIFF_MUL[r.diff | 0] || 1;
     if (mul !== 1) lines.push([`난이도 ${r.diff} 배율 ×${mul}`, Math.round(base * mul) - base]);
+  } else if (kind === 'raid') {   // 급습: 점수 · 등급 (실패하면 참가 + 점수 일부)
+    lines.push(['작전 참가', 150]);
+    if (r.ok) lines.push([`임무 점수 ${r.total}`, (r.total | 0) * 10], ['건물 확보', 500], [`등급 ${r.grade}`, { S: 600, A: 400, B: 250, C: 120, D: 50 }[r.grade] || 0], ['체포', (r.arrested | 0) * 40]);
+    else lines.push([`임무 점수 ${r.total} (실패)`, Math.round((r.total | 0) * 3)]);
   } else if (kind === 'wave') {
     lines.push(['웨이브 참가', 100], ['처치', k * 10], ['헤드샷', h * 5], ['도달 웨이브', (r.wave | 0) * 80]);
   } else if (kind === 'mission') {

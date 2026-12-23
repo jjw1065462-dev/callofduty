@@ -1,0 +1,238 @@
+// 급습 작전 (R3): 작전 지도(층별 평면도 · 진입구) · 브리핑 · 장비 고르기 → 진입 / 결과 화면
+//   평면도는 맵이 만든 벽 기록(level.raid.plan) · 방 · 문짝에서 그림 — 맵을 바꾸면 지도도 따라 바뀜
+//   정찰로 아는 것만: 방 이름 · 전등 꺼진 방 · 바깥문 잠김 · 인질이 있는 층 · 사람 수와 성향 비율 (자리는 모름)
+import { WEAPONS } from '../weapons/config.js';
+
+const $ = (id) => document.getElementById(id);
+const CODE_A = ['IRON', 'SILENT', 'GREY', 'NORTH', 'GLASS', 'COLD', 'STEEL', 'QUIET', 'LOW', 'BRASS', 'PALE', 'DEEP'];
+const CODE_B = ['LATCH', 'LEDGER', 'ANCHOR', 'KEY', 'LANTERN', 'WARDEN', 'HINGE', 'TALLY', 'BOLT', 'MARGIN', 'VAULT', 'HARBOR'];
+export const opName = (seed) => { const s = Math.abs(seed | 0); return `${CODE_A[s % CODE_A.length]} ${CODE_B[Math.floor(s / 7) % CODE_B.length]}`; };
+
+// 방탄: 무거울수록 단단하고 느림
+export const ARMOR_KIT = {
+  light: { name: '가벼움', desc: '방탄 60% · 이동 +6%', armor: 0.6, speed: 1.06 },
+  mid: { name: '보통', desc: '방탄 100%', armor: 1, speed: 1 },
+  heavy: { name: '무거움', desc: '방탄 150% · 이동 −10%', armor: 1.5, speed: 0.9 },
+};
+// 실내 근접전에 맞는 것만 (폭발 · 소이 무기는 교전 규칙상 뺌)
+export const RAID_PRIMARY = ['rifle', 'irifle', 'shotgun', 'dmr'];
+export const RAID_SECONDARY = ['pistol', 'mpistol'];
+const GRADE_NAME = { S: '완벽한 급습', A: '모범적인 작전', B: '무난한 작전', C: '아쉬운 작전', D: '규정 위반이 많음', F: '작전 실패' };
+export const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const KEY = 'cf.raidKit', BEST = 'cf.raidBest';
+export const raidBest = () => { try { return JSON.parse(localStorage.getItem(BEST)) || null; } catch (e) { return null; } };
+export const saveRaidBest = (r) => { try { localStorage.setItem(BEST, JSON.stringify(r)); } catch (e) {} };
+const GR = { S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
+export const betterRaid = (a, b) => !b || GR[a.grade] > GR[b.grade] || (a.grade === b.grade && (a.total > b.total || (a.total === b.total && a.time < b.time)));
+
+export class RaidPlan {
+  // o: { level, audio }
+  constructor(o) {
+    this.o = o; this.R = o.level.raid; this.f = 1; this.kit = null; this.cb = null;
+    try { this.kit = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    this.kit = { entry: 'front', armor: 'mid', ...(this.kit || {}) };
+    const el = document.createElement('div'); el.id = 'raidPlan'; el.className = 'screen'; el.hidden = true;
+    el.innerHTML = `<div class="rpWrap">
+      <header class="rpHead"><div><div class="rpKick">TF-09 · 급습 작전 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">항만 물류 사무동 · BLACK TIDE 회계 거점 · 지하 1층 ~ 지상 2층</div></div><div class="rpBest" id="rpBest"></div></header>
+      <div class="rpBody">
+        <div class="rpMap"><div class="rpTabs" id="rpTabs"></div><div class="rpCvBox"><canvas id="rpCv"></canvas></div>
+          <div class="rpLegend"><span><i class="lw"></i>나무 문</span><span><i class="lm"></i>철문</span><span><i class="lg"></i>유리문</span><span><i class="lk"></i>잠긴 문</span><span><i class="ld"></i>전등 꺼짐</span><span><i class="le"></i>진입구</span></div></div>
+        <div class="rpSide" id="rpSide"></div>
+      </div>
+      <footer class="rpFoot"><button class="btn" id="rpLobby">로비로</button><span class="rpHint" id="rpHint"></span><button class="btn primary" id="rpGo">진입</button></footer>
+    </div>`;
+    document.body.appendChild(el); this.el = el; this.cv = $('rpCv');
+    $('rpTabs').innerHTML = ['지하 1층', '1층', '2층'].map((t, i) => `<button data-f="${i}">${t}<em hidden>인질?</em></button>`).join('');
+    $('rpTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; this.f = +b.dataset.f; this.tabs(); this.draw(); o.audio?.hudBlip?.(1); });
+    $('rpSide').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]'); if (!b || b.disabled) return;
+      this.kit[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'entry') { this.f = 1; this.tabs(); }
+      this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1);
+    });
+    this.cv.addEventListener('click', (e) => {
+      if (this.f !== 1) return;
+      const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      for (const E of this.R.entries) { const p = this.w2c(E.x, E.z); if (Math.hypot(p[0] - x, p[1] - y) < 22) { this.kit.entry = E.id; this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1); } }
+    });
+    $('rpGo').addEventListener('click', (e) => { if (!this.el.hidden) this.cb?.go(this.kit, e.pointerType || null); });
+    $('rpLobby').addEventListener('click', () => { if (!this.el.hidden) this.cb?.lobby(); });
+    addEventListener('keydown', (e) => { if (!this.el.hidden && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); this.cb?.go(this.kit, 'mouse'); } });
+    addEventListener('resize', () => { if (!this.el.hidden) this.draw(); });
+  }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ entry: this.kit.entry, armor: this.kit.armor })); } catch (e) {} }
+
+  // info: { seed, intel, owns(kind, key), primary, secondary, best }
+  open(info, cb) {
+    this.info = info; this.cb = cb;
+    if (!RAID_PRIMARY.includes(this.kit.primary)) this.kit.primary = RAID_PRIMARY.includes(info.primary) ? info.primary : 'rifle';
+    if (!RAID_SECONDARY.includes(this.kit.secondary)) this.kit.secondary = RAID_SECONDARY.includes(info.secondary) ? info.secondary : 'pistol';
+    if (!info.owns('p', this.kit.primary)) this.kit.primary = 'rifle';
+    if (!info.owns('s', this.kit.secondary)) this.kit.secondary = 'pistol';
+    if (!this.R.entries.some(E => E.id === this.kit.entry)) this.kit.entry = 'front';
+    $('rpTitle').textContent = `작전 ${opName(info.seed)}`;
+    const b = info.best; $('rpBest').innerHTML = b ? `최고 기록<b class="g${b.grade}">${b.grade}</b><span>${b.total}점 · ${fmtT(b.time)}</span>` : '<span>첫 급습</span>';
+    $('rpHint').textContent = info.touch ? '진입구는 지도에서 눌러도 고를 수 있습니다' : '진입구는 지도에서 눌러도 고를 수 있습니다 · Enter 진입';
+    this.f = 1; this.el.hidden = false; this.tabs(); this.side();
+    requestAnimationFrame(() => this.draw());
+  }
+  close() { this.el.hidden = true; this.cb = null; }
+
+  tabs() {
+    const hf = this.info?.intel.hosF;
+    [...$('rpTabs').children].forEach((b, i) => { b.classList.toggle('on', i === this.f); b.querySelector('em').hidden = i !== hf; });
+  }
+  side() {
+    const I = this.info.intel, K = this.kit, own = this.info.owns;
+    const chip = (k, v, label, sub = '', dis = false) => `<button class="rpChip${K[k] === v ? ' on' : ''}" data-k="${k}" data-v="${v}"${dis ? ' disabled title="잠김 — 상점에서 해금"' : ''}><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+    const tr = I.traits, tn = Math.max(1, tr.coward + tr.normal + tr.fanatic), pc = (n) => Math.round(n / tn * 100);
+    const ent = this.R.entries.map(E => {
+      const lk = I.locks[E.id];
+      return `<button class="rpEnt${K.entry === E.id ? ' on' : ''}" data-k="entry" data-v="${E.id}"><b>${E.name}</b><em class="${lk ? 'lk' : 'op'}">${lk ? '잠김 · 차서 부숨' : '잠기지 않음'}</em><small>${E.desc}</small></button>`;
+    }).join('');
+    $('rpSide').innerHTML = `
+      <section><h4>상황</h4><p>무장조직 BLACK TIDE 가 이 사무동을 돈세탁 장부 거점으로 씁니다. 안에 직원과 인질 ${I.hos}명이 섞여 있습니다. 사살은 마지막 수단 — 외쳐서 항복시키고 체포하십시오.</p></section>
+      <section><h4>목표</h4><ul class="rpObj">
+        <li><b>용의자 ${I.sus}명</b> 체포 또는 제압 <i>체포가 점수가 더 큼</i></li>
+        <li><b>민간인 ${I.civ}명</b> 수갑으로 안전 확보</li>
+        <li><b>인질 ${I.hos}명</b> 풀어 주기 <i>${['지하 1층', '1층', '2층'][I.hosF]}으로 추정 · 죽으면 작전 실패</i></li>
+        <li>쓰러진 사람 · 체포한 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>점수</i></li></ul></section>
+      <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${pc(tr.coward)}%"></span><span class="n" style="width:${pc(tr.normal)}%"></span><span class="f" style="width:${pc(tr.fanatic)}%"></span></div>
+        <div class="rpBarL"><span class="c">겁쟁이 ${tr.coward}</span><span class="n">보통 ${tr.normal}</span><span class="f">광신 ${tr.fanatic}</span></div>
+        <p class="rpNote">겁쟁이는 외치면 잘 항복 · 광신은 거의 항복하지 않고 거짓 항복도 잦음. 2명은 복도를 순찰.</p></section>
+      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 차서 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li></ul></section>
+      <section><h4>진입구</h4><div class="rpEnts">${ent}</div></section>
+      <section><h4>장비</h4>
+        <div class="rpRow"><span>주무기</span>${['rifle', 'irifle', 'shotgun', 'dmr'].map(k => chip('primary', k, WEAPONS[k].name, '', !own('p', k))).join('')}</div>
+        <div class="rpRow"><span>보조</span>${RAID_SECONDARY.map(k => chip('secondary', k, WEAPONS[k].name, '', !own('s', k))).join('')}</div>
+        <div class="rpRow"><span>방탄</span>${Object.entries(ARMOR_KIT).map(([k, a]) => chip('armor', k, a.name, a.desc)).join('')}</div></section>`;
+  }
+
+  // ───── 평면도 ─────
+  // 보이는 범위: 건물(32 x 22m) + 둘레 진입구
+  w2c(x, z) { const v = this.view; return [v.ox + (x - v.x0) * v.s, v.oy + (z - v.z0) * v.s]; }
+  draw() {
+    const cv = this.cv, box = cv.parentElement, W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = this.R.cfg, X0 = C.x0 - 3, X1 = C.x1 + 6.5, Z0 = C.z0 - 6.8, Z1 = C.z1 + 6.6;
+    const s = Math.min(W / (X1 - X0), H / (Z1 - Z0));
+    this.view = { x0: X0, z0: Z0, s, ox: (W - (X1 - X0) * s) / 2, oy: (H - (Z1 - Z0) * s) / 2 };
+    const P = (x, z) => this.w2c(x, z), f = this.f, yF = C.floors[f];
+    // 바탕: 청사진 격자
+    c.fillStyle = '#0b1217'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(120,170,200,.07)'; c.lineWidth = 1;
+    for (let x = Math.ceil(X0); x <= X1; x++) { const p = P(x, 0)[0]; c.beginPath(); c.moveTo(p, 0); c.lineTo(p, H); c.stroke(); }
+    for (let z = Math.ceil(Z0); z <= Z1; z++) { const p = P(0, z)[1]; c.beginPath(); c.moveTo(0, p); c.lineTo(W, p); c.stroke(); }
+    // 바깥 (1층만: 주차장 · 하역장 앞)
+    if (f === 1) {
+      c.fillStyle = 'rgba(160,170,175,.06)'; const a = P(C.x0 - 3, C.z1 + 0.3), b = P(C.x1 + 6.5, C.z1 + 6.6); c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+      c.fillStyle = 'rgba(200,200,200,.35)'; c.font = `600 ${Math.max(9, s * 0.55)}px system-ui, sans-serif`; c.textAlign = 'left'; c.fillText('주차장', P(C.x0 - 2.5, 0)[0], P(0, C.z1 + 5.8)[1]);
+    }
+    // 방 (꺼진 방은 빗금)
+    const rooms = this.R.rooms.filter(r => r.f === f);
+    for (const r of rooms) {
+      const a = P(r.x0, r.z0), b = P(r.x1, r.z1);
+      c.fillStyle = /복도/.test(r.name) ? 'rgba(130,160,180,.10)' : 'rgba(150,185,205,.16)'; c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+      if (r.dark) {
+        c.save(); c.beginPath(); c.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); c.clip();
+        c.fillStyle = 'rgba(0,0,0,.42)'; c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+        c.strokeStyle = 'rgba(110,130,150,.28)'; c.lineWidth = 1;
+        for (let k = a[0] - (b[1] - a[1]); k < b[0]; k += 7) { c.beginPath(); c.moveTo(k, b[1]); c.lineTo(k + (b[1] - a[1]), a[1]); c.stroke(); }
+        c.restore();
+      }
+    }
+    // 계단
+    { const S = C.stair, a = P(S.x0, S.z0), b = P(S.x1, S.z1);
+      c.fillStyle = 'rgba(70,90,105,.35)'; c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+      c.strokeStyle = 'rgba(190,210,225,.35)'; c.lineWidth = 1;
+      for (const [x0, x1] of [[4.1, 6.1], [6.3, 8.3]]) for (let z = S.land; z <= S.run + 0.01; z += 0.34) { const p = P(x0, z), q = P(x1, z); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], p[1]); c.stroke(); }
+      c.fillStyle = 'rgba(220,230,240,.7)'; c.font = `700 ${Math.max(9, s * 0.5)}px system-ui, sans-serif`; c.textAlign = 'center';
+      c.fillText(f === 2 ? '계단 ↓' : f === 0 ? '계단 ↑' : '계단 ↑↓', (a[0] + b[0]) / 2, P(0, S.z0 + 1.1)[1]); }
+    // 벽: 문 · 통로는 비우고 창은 얇은 파란 선
+    for (const w of this.R.plan) {
+      if (Math.abs(w.y - yF) > 0.1) continue;
+      const alongX = w.az === w.bz, len = alongX ? w.bx - w.ax : w.bz - w.az, at = (t) => alongX ? P(w.ax + t, w.az) : P(w.ax, w.az + t);
+      const ext = w.th > 0.2, lw = Math.max(ext ? 3 : 1.8, w.th * s * 0.9);
+      const seg = (t0, t1, col, wd) => { if (t1 - t0 < 0.01) return; const p = at(t0), q = at(t1); c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+      c.lineCap = 'butt';
+      let t = 0;
+      for (const [o0, o1, kind] of [...w.ops].sort((a, b) => a[0] - b[0])) {
+        seg(t, o0, '#d6e2ea', lw);
+        if (kind === 'win') { seg(o0, o1, 'rgba(110,190,235,.9)', Math.max(1.2, lw * 0.35)); }
+        t = o1;
+      }
+      seg(t, len, '#d6e2ea', lw);
+    }
+    // 문짝 (닫힌 자리) · 바깥문 잠김 표시
+    const DC = { wood: '#c99a5b', metal: '#9aa6af', glass: '#6fd0f0' };
+    for (const d of this.R.doors.list) {
+      if (this.R.floorOf(d.y + 0.1) !== f) continue;
+      const p = P(d.hx, d.hz), q = P(d.hx + d.ux * d.w, d.hz + d.uz * d.w);
+      c.strokeStyle = DC[d.mat] || DC.wood; c.lineWidth = Math.max(2.4, s * 0.16); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+      if (d.ext && d.locked) { c.fillStyle = '#e0604c'; c.beginPath(); c.arc((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.max(3, s * 0.18), 0, 7); c.fill(); }
+    }
+    // 방 이름
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const r of rooms) {
+      if (/복도/.test(r.name) && f !== 1 && false) continue;
+      const m = P((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2), wpx = (r.x1 - r.x0) * s;
+      const fs = Math.max(8.5, Math.min(13, s * 0.62, wpx / Math.max(3, r.name.length) * 0.95));
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = r.dark ? 'rgba(200,210,220,.55)' : 'rgba(225,235,242,.88)';
+      c.fillText(r.name, m[0], m[1] - (r.dark ? fs * 0.5 : 0));
+      if (r.dark) { c.font = `600 ${fs * 0.8}px system-ui, sans-serif`; c.fillStyle = 'rgba(240,180,41,.75)'; c.fillText('전등 꺼짐', m[0], m[1] + fs * 0.65); }
+    }
+    // 진입구 (1층)
+    if (f === 1) for (const E of this.R.entries) {
+      const on = E.id === this.kit.entry, p = P(E.x, E.z), q = P(E.dx, E.dz);
+      c.strokeStyle = on ? '#f0b429' : 'rgba(240,180,41,.45)'; c.lineWidth = on ? 2.5 : 1.5; c.setLineDash([5, 4]);
+      c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([]);
+      const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), ah = 8;
+      c.fillStyle = on ? '#f0b429' : 'rgba(240,180,41,.55)';
+      c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0] - Math.cos(ang - 0.45) * ah, q[1] - Math.sin(ang - 0.45) * ah); c.lineTo(q[0] - Math.cos(ang + 0.45) * ah, q[1] - Math.sin(ang + 0.45) * ah); c.fill();
+      c.beginPath(); c.arc(p[0], p[1], on ? 12 : 9, 0, 7); c.fillStyle = on ? '#f0b429' : 'rgba(20,24,28,.9)'; c.fill();
+      c.lineWidth = 2; c.strokeStyle = '#f0b429'; c.stroke();
+      c.fillStyle = on ? '#14110a' : '#f0b429'; c.font = `900 ${on ? 12 : 10}px system-ui, sans-serif`; c.fillText(String(this.R.entries.indexOf(E) + 1), p[0], p[1] + 0.5);
+      c.font = `800 12px system-ui, sans-serif`; c.fillStyle = on ? '#f0b429' : 'rgba(240,200,120,.8)';
+      if (E.dz < C.z0 + 0.1) { c.textAlign = 'left'; c.fillText(E.name, p[0] + 16, p[1]); c.textAlign = 'center'; }   // 하역장: 동그라미 오른쪽
+      else c.fillText(E.name, p[0], E.dz > C.z1 - 0.1 ? p[1] + 22 : p[1] - 20);
+    }
+    // 나침반 · 층 이름
+    c.textAlign = 'left'; c.fillStyle = 'rgba(220,230,240,.8)'; c.font = '800 13px system-ui, sans-serif';
+    c.fillText(['지하 1층', '1층', '2층'][f] + (this.info?.intel.hosF === f ? ' · 인질 추정 층' : ''), 10, 16);
+    c.textAlign = 'right'; c.fillText('N ↑', W - 10, 16);
+  }
+}
+
+// ───── 결과 화면 (캠페인 결과 화면 틀을 같이 씀) ─────
+// r: { ok, why, s(score), time, kills, heads, shots, hits, acc, arrested, killed, safe, civN, bad, best(이전 최고), isNew }
+export function showRaidResult(r) {
+  const s = r.s;
+  $('resKicker').textContent = `급습 작전 ${r.name} · 결과 보고`;
+  $('resTitle').textContent = r.ok ? '건물 확보' : `작전 실패 — ${r.why}`;
+  const st = document.querySelector('#result .dbStamp'); st.textContent = r.ok ? '작전 성공' : '작전 실패'; st.classList.toggle('fail', !r.ok);
+  $('resMedal').innerHTML = `<div class="rrGrade g${s.grade}">${s.grade}</div>`;
+  $('resMedalName').innerHTML = `<b>${s.total}점</b><span>${r.ok ? GRADE_NAME[s.grade] : '실패하면 점수와 관계없이 F'}</span>`;
+  const evs = s.events.length ? s.events.map(e => `<li class="no"><i></i><span>${e.label} · ${fmtT(e.t)}</span><em class="bad">${e.pts}</em></li>`).join('') : '<li class="ok"><i></i><span>부당한 무력 사용 없음</span><em class="gold">0</em></li>';
+  $('resCrit').innerHTML = s.lines.map(([l, v]) => `<li class="${v > 0 ? 'ok' : 'no'}"><i></i><span>${l}</span><em class="silver">+${v}</em></li>`).join('') + evs
+    + `<li class="sum"><i></i><span>임무 점수 ${s.base} · 감점 ${s.pen}</span><em class="gold">${s.total}</em></li>`;
+  const tiles = [
+    ['걸린 시간', r.time, v => fmtT(v), r.best ? `최고 ${r.best.grade} · ${fmtT(r.best.time)}` : ''],
+    ['체포', r.arrested, v => Math.round(v), `용의자 ${r.susN}명 중`],
+    ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? '체포보다 점수가 적음' : '한 명도 쏘지 않음'],
+    ['민간인 · 인질', r.safe, v => Math.round(v) + '/' + r.civN, r.safe === r.civN ? '모두 안전 확보' : '확보하지 못한 사람 있음'],
+    ['명중률', r.acc, v => Math.round(v) + '%', `${r.hits ?? 0} / ${r.shots ?? 0}발`],
+    ['부당 사격', r.bad, v => Math.round(v) + '회', r.bad ? '교전 규칙 위반' : '규칙 준수'],
+  ];
+  $('resTable').innerHTML = tiles.map(([k, , , sub], i) => `<div class="dbTile" style="--d:${0.35 + i * 0.08}s"><span>${k}</span><b>0</b><small>${sub}</small></div>`).join('');
+  const nums = [...$('resTable').querySelectorAll('b')], t0 = performance.now();
+  const tick = (now) => { const k = Math.min(1, (now - t0 - 350) / 900), e = 1 - Math.pow(1 - Math.max(0, k), 3); tiles.forEach(([, v, f], i) => { nums[i].textContent = f(v * e); }); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  $('resBest').innerHTML = !r.ok ? (r.best ? `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : '건물을 확보해야 기록이 남습니다')
+    : !r.best ? '<span class="newRec">첫 확보</span> 이 기록이 최고 기록으로 저장됐습니다'
+      : r.isNew ? `<span class="newRec">신기록</span> 이전 최고 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}`;
+  $('btnResNext').hidden = true; $('btnResQuit').textContent = '로비로'; $('btnResRetry').textContent = '새 배치로 다시';
+  const el = $('result'); el.classList.add('raid'); el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
+}

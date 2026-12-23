@@ -26,6 +26,7 @@ export function buildRaidLevel(scene, physics, M, kit, { seed = 1 } = {}) {
   const OP = officeProps(flat);
   const inst = new Instancer(scene, 0);
   const lamps = [], interactables = [], footprints = [];
+  const planW = [];   // 작전 지도(평면도)용 벽 기록: { y, ax, az, bx, bz, th, ops }
   const doors = new Doors(scene, physics, { rand });
 
   // ───── 재질 ─────
@@ -82,6 +83,7 @@ export function buildRaidLevel(scene, physics, M, kit, { seed = 1 } = {}) {
   //   sides: [음(-) 쪽 재질, 양(+) 쪽 재질] — X 방향 벽이면 -z / +z 면, Z 방향 벽이면 -x / +x 면
   const wall = (ax, az, bx, bz, yF, h, th, sides, openings = [], { skirt = true } = {}) => {
     const alongX = az === bz, len = alongX ? bx - ax : bz - az;
+    planW.push({ y: yF, ax, az, bx, bz, th, ops: openings.map(o => [o[0], o[1], o[2]]) });
     const [mN, mP] = Array.isArray(sides) ? sides : [sides, sides];
     const P = (t, y, s, wt, hh, ws, m, c = false) => alongX ? box(ax + t, y, az + s, wt, hh, ws, m, c) : box(ax + s, y, az + t, ws, hh, wt, m, c);
     const seg = (t0, t1, y0, y1) => {
@@ -464,7 +466,13 @@ export function buildRaidLevel(scene, physics, M, kit, { seed = 1 } = {}) {
   const floorOf = (y) => y < -0.6 ? 0 : y < 2.8 ? 1 : 2;
   return {
     spawn: { x: 0, y: 0, z: 30, yaw: 0 }, footprints, roads: [], interactables, dynamic: [], bound: B, lamps, signs: [], ground: () => 0,
-    raid: { cfg: RAID, rooms, doors, inside, floorOf, entries: [{ name: '정문', x: 0, z: z1 + 4 }, { name: '옆문', x: x1 + 4, z: 3.1 }, { name: '하역장', x: 12.2, z: z0 - 5 }] },
+    raid: { cfg: RAID, rooms, doors, inside, floorOf, plan: planW,
+      // 진입구: 서는 자리(x, z) · 보는 방향(yaw) · 문(dx, dz) · 작전 지도 설명
+      entries: [
+        { id: 'front', name: '정문', x: 0, z: z1 + 4, yaw: 0, dx: 0, dz: z1, desc: '유리 양문 → 로비. 넓고 밝지만 안에서도 훤히 보임' },
+        { id: 'side', name: '옆문', x: x1 + 4, z: 3.1, yaw: Math.PI / 2, dx: x1, dz: 3.1, desc: '철문 하나 → 1층 복도 동쪽 끝. 조용히 들어가기 좋음' },
+        { id: 'dock', name: '하역장', x: 12.2, z: z0 - 5, yaw: Math.PI, dx: 12.2, dz: z0, desc: '높은 철 양문 → 1층 창고. 계단실과 가까움' },
+      ] },
     indoor: inside,
     // 적 병사 보관 자리 (R1 은 사람 없음: 담 밖 구석)
     dummySpots: Array.from({ length: 8 }, (_, i) => ({ p: [-B + 3 + (i % 4) * 1.5, 0, -B + 3 + Math.floor(i / 4) * 1.5], yaw: 0 })),
