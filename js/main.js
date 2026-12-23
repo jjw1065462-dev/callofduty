@@ -14,6 +14,7 @@ import { buildZoneLevel, ZONE as ZCFG } from './world/zoneMap.js';
 import { buildRaidLevel } from './world/raidMap.js';
 import { Raid } from './modes/raid.js';
 import { RaidPeople, civLooks } from './modes/raidPeople.js';
+import { loadPerson, fitPerson } from './enemies/people.js';
 import { DIFFS, getDiff, setDiff, mapSeed } from './modes/difficulty.js';
 import { FarHorde } from './enemies/farHorde.js';
 import { CorpseField } from './enemies/corpseField.js';
@@ -59,7 +60,7 @@ import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 
-export const VERSION = '0.27.0';
+export const VERSION = '0.27.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -152,8 +153,10 @@ async function boot() {
   let civs = [];
   if (RAID) {
     mark('민간인 모델');
-    const civTpl = {}; for (const b of ['athletic', 'lean', 'heavy']) civTpl[b] = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: b });
-    civs = civLooks(5, SEED).map((lk, i) => new Soldier(scene, civTpl[lk.build], { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
+    // 실사 사람 모델 (사진 질감 그물을 병사 뼈대에 맞춰 굳힘) — 못 불러오면 예전 만든 몸으로
+    const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(5, SEED);
+    await Promise.all(looks.map(lk => loadPerson(lk.person).then(per => { lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; lk.build = 'athletic'; })));
+    civs = looks.map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
     dummies.addMore(civs); dummies.noDots = true;
   }
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
@@ -1373,7 +1376,7 @@ async function boot() {
     { const t = raid.on ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
-      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 수갑 ${c.cuffs}`;
+      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 보고 ${c.rep}/${c.all} · 수갑 ${c.cuffs}`;
       if ($('score').textContent !== t) $('score').textContent = t;
     }
 

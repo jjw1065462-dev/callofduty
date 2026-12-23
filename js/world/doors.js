@@ -197,13 +197,13 @@ function steelCanvas(base) {
     for (let i = 0; i < D.length; i += 4) { const n = (rnd() - 0.5) * 10; D[i] += n; D[i + 1] += n; D[i + 2] += n; }
     x.putImageData(id, 0, 0);
     const g = x.createLinearGradient(0, H, 0, H * 0.8); g.addColorStop(0, 'rgba(40,34,28,0.35)'); g.addColorStop(1, 'rgba(40,34,28,0)'); x.fillStyle = g; x.fillRect(0, H * 0.8, W, H * 0.2);
-    for (let i = 0; i < 70; i++) {   // 긁힘: 손잡이 둘레(오른쪽 가운데)와 발로 차는 아래쪽에 모임
-      const hand = rnd() < 0.5, cx = hand ? W * (0.78 + rnd() * 0.2) : rnd() * W, cy = hand ? H * (0.5 + (rnd() - 0.5) * 0.12) : H * (0.85 + rnd() * 0.15);
+    for (let i = 0; i < 34; i++) {   // 긁힘 (옅게 — 짙으면 양쪽 문짝 가운데에 대칭 얼룩처럼 보였음): 손잡이 둘레(오른쪽 가운데)와 발로 차는 아래쪽에 모임
+      const hand = rnd() < 0.3, cx = hand ? W * (0.78 + rnd() * 0.2) : rnd() * W, cy = hand ? H * (0.5 + (rnd() - 0.5) * 0.12) : H * (0.85 + rnd() * 0.15);
       const l = 3 + rnd() * 14, an = (rnd() - 0.5) * 1.2;
-      x.strokeStyle = rnd() < 0.5 ? 'rgba(70,72,74,0.45)' : 'rgba(230,230,225,0.35)'; x.lineWidth = 0.6 + rnd();
+      x.strokeStyle = rnd() < 0.5 ? 'rgba(70,72,74,0.22)' : 'rgba(230,230,225,0.16)'; x.lineWidth = 0.5 + rnd() * 0.6;
       x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(an) * l, cy + Math.sin(an) * l); x.stroke();
     }
-    for (let i = 0; i < 3; i++) { const cx = W * (0.8 + rnd() * 0.15), cy = H * (0.47 + rnd() * 0.06); const gr = x.createRadialGradient(cx, cy, 1, cx, cy, 16); gr.addColorStop(0, 'rgba(50,40,30,0.18)'); gr.addColorStop(1, 'rgba(50,40,30,0)'); x.fillStyle = gr; x.fillRect(cx - 20, cy - 20, 40, 40); }
+    for (let i = 0; i < 3; i++) { const cx = W * (0.8 + rnd() * 0.15), cy = H * (0.47 + rnd() * 0.06); const gr = x.createRadialGradient(cx, cy, 1, cx, cy, 16); gr.addColorStop(0, 'rgba(50,40,30,0.07)'); gr.addColorStop(1, 'rgba(50,40,30,0)'); x.fillStyle = gr; x.fillRect(cx - 20, cy - 20, 40, 40); }
   });
 }
 function brushedCanvas() {

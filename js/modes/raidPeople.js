@@ -5,6 +5,7 @@
 //   점수: 체포 > 제압, 보고 · 무기 회수 가산, 부당 사격 · 민간인 피해 감점 → 등급 S~F (R3 에서 결과 화면 · 보상)
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
+import { PEOPLE } from '../enemies/people.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -25,10 +26,13 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 export function civLooks(n, seed = 7) {
   const r = mulberry(seed * 977 + 13), pick = (a) => a[Math.floor(r() * a.length) % a.length];
   const builds = ['athletic', 'lean', 'heavy'];
+  // 실사 사람: 남녀 섞어 겹치지 않게 (seed 마다 같은 사람들)
+  const ids = Object.keys(PEOPLE).map(id => [id, r()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);
   return Array.from({ length: n }, (_, i) => {
+    const person = ids[i % ids.length], f = PEOPLE[person] === 'f';
     const collar = r() < 0.55;
     return { civ: true, build: builds[i % 3], eth: pick(ETH), face: 'open', beard: r() < 0.25, hair: r() < 0.4 ? 'full' : 'short', glasses: r() < 0.3,
-      collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: 0.94 + r() * 0.1, shirt: pick(SHIRTS), pants: pick(PANTS) };
+      collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: (f ? 0.93 : 0.97) + r() * 0.07, shirt: pick(SHIRTS), pants: pick(PANTS), person };
   });
 }
 
@@ -79,6 +83,7 @@ export class RaidPeople {
       d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false;
       this.add({ d, kind: hos ? 'hos' : 'civ', trait: 'civ', st: hos ? 'bound' : rnd() < 0.55 ? 'cower' : 'idle', room: r });
     });
+    this.cuffs = this.list.filter(P => P.kind !== 'hos').length;   // 모두 체포 · 확보할 수 있게 (전엔 6개 → 사람이 더 많아 끝낼 수 없었음)
   }
   add(P) {
     Object.assign(P, { t: 0, yells: 0, reported: false, cuffed: false, secured: false, hurtT: -9, fake: false, fakeT: 0, weapon: null, deadAt: null, flashT: -9, kneel: 0, poseK: 0, heardT: -9, fleeT: 0, flee: null, stubT: 0 });
@@ -357,11 +362,12 @@ export class RaidPeople {
     if (this.checkT <= 0 && !this.done) { this.checkT = 0.5; if (this.cleared()) this.finishRaid(); }
   }
   cleared() {
-    return this.list.length > 0 && this.list.every(P => P.reported && (P.st === 'dead' || P.cuffed || P.secured));
+    // 모두 처리(체포 · 확보 · 사망)되면 끝 — 보고는 점수만 (전엔 보고까지 해야 끝나서, 화면 목표는 다 찼는데 안 끝났음)
+    return this.list.length > 0 && this.list.every(P => P.st === 'dead' || P.cuffed || P.secured);
   }
   counts() {
     const S = this.list.filter(P => P.kind === 'sus'), C = this.list.filter(P => P.kind !== 'sus');
-    return { sus: S.length, susDone: S.filter(P => P.st === 'dead' || P.cuffed).length, civ: C.length, civDone: C.filter(P => P.secured || P.st === 'dead').length, cuffs: this.cuffs };
+    return { sus: S.length, susDone: S.filter(P => P.st === 'dead' || P.cuffed).length, civ: C.length, civDone: C.filter(P => P.secured || P.st === 'dead').length, cuffs: this.cuffs, rep: this.list.filter(P => P.reported).length, all: this.list.length };
   }
   score() {
     let earned = 0, max = 0; const lines = [];

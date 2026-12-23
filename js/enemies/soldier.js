@@ -9,6 +9,7 @@ import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
 import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
+import { wearPerson } from './people.js';
 import { setWornLod, wornLodCount, dressWorn } from '../gear-worn.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
@@ -74,7 +75,8 @@ export class Soldier {
     this.model = skClone(tpl.scene); this.body.add(this.model);
     // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
     this.look = opts.look || null;
-    if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
+    if (this.look?.person) { wearPerson(this.model, this.look.person); this.body.scale.setScalar(this.look.h); }   // 실사 민간인 (people.js)
+    else if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
     // 사진 장비: 드러난 피부(얼굴 틈·손목·목)를 이 병사 피부색으로 (구운 정점 색의 평균에 대한 비율로 곱함 → 명암은 그대로)
     if (tpl.uniform && this.dress) {
       const sk = this.model.getObjectByName('wornGear')?.children.find(o => o.name === 'gear_skin');
@@ -142,7 +144,7 @@ export class Soldier {
       this.triIdx = tpl.triIdx ??= buildTriIndex(this.skins);
     } else {
       this.model.traverse(o => { if (o.isSkinnedMesh && !o.userData.layer) this.skins.push(o); });
-      this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : (tpl.triIdx ??= buildTriIndex(this.skins));
+      this.triIdx = this.dress ? buildTriIndex(this.skins, this.dress.visible) : this.look?.person ? buildTriIndex(this.skins) : (tpl.triIdx ??= buildTriIndex(this.skins));
     }
     const bones = this.skins[0].skeleton.bones;
     this.boneIdx = new Map(bones.map((b, i) => [b, i]));
