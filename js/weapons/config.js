@@ -208,6 +208,9 @@ export const loadout = {
   set(p) { if (!PRIMARIES.includes(p)) return; SLOT_ORDER[0] = p; try { localStorage.setItem(LKEY, p); } catch (e) {} },
   setSecondary(p) { if (!SECONDARIES.includes(p)) return; SLOT_ORDER[1] = p; try { localStorage.setItem(SKEY, p); } catch (e) {} },
   setGrenade(g) { if (!GRENADES.includes(g)) return; SLOT_ORDER[3] = g; try { localStorage.setItem(GKEY, g); } catch (e) {} },
+  // 이번 판만 바꿈 (저장하지 않음): 급습은 무기가 정해져 있음
+  fix(p, s) { SLOT_ORDER[0] = p; SLOT_ORDER[1] = s; },
+  unfix() { try { const p = localStorage.getItem(LKEY), s = localStorage.getItem(SKEY); if (PRIMARIES.includes(p)) SLOT_ORDER[0] = p; if (SECONDARIES.includes(s)) SLOT_ORDER[1] = s; } catch (e) {} },
   setSupport(k) { SLOT_ORDER[2] = SUPPORT.includes(k) ? k : 'nosupport'; },
 };
 

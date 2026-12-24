@@ -51,7 +51,7 @@ export class Hud {
   }
   // 무기 칸 (로비에서 주무기를 바꾸면 다시 만듦)
   buildSlots() {
-    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k] || ''}</i>${WEAPONS[k].short}</div>`).join('');
+    this.el.slots.innerHTML = SLOT_ORDER.map((k, i) => `<div data-slot="${i + 1}"><b>${i + 1}</b><i class="ic">${ICON[k] || ''}</i>${(this.shortOf?.(k)) || WEAPONS[k].short}</div>`).join('');
     this.slotEls = [...this.el.slots.children];
     delete this.cache.slot;
   }
@@ -92,7 +92,8 @@ export class Hud {
     const e = this.el;
     // 체력 / 아머
     const hp = Math.ceil(player.health), ar = Math.ceil(player.armor);
-    this.set('hp', hp, v => { e.hpNum.textContent = v; e.hpBar.style.width = v + '%'; e.hpBar.classList.toggle('low', v < 35); });
+    const hm = player.healthMax || 100;
+    this.set('hp', hp, v => { e.hpNum.textContent = v; e.hpBar.style.width = v / hm * 100 + '%'; e.hpBar.classList.toggle('low', v / hm < 0.35); });
     this.set('ar', ar, v => { e.arNum.textContent = v; e.arBar.style.width = Math.min(100, v / (this.armorMax || 100) * 100) + '%'; });
     this.set('stim', (player.stims ?? 0) + '/' + (player.stimMax ?? 4), () => {
       const n = player.stims ?? 0, m = player.stimMax ?? 4, el = document.getElementById('stimNum'), pp = document.getElementById('stimPips'), tb = document.getElementById('tHealN');
@@ -102,10 +103,10 @@ export class Hud {
     });
     this.set('stamFail', (player.diveFail || 0) > 0, v => document.getElementById('stamBar')?.parentElement?.classList.toggle('fail', v));   // 스태미나가 모자라 다이브 못 함
     this.set('stam', Math.round(player.stamina ?? 100), v => { const b = document.getElementById('stamBar'); if (b) { b.style.width = v + '%'; b.classList.toggle('low', !!player.winded); } });
-    this.set('vig', Math.round((1 - player.health / 100) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
+    this.set('vig', Math.round((1 - player.health / (player.healthMax || 100)) * 20) / 20, v => { e.vignette.style.opacity = Math.min(0.9, v * 1.3); });
 
     // 무기
-    const key = weapons.current, w = WEAPONS[key], s = weapons.state[key];
+    const key = weapons.current, w = weapons.def, s = weapons.state[key];
     this.set('wname', w.name + '|' + (w.pen ?? ''), () => { e.weaponName.innerHTML = w.name + (w.pen != null && w.kind !== 'none' ? ` <small class="penTag p${w.pen}">관통 ${ARMOR[w.pen]}</small>` : ''); });
     if (w.kind === 'gun') {
       this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v < w.mag && v <= Math.ceil(w.mag * 0.25)); });

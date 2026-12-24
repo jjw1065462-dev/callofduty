@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { skinGun } from './gunSkins.js';
 
-export function buildViewmodels(kit) {
-  const vm = kit.viewmodel({ hd: true });
+export function buildViewmodels(kit, { gear = false } = {}) {
+  const vm = kit.viewmodel({ hd: true, gear });
   const flashTex = kit.vfx.textures.flash;
   const flashSprite = (muzzle) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));

@@ -34,7 +34,7 @@ export class Player {
     this.bob = 0; this.landDip = 0; this.airTime = 0;
     this.jumpQueued = false; this.crouchQueued = false; this.stanceQueued = -1; this.locked = 0;
     this.diveQueued = false; this.dive = null; this.diveRec = 0; this.diveCD = 0; this.diveFail = 0;   // 다이브 (Alt): 몸을 날려 엎드림 · 공중에선 조작 불가 · 폭발 피해 감소
-    this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
+    this.healthMax = 100; this.health = 100; this.armorMax = 50; this.armor = 50; this.lastHurt = -1e9; this.dead = false;
     // 대원 능력치: speedMul 이동 속도 · staminaRegen 스태미나 회복 · slowT 맞은 직후 잠깐 느려짐
     this.stims = 4; this.stimMax = 4; this.healT = 0;   // 치료 주사기 (X): 자연 회복 없음
     this.speedMul = 1; this.stamina = 100; this.staminaRegen = 1; this.staminaT = 0; this.winded = false; this.slowT = 0; this.hurtSlow = true;
@@ -222,11 +222,11 @@ export class Player {
   }
   update(dt, now) {
     // 체력은 저절로 차지 않음. 주사기를 맞으면 1초 동안 100까지 차오름
-    if (this.healT > 0 && !this.dead) { this.healT -= dt; this.health = Math.min(100, this.health + 110 * dt); }
+    if (this.healT > 0 && !this.dead) { this.healT -= dt; this.health = Math.min(this.healthMax, this.health + 110 * dt); }
   }
   // 치료 주사기: 남은 개수가 있고 다치지 않았으면 못 씀. 성공하면 true
   heal() {
-    if (this.dead || this.stims <= 0 || this.healT > 0 || this.health >= 100) return false;
+    if (this.dead || this.stims <= 0 || this.healT > 0 || this.health >= this.healthMax) return false;
     this.stims--; this.healT = 1; return true;
   }
   // 순간 이동 (승강기): 지금 자세·체력 그대로 위치만 옮김
@@ -242,7 +242,7 @@ export class Player {
     const p = { x: s.x, y: s.y + HH_STAND + RADIUS + 0.05, z: s.z };
     this.body.setTranslation(p, true); this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0); this.yaw = s.yaw; this.pitch = 0;
-    this.health = 100; this.armor = this.armorMax; this.dead = false; this.stamina = 100; this.slowT = 0; this.stims = this.stimMax; this.healT = 0;
+    this.health = this.healthMax; this.armor = this.armorMax; this.dead = false; this.stamina = 100; this.slowT = 0; this.stims = this.stimMax; this.healT = 0;
     this.computeEye(this.currEye); this.prevEye.copy(this.currEye);
   }
 }

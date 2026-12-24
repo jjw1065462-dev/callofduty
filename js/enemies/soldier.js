@@ -293,6 +293,12 @@ export class Soldier {
     this.dropRifle(dir && dir.lengthSq() > 0 ? dir.clone().normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 1.6);
     if (this.brain) { this.brain.fetchT = 0; this.brain.pickT = 0; }
   }
+  // 급습: 소총 대신 권총을 듦 (mesh = 권총 겉모습, null 이면 소총으로). 떨어뜨리기 · 줍기 · 총구는 소총 자리(this.rifle)를 같이 씀
+  setHandgun(on, mesh) {
+    this.handgun = on; if (this.hgMesh) { this.hgMesh.removeFromParent(); this.hgMesh = null; }
+    for (const c of this.rifle.children) if (!c.isSprite) c.visible = !on;
+    if (on && mesh) { this.hgMesh = mesh; this.rifle.add(mesh); }
+  }
   rifleSpot() { if (!this.rifleBody) return null; const t = this.rifleBody.translation(); return V(t.x, t.y, t.z); }
   pickUp() {
     if (!this.disarmed) return;
@@ -304,7 +310,7 @@ export class Soldier {
     this.root.updateMatrixWorld(true); r.updateMatrixWorld(true);
     this.root.parent.attach(r);
     const box = Soldier.rifleBox ??= new THREE.Box3().setFromObject(this.tpl.rifle, true);
-    const size = box.getSize(V()), cen = box.getCenter(V());
+    const size = this.handgun ? V(0.04, 0.13, 0.22) : box.getSize(V()), cen = this.handgun ? V(0, -0.03, -0.02) : box.getCenter(V());
     const rb = this.physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(r.position.x, r.position.y, r.position.z)
       .setRotation({ x: r.quaternion.x, y: r.quaternion.y, z: r.quaternion.z, w: r.quaternion.w })
       .setLinvel(dir.x * speed, 0.6, dir.z * speed).setAngvel({ x: Math.random() * 3 - 1.5, y: Math.random() * 2 - 1, z: Math.random() * 3 - 1.5 }).setAngularDamping(0.8));
@@ -767,7 +773,12 @@ export class Soldier {
     } else this.flinch = 0;
     this.root.updateMatrixWorld(true);
     if (this.pose && this.poseK > 0.01) this.posePerson(this.pose, this.poseK);
-    else if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
+    else if (!this.disarmed && this.handgun) {   // 권총: 두 손으로 겨눔 · 경계 중엔 아래로 내림
+      this.aimPitch = this.pitch - (1 - this.aimT) * 0.85; this.posePerson('point', 1);
+      const h = this.b.RightHand.getWorldPosition(V()), y = this.root.rotation.y, p = this.aimPitch, c = Math.cos(p);
+      h.x -= Math.sin(y) * c * 0.07; h.z -= Math.cos(y) * c * 0.07; h.y += 0.03 + Math.sin(p) * 0.07;
+      this.rifle.position.copy(this.body.worldToLocal(h)); this.rifle.rotation.set(p, 0, 0);
+    } else if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);
     if (this.anat && this.root.visible) this.anat.update();
   }

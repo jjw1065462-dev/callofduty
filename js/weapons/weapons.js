@@ -7,6 +7,7 @@ import { solveThrow } from './grenade.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { settings } from '../settings.js';
 import { Shells } from './shells.js';
+import { RaidGear } from './raidGear.js';
 
 const DEG = Math.PI / 180;
 const THROW_T = 0.7; // 던진 뒤 다음 수류탄을 다시 쥘 때까지(초)
@@ -24,7 +25,8 @@ export class Weapons {
     const rim = new THREE.DirectionalLight(0x9fb8e0, 0.35); rim.position.set(1.4, 0.7, -1.4); this.vmScene.add(rim);
     const flash = new THREE.PointLight(0xffb060, 0, 3, 2); flash.position.set(0.1, 0.02, -0.9); this.vmScene.add(flash);
     this.vmLights = { hemi, key, rim, flash };
-    this.models = buildViewmodels(kit);
+    this.gear = new RaidGear(this);   // 급습: 램 · 방패 · 소음기
+    this.models = buildViewmodels(kit, { gear: !!ctx.raidGear });
     for (const v of Object.values(this.models)) this.vmScene.add(v.root);
     this.dressLoadout();
 
@@ -73,7 +75,17 @@ export class Weapons {
     return { key: old, ammo };
   }
 
-  get def() { return WEAPONS[this.current]; }
+  get def() { return this.defOf(this.current); }
+  defOf(key) { return this.gear.def(key) || WEAPONS[key]; }
+  // 급습: 소음기 소총 + 소음 권총으로 고정 (고른 무기는 그대로 저장해 둠). p 가 없으면 원래대로
+  fixLoadout(p, s) {
+    for (const k of SLOT_ORDER) if (this.models[k]) this.models[k].root.visible = false;
+    if (p) loadout.fix(p, s); else loadout.unfix();
+    this.dressLoadout(); this.interrupt(); this.current = SLOT_ORDER[0]; this.previous = SLOT_ORDER[1]; this.switchTo = null; this.models[this.current].root.visible = true;
+    this.ctx.hud.buildSlots?.();
+  }
+  // 재장전 · 노리쇠 동작을 끊음
+  interrupt() { if (this.reloadT > 0) this.ctx.audio.stopReload?.(); this.reloadT = 0; this.rl = null; this.cycT = -1; }
   // 로비에서 주무기를 바꿈: 들고 있던 주무기면 바로 새 총으로
   setPrimary(p) {
     const old = SLOT_ORDER[0]; if (p === old) return;
@@ -110,7 +122,8 @@ export class Weapons {
   select(key) {
     if (key === this.current && !this.switchTo) return;
     if (this.stabT >= 0) return;
-    if (this.banned.has(key)) return;
+    if (this.banned.has(key)) { if (this.gear.shield && key === SLOT_ORDER[0]) this.ctx.hud.toast('방패를 들면 보조무기만 쓸 수 있습니다', 1.4); return; }
+    if (this.gear.busy) return;
     const w = WEAPONS[key];
     if (w.kind === 'none') { this.ctx.hud.toast('지원 무기 없음 · 강습 작전에서 스트라타젬으로 요청'); return; }
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
@@ -136,7 +149,7 @@ export class Weapons {
 
   reload() {
     const w = this.def, s = this.cur;
-    if (w.kind !== 'gun' || this.reloadT > 0 || this.switchTo || s.mag >= w.mag || s.reserve <= 0 || this.cycT >= 0) return;
+    if (w.kind !== 'gun' || this.gear.busy || this.reloadT > 0 || this.switchTo || s.mag >= w.mag || s.reserve <= 0 || this.cycT >= 0) return;
     if (w.perShell) {   // 한 발씩: 시간표는 update 에서 진행
       const P = w.perShell;
       this.rl = { t: 0, start: P.start, per: P.per, end: P.end, outAt: null, chamber: s.mag === 0, loaded: 0, stop: false, cyc: w.cycle?.dur || 0, pumped: false };
@@ -221,8 +234,8 @@ export class Weapons {
     if (crawling) sprinting = true;
     // 질주 뒤 사격 전환: 달리기를 멈추고 0.2초 뒤에 쏠 수 있음 (레이스 0.1초)
     if (sprinting) this.sprintOut = 0.2 * (this.op?.sprintOut ?? 1); else if (this.sprintOut > 0) { this.sprintOut -= dt; if (w.kind === 'gun') sprinting = true; }
-    const ready = !this.switchTo && this.raise >= (this.current === 'knife' ? 0.85 : 0.98) && this.reloadT <= 0 && !this.hidden && this.cycT < 0;
-    const wantAds = ads && !this.switchTo && this.reloadT <= 0 && w.kind === 'gun' && !sprinting && !(this.cycT >= 0 && w.cycle?.unscope);
+    const ready = !this.switchTo && this.raise >= (this.current === 'knife' ? 0.85 : 0.98) && this.reloadT <= 0 && !this.hidden && this.cycT < 0 && !this.gear.busy;
+    const wantAds = ads && !this.gear.busy && !this.switchTo && this.reloadT <= 0 && w.kind === 'gun' && !sprinting && !(this.cycT >= 0 && w.cycle?.unscope);
     this.adsT = Math.max(0, Math.min(1, this.adsT + (wantAds ? 1 : -1) * dt / ((w.adsTime || 0.2) * (this.op?.ads ?? 1))));
 
     this.cooldown -= dt;
@@ -280,6 +293,7 @@ export class Weapons {
     this.throwAnim = this.throwSince >= 0 ? 1 - this.throwSince / THROW_T : 0;
     if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0) { const m = this.models[this.current]; if (m.flash) m.flash.visible = false; if (m.flame) m.flame.visible = false; } }
 
+    this.gear.update(dt);
     this.pose(dt, sprinting);
   }
 
@@ -298,7 +312,7 @@ export class Weapons {
       const m = this.models[this.current], A = m.alt;
       if (A) { if (m.slide) m.slide.position.z = m.slide.userData.base.z; for (const k of ['muzzle', 'flash', 'flame', 'slide']) { const t = m[k]; m[k] = A[k]; A[k] = t; } }
     }
-    this.ctx.onShot?.(origin, !!w.quiet);
+    this.ctx.onShot?.(origin, w.quiet || false);
     let end;
     if (w.flame) {   // 화염: 원뿔 판정 + 불꽃 줄기 (fire.js)
       this.fire.stream(origin, dir, this.muzzleWorld(), w);
@@ -408,7 +422,7 @@ export class Weapons {
     }
     effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, big ? (w.pellets || w.proj ? 0.6 : 0.38) : 0.2], opacity: big ? (w.pellets || w.proj ? 0.2 : 0.13) : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
     if (!w.cycle && !w.proj && !w.noShell && (!w.spin || Math.random() < 0.35)) this.shells.eject(m, w.shell || (w.slot === 2 ? 'pistol' : 'rifle'), this.ctx.camera);
-    audio.shot(w.sound, this.current);
+    audio.shot(w.sound, w.sound === 'rifleSup' ? null : this.current);
     const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT) * (this.ctx.player.crouched ? this.op?.steady ?? 1 : 1);   // 베어 · 불워크: 앉거나 엎드리면 반동 30% 감소
     this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
@@ -594,10 +608,11 @@ export class Weapons {
     if (m.pilot) { const f = 0.85 + Math.random() * 0.3; m.pilot.scale.set(f, f, f * (this.flaming ? 0.4 : 1)); }
     if (m.slide) m.slide.position.z = m.slide.userData.base.z + (slideZ ?? (this.cur.mag === 0 ? 0.03 : this.kick * 0.03));
     // 교체
-    const down = Math.max(1 - this.raise, this.cineDown || 0);   // cineDown: 컷신에서 총을 내림 (0 ~ 1)
+    const down = Math.max(1 - this.raise, this.cineDown || 0, this.gear.down);   // cineDown: 컷신에서 총을 내림 (0 ~ 1)
     p.y -= down * 0.3; rot.x -= down * 0.7;
     m.root.position.copy(p); m.root.rotation.copy(rot);
     m.root.visible = !this.hidden && !this.scoped();
+    this.gear.pose(t, this.sway.x * swayK + Math.cos(player.bob) * 0.012 * bobK, -this.sway.y * swayK + Math.abs(Math.sin(player.bob)) * 0.012 * bobK);
     // 정조준 시 손 모델 시야각도 좁힘
     this.vmCam.fov = lerp(this.vmFov ?? 46, this.vmFovAds ?? 38, t);
     this.vmCam.updateProjectionMatrix();

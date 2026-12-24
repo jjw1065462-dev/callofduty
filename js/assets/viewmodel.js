@@ -7,6 +7,7 @@ import { makeArms, HAND_POSES, lerpPose } from './arms.js';
 import { track, val, jolts, applyHand, follow, reset, placeHand, add3 } from './vmAnim.js';
 import { buildGuns, dmrScope } from './viewmodelGuns.js';
 import { buildHeavy } from './viewmodelHeavy.js';
+import { buildGear } from './viewmodelGear.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -73,7 +74,7 @@ export function gunWear(mat, { amount = 1, bare = 0x9a9b98, key = '' } = {}) {
 }
 
 // wear: 1인칭 총과 같은 마모 재질만 (모양은 hd 일 때만 더 자세하게) — 적 병사 총용
-export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
+export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
   const M = {
     anod: L.get('gunMetal', { repeat: [6, 6] }),                 // 아노다이징 알루미늄
     poly: L.get('polymer', { repeat: [6, 6] }),
@@ -748,6 +749,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
   if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
+  if (gear) Object.assign(out, buildGear({ M, A, L }));   // 급습: 배터링 램 · 진압 방패
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
   for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, v.pump, v.bolt, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);
   for (const v of Object.values(out)) v.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

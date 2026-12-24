@@ -1,8 +1,9 @@
-// 급습 작전 (R1): 실내 근접 전술 — 천천히 걷기 · 몸 기울이기 · 총 손전등 · 문 열기/살짝 열기/차기
-//   PC: Q/E 기울이기(누르고 있는 동안) · F 문(톡: 열기/닫기, 누르고 있기: 살짝 열기, 문이 없으면 대거) · G 문 차기 · T 손전등
-//   터치: ◀ ▶ 기울이기 · 문 버튼(톡/누르고 있기) · 대거 버튼이 문 앞에선 '차기' · 손전등 버튼
+// 급습 작전 (R1): 실내 근접 전술 — 천천히 걷기 · 몸 기울이기 · 총 손전등 · 문 열기/살짝 열기/배터링 램 · 진압 방패
+//   PC: Q/E 기울이기(누르고 있는 동안) · F 문(톡: 열기/닫기, 누르고 있기: 살짝 열기, 사람이 있으면 외치기 · 수갑) · G 배터링 램 · T 손전등
+//   터치: ◀ ▶ 기울이기 · 문 버튼(톡/누르고 있기) · 대거 버튼이 '램' · 손전등 버튼
 //   R2 부터: 사람(적 · 민간인) · 외치기 · 수갑 · 교전 규칙 / R3: 작전 지도 · 장비 · 점수
 import * as THREE from 'three';
+import { SHIELD_RIFLE } from '../weapons/raidGear.js';
 
 const LEAN = 0.4, LEAN_ROLL = 0.15, HOLD = 0.24;
 const fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -15,7 +16,7 @@ export class Raid {
     this.people = o.people || null; this.tgt = null; this.prog = null;
     this.lean = 0; this.leanMax = LEAN; this.aim = null;
     this.f = { down: false, t: 0, door: null, peek: false };
-    this.kickCd = 0; this.kickT = 0;
+    this.lungeT = 0; this.shieldSaid = false;
     this.light = null; this.lightOn = false;
     if (this.doors) {
       this.doors.blockers.push(() => { const p = o.player.position(); return [{ x: p.x, y: o.player.feetY() + 1, z: p.z, r: 0.36 }]; });
@@ -46,7 +47,8 @@ export class Raid {
   start() {
     const { player } = this.o;
     this.active = true;
-    player.walkMul = 0.72;   // 기본 걸음 약 3.1m/s · 빠른 걸음 4.9m/s
+    this.walk = 0.72;   // 기본 걸음 약 3.1m/s · 빠른 걸음 4.9m/s
+    player.walkMul = this.walk;
     this.lean = 0; this.f = { down: false, t: 0, door: null, peek: false };
     this.doors?.reset();
     this.makeLight(); this.setLight(false, false);
@@ -56,7 +58,7 @@ export class Raid {
   stop() {
     const { player } = this.o;
     this.active = false;
-    player.walkMul = 1; player.noSprint = false;
+    player.walkMul = 1; player.noSprint = false; this.o.weapons.gear.stop();
     this.lean = 0; this.aim = null;
     if (this.light) this.setLight(false, false);
     this.buttons(false);
@@ -73,7 +75,7 @@ export class Raid {
     this.lean += (tgt - this.lean) * Math.min(1, dt * 9);
     if (Math.abs(this.lean) < 0.002) this.lean = 0;
     player.noSprint = Math.abs(this.lean) > 0.15;
-    player.walkMul = 0.72 * (Math.abs(this.lean) > 0.3 ? 0.65 : 1);
+    player.walkMul = (this.o.weapons.gear.shield ? 0.62 : 0.72) * (Math.abs(this.lean) > 0.3 ? 0.65 : 1);
     // 겨눈 문
     camera.getWorldDirection(fwd);
     const eye = player.currEye;
@@ -101,40 +103,50 @@ export class Raid {
       const fd = this.f.door;
       if (fd && !this.f.peek) {
         const r = this.doors.toggle(fd, player.position());
-        if (r === 'locked') hud.toast('잠긴 문 · G(터치: 차기)로 부수기', 1.6);
+        if (r === 'locked') hud.toast('잠긴 문 · G(터치: 램)로 부수기', 1.6);
       }
       if (fd) this.doors.release(fd);
       this.f.down = false;
     }
-    // 문 차기: G (터치: 문 앞에서 대거 버튼)
-    this.kickCd -= dt;
-    if ((input.hit('KeyG') || (d && input.tap.has('melee'))) && this.kickCd <= 0) {
-      if (d) this.kick(d);
-      else if (input.hit('KeyG')) hud.toast('찰 문이 없습니다', 0.8);
+    // 배터링 램: G (터치: 램 버튼). 휘둘러 맞는 순간에 앞의 문을 침
+    if ((input.hit('KeyG') || input.tap.has('melee')) && !player.dead) {
+      if (d) this.ram(d);
+      else hud.toast('램으로 칠 문이 없습니다', 0.8);
     }
     // 손전등: T (터치: 손전등 버튼)
     if (input.hit('KeyT') || input.tap.has('light')) this.setLight(!this.lightOn);
     return d;
   }
-  kick(d) {
-    const { player, effects, hud } = this.o;
-    this.kickCd = 0.95; this.kickT = 0.5;
-    player.locked = Math.max(player.locked, 0.42);
-    const r = this.doors.kick(d, player.position());
-    effects.shake = Math.max(effects.shake, r === 'hold' ? 0.25 : 0.4);
-    if (r === 'hold') hud.toast(`문이 버팁니다 (${d.kickHits}번째)`, 0.9);
-    else if (r === 'break') hud.toast('잠금 부숨', 1);
-    if (r !== 'hold') this.people?.breach(this.doors.center(d));   // 문이 터지면 가까운 용의자의 사기가 꺾임
+  ram(d) {
+    const { player, effects, hud, weapons } = this.o;
+    const ok = weapons.gear.swing(() => {
+      if (!this.active || player.dead || this.doors.center(d).distanceTo(player.currEye) > 2.7) return;
+      const r = this.doors.ram(d, player.position());
+      this.lungeT = 0.4; effects.shake = Math.max(effects.shake, r === 'hold' ? 0.4 : 0.5);
+      if (r === 'hold') hud.toast(`문이 버팁니다 (${d.ramHits}번째)`, 0.9);
+      else if (r === 'break') hud.toast('잠금 부숨', 1);
+      if (r !== 'hold') this.people?.breach(this.doors.center(d));   // 문이 터지면 가까운 용의자의 사기가 꺾임
+    });
+    if (ok) player.locked = Math.max(player.locked, 0.55);
+  }
+  // 용의자의 공격이 방패에 막혔는지: 남는 피해 배율 (1 = 못 막음). round: 'pistol' | 'rifle' | 'knife'
+  guard(from, round) {
+    const { weapons, camera, audio, effects, hud } = this.o, G = weapons.gear;
+    if (!this.active || !round || !G.covers(from, camera)) return 1;
+    const thru = round === 'rifle'; G.hit(thru);
+    if (thru) audio.hitMetal(2); else audio.ricochet(); effects.shake = Math.max(effects.shake, thru ? 0.28 : 0.16);
+    if (!this.shieldSaid || thru !== this.saidThru) { this.shieldSaid = true; this.saidThru = thru; hud.toast(thru ? '소총탄이 방패를 뚫음!' : '방패가 막음', 1.2); }
+    return thru ? SHIELD_RIFLE : 0;
   }
 
   update(dt) {
     if (!this.active) return;
     this.doors?.update(dt);
     this.people?.update(dt);
-    if (this.kickT > 0) this.kickT -= dt;
+    if (this.lungeT > 0) this.lungeT -= dt;
   }
 
-  // 카메라: 기울이기 (옆으로 비켜 서며 고개를 기울임 · 벽에 막히면 덜 나감) + 문 차기 때 앞으로 쏠림
+  // 카메라: 기울이기 (옆으로 비켜 서며 고개를 기울임 · 벽에 막히면 덜 나감) + 램이 맞을 때 앞으로 쏠림
   applyCam(camera) {
     if (!this.active) return;
     const { player, physics } = this.o;
@@ -148,7 +160,7 @@ export class Raid {
       camera.position.y -= Math.abs(k) * 0.07;
       camera.rotation.z -= k * LEAN_ROLL;
     }
-    if (this.kickT > 0) { const t = 1 - this.kickT / 0.5, s = Math.sin(Math.min(1, t * 1.6) * Math.PI); camera.rotation.x -= s * 0.12; camera.position.y -= s * 0.06; }
+    if (this.lungeT > 0) { const t = 1 - this.lungeT / 0.4, s = Math.sin(Math.min(1, t * 1.5) * Math.PI); camera.rotation.x -= s * 0.05; camera.position.y -= s * 0.03; }
     // 손전등: 총구 오른쪽 아래에서 시선 방향
     if (this.light && this.lightOn) {
       camera.updateMatrixWorld();
@@ -174,8 +186,8 @@ export class Raid {
     if (!d) return touch === 'btn' && this.people ? '외치기' : null;
     const open = Math.abs(d.a) > 0.3;
     if (touch === 'btn') return open ? '문 닫기' : d.locked && !d.broken ? '잠김' : '문 열기';
-    if (touch) return open ? '문 닫기 · 차기 버튼' : d.locked && !d.broken ? '잠긴 문 · 차기 버튼으로 부수기' : '문 열기 · 길게 누르면 살짝 · 차기 버튼';
-    if (d.locked && !d.broken && !open) return '잠긴 문 · G 차기';
-    return open ? '문 닫기 · G 차기' : '문 열기 · 길게 누르면 살짝 · G 차기';
+    if (touch) return open ? '문 닫기 · 램 버튼' : d.locked && !d.broken ? '잠긴 문 · 램 버튼으로 부수기' : '문 열기 · 길게 누르면 살짝 · 램 버튼';
+    if (d.locked && !d.broken && !open) return '잠긴 문 · G 배터링 램';
+    return open ? '문 닫기 · G 배터링 램' : '문 열기 · 길게 누르면 살짝 · G 배터링 램';
   }
 }

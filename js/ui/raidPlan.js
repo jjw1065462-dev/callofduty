@@ -1,7 +1,7 @@
 // 급습 작전 (R3): 작전 지도(층별 평면도 · 진입구) · 브리핑 · 장비 고르기 → 진입 / 결과 화면
 //   평면도는 맵이 만든 벽 기록(level.raid.plan) · 방 · 문짝에서 그림 — 맵을 바꾸면 지도도 따라 바뀜
 //   정찰로 아는 것만: 방 이름 · 전등 꺼진 방 · 바깥문 잠김 · 인질이 있는 층 · 사람 수와 성향 비율 (자리는 모름)
-import { WEAPONS } from '../weapons/config.js';
+import { PTS, PISTOL_P, RAID_HP } from '../modes/raidRules.js';
 import { RAID_MAPS } from '../world/raidMaps.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,9 +15,11 @@ export const ARMOR_KIT = {
   mid: { name: '보통', desc: '방탄 100%', armor: 1, speed: 1 },
   heavy: { name: '무거움', desc: '방탄 150% · 이동 −10%', armor: 1.5, speed: 0.9 },
 };
-// 실내 근접전에 맞는 것만 (폭발 · 소이 무기는 교전 규칙상 뺌)
-export const RAID_PRIMARY = ['rifle', 'irifle', 'shotgun', 'dmr'];
-export const RAID_SECONDARY = ['pistol', 'mpistol'];
+// 무기는 정해져 있음: 소음기 돌격소총 + 소음 권총. 방패를 들면 소총을 두고 감
+export const SHIELD_KIT = {
+  off: { name: '방패 없이', desc: '소음기 소총 + 소음 권총' },
+  on: { name: '진압 방패', desc: '소음 권총만 · 앞의 권총탄을 막음 · 느려짐' },
+};
 const GRADE_NAME = { S: '완벽한 급습', A: '모범적인 작전', B: '무난한 작전', C: '아쉬운 작전', D: '규정 위반이 많음', F: '작전 실패' };
 export const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const KEY = 'cf.raidKit', BEST = 'cf.raidBest';
@@ -33,7 +35,7 @@ export class RaidPlan {
   constructor(o) {
     this.o = o; this.R = o.level.raid; this.g = this.R.cfg.g; this.fl = this.R.cfg.fl; this.f = this.g; this.kit = null; this.cb = null;
     try { this.kit = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-    this.kit = { entry: 'front', armor: 'mid', ...(this.kit || {}) };
+    this.kit = { entry: 'front', armor: 'mid', shield: 'off', ...(this.kit || {}) };
     const el = document.createElement('div'); el.id = 'raidPlan'; el.className = 'screen'; el.hidden = true;
     el.innerHTML = `<div class="rpWrap">
       <header class="rpHead"><div><div class="rpKick">TF-09 · 급습 작전 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">${this.R.info.name} · ${this.R.info.sub} · ${this.R.info.size}</div></div><div class="rpBest" id="rpBest"></div></header>
@@ -64,15 +66,12 @@ export class RaidPlan {
     addEventListener('keydown', (e) => { if (!this.el.hidden && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); this.cb?.go(this.kit, 'mouse'); } });
     addEventListener('resize', () => { if (!this.el.hidden) this.draw(); });
   }
-  save() { try { localStorage.setItem(KEY, JSON.stringify({ entry: this.kit.entry, armor: this.kit.armor })); } catch (e) {} }
+  save() { try { localStorage.setItem(KEY, JSON.stringify({ entry: this.kit.entry, armor: this.kit.armor, shield: this.kit.shield })); } catch (e) {} }
 
-  // info: { seed, intel, owns(kind, key), primary, secondary, best }
+  // info: { seed, intel, stims, best, touch }
   open(info, cb) {
     this.info = info; this.cb = cb;
-    if (!RAID_PRIMARY.includes(this.kit.primary)) this.kit.primary = RAID_PRIMARY.includes(info.primary) ? info.primary : 'rifle';
-    if (!RAID_SECONDARY.includes(this.kit.secondary)) this.kit.secondary = RAID_SECONDARY.includes(info.secondary) ? info.secondary : 'pistol';
-    if (!info.owns('p', this.kit.primary)) this.kit.primary = 'rifle';
-    if (!info.owns('s', this.kit.secondary)) this.kit.secondary = 'pistol';
+    if (!SHIELD_KIT[this.kit.shield]) this.kit.shield = 'off';
     if (!this.R.entries.some(E => E.id === this.kit.entry)) this.kit.entry = this.R.entries[0].id;
     $('rpTitle').textContent = `작전 ${opName(info.seed)}`;
     const b = info.best; $('rpBest').innerHTML = b ? `최고 기록<b class="g${b.grade}">${b.grade}</b><span>${b.total}점 · ${fmtT(b.time)}</span>` : '<span>첫 급습</span>';
@@ -87,33 +86,32 @@ export class RaidPlan {
     [...$('rpTabs').children].forEach((b, i) => { b.classList.toggle('on', i === this.f); b.querySelector('em').hidden = i !== hf; });
   }
   side() {
-    const I = this.info.intel, K = this.kit, own = this.info.owns;
-    const chip = (k, v, label, sub = '', dis = false) => `<button class="rpChip${K[k] === v ? ' on' : ''}" data-k="${k}" data-v="${v}"${dis ? ' disabled title="잠김 — 상점에서 해금"' : ''}><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+    const I = this.info.intel, K = this.kit;
+    const chip = (k, v, label, sub = '') => `<button class="rpChip${K[k] === v ? ' on' : ''}" data-k="${k}" data-v="${v}"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
     const tr = I.traits, tn = Math.max(1, tr.coward + tr.normal + tr.fanatic), pc = (n) => Math.round(n / tn * 100);
     const ent = this.R.entries.map(E => {
       const lk = I.locks[E.id];
-      return `<button class="rpEnt${K.entry === E.id ? ' on' : ''}" data-k="entry" data-v="${E.id}"><b>${E.name}</b><em class="${lk ? 'lk' : 'op'}">${E.open ? '문 없음' : lk ? '잠김 · 차서 부숨' : '잠기지 않음'}</em><small>${E.desc}</small></button>`;
+      return `<button class="rpEnt${K.entry === E.id ? ' on' : ''}" data-k="entry" data-v="${E.id}"><b>${E.name}</b><em class="${lk ? 'lk' : 'op'}">${E.open ? '문 없음' : lk ? '잠김 · 램으로 부숨' : '잠기지 않음'}</em><small>${E.desc}</small></button>`;
     }).join('');
     $('rpSide').innerHTML = `
-      <section><h4>상황</h4><p>${this.R.info.story} 인질은 ${I.hos}명입니다. 살려서 체포하는 것이 임무입니다. 사살은 마지막 수단입니다.</p></section>
+      <section><h4>상황</h4><p>${this.R.info.story} 인질은 ${I.hos}명입니다. 먼저 외치고, 따르지 않으면 제압하세요.</p></section>
       <section><h4>목표</h4><ul class="rpObj">
-        <li><b>용의자 ${I.sus}명</b> 체포 <i>체포 35점 · 사살과 중상 5점</i></li>
+        <li><b>용의자 ${I.sus}명</b> 제압 <i>체포 ${PTS.arrest}점 · 정당한 사살 ${PTS.down}점</i></li>
         <li><b>민간인 ${I.civ}명</b> 수갑으로 안전 확보</li>
         <li><b>인질 ${I.hos}명</b> 풀어 주기 <i>${this.fl[I.hosF]}으로 추정 · 죽으면 작전 실패</i></li>
         <li>모든 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>하나에 5점 · 다 확보하면 45초 여유</i></li></ul></section>
       <section><h4>교전 규칙</h4><ul class="rpObj">
-        <li><b>쏘기 전에 외치기</b> <i>싸우는 중이거나 경고를 들은 무장 용의자만 정당</i></li>
-        <li><b>쏴도 됨</b>: 총을 쏨 · 떨어진 총을 집으러 감 · 숨긴 무기를 꺼냄 <i>그 뒤 2초까지</i></li>
-        <li><b>쏘면 감점</b>: 항복 · 망설임 · 비무장 · 중상 · 수갑 · 민간인 <i>계속 공격하면 감점 취소</i></li>
-        <li><b>S 등급</b>: 사살과 부당 사격이 없어야 함</li></ul></section>
+        <li><b>처음 한 번 외치기</b> <i>따르면 수갑, 안 따르면 그때부터 사살해도 정당</i></li>
+        <li><b>쏴도 됨</b>: 경고에 불응 · 총을 쏨 · 총을 집으러 감 · 숨긴 무기를 꺼냄</li>
+        <li><b>쏘면 감점</b>: 경고 전 · 항복 · 비무장 · 중상 · 수갑 · 민간인 <i>다시 공격하면 감점 취소</i></li>
+        <li><b>S 등급</b>: 부당 사격이 없어야 함</li></ul></section>
       <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${pc(tr.coward)}%"></span><span class="n" style="width:${pc(tr.normal)}%"></span><span class="f" style="width:${pc(tr.fanatic)}%"></span></div>
         <div class="rpBarL"><span class="c">겁쟁이 ${tr.coward}</span><span class="n">보통 ${tr.normal}</span><span class="f">광신 ${tr.fanatic}</span></div>
-        <p class="rpNote">외치기 · 섬광탄 · 문 부수기 · 동료 체포로 사기가 꺾이면 항복. 망설일 때 겨눈 채 한 번 더 외치세요. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 2명은 복도를 순찰.</p></section>
-      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 차서 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li></ul></section>
+        <p class="rpNote">겁쟁이는 대개 한 번에 따르고 광신은 거의 안 따름. 섬광탄 · 문 부수기 직후에 외치면 더 잘 따름. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 2명은 복도를 순찰합니다.</p></section>
+      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 배터링 램으로 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li><li>용의자 절반쯤은 권총(방패로 막힘), 나머지는 소총(방패를 뚫음)</li><li>체력 ${RAID_HP} · 치료 주사기 ${this.info.stims}개 — 몇 발이면 쓰러짐</li></ul></section>
       <section><h4>진입구</h4><div class="rpEnts">${ent}</div></section>
       <section><h4>장비</h4>
-        <div class="rpRow"><span>주무기</span>${['rifle', 'irifle', 'shotgun', 'dmr'].map(k => chip('primary', k, WEAPONS[k].name, '', !own('p', k))).join('')}</div>
-        <div class="rpRow"><span>보조</span>${RAID_SECONDARY.map(k => chip('secondary', k, WEAPONS[k].name, '', !own('s', k))).join('')}</div>
+        <div class="rpRow"><span>무기</span>${Object.entries(SHIELD_KIT).map(([k, a]) => chip('shield', k, a.name, a.desc)).join('')}</div>
         <div class="rpRow"><span>방탄</span>${Object.entries(ARMOR_KIT).map(([k, a]) => chip('armor', k, a.name, a.desc)).join('')}</div></section>`;
   }
 
@@ -239,7 +237,7 @@ export function showRaidResult(r) {
   const tiles = [
     ['걸린 시간', r.time, v => fmtT(v), r.best ? `최고 ${r.best.grade} · ${fmtT(r.best.time)}` : ''],
     ['체포', r.arrested, v => Math.round(v), `용의자 ${r.susN}명 중`],
-    ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? '체포 35점 · 사살 5점' : r.incap ? `중상 체포 ${r.incap}명` : '모두 살려서 확보'],
+    ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? (r.killedBad ? `부당한 사살 ${r.killedBad}명` : '모두 정당한 사살') : r.incap ? `중상 체포 ${r.incap}명` : '모두 살려서 확보'],
     ['민간인 · 인질', r.safe, v => Math.round(v) + '/' + r.civN, r.safe === r.civN ? '모두 안전 확보' : '확보하지 못한 사람 있음'],
     ['명중률', r.acc, v => Math.round(v) + '%', `${r.hits ?? 0} / ${r.shots ?? 0}발`],
     ['부당 사격', r.bad, v => Math.round(v) + '회', r.bad ? '교전 규칙 위반' : '규칙 준수'],

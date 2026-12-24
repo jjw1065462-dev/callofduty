@@ -21,10 +21,11 @@ export const DIFFICULTY = {
 const VIS = [1, 0.7, 0.45], NEAR = [1.3, 0.9, 0.5];   // 등 뒤 기척은 거의 닿을 때만 (발소리는 따로 들림)
 const diff = () => DIFFICULTY[settings.difficulty] || DIFFICULTY.normal;
 
-const RIFLE_MUZZLE = V(0, 0.025, -0.54);
+const RIFLE_MUZZLE = V(0, 0.025, -0.54), HAND_MUZZLE = V(0, 0.028, -0.16);
 const SPEED = { walk: 1.35, run: 3.6 };
 const LEASH = 14;          // 처음 자리에서 이 거리 안에서만 움직임 (지붕·인도에서 떨어지지 않게)
 const SHOT_GAP = 0.11;     // 점사 중 발 간격
+const HANDGUN = { burst: [1, 3], gap: 0.26, rest: [0.7, 1.4], dmg: 11 };   // 권총 (급습): 한 발씩 끊어 쏨 · 방패로 막힘
 
 export class Brain {
   constructor(soldier, world) {
@@ -387,16 +388,18 @@ export class Brain {
     if (this.shotT > 0) this.shotT -= dt;
     if (this.restT > 0) { this.restT -= dt; return; }
     if (!this.seen || this.reactT > 0 || this.s.stun > 0 || this.s.disarmed || this.aim < 0.85 || this.w.player.dead) return;
-    if (this.burst <= 0) this.burst = Math.round(rand(D.burst[0], D.burst[1] + 0.49));
+    const G = this.s.handgun ? HANDGUN : this.gun;   // 급습: 권총 든 용의자 · 소총 피해
+    if (this.burst <= 0) this.burst = Math.round(rand((G?.burst || D.burst)[0], (G?.burst || D.burst)[1] + 0.49));
     if (this.shotT > 0) return;
     this.shot(dist);
-    this.burst--; this.shotT = SHOT_GAP * rand(0.9, 1.2);
-    if (this.burst <= 0) this.restT = rand(...D.rest);
+    this.burst--; this.shotT = (G?.gap || SHOT_GAP) * rand(0.9, 1.2);
+    if (this.burst <= 0) this.restT = rand(...(G?.rest || D.rest));
   }
 
   shot(dist) {
     const w = this.w, D = diff(), p = w.player;
-    const muzzle = this.s.rifle.localToWorld(RIFLE_MUZZLE.clone());
+    const muzzle = this.s.rifle.localToWorld((this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE).clone());
+    this.flash.position.copy(this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE); this.flash.position.z -= 0.05;
     this.flash.visible = true; this.flash.material.rotation = Math.random() * 6.28; this.flashT = 0.05;
     // 명중 확률: 거리, 플레이어 움직임, 앉기, 막 발견했을 때(조준이 덜 됨)
     let acc = D.acc * clamp(1.25 - dist / 55, 0.35, 1.15);
@@ -426,7 +429,7 @@ export class Brain {
     w.effects.tracer(muzzle, end);
     w.audio.enemyShot?.(dist, this.pan());
     this.s.onFire?.();
-    if (hit) w.onPlayerHit(D.dmg * rand(0.85, 1.15), this.s.root.position);
+    if (hit) w.onPlayerHit(((this.s.handgun ? HANDGUN : this.gun)?.dmg ?? D.dmg) * rand(0.85, 1.15), this.s.root.position, null, this.s.handgun ? 'pistol' : 'rifle');
   }
   // 소리 좌우 위치 (-1 왼쪽 ~ 1 오른쪽)
   pan() {

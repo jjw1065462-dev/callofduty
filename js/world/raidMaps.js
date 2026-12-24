@@ -2,7 +2,7 @@
 export const RAID_MAPS = [
   { id: 'office', name: '항만 물류 사무동', sub: 'BLACK TIDE 회계 거점', size: '지하 1층 ~ 지상 2층', feel: '사무실 · 서버실 · 지하 유치실', level: '보통',
     story: '무장조직 BLACK TIDE 가 이 사무동을 돈세탁 장부 거점으로 씁니다. 안에 직원과 인질이 섞여 있습니다.', load: () => import('./raid/office.js') },
-  { id: 'apt', name: '해안가 낡은 아파트', sub: 'BLACK TIDE 은신처', size: '지상 3층 · 12세대', feel: '긴 복도 · 좁은 방 · 모퉁이 많음', level: '어려움',
+  { id: 'apt', name: '해안가 낡은 아파트', sub: 'BLACK TIDE 은신처', size: '지상 3층 · 12세대', feel: '긴 복도 · 세대마다 방 여러 개 · 모퉁이 많음', level: '어려움',
     story: '재개발을 앞둔 복도식 아파트에 BLACK TIDE 조직원들이 숨어 지냅니다. 아직 떠나지 못한 주민들이 같은 층에 삽니다.', load: () => import('./raid/apt.js') },
   { id: 'motel', name: '부두 옆 모텔', sub: 'BLACK TIDE 거래 장소', size: '지상 2층 · 바깥 복도', feel: '문마다 바깥으로 열림 · 진입구 많음', level: '쉬움',
     story: 'BLACK TIDE 가 모텔을 통째로 빌려 물건을 넘기고 있습니다. 직원과 손님 몇 명이 방에 갇혀 있습니다.', load: () => import('./raid/motel.js') },

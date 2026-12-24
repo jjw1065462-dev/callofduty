@@ -24,6 +24,7 @@ export const GUN = {
   pistol: { b: ['gun/pistol1', 'gun/pistol2'], v: 0.95, cut: 0.1 },
   mpistol: { b: ['gun/pistol1', 'gun/pistol2'], v: 0.8, cut: 0.07, r: 1.07 },
   pistolSup: { b: ['gun/sup1', 'gun/sup2', 'gun/sup3'], v: 0.85, cut: 0.2, quiet: true },
+  rifleSup: { b: ['gun/sup1', 'gun/sup2', 'gun/sup3'], v: 1.05, cut: 0.08, r: 0.82, quiet: true },   // 소음기 소총: 같은 녹음을 낮고 묵직하게
   revolver: { b: ['gun/revolver'], v: 1.05, cut: 0.15 },
   shotgun: { b: ['gun/shotgun'], v: 1.1, cut: 0.15 },
   dmr: { b: ['gun/dmr'], v: 1, cut: 0.12 },

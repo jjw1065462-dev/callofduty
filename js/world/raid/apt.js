@@ -35,7 +35,7 @@ export default {
       wall(x0, z0, x0, z1, y, FH, 0.26, [MT.outW, MT.hallW], f ? [Win(0.5, 1.0)] : [[0.5, 1.45, 'door', { mat: 'metal', tint: 'steelG', ext: true }]], { gN: 'out', gP: g, gm: 'out' });
       wall(x1, z0, x1, z1, y, FH, 0.26, [MT.hallW, MT.outW], [Win(0.5, 1.0)], { gN: g, gP: 'out', gm: 'out' });
       // 복도 ↔ 세대: 현관 철문 (호실 번호)
-      const dw = [], sw = []; U.forEach(([u, k], i) => { const L = k > 0 ? u : u + UW - LW; dw.push([L + (k > 0 ? 2.6 : 0.75) - x0, L + (k > 0 ? 3.55 : 1.7) - x0, 'door', { mat: 'metal', style: 'plain', no: `${f + 1}0${i + 1}호`, lock: 0.3 }]); });
+      const dw = [], sw = []; U.forEach(([u, k], i) => { const L = k > 0 ? u : u + UW - LW; dw.push([L + (k > 0 ? 1.35 : 2.0) - x0, L + (k > 0 ? 2.3 : 2.95) - x0, 'door', { mat: 'metal', style: 'plain', no: `${f + 1}0${i + 1}호`, lock: 0.3 }]); });
       const W = (a, b, ops) => wall(a, zc, b, zc, y, WH, IT, [MT.hallW, MT.paper], ops, { dado: [MT.dado, null, 1.0] });
       W(x0, S.x0, dw.slice(0, 2)); W(S.x1, x1, dw.slice(2).map(o => [o[0] - (S.x1 - x0), o[1] - (S.x1 - x0), o[2], o[3]]));
       wall(S.x0, zc, S.x1, zc, y, WH, IT, [MT.hallW, MT.conc2], [[0.5, 1.45, 'door', { mat: 'metal', tint: 'steel', style: 'window', lock: 0.1 }]], { gN: g, gP: 'st', gm: 'st', dado: [MT.dado, null, 1.0] });

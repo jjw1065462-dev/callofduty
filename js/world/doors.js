@@ -1,6 +1,6 @@
 // 열고 닫히는 문 (급습 작전 실내 맵)
 //   문짝 = 경첩을 축으로 도는 키네마틱 물리 판 → 총알 · 수류탄 · 래그돌이 부딪힘
-//   열기: 누르는 사람 반대쪽으로 열림 · 살짝 열기(누르고 있는 동안 조금씩) · 발로 차기(빠르게 열리며 큰 소리, 잠긴 문은 부서질 때까지)
+//   열기: 누르는 사람 반대쪽으로 열림 · 살짝 열기(누르고 있는 동안 조금씩) · 배터링 램(빠르게 열리며 큰 소리, 잠긴 문은 1~3번이면 부서짐)
 //   사람이 문짝 길에 서 있으면 그 자리에서 멈춤
 //   그림: 문짝 · 손잡이 · 경첩까지 질감 한 장(assets/props/door_*)에 모아 문 하나가 그리기 한 번 (유리만 따로)
 import * as THREE from 'three';
@@ -28,7 +28,7 @@ export class Doors {
   //   tint 색 이름(없으면 theme 에서 고름) · style 모양 · no 호실 글자 · parent 붙일 층 묶음
   add({ hinge, dir, w, h, y, mat = 'wood', tint = null, style = null, locked = false, ext = false, no = null, parent = null }) {
     const base = Math.atan2(-dir[1], dir[0]);   // 문짝 로컬 +x 가 dir 을 향하는 회전
-    const d = { id: this.list.length, hx: hinge[0], hz: hinge[1], ux: dir[0], uz: dir[1], w, h, y, mat, locked, ext, base, a: 0, target: 0, speed: 0, broken: false, kickHits: 0, pair: null };
+    const d = { id: this.list.length, hx: hinge[0], hz: hinge[1], ux: dir[0], uz: dir[1], w, h, y, mat, locked, ext, base, a: 0, target: 0, speed: 0, broken: false, ramHits: 0, pair: null };
     // 모양: 경첩 원점 그룹 → 문짝 (합친 메시 하나 + 유리)
     const g = new THREE.Group(); g.position.set(d.hx, y, d.hz); g.rotation.y = base;
     const leaf = new THREE.Group(); g.add(leaf);
@@ -103,12 +103,12 @@ export class Doors {
     d.a = na; d.target = na; this.pose(d); return true;
   }
   release(d) { if (d) { d._rattle = false; d._creak = false; } }
-  // 발로 차기: 안 잠긴 문은 세게 열림 · 잠긴 문은 40% 확률로 부서져 열림
-  kick(d, from) {
+  // 배터링 램: 안 잠긴 문은 세게 열림 · 잠긴 문은 나무 · 유리 한두 번, 철문 두세 번이면 부서짐
+  ram(d, from) {
     const s = this.awaySign(d, from); let broke = false;
     if (d.locked && !d.broken) {
-      d.kickHits++;
-      if (this.rand() < 0.28 + d.kickHits * 0.14) { this.breakOpen(d); broke = true; }
+      d.ramHits++;
+      if (d.mat === 'glass' || this.rand() < (d.mat === 'metal' ? 0.05 : 0.45) + d.ramHits * 0.32) { this.breakOpen(d); broke = true; }
       else { this.sound('kickFail', d); this.noise(d, 14); d.shake = 0.25; return 'hold'; }
     }
     // 반대쪽(내 쪽)으로 열려 있던 문은 내 쪽으로 닫히지 않게 그냥 밀어 둠
@@ -120,7 +120,7 @@ export class Doors {
   }
   breakOpen(d) {
     d.broken = true; d.locked = false;
-    if (d.leafMesh && d.geoSet) d.leafMesh.geometry = (d.geoSet.broken ||= d.geoSet.make()).body;   // 손잡이 둘레가 갈라지고 군화 자국이 남은 그림
+    if (d.leafMesh && d.geoSet) d.leafMesh.geometry = (d.geoSet.broken ||= d.geoSet.make()).body;   // 손잡이 둘레가 갈라지고 램에 둥글게 찌그러진 그림
     if (d.g) { d.g.children[0].rotation.z = (this.rand() - 0.5) * 0.03; d.g.children[0].position.y = -0.012; }   // 부서진 문: 경첩이 헐거워져 살짝 처짐
     this.onBreak?.(d);
   }
@@ -165,7 +165,7 @@ export class Doors {
   // 멀티 · 저장용 상태
   state(d) { return [d.id, Math.round(d.a * 100), d.locked ? 1 : 0, d.broken ? 1 : 0]; }
   apply([id, a100, lk, br]) { const d = this.list[id]; if (!d) return; d.locked = !!lk; if (br && !d.broken) this.breakOpen(d); this.go(d, a100 / 100, 6); }
-  reset() { for (const d of this.list) { d.a = d.target = 0; d.kickHits = 0; this.pose(d); } this.moving.clear(); }
+  reset() { for (const d of this.list) { d.a = d.target = 0; d.ramHits = 0; this.pose(d); } this.moving.clear(); }
 }
 
 // ───── 질감 한 장 안의 자리 (assets/props/door_*.jpg · 2048×1024 · 위쪽이 v 0) ─────

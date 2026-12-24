@@ -100,7 +100,7 @@ export default {
     for (let i = 0; i < 5; i++) { F('o:rackT', -14.6 + i * 0.64, -8.4); F('o:rackT', -14.6 + i * 0.64, -4.8, PI); } F('o:upsT', -8.6, -9.6, -PI / 2);
     desk(-5, -3, PI); F('x:file', -7.65, -10.2, PI / 2); F('x:file', -7.65, -9.68, PI / 2); F('office/couch', -4.2, -10.2); F('office/ctable', -4.2, -8.9, PI / 2);
     desk(1.2, -8.2, PI); F('office/shelf', -1.55, -9, PI / 2); F('office/couch', 1.2, -1, PI); F('office/ctable', 1.2, -2.4, PI / 2); F('office/armchair', -0.6, -2.6, PI / 2); F('office/plant', 3.4, -10.4); F('office/paint', 1.2, -10.83, 0, { y: 1.7, s: 1.5, ...N });
-    for (const [x, z] of [[9.2, -9.5], [9.2, -6.5], [15.2, -9.5], [15.2, -6.5], [15.2, -3]]) F('x:bunk', x, z); F('x:mtable', 12, -3.2, PI / 2, {}); F('x:locker', 9.2, 1.1, PI); F('office/bag', 13.8, 0.9);
+    for (const [x, z] of [[9.2, -10], [9.2, -5.2], [15.2, -9.5], [15.2, -6.5], [15.2, -3]]) F('x:bunk', x, z); F('x:mtable', 12, -3.2, PI / 2, {}); F('x:locker', 9.2, 1.1, PI); F('office/bag', 13.8, 0.9);
     F('x:file', 5, -10.4); F('x:file', 5.52, -10.4); F('store/chest', 7.6, -10.5); F('store/mcrate', 7.4, -9.2, 0.2);
 
     // ───── 지하 ─────
