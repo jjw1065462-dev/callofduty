@@ -1,6 +1,7 @@
 // 1인칭 손 + 무기 모델: 에셋 키트(assets/viewmodel.js)를 게임용으로 연결
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
+import { skinGun } from './gunSkins.js';
 
 export function buildViewmodels(kit) {
   const vm = kit.viewmodel({ hd: true });
@@ -30,6 +31,11 @@ export function buildViewmodels(kit) {
     for (const part of [m.mag, m.slide]) if (part) part.userData.base = part.position.clone();
     v.group.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = o.receiveShadow = false; });
     m.root = new THREE.Group(); m.root.add(v.group); m.root.visible = false;
+    // 실사 겉모습은 처음 들 때 받아 옴 (weapons.js 가 고른 무기만 부름)
+    m.dress = () => m.dressing ??= skinGun(v, k).then(() => {
+      m.ads = v.ads; m.hip = v.hip; for (const a of [m, m.alt]) if (a?.muzzle) { a.flash?.position.copy(a.muzzle.position); if (a.flash) a.flash.position.z -= 0.03; a.flame?.position.copy(a.muzzle.position); }
+      v.group.traverse(o => { if (o.name === 'skin') o.castShadow = o.receiveShadow = false; });
+    });
     out[k] = m;
   }
   return out;

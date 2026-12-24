@@ -507,7 +507,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         return { p: [0, -0.03 * up, 0.05 * up], r: [0.6 * up, 0, 0], slide: k < 0.78 && empty ? 0.03 : 0 };
       },
     };
-    return { group: g, arms: { r: R.arms.r, l: Lp.arms.r }, anim, muzzle: R.muzzle, slide: R.slide, mag: R.mag, alt: { muzzle: Lp.muzzle, slide: Lp.slide },
+    return { group: g, arms: { r: R.arms.r, l: Lp.arms.r }, anim, muzzle: R.muzzle, slide: R.slide, mag: R.mag, pair: [R, Lp], alt: { muzzle: Lp.muzzle, slide: Lp.slide },
       hip: [0, -0.125, -0.44], hipRot: [0.03, 0, 0], ads: [0, -0.082, -0.37] };
   }
 
@@ -666,7 +666,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         return null;
       },
     };
-    return { group: g, arms: { r: rh, l: lh }, anim, item, hip: [0.12, -0.115, -0.34], hipRot: [0.1, 0.15, 0.1], ads: [0.1, -0.1, -0.34] };
+    return { group: g, arms: { r: rh, l: lh }, anim, item, pin: pinGrp, hip: [0.12, -0.115, -0.34], hipRot: [0.1, 0.15, 0.1], ads: [0.1, -0.1, -0.34] };
   }
 
   // ───────── 전투 대거 ─────────

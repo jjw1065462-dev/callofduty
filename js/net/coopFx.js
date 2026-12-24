@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { WEAPONS } from '../weapons/config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const MUZZLE = V(0, 0.04, -0.72);   // 아바타 소총 총구 (적 병사와 같은 총)
+const MUZZLE = V(0, 0.025, -0.54);   // 아바타 소총 총구 (적 병사와 같은 총)
 const r2 = (x) => Math.round(x * 100) / 100;
 const A3 = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const QUIET = new Set(['pistolSup']);

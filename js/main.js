@@ -5,6 +5,7 @@ import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHO
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
+import { setupGunSkins } from './weapons/gunSkins.js';
 import { buildLevel, makeFarCull } from './world/level.js';
 import { batchStatic } from './world/batch.js';
 import { setupLighting } from './world/lighting.js';
@@ -62,7 +63,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.29.1';
+export const VERSION = '0.30.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -116,6 +117,7 @@ async function boot() {
   await loadStep(0.5, '텍스처 만드는 중…');
   const M = createMaterials(renderer, settings.quality);
   const pbr = new PBRLibrary(renderer, { quality: settings.quality, slim: RAID });
+  setupGunSkins({ touch: !!pbr.maxSize, anisotropy: pbr.aniso });
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');

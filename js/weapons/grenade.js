@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { R, PROJECTILE_GROUPS, PLAYER_QUERY } from '../physics.js';
 import { WEAPONS } from './config.js';
+import { skinMeshes } from './gunSkins.js';
 
 const G = 9.81;
 const _rc = new THREE.Raycaster();
@@ -99,6 +100,12 @@ export class Grenades {
       impact: () => this.shapes.impact.group.clone(),
       flash: () => this.shapes.flash.group.clone(),
     };
+    // 실사 모델이 준비되면 그것으로 (점착: 탄두 가운데가 원점 · 표시등은 그대로)
+    this.skins = {};
+    for (const [k, old] of Object.entries(this.meshes)) this.meshes[k] = () => {
+      this.dress(k); const S = this.skins[k]; if (!S) return old();
+      const m = S.clone(); if (k === 'sticky') { for (const c of m.children) c.position.y -= 0.055; m.add(this.shapes.sticky.lamp.clone()); } return m;
+    };
     // 궤적 미리보기
     const N = 60;
     this.previewGeo = new THREE.BufferGeometry();
@@ -110,6 +117,8 @@ export class Grenades {
     scene.add(this.preview, this.marker);
     this.N = N;
   }
+
+  dress(k) { if (this.meshes[k] && this.skins[k] === undefined) { this.skins[k] = null; skinMeshes(k, ['body']).then(g => { this.skins[k] = g; }).catch(() => {}); } }
 
   // 궤적 계산: 점 목록 + 착지 지점
   trace(origin, vel, excludeCollider) {

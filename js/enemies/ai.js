@@ -21,7 +21,7 @@ export const DIFFICULTY = {
 const VIS = [1, 0.7, 0.45], NEAR = [1.3, 0.9, 0.5];   // 등 뒤 기척은 거의 닿을 때만 (발소리는 따로 들림)
 const diff = () => DIFFICULTY[settings.difficulty] || DIFFICULTY.normal;
 
-const RIFLE_MUZZLE = V(0, 0.04, -0.72);
+const RIFLE_MUZZLE = V(0, 0.025, -0.54);
 const SPEED = { walk: 1.35, run: 3.6 };
 const LEASH = 14;          // 처음 자리에서 이 거리 안에서만 움직임 (지붕·인도에서 떨어지지 않게)
 const SHOT_GAP = 0.11;     // 점사 중 발 간격

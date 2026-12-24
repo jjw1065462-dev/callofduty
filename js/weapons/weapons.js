@@ -26,6 +26,7 @@ export class Weapons {
     this.vmLights = { hemi, key, rim, flash };
     this.models = buildViewmodels(kit);
     for (const v of Object.values(this.models)) this.vmScene.add(v.root);
+    this.dressLoadout();
 
     this.state = {};
     for (const k of Object.keys(WEAPONS)) {
@@ -49,12 +50,14 @@ export class Weapons {
     this.shells.onBounce = (k, kind) => ctx.audio.casing?.(k, kind);
     this.fire = new Fire(ctx);   // 화염방사기 · 불붙은 적 · 바닥 불
   }
+  // 지금 고른 무기들의 실사 모델을 받아 입힘 (한 번 받은 것은 그대로 둠)
+  dressLoadout() { for (const k of SLOT_ORDER) this.ctx.grenades?.dress(k); return Promise.all([...SLOT_ORDER, 'knife'].map(k => this.models[k]?.dress())); }
   // ─ 지원 무기 (3번 칸): 스트라타젬 보급 포드에서 받음. 하나만 들 수 있음 ─
   giveSupport(key, ammo = null) {
     const old = SLOT_ORDER[2];
     if (this.current === old || this.switchTo === old) { this.models[old] && (this.models[old].root.visible = false); this.current = SLOT_ORDER[0]; this.switchTo = null; this.models[this.current].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; }
     if (this.previous === old) this.previous = SLOT_ORDER[0];
-    loadout.setSupport(key);
+    loadout.setSupport(key); this.dressLoadout();
     const w = WEAPONS[key];
     this.state[key] = ammo ? { ...ammo } : { mag: w.mag, reserve: w.reserve };
     this.ctx.hud.buildSlots?.();
@@ -74,7 +77,7 @@ export class Weapons {
   // 로비에서 주무기를 바꿈: 들고 있던 주무기면 바로 새 총으로
   setPrimary(p) {
     const old = SLOT_ORDER[0]; if (p === old) return;
-    loadout.set(p);
+    loadout.set(p); this.dressLoadout();
     if (SLOT_ORDER[0] !== p) return;
     if (this.current === old) { this.models[old].root.visible = false; this.current = p; this.models[p].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; }
     if (this.previous === old) this.previous = p;
@@ -83,7 +86,7 @@ export class Weapons {
   // 로비에서 보조무기를 바꿈
   setSecondary(p) {
     const old = SLOT_ORDER[1]; if (p === old) return;
-    loadout.setSecondary(p);
+    loadout.setSecondary(p); this.dressLoadout();
     if (SLOT_ORDER[1] !== p) return;
     if (this.current === old) { this.models[old].root.visible = false; this.current = p; this.models[p].root.visible = true; this.reloadT = 0; this.rl = null; this.cycT = -1; }
     if (this.previous === old) this.previous = p;
@@ -92,7 +95,7 @@ export class Weapons {
   // 로비에서 수류탄 종류를 바꿈 (4번 칸)
   setGrenade(g) {
     const old = SLOT_ORDER[3]; if (g === old) return;
-    loadout.setGrenade(g);
+    loadout.setGrenade(g); this.dressLoadout();
     if (SLOT_ORDER[3] !== g) return;
     if (this.current === old) { this.models[old].root.visible = false; this.current = SLOT_ORDER[0]; this.models[this.current].root.visible = true; }
     if (this.previous === old) this.previous = SLOT_ORDER[0];

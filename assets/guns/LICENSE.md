@@ -1,0 +1,30 @@
+# 총 · 투척물 · 칼 모델 출처
+
+아래 모델을 부품 분리 · 삼각형 줄이기 · 질감 아틀라스 합치기 · 색 조정해서 썼습니다 (원본을 고침).
+게임 안의 무기는 특정 제품이 아니며, 제조사 · 상표와 관계가 없습니다.
+
+| 쓰인 곳 | 원본 | 만든 이 | 라이선스 |
+|---|---|---|---|
+| rifle; launcher·stickygl 개머리판/손잡이; minigun 손잡이 | [AR-15](https://sketchfab.com/3d-models/none-290f1460530941ebab19343fd642318e) | Se_Oscar_Ya | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| xdmr; rifle 총열 | [SCAR L](https://sketchfab.com/3d-models/none-48141819356643559761da09dd9e7841) | Daniel Abeleira | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| irifle | [Howa Type 20](https://sketchfab.com/3d-models/none-50b429a92fa54e86a666b4f0ba549fcb) | Hung Do | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| dmr | [HK G28 Sniper Rifle](https://sketchfab.com/3d-models/none-997840668e1e4c1384c7220563323085) | trolosqlfod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| xdmr 조준경; sniper 노리쇠 | [Sniper](https://sketchfab.com/3d-models/none-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| sniper | [Sniper rifle GameReady Free](https://sketchfab.com/3d-models/none-e520b234140049e7890db0b6c29d3925) | pashtetuser | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| shotgun | [Remington 870 Tactical Shotgun](https://sketchfab.com/3d-models/none-7c8a8f89d3464573bea6bf06082677a1) | Johan Pindeville | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| launcher·stickygl | [China Lake Finalized](https://sketchfab.com/3d-models/none-05c8f48496f0433581de059749a65bdd) | TatumWilbanks | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| mg | [M240B Machine gun](https://sketchfab.com/3d-models/none-3d0d13cb1c694164b78b279e1d6da0e3) | unleasharun | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| minigun | [M134 handheld (Minigun)](https://sketchfab.com/3d-models/none-8f008c3e18934707a834cde8c72364f5) | Alexander_Borisevich | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| flamer | [Flamethrower](https://sketchfab.com/3d-models/none-1795a3b46ec24d39a0089b5338de894d) | Charlie Tinley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| rocket·crocket·athe | [RPG 7 ( Free Model )](https://sketchfab.com/3d-models/none-99c0af8a1803490a86edc48cd3bfc700) | javadbayat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| pistol | [FN 502 Tactical .22 LR](https://sketchfab.com/3d-models/none-f765da52ced747d4bcc3215a03225b62) | raimeiyonke | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| bpistol | [Desert Eagle](https://sketchfab.com/3d-models/none-cabde59f5cf24effaf80536e35d04e95) | ELIZION | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| mpistol | [Beretta 93R (Raffica) Machine Pistol](https://sketchfab.com/3d-models/none-ca7bfb138156462da32a42443064954e) | Shariff Butler Jr. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| dualinc | [SIG Sauer Handgun](https://sketchfab.com/3d-models/none-60a8cea2656640f3b4e0968650a2167b) | Michael Egorov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| grenade | [Hand Grenade M67](https://sketchfab.com/3d-models/none-e10ddaba28ba44b2ac060706f7e85595) | Sean Thomas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| frag | [MK2 Fragmentation Grenade](https://sketchfab.com/3d-models/none-54af0de447594e5680d657e9f9e1089d) | Raymond | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| sticky | [Stick Grenade](https://sketchfab.com/3d-models/none-06954f12f27843b1a9aa38d4c9bdc1d0) | Arms Museum | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| impact | [Grenade RGD-5](https://sketchfab.com/3d-models/none-886637c9482b4cc4960d0112684baac6) | _Alexandr | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| flash | [M84 Stun Grenade "Flashbang"](https://sketchfab.com/3d-models/none-3dbda8fe68ff4efdbf59f7d414c5619c) | Vanillatography | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| knife | [Knife](https://sketchfab.com/3d-models/none-127103126d894a92aa6bd328f7e141b1) | Raymond | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| minigun 탄약 상자 | [Ammo Box](https://polyhaven.com/a/ammo_box) | Poly Haven | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

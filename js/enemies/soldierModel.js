@@ -3,6 +3,7 @@
 // 뼈대와 애니메이션(Idle/Walk/Run)은 Vanguard(Mixamo) 스켈레톤을 그대로 쓰고,
 // 몸은 그 뼈대의 기본 자세(T포즈)에 맞춰 코드로 만든 뒤 스킨 가중치를 입힘.
 import { loadGoreKit } from './gore.js';
+import { skinMeshes } from '../weapons/gunSkins.js';
 import { loadWorn } from '../gear-worn.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
@@ -799,6 +800,11 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     for (const m of use.keys()) if (!top.includes(m)) swap.set(m, top.reduce((bm, t) => dc(m, t) < dc(m, bm) ? t : bm, top[0]));
     rifle = new THREE.Group();
     for (const part of mergeByMaterial(vm.group, swap)) rifle.add(new THREE.Mesh(part.geometry, part.material));
+    // 실사 소총(가벼운 판) + 조준기. 못 받으면 위의 절차 생성 모델 그대로
+    try {
+      const real = await skinMeshes('rifle', ['lod']); vm.sight.position.y -= 0.02; vm.sight.updateMatrixWorld(true);
+      const sg = new THREE.Group(); sg.add(vm.sight); for (const part of mergeByMaterial(sg, swap)) real.add(new THREE.Mesh(part.geometry, part.material)); rifle = real;
+    } catch (e) { console.warn('적 소총 모델', e); }
   } else rifle = flatMerged(vm.group);
   rifle.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 

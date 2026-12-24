@@ -565,7 +565,7 @@ export class Soldier {
     const inv = _mat2.copy(this.body.matrixWorld).invert();
     const chest = this.b.Spine2.getWorldPosition(V()).applyMatrix4(inv);
     const pocket = chest.add(V(0.115, 0.1, -0.13));
-    const butt = V(0, -0.012, 0.372);
+    const butt = V(0, -0.018, 0.334);
     const down = (1 - aim) * 0.62;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch - down, 0.06 + (1 - aim) * 0.35, (1 - aim) * 0.25, 'YXZ'));
     this.rifle.quaternion.copy(q);
