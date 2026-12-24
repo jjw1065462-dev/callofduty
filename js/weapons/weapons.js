@@ -116,6 +116,7 @@ export class Weapons {
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
     if (this.cookT >= 0) return; // 쿠킹 중에는 교체 불가
     if (this.reloadT > 0) this.ctx.audio.stopReload?.();
+    this.models[key]?.dress();   // 아직 실사 모델을 못 받았으면 (또는 받다가 실패했으면) 다시
     this.switchTo = key; this.switchT = 0; this.reloadT = 0; this.rl = null; this.cycT = -1; this.throwSince = -1;
     this.ctx.audio.swap();
   }

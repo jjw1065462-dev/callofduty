@@ -108,7 +108,7 @@ export function buildGuns({ M, A, L, gunWear }) {
     }
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.17, -0.21, 0.1);
     RGRIP(rh);
     const pc = (P.pz[0] + P.pz[1]) / 2 - 0.01;
     rh.fit(kind + '.r');
@@ -252,7 +252,7 @@ export function buildGuns({ M, A, L, gunWear }) {
     scope(g, M, L, { y: SY, z0: -0.25, z1: 0.13, r: 0.0165, rb: 0.03, ro: 0.021, mountY: RY + 0.03 });
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.17, -0.21, 0.1);
     RGRIP(rh);
     rh.fit('sniper.r');
     const rhGrip = rh.snap();

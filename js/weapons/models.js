@@ -33,6 +33,7 @@ export function buildViewmodels(kit) {
     m.root = new THREE.Group(); m.root.add(v.group); m.root.visible = false;
     // 실사 겉모습은 처음 들 때 받아 옴 (weapons.js 가 고른 무기만 부름)
     m.dress = () => m.dressing ??= skinGun(v, k).then(() => {
+      if (!v.skinned) m.dressing = null;   // 받기 실패: 다음에 들 때 다시
       m.ads = v.ads; m.hip = v.hip; for (const a of [m, m.alt]) if (a?.muzzle) { a.flash?.position.copy(a.muzzle.position); if (a.flash) a.flash.position.z -= 0.03; a.flame?.position.copy(a.muzzle.position); }
       v.group.traverse(o => { if (o.name === 'skin') o.castShadow = o.receiveShadow = false; });
     });

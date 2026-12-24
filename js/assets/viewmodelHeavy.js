@@ -123,7 +123,7 @@ export function buildHeavy({ M, A, L, gunWear }) {
     }
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.17, -0.21, 0.1);
     RGRIP(rh); rh.fit('mg.r');
     lh.grasp(V(0, 0.02, -0.36), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.036, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
     lh.fit('mg.l');

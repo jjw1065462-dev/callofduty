@@ -9,10 +9,10 @@ const BASE = new URL('../../assets/guns/', import.meta.url).href;
 const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin'];
 // 무기 → { src 모델 파일, ads 정조준 높이, muz 총구, tint 색, lens 렌즈 [높이, 앞뒤, 반지름], sight 조준기를 내리는 높이 / false 떼기 }
 export const SKINS = {
-  rifle: { sight: -0.02, ads: [0, -0.108, -0.26], muz: [0, 0.025, -0.54] },
+  rifle: { sight: -0.0365, ads: [0, -0.0915, -0.26], muz: [0, 0.025, -0.54] },
   irifle: { lens: [[0.134, 0.064, 0.0205]], ads: [0, -0.134, -0.27], muz: [0, 0.042, -0.59] },
   dmr: { ads: [0, -0.099, -0.28], muz: [0, 0.021, -0.62] },
-  xdmr: { ads: [0, -0.118, -0.27], muz: [0, 0.037, -0.59] },
+  xdmr: { ads: [0, -0.1085, -0.27], muz: [0, 0.037, -0.59] },
   sniper: { ads: [0, -0.103, -0.26], muz: [0, 0.031, -0.755] },
   shotgun: { ads: [0, -0.058, -0.4], muz: [0, 0.028, -0.7] },
   launcher: { ads: [0, -0.112, -0.44], muz: [0, 0.055, -0.56] },
@@ -55,6 +55,7 @@ export function loadSkin(file) {
       });
       return { parts, map, normalMap, orm };
     }));
+    cache.get(file).catch(() => cache.delete(file));
   }
   return cache.get(file);
 }

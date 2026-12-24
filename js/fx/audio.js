@@ -15,7 +15,7 @@ const DOOR = {
   metal: { open: ['openM'], close: [], latch: ['closeM'], locked: ['lockM'], creak: ['creakM'], kick: ['kickM1', 'kickM2'], break: ['breakM', 'kickM1'], kickFail: ['holdM'], bump: ['holdM'] },
   glass: { open: ['openG'], close: [], latch: ['closeG'], locked: ['lockM'], creak: ['openG'], kick: ['kickM2'], break: ['breakM'], kickFail: ['holdM'], bump: ['holdM'] },
 };
-const DOOR_VOL = { open: 0.75, latch: 0.8, locked: 0.75, creak: 0.5, kick: 1, break: 1.15, kickFail: 0.9, bump: 0.35 };
+const DOOR_VOL = { open: 0.6, latch: 0.65, locked: 0.75, creak: 0.5, kick: 1.05, break: 1.3, kickFail: 0.8, bump: 0.35 };
 
 // 재장전 소리 구간: 파일의 [시작, 길이]를 재장전 진행도 at(0~1)에 맞춰 재생
 // 애니메이션: 탄창이 빠지는 때 ≈ 20%, 끼워지는 때 ≈ 69%, 끝 = 장전 손잡이/슬라이드
