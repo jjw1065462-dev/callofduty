@@ -54,6 +54,8 @@ import { Comms, ObjectiveHud } from './campaign/comms.js';
 import { Account } from './meta/account.js';
 import { xpFor } from './meta/progress.js';
 import { Economy } from './meta/economy.js';
+import { val } from './meta/hangar.js';
+import { setupHangarUI } from './ui/hangarUI.js';
 import { setupEconomyUI, curChip } from './ui/economyUI.js';
 import { OPERATORS, opById, applyOperatorArms, operatorStats } from './meta/operators.js';
 import { createOperatorStage } from './ui/operatorStage.js';
@@ -66,7 +68,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.41.0';
+export const VERSION = '0.42.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -387,7 +389,7 @@ async function boot() {
     onStart: (m, cp, pt, act) => CAMP_LOCK ? campLocked() : (m.map || 'campaign') !== MAPID ? goMap(m) : m.id === 'bt' && cp == null && !act && cine ? runIntro(pt) : startMission(m, cp, pt, { fromStep: act || null }),
     onOther: () => { location.href = location.pathname; }, onSelect: () => lobbyPanel?.() }) : null;
   const buildCampMenu = () => lobby?.render();
-  let lobbyPanel = null, ecoUI = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
+  let lobbyPanel = null, ecoUI = null, hangar = null;   // 로비 아래 '시작' 줄 글 갱신 (아래 로비 블록에서 정함)
   if (CAMPUI) buildCampMenu();
 
   // ───── 블랙 타이드 인트로 컷신 (INTRO_CUTSCENE → GAMEPLAY): intro.js ─────
@@ -573,7 +575,8 @@ async function boot() {
     applyOpStats();
     for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade; }   // 수류탄 + 수류탄 주머니
     player.blastMul *= 1 - b.blast; runBoom = b.boom;   // Volume 1 증강: 폭발 방호 · 폭파 숙련
-    pveh.hpMul = 1 + b.veh; pveh.crashMul = Math.max(0.2, 1 - b.crash); strike.vcdMul = 1 - b.vcd;   // Volume 2 증강: 차체 보강 · 충돌 완충 · 차량 정비
+    strike.up = eco.upLevels(); weapons.supBonus = val(strike.up, 'mag');   // 격납고 강화 (수송기 · 공격기)
+    pveh.hpMul = 1 + b.veh + val(strike.up, 'veh', 'hp'); pveh.crashMul = Math.max(0.2, 1 - b.crash); strike.vcdMul = 1 - b.vcd;   // Volume 2 증강: 차체 보강 · 충돌 완충 · 차량 정비
     const gk = SLOT_ORDER[3]; if (weapons.state[gk]) weapons.state[gk].count = Math.max(weapons.state[gk].count, WEAPONS[gk].count);
     hud.buildSlots?.();
   };
@@ -1066,10 +1069,11 @@ async function boot() {
     const panel0 = panel; panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
     // 로비 배경 그림: 좀비 작전을 고르고 있거나 격리구역 맵이면 좀비 그림, 아니면 캠페인 · 병사 그림. 대원 화면만 3D 대원을 보여줌
-    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr'); $('title').classList.toggle('passOn', id === 'pass');
+    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr'); $('title').classList.toggle('passOn', id === 'pass'); $('title').classList.toggle('hangOn', id === 'hangar');
     $('oprScreen').hidden = id !== 'opr';
     if (id === 'opr') { if (panel0 && panel0 !== 'opr') oprBackTo = panel0; renderOpr(); opStage.start(); } else opStage.stop();
-    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
+    $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass'; $('pHangar').hidden = id !== 'hangar';
+    if (id === 'hangar') hangar?.open();
     for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.classList.toggle('sel', c.dataset.gun === SLOT_ORDER[0]);
     for (const c of document.querySelectorAll('.gearCard[data-sec]')) c.classList.toggle('sel', c.dataset.sec === SLOT_ORDER[1]);
     for (const c of document.querySelectorAll('.gearCard[data-nade]')) c.classList.toggle('sel', c.dataset.nade === SLOT_ORDER[3]);
@@ -1086,8 +1090,8 @@ async function boot() {
     if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
     if (id === 'ops') drawOpDetail();
     if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
-      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
-    $('clStart').hidden = id === 'opr' || id === 'gear' || id === 'pass';
+      : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : id === 'hangar' ? 'HANGAR · 격납고' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
+    $('clStart').hidden = id === 'opr' || id === 'gear' || id === 'pass' || id === 'hangar';
   };
   lobbyPanel = () => setPanel(panel);
   // 대원 선택: 정면 그림 레이어 애니메이션 (헬멧 착용 / 벗음) + 고른 대원의 팔이 1인칭 화면에 나옴
@@ -1147,6 +1151,7 @@ async function boot() {
   // 재화 UI: 스토어 (패스 · 스트라타젬 상점)
   const refreshEco = () => { drawSg(); showBest(); if (panel) setPanel(panel); };
   ecoUI = setupEconomyUI(eco, { audio, onChange: () => refreshEco() });
+  hangar = setupHangarUI(eco, { audio, onChange: () => showBest() });
   onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
   account.onChange = () => refreshEco();
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
@@ -1166,6 +1171,7 @@ async function boot() {
       return;
     }
     if (panel === 'pass' && ecoUI?.key(e.code)) { e.preventDefault(); return; }
+    if (panel === 'hangar') { if (e.code === 'Escape') { e.preventDefault(); setPanel('ops'); } else if (hangar.key(e.code)) e.preventDefault(); return; }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
@@ -1193,7 +1199,7 @@ async function boot() {
     const eye = camera.position, dist = pos.distanceTo(eye);
     const src = pos.clone(); src.y += 0.25;
     const mine = !ENEMY_BOOM[type];
-    const boost = mine ? 1 + (runBoom || 0) : 1;   // 폭파 숙련 (Volume 1 증강)
+    const boost = mine ? (1 + (runBoom || 0)) * (info.mul || 1) : 1;   // 폭파 숙련 (Volume 1 증강)
     if (type === 'nuke') nukeFx(pos, dist); else effects.explosion(pos, flash, W.small || 1);
     if (!W.mute) audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
     const tmp = new THREE.Vector3();

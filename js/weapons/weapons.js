@@ -1,6 +1,7 @@
 // 무기 시스템: 사격, 재장전, 교체, 정조준, 반동, 투척
 import * as THREE from 'three';
 import { WEAPONS, SLOT_ORDER, loadout } from './config.js';
+import { extraReserve } from '../meta/hangar.js';
 import { Fire } from './fire.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
@@ -197,7 +198,7 @@ export class Weapons {
   refill() {
     for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k];
-      if (w.kind === 'gun' && this.state[k]) { this.state[k].reserve = w.reserve; this.state[k].mag = w.mag; }
+      if (w.kind === 'gun' && this.state[k]) { this.state[k].reserve = Math.max(w.reserve + (k === SLOT_ORDER[2] ? extraReserve(w, this.supBonus) : 0), w.support ? this.state[k].reserve : 0); this.state[k].mag = w.mag; }   // 지원 무기: 수송기 '탄약 적재' 강화만큼 더
       else if (w.kind === 'throw') this.state[k].count = Math.max(this.state[k].count, w.count);
     }
     const p = this.ctx.player; if (p?.stimMax) p.stims = p.stimMax;   // 보급: 치료 주사기도 채움

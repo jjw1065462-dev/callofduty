@@ -4,11 +4,13 @@
 //     미션 토큰: 매일 미션을 깨면 → 패스 안의 보상(무기 · 지원 무기 스트라타젬 · 능력치 증강) 구매
 //   로비 스토어 → 패스 화면 (매일 미션은 패스 화면 안에서 확인)
 //     코인: 판이 끝날 때 성과에 따라 → 스토어의 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
+//     샘플: 강습 작전에서 줍고 탈출하면 남음 → 격납고에서 수송기 · 공격기 강화 (hangar.js)
 //   처음 가진 것: 주무기 돌격소총 · 보조무기 소음 권총 · 스트라타젬 기관총 · 공중 정밀 타격 (보급 투하는 항상)
 //   매일 미션: 5개 무작위 · 5개를 다 깨면 새로 5개 (하루 2번까지) · 이 기기 시각 자정에 새로 뽑음
 //   테스트: 설정 '테스트: 전부 해제'를 켜면 잠긴 것도 다 씀 (구매 기록은 그대로)
 import { settings } from '../settings.js';
 import { DIFF_MUL } from './progress.js';
+import { LINE, LINES, TIERS, TIER_COST } from './hangar.js';
 
 export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], strat: ['mg', 'strike'] };
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
@@ -94,7 +96,7 @@ export function coinsFor(kind, r) {
   return 0;
 }
 
-const blank = () => ({ credits: 0, tokens: 0, coins: 0, items: {}, passes: { base: 1 }, strat: {}, daily: null });
+const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, daily: null });
 
 export class Economy {
   constructor(account) { this.acc = account; this.onChange = null; }
@@ -119,6 +121,16 @@ export class Economy {
     const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0 };
     for (const P of PASSES) if (this.ownsPass(P.id)) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
     return b;
+  }
+  // ── 격납고 강화 (샘플) ──
+  upLevel(k) { return Math.min(TIERS, this.e.up[k] | 0); }
+  upLevels() { return Object.fromEntries(LINES.map(L => [L.k, this.upLevel(L.k)])); }
+  upNext(k) { const n = this.upLevel(k); return n >= TIERS ? 0 : TIER_COST[n]; }   // 다음 단계 값 (다 올렸으면 0)
+  buyUp(k) {
+    if (!LINE[k]) return '없는 강화';
+    const cost = this.upNext(k); if (!cost) return '이미 끝까지 강화함';
+    if (this.e.samples < cost) return `샘플이 ${cost - this.e.samples}개 모자랍니다 · 강습 작전에서 모아 탈출하면 남음`;
+    this.e.samples -= cost; this.e.up[k] = this.upLevel(k) + 1; this.save(); return null;
   }
   // ── 패스 ──
   tierOpen(P, t) { if (t === 0) return true; const T = P.tiers[t - 1]; return T.filter(it => this.ownsItem(it)).length >= Math.min(NEED_PER_TIER, T.length); }
@@ -166,10 +178,10 @@ export class Economy {
   }
   // 판이 끝날 때 한 번: 크레딧 · 코인 · 미션
   finish(kind, r, rec) {
-    // 샘플: 탈출에 성공해야 남음 (r.samples) · 하나당 크레딧 20 + 누적 기록
+    // 샘플: 탈출에 성공해야 남음 (r.samples) · 하나당 크레딧 20 + 격납고 강화에 씀
     const smp = r.samples | 0;
     const credits = (rec.charger | 0) * 10 + (rec.giga | 0) * 50 + smp * 20, coins = coinsFor(kind, r);
-    this.e.credits += credits; this.e.coins += coins; if (smp) this.e.samples = (this.e.samples | 0) + smp;
+    this.e.credits += credits; this.e.coins += coins; this.e.samples += smp;
     const done = this.progress(rec);
     this.save();
     return { credits, coins, tokens: done.reduce((s, m) => s + m.tok, 0), done };
