@@ -199,7 +199,7 @@ GitHub Pages(정적 호스팅) 그대로 쓸 수 있고, 돈 드는 서버가 �
 ## 9. 필요한 것 · 정할 것
 
 **필요한 것**
-- Firebase 프로젝트 설정값 (계정용과 같이 씀, 계정 쪽 코드는 v0.37.0 에서 준비됨) + Realtime Database 켜기. 지금 `FIREBASE = null`.
+- Firebase 프로젝트 설정값 (계정용과 같이 씀, 계정 쪽 코드는 v0.37.0 에서 준비됨) + Realtime Database 켜기. 계정 쪽은 v0.38.1 에서 켜짐, Realtime Database 는 아직.
 - 시험용 기기 3대 (PC 방장 + 아이패드 + 폰 조합 권장).
 - (M5) TURN 제공자 계정.
 
