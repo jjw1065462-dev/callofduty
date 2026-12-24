@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { R, STAND_QUERY, quatY } from '../physics.js';
 import { buggyModel, lightTankModel, platformModel, canopyModel, crewFigure } from '../assets/playerVehicles.js';
 import { planeModel } from '../assets/aircraft.js';
+import { SKIN, JEEP_SEATS } from '../assets/vehicleSkins.js';
 import { WEAPONS } from '../weapons/config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -158,7 +159,7 @@ export class PlayerVehicles {
     for (const t of dummies.targets) if (t.alive && t.root.visible && t.root.position.distanceTo(p) < r + (t.D?.r || 0.3)) { const k = t.hit(3000, { blast: p.clone(), k: 1, force: 4, dir: V(0, -1, 0), stagger: 8 }); if (k) this.c.onKill?.(t); }
     const pp = player.position(); if (!player.dead && !this.ride && Math.hypot(pp.x - p.x, pp.z - p.z) < r && Math.abs(player.feetY() - p.y) < 3) { player.damage(500, performance.now(), 'crash'); player.lastCause = 'grenade'; }
   }
-  model(kind) { return kind === 'ltank' ? lightTankModel() : buggyModel(kind); }
+  model(kind) { if (SKIN.ready && JEEP_SEATS[kind]) PVEH[kind].seats.forEach((s, i) => { s.p = JEEP_SEATS[kind][i]; }); return kind === 'ltank' ? lightTankModel() : buggyModel(kind); }
 
   // ───── 착지한 화물 → 몰 수 있는 차량 ─────
   activate(d) {
@@ -489,7 +490,7 @@ export class PlayerVehicles {
     }
     // 궤도: 아래 줄은 뒤로 · 위 줄은 앞으로 (돌 때는 양쪽 속도가 다름)
     if (m.tracks) {
-      const P = 0.205, md = (x) => ((x % P) + P) % P;
+      const P = m.pitch || 0.205, md = (x) => ((x % P) + P) % P;
       m.tracks.forEach((T, i) => {
         const side = i === 0 ? -1 : 1; v.tph = v.tph || [0, 0];
         v.tph[i] += (v.spd + side * (v.yawRate || 0) * 1.2) * dt;

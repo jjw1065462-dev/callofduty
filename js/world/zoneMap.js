@@ -313,6 +313,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
     physics.addStaticBox(x, 1.3, z, 0.8, 0.3, 1.1, rot);
   }
   function busT(burnt) {
+    if (kit.busSkin) return () => kit.busSkin(burnt, pick([0xffffff, 0xd8e2ea, 0xe6dcc0]));
     return () => {
       const g = new THREE.Group();
       const body = new THREE.MeshStandardMaterial({ color: burnt ? 0x2b2826 : pick([0x3f7a4a, 0xc8a12c, 0x2f5f9a]), roughness: burnt ? 0.95 : 0.6, metalness: 0.3 });

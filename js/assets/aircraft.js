@@ -3,6 +3,7 @@
 //   앞 = +z. 각 함수가 돌려주는 이름(g, rotor, tail …)은 insertion.js · strike.js 가 그대로 씀
 import * as THREE from 'three';
 import { LITE } from '../settings.js';
+import { SKIN } from './vehicleSkins.js';
 
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.15, ...o });
 const glow = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
@@ -180,6 +181,16 @@ export function planeModel() {
   const nose = [{ z: zf, y: CY, rx: R, ry: R, p: 2.2 }, { z: 9.2, y: 1.42, rx: 2.22, ry: 2.18 }, { z: 10.6, y: 1.62, rx: 1.85, ry: 1.72 }, { z: 11.6, y: 1.85, rx: 1.3, ry: 1.12 }, { z: 12.3, y: 2.0, rx: 0.65, ry: 0.55 }, { z: 12.6, y: 2.05, rx: 0.08, ry: 0.08 }];
   const all = [...tail.slice(0, -1), ...body, ...nose.slice(1)];
   const zMin = all[0].z, zLen = all[all.length - 1].z - zMin, vz = (z) => (z - zMin) / zLen;
+  const aCut = Math.acos(CY / R);
+  const props = []; let beacon;
+  if (SKIN.ready) {   // 바깥: 실사 수송기 (뒷문이 열린 모델) · 안쪽 화물칸은 아래에서 그대로 만듦
+    const K = 1.18, OY = -2.3, OZ = 1.6, bt = blurTex(6); SKIN.part(g, 'mil/plane', 0, OY, OZ, 0, K);
+    for (const sx of [-1, 1]) { const d = disc(3.05, bt, 0.42); d.position.set(sx * 5.289 * K, 4.288 * K + OY, 6.906 * K + OZ + 0.1); g.add(d); props.push(d); }
+    add(g, new THREE.SphereGeometry(0.12, 8, 6), glow(0xff2a20), -23.1, 4.3, 3.5); add(g, new THREE.SphereGeometry(0.12, 8, 6), glow(0x30ff60), 23.1, 4.3, 3.5);
+    beacon = add(g, new THREE.SphereGeometry(0.14, 8, 6), glow(0xff3030), 0, 4.1, -3);
+    const lm = mat(0x4a5040, { roughness: 0.8 });   // 화물칸 겉감: 날개 밑 틈 · 꼬리 쪽으로 안감이 비치지 않게
+    add(g, tube([{ z: z0 - 3.25, y: CY + 0.4, rx: RI - 0.29, ry: RI - 0.39 }, { z: z0 - 1.6, y: CY + 0.18, rx: RI - 0.09, ry: RI - 0.14 }, { z: z0, y: CY, rx: RI + 0.07, ry: RI + 0.07, p: 2.2 }, { z: zf, y: CY, rx: RI + 0.07, ry: RI + 0.07, p: 2.2 }], 30, aCut, Math.PI * 2 - aCut), lm);
+  } else {
   const tex = skin(1024, 2048, '#5b6153', { panel: [10, 22], camo: ['#4d5446', '#646a58', '#474c41'], draw: (c, W, H2, k) => {
     // 둥근 창 (양옆), 조종석 옆창, 글씨, 표지, 뒷문 경고 줄
     for (const u of [0.31, 0.69]) for (let z = -4.5; z < 6; z += 2.6) { c.fillStyle = '#0e1418'; c.beginPath(); c.ellipse(u * W, (1 - vz(z)) * H2, 13 * k, 18 * k, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 4 * k; c.stroke(); }
@@ -191,7 +202,6 @@ export function planeModel() {
   } });
   const sk = skinMat(tex);
   // 꼬리 쪽은 아래가 뚫림 (뒷문 자리): 바닥 높이(y 0) 위쪽만
-  const aCut = Math.acos(CY / R);
   const fusTail = tube(tail, 30, aCut, Math.PI * 2 - aCut), fusMain = tube([...body, ...nose.slice(1)], 30);
   for (const geo of [fusTail, fusMain]) {   // 텍스처 v 를 동체 전체 기준으로 다시 맞춤
     const p = geo.attributes.position, uvA = geo.attributes.uv; for (let i = 0; i < p.count; i++) uvA.setY(i, vz(p.getZ(i)));
@@ -211,7 +221,7 @@ export function planeModel() {
   const wm = skinMat(wtex, { side: THREE.DoubleSide });
   wings(g, wing(18, 4.6, 2.4, 0.9, 0.16, 0.12, 0.35), wm, 0.6, 3.72, 3.8);
   const nac = mat(0x50574a, { roughness: 0.55, metalness: 0.35 }), dark = mat(0x1c1e1c, { roughness: 0.6, metalness: 0.4 });
-  const bt = blurTex(6), props = [];
+  const bt = blurTex(6);
   for (const sx of [-1, 1]) for (const ex of [5.6, 10.6]) {
     const x = sx * ex, y = 3.35;
     add(g, tube([{ z: -1.4, x, y: y + 0.15, rx: 0.12, ry: 0.12 }, { z: 0, x, y, rx: 0.52, ry: 0.62 }, { z: 3.2, x, y, rx: 0.62, ry: 0.7 }, { z: 4.6, x, y: y + 0.02, rx: 0.5, ry: 0.55 }, { z: 4.75, x, y: y + 0.02, rx: 0.42, ry: 0.42 }], 16), nac);
@@ -228,7 +238,9 @@ export function planeModel() {
   add(g, tube([{ z: -2, y: 3.6, rx: 0.05, ry: 0.05 }, { z: -1.4, y: 3.6, rx: 0.45, ry: 0.22 }, { z: 1.2, y: 3.6, rx: 0.45, ry: 0.22 }, { z: 1.8, y: 3.6, rx: 0.05, ry: 0.05 }], 12, Math.PI / 2, Math.PI * 1.5), sk);
   // 항법등
   add(g, new THREE.SphereGeometry(0.12, 8, 6), glow(0xff2a20), -19.2, 4.05, 2.2); add(g, new THREE.SphereGeometry(0.12, 8, 6), glow(0x30ff60), 19.2, 4.05, 2.2);
-  const beacon = add(g, new THREE.SphereGeometry(0.14, 8, 6), glow(0xff3030), 0, 3.85, -6);
+  beacon = add(g, new THREE.SphereGeometry(0.14, 8, 6), glow(0xff3030), 0, 3.85, -6);
+
+  }
 
   // ── 화물칸 안 (실내 조명은 정점에 미리 구움: 빨간 천장등 웅덩이 · 바닥 쪽 그늘 · 뒷문으로 들어오는 바깥 빛) ──
   const HK = holdKit(), HM = HK.M, hold = new THREE.Group(); g.add(hold);
@@ -367,6 +379,17 @@ export function planeModel() {
 
 // ═════ 다목적 헬기 — 쌍발 엔진 · 바퀴식 착륙장치 · 비스듬한 꼬리 회전날개 (앞 = +z, 바퀴 밑 y 0) ═════
 export function heliModel() {
+  if (SKIN.ready) {   // 실사 헬기: 주 회전날개 · 비스듬한 꼬리 회전날개만 따로
+    const g = new THREE.Group(), OZ = -3.03, CANT = -0.36; SKIN.part(g, 'mil/heli', 0, 0, OZ);
+    const rotor = new THREE.Group(); rotor.position.set(0, 3.172, 0.1); g.add(rotor); SKIN.part(rotor, 'mil/heliRotor');
+    const cant = new THREE.Group(); cant.position.set(-0.365, 3.878, -6.763 + OZ); cant.rotation.z = CANT; g.add(cant);
+    const tail = new THREE.Group(); cant.add(tail); SKIN.part(tail, 'mil/heliTail').rotation.z = -CANT;
+    const bt = blurTex(4), rd = disc(8.2, bt, 0.32), td = disc(1.5, bt, 0.35); rd.rotation.x = -Math.PI / 2; rd.position.set(0, 3.6, 0.1); td.rotation.y = Math.PI / 2; g.add(rd); cant.add(td);
+    add(g, new THREE.SphereGeometry(0.07, 8, 6), glow(0xff3030), -1.25, 2.2, 1.2); add(g, new THREE.SphereGeometry(0.07, 8, 6), glow(0x30ff60), 1.25, 2.2, 1.2);
+    const strobe = add(g, new THREE.SphereGeometry(0.08, 8, 6), glow(0xffffff), 0, 4.1, -10.2);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent && !o.material.isMeshBasicMaterial; o.receiveShadow = false; } });
+    return { g, rotor, tail, strobe };
+  }
   seed = 23;
   const g = new THREE.Group();
   const YC = 1.75;
@@ -500,6 +523,13 @@ export function heliModel() {
 
 // ═════ 전투기 (공중 지원, 길이 약 15m) ═════
 export function jetModel() {
+  if (SKIN.ready) {   // 실사 전투기 (쌍발): 불꽃 2개를 한 묶음으로
+    const g = new THREE.Group(), burn = new THREE.Group(), OY = -1.05; SKIN.part(g, 'mil/jet', -0.2, OY, 0);
+    { const cp = add(g, new THREE.SphereGeometry(0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x1a242c, { metalness: 0.9, roughness: 0.08 }), 0, 0.72, 3.9); cp.scale.set(0.95, 1.05, 3.1); }   // 조종석 덮개
+    burn.position.set(-0.14, 0.1, -7.9); g.add(burn);
+    for (const sx of [-1, 1]) { const b = add(burn, new THREE.SphereGeometry(0.42, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, toneMapped: false }), sx * 0.62, 0, 0); b.scale.z = 1; add(g, new THREE.SphereGeometry(0.1, 6, 4), glow(sx < 0 ? 0xff3030 : 0x30ff60), sx * 6.1, 0.1, -2.6); }
+    g.traverse(o => { o.receiveShadow = false; }); return { g, burn };
+  }
   seed = 37;
   const g = new THREE.Group();
   const secs = [{ z: -7.0, y: 0, rx: 0.62, ry: 0.56 }, { z: -6.2, y: 0, rx: 0.9, ry: 0.66, p: 2.3 }, { z: -2.5, y: 0.05, rx: 1.22, ry: 0.72, p: 2.6 }, { z: 1.0, y: 0.05, rx: 1.15, ry: 0.8, p: 2.6 }, { z: 3.4, y: 0.12, rx: 0.78, ry: 0.78 }, { z: 5.6, y: 0.05, rx: 0.5, ry: 0.5 }, { z: 7.3, y: -0.05, rx: 0.16, ry: 0.16 }, { z: 7.9, y: -0.08, rx: 0.02, ry: 0.02 }];

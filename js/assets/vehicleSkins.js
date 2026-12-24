@@ -1,0 +1,90 @@
+// 차량 · 항공기의 실사 모델 (assets/props/cars · mil): 절차 생성 모델과 같은 부품 묶음을 돌려줌
+//   바퀴 · 핸들 · 포탑 · 포 · 궤도 · 회전날개는 따로 떼어 구워 둔 조각이라 예전처럼 움직임
+//   SKIN.part 가 비어 있으면(못 받음) 부르는 쪽이 절차 생성 모델을 그대로 씀
+import * as THREE from 'three';
+
+export const SKIN = { part: null, ready: false };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const lampMat = () => new THREE.MeshStandardMaterial({ color: 0xfff4d0, roughness: 0.2, metalness: 0.1, emissive: 0xffe6a0, emissiveIntensity: 0.7 });
+const tailMat = () => new THREE.MeshStandardMaterial({ color: 0x5a0a06, roughness: 0.3, metalness: 0.1, emissive: 0xc01a10, emissiveIntensity: 0.6 });
+const add = (p, geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; p.add(o); return o; };
+const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
+const obj = (p, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); p.add(o); return o; };
+
+// 군용 지프 (앞 +z, 운전석 = +x 쪽)
+const SAND = new THREE.Color(1.25, 1.12, 0.86), WHITE = new THREE.Color(1, 1, 1);
+export function jeepSkin(kind, { glow, hmgMount }) {
+  const { part } = SKIN, c = kind === 'tav' ? SAND : WHITE;
+  const g = new THREE.Group(); g.name = kind;
+  const body = grp(g), lampM = lampMat(), tailM = tailMat();
+  part(body, 'mil/jeep', 0, 0, 0, 0, 1, c);
+  // 핸들: 기운 축을 z 로 세워 두고 그 축으로 돌림
+  const steer = grp(body, 0.339, 1.337, 0.013); steer.rotation.x = -2.304; part(steer, 'mil/jeepSteer', 0, 0, 0, 0, 1, c).rotation.x = 2.304;
+  const glows = { head: [], tail: [], bar: [] };
+  for (const s of [-1, 1]) {
+    add(body, new THREE.CircleGeometry(0.07, 16), lampM, s * 0.45, 1.02, 1.79); add(body, new THREE.BoxGeometry(0.1, 0.07, 0.03), tailM, s * 0.62, 0.78, -1.79);
+    const h = glow(0xfff0c8, 0.9); h.position.set(s * 0.45, 1.02, 1.88); body.add(h); glows.head.push(h);
+    const t = glow(0xff2a18, 0.5); t.position.set(s * 0.62, 0.78, -1.86); body.add(t); glows.tail.push(t);
+  }
+  const wheels = [], FZ = 1.449, RZ = -1.164, TX = 0.71, R = 0.432;
+  for (const [x, z, front] of [[-TX, FZ, 1], [TX, FZ, 1], [-TX, RZ, 0], [TX, RZ, 0]]) {
+    const W = grp(g, x, R, z), spin = grp(W); part(spin, 'mil/jeepWheel', 0, 0, 0, x < 0 ? Math.PI : 0, 1, c);
+    wheels.push({ g: W, spin, x, z, front: !!front, arm: new THREE.Group(), r: R });
+  }
+  const gun = kind === 'tav' ? hmgMount(g, 0, -1.0) : null;
+  return { g, body, wheels, steer, gun, tailM, lampM, glows, exhaust: obj(body, -0.5, 0.42, -1.95), dust: [V(-TX, 0.1, RZ - 0.4), V(TX, 0.1, RZ - 0.4)] };
+}
+// 중기관총 회전부에 얹는 총 (피치 축 기준)
+export function hmgSkin(pitch) { SKIN.part(pitch, 'mil/m2', 0, -0.17, 0.42); return 1.24; }
+
+// 자리 (눈 위치): 지프는 운전석이 +x 쪽
+export const JEEP_SEATS = {
+  lav: [[0.34, 1.52, -0.2], [-0.34, 1.52, -0.2], [0.33, 1.62, -0.98], [-0.33, 1.62, -0.98]],
+  tav: [[0.34, 1.52, -0.2], [-0.34, 1.52, -0.2], [-0.42, 1.62, -0.72], [0, 2.1, -1.62]],
+};
+
+// 전차: 차체 · 도로 바퀴 7쌍 · 구동륜 · 궤도 위/아래 줄 · 포탑 · 포
+const OLIVE = new THREE.Color(0.66, 0.72, 0.5);
+export function tankSkin({ glow }) {
+  const { part } = SKIN, g = new THREE.Group(); g.name = 'ltank';
+  const DZ = 0.72, DY = 0.08, body = grp(g), lampM = lampMat(), tailM = tailMat();
+  part(body, 'mil/hull', 0, DY, DZ, 0, 1, OLIVE);
+  const wheels = [], tracks = [];
+  for (const s of [-1, 1]) {
+    for (const z of [0.972, 0.312, -0.246, -0.782, -1.325, -1.864, -2.395]) { const W = grp(g, s * 1.054, 0.234 + DY, z + DZ); part(W, 'mil/tkWheel', 0, 0, 0, s < 0 ? Math.PI : 0, 1, OLIVE); wheels.push({ spin: W, r: 0.234 }); }
+    const S = grp(g, s * 1.058, 0.515 + DY, -3.009 + DZ); part(S, 'mil/tkSprk', 0, 0, 0, s < 0 ? Math.PI : 0, 1, OLIVE); wheels.push({ spin: S, r: 0.28 });
+  }
+  for (const side of [0, 1]) { const top = grp(g), bot = grp(g); part(top, 'mil/trTop' + side, 0, DY, DZ); part(bot, 'mil/trBot' + side, 0, DY, DZ); tracks.push({ top, bot }); }
+  const TY = 1.14, TZ = 0.2, turret = grp(g, 0, TY, TZ); part(turret, 'mil/turret', 0, DY - TY, DZ - TZ, 0, 1, OLIVE);
+  const GY = 1.34, GZ = 0.72, gun = grp(turret, 0, GY + DY - TY, GZ + DZ - TZ); part(gun, 'mil/gun', 0, -GY, -GZ, 0, 1, OLIVE);
+  const muzzle = obj(gun, 0, 0, 2.98), coax = obj(gun, -0.21, 0.13, 0.5);
+  const glows = { head: [], tail: [], bar: [] };
+  for (const s of [-1, 1]) {
+    add(body, new THREE.BoxGeometry(0.16, 0.1, 0.06), lampM, s * 0.95, 1.06, 2.68); add(body, new THREE.BoxGeometry(0.12, 0.09, 0.04), tailM, s * 1.12, 1.12, -2.89);
+    const h = glow(0xfff0c8, 1.0); h.position.set(s * 0.95, 1.08, 2.8); body.add(h); glows.head.push(h);
+    const t = glow(0xff2a18, 0.5); t.position.set(s * 1.12, 1.12, -3.0); body.add(t); glows.tail.push(t);
+  }
+  return { g, body, wheels, turret, gun, muzzle, coax, tracks, pitch: 0.132, tailM, lampM, glows, exhaust: obj(body, 0.5, 1.0, -3.1), dust: [V(-1.05, 0.1, -2.7), V(1.05, 0.1, -2.7)] };
+}
+
+// 승용차 · 화물차 · 밴 (색은 정점 색), 불탄 차 3종
+export function installCars(kit, part, zone) {
+  let nB = 0;
+  const car = (color, { burnt = false } = {}) => {
+    const g = new THREE.Group(), c = new THREE.Color(color), h = {}; c.getHSL(h);
+    if (burnt) part(g, 'cars/wreck' + (1 + nB++ % 3), 0, -0.02, 0);
+    else { const t = c.clone().lerp(WHITE, 0.05).multiplyScalar(1.5); part(g, h.s < 0.12 && h.l > 0.55 ? 'cars/van' : h.s < 0.12 && h.l > 0.2 ? 'cars/pickup' : 'cars/sedan', 0, 0, 0, 0, 1, h.s < 0.12 && h.l > 0.2 ? WHITE : t); }
+    g.userData.collider = [0.91, 0.7, 2.2]; return g;
+  };
+  kit.vehicles.sedan = car; if (kit.vehiclesOld) kit.vehiclesOld.sedan = car;
+  kit.port.forklift = (loaded = false) => {
+    const g = new THREE.Group(); part(g, 'cars/forklift', 0, 0, 0.42);
+    if (loaded) { const p = kit.port.cargoPallet(0.95); p.position.set(0, 0.12, 1.72); p.rotation.y = Math.PI / 2; g.add(p); }
+    g.userData.collider = [0.62, 1.2, 1.4]; return g;
+  };
+  kit.busSkin = (burnt, tint = 0xffffff) => {
+    const g = new THREE.Group(), c = burnt ? new THREE.Color(0.17, 0.14, 0.12) : new THREE.Color(tint); part(g, 'cars/bus', 0, 0, 0, 0, 1, c);
+    for (const z of [3.07, -2.35]) for (const s of [-1, 1]) part(g, 'cars/busWheel', s * 1.05, burnt ? 0.4 : 0.53, z, s < 0 ? Math.PI : 0, 1, burnt ? c : WHITE);
+    g.userData.collider = [1.25, 1.45, 5.75]; return g;
+  };
+}

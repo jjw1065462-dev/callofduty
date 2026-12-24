@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox } from './geo.js';
+import { SKIN, jeepSkin, tankSkin, hmgSkin } from './vehicleSkins.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const M = (color, r = 0.7, m = 0.3, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: m, ...o });
@@ -146,6 +147,7 @@ function seat(p, mats, x, y, z, tilt = 0.18) {
 // ───── 경량 · 전술 공수 차량 (공통 차대) ─────
 //   kind 'lav' 4인승 / 'tav' 3인승 + 후방 중기관총
 export function buggyModel(kind = 'lav') {
+  if (SKIN.ready) return jeepSkin(kind, { glow, hmgMount: (g, x, z) => hmgMount(g, { cage: paintM(0x3c4130, 0.6, 0.4, { lo: 0.6, hi: 1.7, k: 0.5 }), dark: M(0x24261f, 0.8, 0.3), metal: M(0x7a7d74, 0.45, 0.75) }, x, z) });
   const g = new THREE.Group(); g.name = kind;
   const body = new THREE.Group(); g.add(body);   // 서스펜션 위로 기울어지는 차체
   const paint = paintM(kind === 'tav' ? 0x6e6849 : 0x5b6340), dark = grimeM(M(0x24261f, 0.85, 0.2)), cage = paintM(0x2d302a, 0.55, 0.5, { lo: 0.6, hi: 1.7, k: 0.55, dust: 0.6 });
@@ -278,9 +280,11 @@ function hmgMount(g, mats, x, z) {
   box(yaw, 0.08, 0.24, 0.1, dark, -0.14, 0.08, 0); box(yaw, 0.08, 0.24, 0.1, dark, 0.14, 0.08, 0);   // 갈래 받침
   // 방패: 총열 양쪽 두 장 + 위 가로 판 (기관총과 같이 돎)
   for (const s of [-1, 1]) box(yaw, 0.32, 0.5, 0.025, olive, s * 0.22, 0.22, 0.42, 0, s * -0.12, 0);
-  box(yaw, 0.76, 0.1, 0.025, olive, 0, 0.5, 0.43);
+  box(yaw, 0.76, 0.1, 0.025, olive, 0, 0.5, 0.43); for (const s of [-1, 1]) box(yaw, 0.03, 0.05, 0.44, dark, s * 0.16, 0.02, 0.22);   // 방패 받침 팔
   bake(yaw, 1.66);
   const pitch = new THREE.Group(); pitch.position.set(0, 0.16, 0); yaw.add(pitch);
+  let mz = 1.46;
+  if (SKIN.ready) mz = hmgSkin(pitch); else {
   box(pitch, 0.2, 0.2, 0.72, gunM, 0, 0, -0.05);                 // 몸통
   box(pitch, 0.21, 0.04, 0.5, dark, 0, 0.12, -0.02);              // 덮개
   cyl(pitch, 0.045, 0.045, 0.62, gunM, 0, 0, 0.62, Math.PI / 2, 0, 0, 12);   // 총열 덮개 (구멍 무늬)
@@ -290,15 +294,17 @@ function hmgMount(g, mats, x, z) {
   box(pitch, 0.02, 0.06, 0.02, metal, 0, 0.13, 1.38);              // 가늠쇠
   for (const s of [-1, 1]) { cyl(pitch, 0.022, 0.022, 0.16, dark, s * 0.08, -0.02, -0.5, 0, 0, 0, 8); }   // 두 손잡이
   box(pitch, 0.22, 0.03, 0.04, dark, 0, 0.06, -0.48);
+  }
   box(pitch, 0.16, 0.2, 0.3, olive, -0.2, -0.06, 0.0);            // 탄약통 (왼쪽)
   box(pitch, 0.12, 0.03, 0.12, M(0xb8901e, 0.4, 0.7), -0.1, 0.05, 0.02);   // 탄띠 들어가는 곳
   bake(pitch, 1.82);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, 1.46); pitch.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, mz); pitch.add(muzzle);
   return { yaw, pitch, muzzle, eye: V(x, 2.08, z - 0.6) };
 }
 
 // ───── 경량 공수 전차 (셰리든 모티브) ─────
 export function lightTankModel() {
+  if (SKIN.ready) return tankSkin({ glow });
   const g = new THREE.Group(); g.name = 'ltank';
   const hull = paintM(0x5d6443, 0.75, 0.3, { lo: 0.45, hi: 1.7, k: 0.7 }), dark = grimeM(M(0x23251f, 0.85, 0.25), { lo: 0.4, hi: 1.5 }), steel = grimeM(M(0x6b6e64, 0.55, 0.65), { lo: 0.2, hi: 1.2, k: 0.6 });
   const track = grimeM(M(0x24231f, 0.9, 0.45), { lo: -0.4, hi: 1.0, k: 0.6, dust: 0.3 }), rubber = grimeM(M(0x161614, 0.95, 0.05), { lo: -0.5, hi: 0.6, k: 0.5 }), metal = M(0x8a8c84, 0.4, 0.8);

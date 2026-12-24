@@ -3,10 +3,11 @@
 //   색 바꾸기(컨테이너 등)는 재질 대신 정점 색으로 → 색이 몇 가지든 재질 하나
 import * as THREE from 'three';
 import { RaidProps } from '../world/raidProps.js';
+import { SKIN, installCars } from './vehicleSkins.js';
 
 const W = new THREE.Color(1, 1, 1);
 export async function loadSkins(kit, pbr) {
-  const RP = await new RaidProps(pbr).load(['street', 'port']), P = kit.props, Port = kit.port, L = kit.lib;
+  const RP = await new RaidProps(pbr).load(['street', 'port', 'cars', 'mil']), P = kit.props, Port = kit.port, L = kit.lib;
   if (!RP.geo.has('street/cone') || !RP.geo.has('port/container')) return null;   // 못 받으면 절차 생성 소품 그대로
   for (const m of RP.mat.values()) m.vertexColors = true;
   const tinted = new Map();
@@ -90,5 +91,13 @@ export async function loadSkins(kit, pbr) {
   BK.acUnit = () => { const g = new THREE.Group(); ac(g, 0); g.userData.collider = [0.45, 0.375, 0.25]; return g; };
   BK.acWall = ((old) => (o) => { const g = new THREE.Group(); ac(g, 0); for (const x of [-0.3, 0.3]) for (const [w, h, d, y, z, rx] of [[0.04, 0.04, 0.5, -0.02, 0, 0], [0.04, 0.4, 0.04, -0.22, -0.22, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), L.flat(0x3a3d40, 0.6, 0.5)); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); } return g; })(BK.acWall);
   BK.waterTank = () => { const g = new THREE.Group(), m = L.flat(0x34383b, 0.6, 0.6); part(g, 'port/ibc', 0, 1.1, 0, 0, 1.4); for (const [w, h, d, x, y, z] of [[1.7, 0.08, 0.08, 0, 1.06, 0.66], [1.7, 0.08, 0.08, 0, 1.06, -0.66], [0.08, 0.08, 1.4, 0.8, 1.06, 0], [0.08, 0.08, 1.4, -0.8, 1.06, 0], [0.08, 1.06, 0.08, 0.8, 0.53, 0.66], [0.08, 1.06, 0.08, -0.8, 0.53, 0.66], [0.08, 1.06, 0.08, 0.8, 0.53, -0.66], [0.08, 1.06, 0.08, -0.8, 0.53, -0.66]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); } g.userData.collider = [0.86, 1.36, 0.8]; return g; };
+  // ── 차량 · 항공기 ──
+  if (RP.geo.has('cars/sedan')) installCars(kit, part);
+  if (RP.geo.has('mil/hull')) {
+    for (const id of ['mil/trTop', 'mil/trBot']) {   // 궤도 줄: 왼쪽 · 오른쪽으로 나눔 (따로 흐름)
+      const s = RP.geo.get(id), p = s.attributes.position, ix = s.index.array; for (const k of [0, 1]) { const q = s.clone(), a = []; for (let i = 0; i < ix.length; i += 3) if ((p.getX(ix[i]) > 0) === (k === 1)) a.push(ix[i], ix[i + 1], ix[i + 2]); q.setIndex(a); RP.geo.set(id + k, q); }
+    }
+    SKIN.part = part; SKIN.ready = true;
+  }
   kit.skins = { part, RP }; return kit.skins;
 }
