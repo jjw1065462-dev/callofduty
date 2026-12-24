@@ -44,7 +44,13 @@ export const PASSES = [
 ];
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
-export const SHOP = [{ key: 'napalm', cost: 350 }, { key: 'sentry', cost: 400 }, { key: 'barrage', cost: 700 }, { key: 'rsentry', cost: 800 }];
+export const SHOP = [
+  { key: 'lmg', cost: 450 }, { key: 'dhe', cost: 550 },
+  { key: 'napalm', cost: 350 }, { key: 'gunrun', cost: 400 }, { key: 'cluster', cost: 600 }, { key: 'barrage', cost: 700 },
+  { key: 'sentry', cost: 400 }, { key: 'gsentry', cost: 650 }, { key: 'rsentry', cost: 800 },
+  { key: 'bike', cost: 400 },
+];
+export const SHOP_CATS = ['weapon', 'air', 'sentry', 'vehicle'];
 
 // ───── 매일 미션 ─────
 //   k: 판 기록의 어느 값을 세는지 · g: [목표, 토큰] 중 하나를 뽑음 · w: 뽑힐 비중

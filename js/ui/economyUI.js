@@ -1,7 +1,7 @@
-// 스토어 (패스 표지 · 스트라타젬 상점) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) · 지갑 · 장비 카드 잠금 표시
-//   무기 · 차량 그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 공중 지원 · 포탑은 스트라타젬 아이콘
-import { PASSES, SHOP, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
-import { STRATAGEMS, arrows, CAT_NAME, iconOf, colorOf } from '../modes/stratagems.js';
+// 스토어 (패스 표지 · 스트라타젬 상점 문) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) / 상점 화면 (종류별 · 설명) · 지갑 · 장비 카드 잠금 표시
+//   그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 스트라타젬은 아이콘 + 모델 그림을 나란히 (공중 지원은 아이콘만)
+import { PASSES, SHOP, SHOP_CATS, START, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
+import { STRATAGEMS, PICKABLE, arrows, CAT_NAME, CAT_COLOR, iconOf, colorOf, descOf, factsOf, hasModel } from '../modes/stratagems.js';
 import { WEAPONS, ARMOR, capText } from '../weapons/config.js';
 
 const $ = id => document.getElementById(id);
@@ -16,9 +16,10 @@ const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
 const IMG = 'assets/ui/pass/';
 const pic = (k, cls = 'art') => `<img class="${cls}" src="${IMG}${k}.webp" alt="" loading="lazy" decoding="async" draggable="false">`;
-// 공중 지원 · 포탑은 그림 대신 게임 속 호출 목록과 같은 스트라타젬 아이콘 (무기 · 차량은 모델 그림)
-const iconOnly = (k) => /^(air|sentry)$/.test(STRATAGEMS[k]?.cat);
-const art = (k) => iconOnly(k) ? `<span class="sgi" style="--c:${colorOf(k)}">${iconOf(k)}</span>` : pic(k);
+const sgi = (k) => `<span class="sgi" style="--c:${colorOf(k)}">${iconOf(k)}</span>`;
+// 스트라타젬: 게임 속 호출 목록과 같은 아이콘 + 모델 그림 (공중 지원은 아이콘만)
+const duo = (k) => hasModel(k) ? `<span class="duo">${sgi(k)}${pic(k)}</span>` : `<span class="duo solo">${sgi(k)}</span>`;
+const art = (k) => STRATAGEMS[k] ? duo(k) : pic(k);
 const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const CHEV = (d) => `<svg class="chev" viewBox="0 0 24 24"><path d="${d < 0 ? 'M15.5 4L7.5 12l8 8' : 'M8.5 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>`;
 const CHECK = '<svg class="ck" viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
@@ -44,6 +45,7 @@ const BST = {
 };
 const bVal = (k, v) => k === 'grenade' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
 const bIcon = (k) => `<svg class="bi" viewBox="0 0 24 24">${BST[k][2]}</svg>`;
+const secs = (n) => n >= 60 ? `${Math.floor(n / 60)}분${n % 60 ? ` ${n % 60}초` : ''}` : `${n}초`;
 const hhmm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
 
 export function setupEconomyUI(eco, { audio, onChange } = {}) {
@@ -52,7 +54,8 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   const wallet = () => { const e = eco.e; return curChip('credits', e.credits) + curChip('tokens', e.tokens) + curChip('coins', e.coins); };
 
   // ───── 스토어: 표지 카드 + 스트라타젬 상점 → 패스 화면: 단계별 페이지 + 상세 칸 (매일 미션은 패스 화면 안) ─────
-  let view = null;   // null: 스토어 목록 · 패스 id: 그 패스 화면
+  let view = null;   // null: 스토어 목록 · 'shop': 스트라타젬 상점 · 패스 id: 그 패스 화면
+  let cat = SHOP_CATS[0], spick = null;   // 상점: 보고 있는 종류 · 고른 스트라타젬
   let page = 0, pick = null, got = null, slide = 0;   // 보고 있는 페이지(단계) · 'daily' = 매일 미션, 고른 보상, 방금 산 보상, 넘긴 방향
   const passOf = (id) => PASSES.find(p => p.id === id);
   const count = (P) => { const n = P.tiers.flat(); return [n.filter(it => eco.ownsItem(it)).length, n.length]; };
@@ -83,11 +86,30 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
         + (own ? `<span class="cvBar"><u style="width:${g / n * 100}%"></u></span><span class="cvNum"><span>${P.tiers.length}단계</span><span>보상 <b>${g}</b> / ${n}</span></span>`
           : `<span class="cvBuy${can ? ' can' : ''}">${price('credits', P.price, e.credits)}<span>${can ? '지금 열 수 있음' : `${(P.price - e.credits).toLocaleString()} 모자람`}</span></span>`)
         + '</span></button>'; }).join('')
-      + '</div><div class="stShop"><h4>스트라타젬 상점<small>코인으로 구매</small></h4>'
-      + SHOP.map(x => { const S = STRATAGEMS[x.key], own = !!e.strat[x.key], can = e.coins >= x.cost;
-        return `<div class="shRow${own ? ' own' : ''}">${art(x.key)}<div><b>${esc(S.name)}</b><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small><span class="arr">${arrows(S.code)}</span></div>`
-          + (own ? `<em class="have">${CHECK}보유</em>` : `<button class="shBuy${can ? ' can' : ''}" data-shop="${x.key}">${price('coins', x.cost, e.coins)}<small>${can ? '구매' : '부족'}</small></button>`) + '</div>'; }).join('')
+      + '</div><div class="stSide">' + (() => { const n = SHOP.filter(x => e.strat[x.key]).length, can = SHOP.filter(x => !e.strat[x.key] && e.coins >= x.cost).length;
+        return `<button class="cover shopDoor" data-shopdoor style="--pc:#f0c040"><img src="${IMG}cover_shop.webp" alt="" draggable="false"><i class="cvNo">STRATAGEM</i><em class="cvTag on">${n} / ${SHOP.length} 보유</em>`
+          + `<span class="cvTxt"><b>스트라타젬 상점</b><small>${SHOP_CATS.map(c => CAT_NAME[c]).join(' · ')}</small><span class="cvBuy${can ? ' can' : ''}">${price('coins', e.coins, 0)}<span>${n === SHOP.length ? '모두 모았습니다' : can ? `지금 살 수 있는 것 ${can}개` : '들어가서 둘러보기'}</span></span></span></button>`; })()
       + '<div class="stEarn"><p><i class="credits">' + ICON.credits + '</i>차저 10 · 기가 워커 50 · 샘플 20 → 패스 열기</p><p><i class="tokens">' + ICON.tokens + '</i>매일 미션 → 패스 안의 보상</p><p><i class="coins">' + ICON.coins + '</i>판이 끝날 때 성과만큼 → 스트라타젬</p></div></div></div>';
+  };
+
+  // ───── 스트라타젬 상점: 종류별 · 코인으로 사는 것은 큰 카드, 기본 지급 · 패스 보상은 아래 줄 ─────
+  const inCat = (c) => ({ buy: SHOP.filter(x => STRATAGEMS[x.key].cat === c), etc: PICKABLE.filter(k => STRATAGEMS[k].cat === c && !SHOP.some(x => x.key === k)) });
+  const passHas = (k) => { for (const P of PASSES) for (let t = 0; t < P.tiers.length; t++) if (P.tiers[t].some(it => it.type === 'strat' && it.key === k)) return [P, t]; return null; };
+  function openCat(c) { const i = SHOP_CATS.indexOf(cat), j = SHOP_CATS.indexOf(c); slide = Math.sign(j - i); cat = c; const L = inCat(c); spick = (L.buy.find(x => !eco.e.strat[x.key]) || L.buy[0]).key; }
+  const shopHtml = () => {
+    const e = eco.e, L = inCat(cat), S = STRATAGEMS[spick], x = SHOP.find(q => q.key === spick), own = eco.ownsStrat(spick), ph = !x && passHas(spick);
+    const card = ({ key: k, cost }) => { const has = !!e.strat[k], can = !has && e.coins >= cost;
+      return `<button class="tile shCard${has ? ' own' : ''}${can ? ' can' : ''}${k === spick ? ' sel' : ''}${k === got ? ' got' : ''}" data-sp="${k}">${duo(k)}<b>${esc(STRATAGEMS[k].name)}</b><small>대기 ${secs(STRATAGEMS[k].cd)}</small>${has ? `<em class="have">${CHECK}보유</em>` : price('coins', cost, e.coins)}</button>`; };
+    const chip = (k) => { const has = eco.ownsStrat(k), P = passHas(k); return `<button class="shChip${has ? ' own' : ''}${k === spick ? ' sel' : ''}" data-sp="${k}" style="--c:${colorOf(k)}">${sgi(k)}<span><b>${esc(STRATAGEMS[k].name)}</b><small>${has ? '보유' : P ? `VOL ${P[0].en.match(/\d/)[0]} · ${P[1] + 1}단계` : ''}</small></span></button>`; };
+    let act;
+    if (x && !e.strat[spick]) { const can = e.coins >= x.cost; act = `<button class="dtBuy${can ? '' : ' no'}" data-shop="${spick}">${price('coins', x.cost, e.coins)}<span>${can ? '구매' : `코인 ${(x.cost - e.coins).toLocaleString()} 모자람`}</span></button>`; }
+    else if (x || own) act = `<div class="dtHave">${CHECK}${START.strat.includes(spick) ? '기본 지급' : '보유 중'} · 장비 화면에서 고르기</div>`;
+    else act = ph ? `<small class="dtHint">${esc(ph[0].name)} ${ph[1] + 1}단계 보상입니다</small><button class="dtBuy ghost" data-goto="${ph[0].id}:${ph[1]}">패스에서 보기</button>` : '';
+    const n = L.buy.length;
+    return `<div class="psWrap shWrap" style="--pc:${CAT_COLOR[cat]};--cv:url(${IMG}cover_shop.webp)"><div class="psHead"><button class="psBack" data-back aria-label="스토어로">${CHEV(-1)}</button><div class="psName"><i>코인</i><b>스트라타젬 상점</b><small>${SHOP.filter(q => e.strat[q.key]).length} / ${SHOP.length} 보유</small></div><div class="psTabs shTabs">`
+      + SHOP_CATS.map(c => { const Q = inCat(c).buy; return `<button class="${c === cat ? 'sel' : ''}" data-cat="${c}" style="--pc:${CAT_COLOR[c]}"><b>${CAT_NAME[c]}</b><u>${Q.map(q => `<i class="${e.strat[q.key] ? 'on' : ''}"></i>`).join('')}</u></button>`; }).join('')
+      + `</div></div><div class="psPage${slide ? slide > 0 ? ' inR' : ' inL' : ''}"><div class="shGrid n${n}">${L.buy.map(card).join('')}</div>${L.etc.length ? `<div class="shEtc"><h5>기본 지급 · 패스 보상</h5><div class="shChips">${L.etc.map(chip).join('')}</div></div>` : ''}</div>`
+      + `<aside class="psDetail st"><div class="dtBody"><div class="dtArt">${duo(spick)}</div><i class="dtType">${CAT_NAME[S.cat]}</i><h3>${esc(S.name)}</h3><p>${esc(descOf(spick))}</p>${statsHtml({ type: 'strat', key: spick })}</div><div class="dtAct">${act}</div></aside></div>`;
   };
 
   // 상세 칸: 능력치 표
@@ -98,32 +120,33 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
       rows.push([BST[it.key][0], bVal(it.key, it.v), 1], [own ? '지금 합계' : '산 뒤 합계', (own || !now ? '' : `<s>${bVal(it.key, now)}</s> `) + bVal(it.key, own ? now : now + it.v), 1]);
     } else {
       const S = it.type === 'strat' ? STRATAGEMS[it.key] : null, W = WEAPONS[S ? S.weapon : it.key];
-      if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', S.cd >= 120 ? `${Math.floor(S.cd / 60)}분${S.cd % 60 ? ` ${S.cd % 60}초` : ''}` : `${S.cd}초`]);
+      if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
       if (W) {
         rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
-        if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]); else rows.push(['탄약', capText(W), 1]);
+        if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]); else rows.push(['탄약', W.disposable ? '일회용 2개 · 한 발씩' : capText(W), 1]);
         if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.mag > 1) rows.push(['연사', `분당 ${W.rpm}`]); else rows.push(['재장전', `${W.reload}초`]);
-      }
+      } else if (S) for (const f of factsOf(it.key)) rows.push(f);
       const pen = W ? W.pen : S?.pen; if (pen != null) rows.push(['장갑 관통', `<span class="pen p${pen}">${ARMOR[pen]}</span>`]);
     }
     return '<dl>' + rows.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';
   }
   function detailHtml(P) {
     const e = eco.e, own = eco.ownsPass(P.id), [g, n] = count(P);
-    let top = '', act = '';
+    let top = '', act = '', st = false;
     if (page === 'daily') {
       top = `<div class="dtArt flat"><span class="bigTok">${ICON.tokens}</span></div><i class="dtType">미션 토큰</i><h3>${e.tokens.toLocaleString()}개 보유</h3><p>매일 미션을 깨면 받습니다. 모든 패스에서 보상을 살 때 같이 씁니다.</p>`;
       act = `<button class="dtBuy ghost" data-pg="${firstPage(P)}">보상 보러 가기</button>`;
     } else {
       const it = P.tiers[page].find(x => x.id === pick) || order(P.tiers[page])[0], has = own && eco.ownsItem(it), open = eco.tierOpen(P, page);
-      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc((it.desc || '').replace(/^(주무기|보조무기|수류탄|지원 무기|공중 지원) · /, '').replace(/^지원 무기 스트라타젬$/, '작전 중에 호출해서 받는 지원 무기'))}</p>${statsHtml(it)}`;
+      st = it.type === 'strat';
+      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'strat' ? descOf(it.key) : (it.desc || '').replace(/^(주무기|보조무기|수류탄|지원 무기|공중 지원) · /, ''))}</p>${statsHtml(it)}`;
       if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 장비 화면에서 고르기'}</div>`;
       else if (!own) act = '';
       else if (!open) act = `<div class="dtLock">${LOCK}${page}단계 보상을 더 사면 열립니다</div>`;
       else { const can = e.tokens >= it.cost; act = `<button class="dtBuy${can ? '' : ' no'}" data-item="${it.id}">${price('tokens', it.cost, e.tokens)}<span>${can ? '구매' : `토큰 ${it.cost - e.tokens}개 모자람`}</span></button>`; }
     }
     if (!own) { const can = e.credits >= P.price; act = `<small class="dtHint">패스를 열면 보상 ${n}개를 토큰으로 살 수 있습니다</small><button class="dtBuy${can ? '' : ' no'}" data-buypass="${P.id}">${price('credits', P.price, e.credits)}<span>${can ? '패스 열기' : `크레딧 ${(P.price - e.credits).toLocaleString()} 모자람`}</span></button>`; }
-    return `<aside class="psDetail"><div class="dtBody">${top}</div><div class="dtAct">${act}</div></aside>`;
+    return `<aside class="psDetail${st ? ' st' : ''}"><div class="dtBody">${top}</div><div class="dtAct">${act}</div></aside>`;
   }
   function pageHtml(P) {
     if (page === 'daily') return `<div class="psPage daily${slide ? slide > 0 ? ' inR' : ' inL' : ''}">${dailyHtml()}</div>`;
@@ -145,7 +168,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     if (!$('pPass')) return;
     $('ecoWallet').innerHTML = wallet();
     const P = view && passOf(view);
-    $('storeBody').innerHTML = P ? passHtml(P) : storeHtml();
+    $('storeBody').innerHTML = view === 'shop' ? shopHtml() : P ? passHtml(P) : storeHtml();
     slide = 0; got = null;
   }
   const buyMsg = (err, ok) => { audio?.hudBlip?.(err ? 0 : 1); renderPass(); onChange?.(); msg('ecoMsg', err || ok, !err); };
@@ -153,7 +176,11 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   $('pPass')?.addEventListener('click', (ev) => {
     const on = (a) => ev.target.closest(`[data-${a}]`);
     let b;
-    if ((b = on('shop'))) { const k = b.dataset.shop; return buyMsg(eco.buyStrat(k), `${STRATAGEMS[k].name} 구매 완료 · 장비에서 고를 수 있습니다`); }
+    if ((b = on('shop'))) { const k = b.dataset.shop, err = eco.buyStrat(k); if (!err) got = k; return buyMsg(err, `${STRATAGEMS[k].name} 구매 완료 · 장비에서 고를 수 있습니다`); }
+    if (on('shopdoor')) { view = 'shop'; openCat(cat); slide = 0; audio?.hudBlip?.(1); return renderPass(); }
+    if ((b = on('cat'))) { if (cat === b.dataset.cat) return; openCat(b.dataset.cat); audio?.hudBlip?.(1); return renderPass(); }
+    if ((b = on('sp'))) { if (spick === b.dataset.sp) return; spick = b.dataset.sp; audio?.hudBlip?.(1); return renderPass(); }
+    if ((b = on('goto'))) { const [id, t] = b.dataset.goto.split(':'); view = id; page = +t; openPage(+t); pick = 's:' + spick; slide = 0; audio?.hudBlip?.(1); return renderPass(); }
     if ((b = on('pass'))) { view = b.dataset.pass; page = 0; openPage(firstPage(passOf(view))); slide = 0; audio?.hudBlip?.(1); return renderPass(); }
     if (on('back')) return backToStore();
     if ((b = on('pg'))) { if (b.disabled) return; openPage(b.dataset.pg === 'daily' ? 'daily' : +b.dataset.pg); audio?.hudBlip?.(1); return renderPass(); }
@@ -166,6 +193,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     if (!view) return false;
     if (code === 'Escape' || code === 'Backspace') { backToStore(); return true; }
     const d = code === 'ArrowRight' ? 1 : code === 'ArrowLeft' ? -1 : 0; if (!d) return false;
+    if (view === 'shop') { const c = SHOP_CATS[SHOP_CATS.indexOf(cat) + d]; if (c) { openCat(c); audio?.hudBlip?.(1); renderPass(); } return true; }
     const n = passOf(view).tiers.length, i = (page === 'daily' ? n : page) + d; if (i < 0 || i > n) return true;
     openPage(i === n ? 'daily' : i); audio?.hudBlip?.(1); renderPass(); return true;
   }

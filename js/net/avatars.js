@@ -99,10 +99,10 @@ export class Avatars {
     if (A && B.ts > A.ts && T <= B.ts) {
       const k = Math.max(0, Math.min(1, (T - A.ts) / (B.ts - A.ts)));
       return { x: A.p[0] + (B.p[0] - A.p[0]) * k, y: A.p[1] + (B.p[1] - A.p[1]) * k, z: A.p[2] + (B.p[2] - A.p[2]) * k,
-        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop, ch: B.ch | 0, vy: (B.p[1] - A.p[1]) / Math.max(1, B.ts - A.ts) * 1000 };
+        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop, tb: B.tb, ch: B.ch | 0, vy: (B.p[1] - A.p[1]) / Math.max(1, B.ts - A.ts) * 1000 };
     }
     const L = buf[buf.length - 1].s, ex = Math.max(0, Math.min(MAX_EXTRA, T - L.ts)) / 1000;   // 늦음: 마지막 속도로 조금만 앞으로
-    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop, ch: L.ch | 0, vy: 0 };
+    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop, tb: L.tb, ch: L.ch | 0, vy: 0 };
   }
 
   update(dt, net, camera, exclude = null, filter = undefined) {
@@ -142,7 +142,7 @@ export class Avatars {
       if (!a.s.alive) { a.s.reset?.(false); a.s.ring.visible = false; P.set(S.x, S.y, S.z); }
       a.s.update(dt, a.target);
       // 강하: 자유 낙하는 엎드린 자세로 기울임 · 낙하산은 몸 위에 캐노피
-      const ff = air && S.ch === 2;
+      const ff = (air && S.ch === 2) || !!S.tb;   // tb: 오토바이에서 튕겨 나가는 중
       if (ff || a.ff) { a.s.body.rotation.x = ff ? -1.25 : 0; if (ff) a.s.body.position.y = 0.9 * a.h; a.ff = ff; }
       a.chute(air && S.ch === 3, P, Math.hypot(S.vx, S.vz) > 0.8 ? Math.atan2(-S.vx, -S.vz) : S.yaw, dt);
       // 이름표 · 마름모

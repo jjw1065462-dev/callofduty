@@ -4,7 +4,8 @@ import { WEAPONS, SLOT_ORDER, loadout } from './config.js';
 import { Fire } from './fire.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
-import { PLAYER_QUERY } from '../physics.js';
+import { gunMesh } from './gunSkins.js';
+import { R, PLAYER_QUERY, PROJECTILE_GROUPS } from '../physics.js';
 import { settings } from '../settings.js';
 import { Shells } from './shells.js';
 import { RaidGear } from './raidGear.js';
@@ -12,6 +13,7 @@ import { RaidGear } from './raidGear.js';
 const DEG = Math.PI / 180;
 const THROW_T = 0.7; // 던진 뒤 다음 수류탄을 다시 쥘 때까지(초)
 const lerp = (a, b, t) => a + (b - a) * t;
+const _arc = new THREE.Vector3();
 
 export class Weapons {
   constructor(kit, ctx) {
@@ -73,6 +75,29 @@ export class Weapons {
     loadout.setSupport(null);
     this.ctx.hud.buildSlots?.();
     return { key: old, ammo };
+  }
+
+  // 빈 발사관을 버림: 몸 오른쪽 앞으로 던져져 바닥에 구름 · 지원 무기 칸은 비고 주무기로 돌아감
+  toss(key) {
+    this.tossT = undefined; const { camera, scene, physics, player, audio } = this.ctx;
+    const o = camera.position.clone().add(new THREE.Vector3(0.3, -0.25, -0.5).applyQuaternion(camera.quaternion)), q = camera.quaternion.clone();
+    this.clearSupport(); audio.swap?.();
+    if (this.arcOn) { this.ctx.grenades.hidePreview(); this.arcOn = false; }
+    const W = physics.world, d = new THREE.Vector3(1.6, 0.9, -1.6).applyQuaternion(q);
+    const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(o.x, o.y, o.z).setRotation(q).setLinvel(d.x + player.vel.x, d.y, d.z + player.vel.z).setAngvel({ x: 1.5, y: 3 * (Math.random() - 0.3), z: -2 }).setLinearDamping(0.2).setAngularDamping(0.8));
+    W.createCollider(R.ColliderDesc.cuboid(0.05, 0.05, 0.4).setMass(2.4).setFriction(1).setRestitution(0.15).setCollisionGroups(PROJECTILE_GROUPS), body);
+    const g = new THREE.Group(); g.position.copy(o); g.quaternion.copy(q); scene.add(g);
+    gunMesh(key).then((m) => { m.position.y = -0.045; m.traverse(x => { if (x.isMesh) x.castShadow = true; }); g.add(m); }).catch(() => {});
+    (this.tubes ||= []).push({ g, body, t: 0 }); if (this.tubes.length > 8) this.dropTube(0);
+  }
+  dropTube(i) { const T = this.tubes[i]; this.ctx.scene.remove(T.g); if (T.body) this.ctx.physics.world.removeRigidBody(T.body); this.tubes.splice(i, 1); }
+  updateTubes(dt) {
+    for (let i = (this.tubes?.length || 0) - 1; i >= 0; i--) {
+      const T = this.tubes[i]; T.t += dt; if (T.t > 90) { this.dropTube(i); continue; }
+      if (!T.body) continue;
+      const t = T.body.translation(), q = T.body.rotation(); T.g.position.set(t.x, t.y, t.z); T.g.quaternion.set(q.x, q.y, q.z, q.w);
+      if (T.body.isSleeping() || T.t > 8) { this.ctx.physics.world.removeRigidBody(T.body); T.body = null; }
+    }
   }
 
   get def() { return this.defOf(this.current); }
@@ -180,7 +205,8 @@ export class Weapons {
 
   update(dt, { fire, ads, sprinting, autoFire, crawling = false }) {
     const { player, input } = this.ctx;
-    const w = this.def;
+    const w = this.def; let toss = false;
+    if (this.tubes?.length) this.updateTubes(dt);
 
     // ─ 맨손 제압: 무기를 내리고 두 손 동작 ─
     if (this.tdT >= 0) {
@@ -278,6 +304,8 @@ export class Weapons {
         const amp = (w.scope === 'sniper' ? 0.0042 : 0.0016) * (this.holdBreath ? 0.12 : this.breath <= 0 ? 1.8 : 1) * (player.crouched ? 0.6 : player.prone ? 0.3 : 1) * (this.touchAim ? 0.45 : 1) * this.adsT;
         this.scopeSway.set(Math.sin(this.swayT * 0.9) * amp + Math.sin(this.swayT * 2.3) * amp * 0.25, Math.sin(this.swayT * 1.8) * amp * 0.7);
       } else this.scopeSway.set(0, 0);
+      // 일회용 발사기: 쏘고 0.5초 뒤 빈 통을 그 자리에 버림
+      if (w.disposable && s.mag <= 0 && this.reloadT <= 0) { this.tossT = (this.tossT ?? 0.5) - dt; if (this.tossT <= 0) toss = true; } else this.tossT = undefined;
     } else if (w.kind === 'melee') {
       this.updateMelee(dt, fire, ready && !crawling);
     } else {
@@ -301,6 +329,14 @@ export class Weapons {
 
     this.gear.update(dt);
     this.pose(dt, sprinting);
+    // 포물선 탄 (arc): 들고 있는 동안 날아갈 궤적과 떨어질 자리를 보여 줌
+    const arc = w.arc && !this.hidden && !this.switchTo && this.raise > 0.9 && !sprinting && this.cur.mag > 0 && !player.dead;
+    if (arc) {
+      const v = _arc.set(0, 0, -1).applyQuaternion(this.ctx.camera.quaternion).multiplyScalar(w.proj.speed); v.x += player.vel.x * 0.5; v.z += player.vel.z * 0.5;
+      this.ctx.grenades.showPreview(this.muzzleWorld(), v, player.collider, w.arc, w.proj.g ?? 1, 0.055);
+    } else if (this.arcOn) this.ctx.grenades.hidePreview();
+    this.arcOn = !!arc;
+    if (toss) this.toss(this.current);
   }
 
   // 카메라 방향 기준 사격
@@ -407,8 +443,8 @@ export class Weapons {
     const muzzleWorld = this.muzzleWorld();
     const m = this.models[this.current];
     const big = WEAPONS[this.current].slot !== 2 || this.current === 'bpistol';
-    const FS = { rifle: 0.16, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, irifle: 0.22, mpistol: 0.1, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32 }[this.current] || 0.16;
-    const FL = { rifle: 0.2, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, irifle: 0.3, mpistol: 0.12, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12 }[this.current] || 0.2;
+    const FS = { rifle: 0.16, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, irifle: 0.22, mpistol: 0.1, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, lmg: 0.17, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32, dhe: 0.28 }[this.current] || 0.16;
+    const FL = { rifle: 0.2, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, irifle: 0.3, mpistol: 0.12, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, lmg: 0.22, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12, dhe: 0.1 }[this.current] || 0.2;
     if (w.flame) {   // 화염방사기: 총구 섬광·탄피 없음, 아주 약한 떨림
       this.recoil += w.recoilPitch * DEG; this.recoilYaw += (Math.random() - 0.5) * w.recoilYaw * DEG; this.kick = Math.max(this.kick, 0.12);
       return;

@@ -841,23 +841,25 @@ function outfitOf(i) {
 }
 
 // 차량에 앉은 대원: 한 번만 앉은 자세(핸들 잡은 손)를 만들어 정적 메시로 굳힘 → 원점 = 눈 위치, 앞 = +z
-export function seatedFigure(scene, tpl) {
+export function seatedFigure(scene, tpl, pose = 'seat') {
+  const bike = pose === 'bike';   // 오토바이: 발은 발판 · 손은 핸들 · 윗몸을 앞으로 숙임
   const s = new Soldier(scene, tpl, { p: [0, -80, 0], yaw: 0 }, 31);
   s.ring.visible = false; s.manual = true; s.update(0.016, V(0, -80, -5));
   s.rifle.visible = false;
   const n = s.nodes, at = (o) => o.getWorldPosition(V());
-  s.b.Head.rotation.set(0, 0, 0); s.root.updateMatrixWorld(true);
+  s.b.Head.rotation.set(0, 0, 0); if (bike) { s.b.Spine.rotateX(0.3); s.b.Head.rotateX(-0.22); } s.root.updateMatrixWorld(true);
   const hip = at(n.Hips), eye = at(s.b.Head).add(V(0, 0.08, -0.06));
   for (const [sd, x] of [['Left', -1], ['Right', 1]]) {   // yaw 0: 앞 = -z, 오른쪽 = +x
-    twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], hip.clone().add(V(x * 0.15, -0.4, -0.62)), hip.clone().add(V(x * 0.3, 0.9, -0.5)));
+    twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], hip.clone().add(bike ? V(x * 0.2, -0.56, -0.16) : V(x * 0.15, -0.4, -0.62)), hip.clone().add(bike ? V(x * 0.42, 0.3, -1.1) : V(x * 0.3, 0.9, -0.5)));
     s.root.updateMatrixWorld(true);
-    twoBoneIK(s.b[sd + 'Arm'], s.b[sd + 'ForeArm'], s.b[sd + 'Hand'], eye.clone().add(V(x * 0.17, -0.42, -0.46)), eye.clone().add(V(x * 0.7, -0.75, 0.1)));
+    twoBoneIK(s.b[sd + 'Arm'], s.b[sd + 'ForeArm'], s.b[sd + 'Hand'], bike ? hip.clone().add(V(x * 0.36, 0.24, -0.66)) : eye.clone().add(V(x * 0.17, -0.42, -0.46)), eye.clone().add(V(x * 0.7, -0.75, 0.1)));
     s.root.updateMatrixWorld(true);
   }
   s.anat?.update(); s.root.updateMatrixWorld(true);   // 옷이 따라가는 해부 뼈도 새 자세로
   const c = freezeCorpse(s, 12), g = new THREE.Group(), turn = new THREE.Group(), off = new THREE.Group();
   off.position.copy(eye).negate(); off.add(c.group); turn.rotation.y = Math.PI; turn.add(off); g.add(turn);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.hip = eye.sub(hip);   // 눈 - 엉덩이 (자리 맞추기용)
   scene.remove(s.root); s.mixer?.stopAllAction();
   return g;
 }

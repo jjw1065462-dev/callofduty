@@ -7,7 +7,7 @@ import { facReady, canopySkin } from './facilitySkins.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox } from './geo.js';
-import { SKIN, jeepSkin, tankSkin, hmgSkin } from './vehicleSkins.js';
+import { SKIN, jeepSkin, tankSkin, hmgSkin, bikeSkin } from './vehicleSkins.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const M = (color, r = 0.7, m = 0.3, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: m, ...o });
@@ -147,6 +147,16 @@ function seat(p, mats, x, y, z, tilt = 0.18) {
 
 // ───── 경량 · 전술 공수 차량 (공통 차대) ─────
 //   kind 'lav' 4인승 / 'tav' 3인승 + 후방 중기관총
+// 경량 오토바이 (실사 모델을 못 받으면 단순한 모양)
+export function bikeModel() {
+  if (SKIN.strat) return bikeSkin({ glow });
+  const g = new THREE.Group(), body = new THREE.Group(), ol = M(0x4d5636, 0.6, 0.2), dk = M(0x1c1d1c, 0.8, 0.3); g.name = 'bike'; g.add(body);
+  box(body, 0.22, 0.24, 0.5, ol, 0, 0.86, 0.12); box(body, 0.24, 0.1, 0.8, dk, 0, 0.88, -0.45); box(body, 0.26, 0.36, 0.42, dk, 0, 0.5, 0.05);
+  const fork = new THREE.Group(); fork.position.set(0, 1.0, 0.37); body.add(fork); box(fork, 0.74, 0.03, 0.03, dk, 0, 0.08, 0); tube(fork, [0, 0.05, 0], [0, -0.62, 0.37], 0.03, dk);
+  const wheel = (p, x, y, z) => { const w = new THREE.Group(); w.position.set(x, y, z); const t = add(w, new THREE.TorusGeometry(0.28, 0.055, 8, 20), dk, 0, 0, 0); t.rotation.y = Math.PI / 2; p.add(w); return w; };
+  const fw = wheel(fork, 0, -0.6246, 0.3685), rw = wheel(g, 0, 0.323, -0.6443), m = M(0x332222, 0.5, 0);
+  return { g, body, fork, wheels: [{ spin: fw, r: 0.334 }, { spin: rw, r: 0.32 }], gun: null, tailM: m, lampM: m, glows: { head: [], tail: [], bar: [] }, exhaust: null, dust: [new THREE.Vector3(0, 0.1, -0.85)] };
+}
 export function buggyModel(kind = 'lav') {
   if (SKIN.ready) return jeepSkin(kind, { glow, hmgMount: (g, x, z) => hmgMount(g, { cage: paintM(0x3c4130, 0.6, 0.4, { lo: 0.6, hi: 1.7, k: 0.5 }), dark: M(0x24261f, 0.8, 0.3), metal: M(0x7a7d74, 0.45, 0.75) }, x, z) });
   const g = new THREE.Group(); g.name = kind;

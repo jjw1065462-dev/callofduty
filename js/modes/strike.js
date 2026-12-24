@@ -14,6 +14,7 @@ import { STRATAGEMS, stratLoadout, arrows, iconOf, colorOf, ARROW } from './stra
 // 멀티 전용: 쓰러진 동료를 신호기 자리로 다시 떨어뜨림
 const REINF = { id: 'reinf', name: '증원', cat: 'reinf', code: 'UDRLU', cd: 12, delay: 2.5, color: 0xffd84a };
 import { WEAPONS } from '../weapons/config.js';
+import { gunMesh } from '../weapons/gunSkins.js';
 import { Insertion } from './insertion.js';
 import { DIFFS } from './difficulty.js';
 
@@ -49,6 +50,12 @@ const ZBIG = { bruiser: 1, charger: 1, giga: 1 };
 const OP_TIME = 20 * 60;          // 작전 제한 시간
 const LIVES = 5;                  // 증원(재투입) 횟수
 const MAX_ALIVE = LITE ? 22 : 34; // 한꺼번에 나와 있는 적 최대 수 (병사)
+// 포탑: 버티는 시간(초) · 탄 · 사거리 · 발사 간격 · 피해(몸 / 머리) · spin: 총열이 다 돌 때까지(초)
+const SENTRY = {
+  sentry: { life: 60, ammo: 180, range: 48, every: 0.11, dmg: 24, head: 60 },
+  gsentry: { life: 55, ammo: 700, range: 46, every: 0.042, dmg: 17, head: 40, spin: 0.7 },
+  rsentry: { life: 75, ammo: 12, range: 70 },
+};
 const GUARDS = LITE ? 6 : 8;      // 목표마다 경계병
 // 좀비 작전: 한꺼번에 나와 있는 수 (워커 기준, 큰 것은 따로 제한)
 const Z_ALIVE = LITE ? 40 : 72;
@@ -1328,6 +1335,8 @@ export class StrikeOps {
     let dx = pos.x - F0.x, dz = pos.z - F0.z; const l = Math.hypot(dx, dz);
     if (l < 1) { const a = rnd(0, 6.28); dx = Math.cos(a); dz = Math.sin(a); } else { dx /= l; dz /= l; }
     const dir = V(dx, 0, dz), side = V(-dz, 0, dx), SPD = 150, ALT = 48, FALL = 1.2, n = C.bombs, gap = C.gap;
+    if (C.strafe) { this.gunRun(C, pos, delay, dir, side, ghost); return; }
+    if (C.cluster) { this.clusterRun(C, pos, delay, dir, side, ghost); return; }
     const jets = C.jets || 1;
     for (let j = 0; j < jets; j++) {
       const lat = jets > 1 ? (j - (jets - 1) / 2) * (C.mines ? 9 : 12) : 0;
@@ -1344,6 +1353,50 @@ export class StrikeOps {
       this.events.push({ t: Math.max(0, tOver - 4), fn: () => { const J = jetModel(); this.root.add(J.g); this.flyers.push({ kind: 'jet', g: J.g, burn: J.burn, from: c0.clone().addScaledVector(dir, -SPD * 4), to: c0.clone().addScaledVector(dir, SPD * 4), t: 0, dur: 8, dir: dir.clone() }); } });
     }
     this.events.push({ t: Math.max(0, delay - FALL - 1.6), fn: () => audio.jet?.() });
+  }
+  // 전투기 한 대: at 초에 조준점 위를 지나감
+  jetPass(pos, dir, at, alt = 54, SPD = 150) {
+    const c0 = pos.clone().setY(pos.y + alt);
+    this.events.push({ t: Math.max(0, at - 4), fn: () => { const J = jetModel(); this.root.add(J.g); this.flyers.push({ kind: 'jet', g: J.g, burn: J.burn, from: c0.clone().addScaledVector(dir, -SPD * 4), to: c0.clone().addScaledVector(dir, SPD * 4), t: 0, dur: 8, dir: dir.clone() }); } });
+  }
+  groundAt(q) { const g = this.c.physics.ray({ x: q.x, y: q.y + 20, z: q.z }, { x: 0, y: -1, z: 0 }, 40); if (g) q.y = g.point.y; return q; }
+  // 공중 기총 소사: 나 → 조준점 방향으로 두 줄의 기관포탄이 땅을 훑고 지나감 (탄 하나하나가 작은 폭발 · 중장갑 관통)
+  gunRun(C, pos, delay, dir, side, ghost) {
+    const { effects, audio, camera } = this.c, n = C.bombs, SW = 95, LEAD = 62;   // SW: 탄착이 훑는 속도(m/s) · LEAD: 전투기보다 앞에 떨어짐
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * C.gap, q = this.groundAt(pos.clone().addScaledVector(dir, o + rnd(-0.5, 0.5)).addScaledVector(side, (i % 2 ? 1 : -1) * 0.9 + rnd(-0.35, 0.35)));
+      this.events.push({ t: delay + (i * C.gap) / SW, fn: () => {
+        const src = q.clone().addScaledVector(dir, -LEAD).setY(q.y + 44); effects.tracer(src, q);
+        if (!ghost) this.c.explode(C.blast, q.clone().setY(q.y + 0.1));
+        this.pop(q, 1.1);
+        if (i % 2 === 0) audio.enemyShot?.(Math.max(12, q.distanceTo(camera.position)), 0, 'mg');
+      } });
+    }
+    this.jetPass(pos, dir, delay + (n * C.gap) / SW / 2 + 0.35, 46);
+    this.events.push({ t: Math.max(0, delay - 2.4), fn: () => audio.jet?.() });
+  }
+  // 공중 집속탄 폭격: 전투기가 큰 통 몇 개를 떨구고, 통이 공중에서 열려 자탄이 넓게 퍼짐
+  clusterRun(C, pos, delay, dir, side, ghost) {
+    const { effects, audio } = this.c, n = C.bombs, per = C.per, OPEN = 17, SPD = 150;
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * C.gap, at = this.groundAt(pos.clone().addScaledVector(dir, o)), open = at.clone().setY(at.y + OPEN), tO = delay - 0.75 + (i * C.gap) / SPD;
+      this.events.push({ t: Math.max(0, tO - 0.9), fn: () => { const b = bombModel(false); b.scale.setScalar(1.15); this.root.add(b); this.flyers.push({ kind: 'bomb', g: b, from: open.clone().addScaledVector(dir, -48).setY(open.y + 30), to: open, t: 0, dur: 0.9, fn: () => { effects.emit(open, { life: 0.12, size: [2, 5], tex: 'flash', additive: true, color: 0xffe0b0 }); for (let k = 0; k < 4; k++) effects.emit(open, { vel: [rnd(-6, 6), rnd(-2, 2), rnd(-6, 6)], life: 1.2, size: [0.8, 3], tex: 'smoke', color: 0x9a9690, opacity: 0.4, drag: 2 }); audio.enemyShot?.(open.distanceTo(this.c.camera.position), 0, 'launcher'); } }); } });
+      for (let k = 0; k < per; k++) {
+        const a = (k / per) * 6.283 + rnd(-0.3, 0.3), r = C.spread * Math.sqrt(rnd(0.04, 1)), q = this.groundAt(at.clone().add(V(Math.cos(a) * r, 0, Math.sin(a) * r)));
+        this.events.push({ t: tO, fn: () => { const b = bombModel(false); b.scale.setScalar(0.2); this.root.add(b); this.flyers.push({ kind: 'bomb', g: b, from: open.clone(), to: q, t: 0, dur: 0.75 + (k % 5) * 0.09, fn: () => { if (!ghost) this.c.explode(C.blast, q.clone().setY(q.y + 0.1)); this.pop(q, 1.9, true); } }); } });
+      }
+    }
+    this.jetPass(pos, dir, delay - 1.35 + ((n - 1) * C.gap) / SPD / 2);
+    this.events.push({ t: Math.max(0, delay - 3), fn: () => audio.jet?.() });
+  }
+// 작은 폭발의 겉모습 (기관포탄 · 자탄): 번쩍 + 솟는 흙기둥 (fire: 불덩이도)
+  pop(q, k = 1, fire = false) {
+    const { effects } = this.c, p = q.clone().setY(q.y + 0.4 * k);
+    effects.emit(p, { life: 0.12, size: [2.2 * k, 4.6 * k], tex: 'flash', additive: true, color: 0xffd9a0 });
+    for (let i = 0; i < 2; i++) effects.emit(p, { vel: [rnd(-1.2, 1.2), rnd(6, 11) * k, rnd(-1.2, 1.2)], life: rnd(1.1, 1.9), size: [0.9 * k, 3.6 * k], tex: 'dust', color: 0x8d8576, opacity: 0.75, drag: 1.7 });
+    if (!fire) return;
+    for (let i = 0; i < 3; i++) effects.emit(p, { vel: [rnd(-3, 3), rnd(2, 6), rnd(-3, 3)], life: rnd(0.35, 0.6), size: [1.2, 4], tex: 'fire', additive: true, color: 0xffa050, drag: 2 });
+    effects.emit(p, { vel: [rnd(-0.6, 0.6), rnd(2, 4), rnd(-0.6, 0.6)], life: rnd(2, 3), size: [1.6, 5], tex: 'smokeDark', color: 0x3a3632, opacity: 0.6, drag: 0.8 });
   }
   airHit(C, q, ghost = false) {
     const { effects, camera, weapons, soldiers } = this.c;
@@ -1393,10 +1446,11 @@ export class StrikeOps {
     const it = { type: 'pve', id: 'pv_w' + rand01(), pos: p.clone().add(V(0, 0.5, 0)), label: `${W.name} 줍기`, enabled: true, pve: T, wkey: key, nid };
     this.c.level.interactables.push(it); this.items.push(it);
     // 바닥에 놓인 무기 상자 (작은 표시)
-    const g = new THREE.Group(); g.position.copy(p);
-    box(g, 0.9, 0.18, 0.3, mat(0x3d4330), 0, 0.09, 0);
-    box(g, 0.92, 0.04, 0.05, glow(0x47a8ff), 0, 0.2, 0.13);
+    const g = new THREE.Group(); g.position.copy(p); g.rotation.y = key.length * 1.3 + p.x;
+    box(g, 0.9, 0.1, 0.34, mat(0x3d4330), 0, 0.05, 0);
+    box(g, 0.92, 0.03, 0.04, glow(0x47a8ff), 0, 0.08, 0.17);
     this.root.add(g); T.mesh = g;
+    gunMesh(key).then((m) => { m.rotation.set(0, Math.PI / 2, 0); const h = new THREE.Group(); h.add(m); h.rotation.x = -Math.PI / 2 + 0.12; h.position.set(0, 0.15, 0.02); g.add(h); }).catch(() => {});   // 옆으로 뉘어 둔 실제 총
     if (dropped) this.c.hud.toast(`${W.name}을(를) 떨어뜨림 · 그 자리에서 다시 주울 수 있음`, 2.4);
   }
   streak(q) { const { effects } = this.c; for (let k = 0; k < 6; k++) effects.emit(q.clone().setY(q.y + 6 + k * 5), { vel: [0, -60, 0], life: 0.2, size: [0.5, 0.3], tex: 'spark', additive: true, color: 0xffc070 }); }
@@ -1414,16 +1468,17 @@ export class StrikeOps {
     if (F.kind.startsWith('weapon:')) {
       const key = F.kind.slice(7);
       this.weaponPickup(key, F.pos.clone().add(V(1.3, 0, 0)), null, false, F.nid);
+      if (WEAPONS[key].disposable) this.weaponPickup(key, F.pos.clone().add(V(-1.3, 0, 0.3)), null, false, F.nid && F.nid + 'b');   // 일회용: 두 개
       if (!F.ghost) this.c.comms.triggerRadioComms('TF-09 HQ', `${WEAPONS[key].name} 도착. 포드에서 꺼내.`, 2);
     } else if (F.kind === 'supply') {
       const T = { kind: 'supply', uses: 2 };
       const it = { type: 'pve', id: 'pv_sup' + rand01(), pos: F.pos.clone().add(V(1.2, 0.6, 0)), label: '보급품 받기 (2)', enabled: true, pve: T };
       level.interactables.push(it); this.items.push(it);
       if (!F.ghost) this.c.comms.triggerRadioComms('TF-09 HQ', '보급품 도착.', 2);
-    } else if (F.kind === 'sentry' || F.kind === 'rsentry') {
-      const rk = F.kind === 'rsentry';
-      const m = turretModel(rk); m.g.position.copy(F.pos).add(V(1.4, 0, 0)); m.g.scale.setScalar(0.01); this.root.add(m.g);
-      this.turrets.push({ ...m, t: 0, life: rk ? 75 : 60, ammo: rk ? 12 : 180, fireT: 0.8, target: null, scanT: 0, rocket: rk, ghost: F.ghost });
+    } else if (SENTRY[F.kind]) {
+      const rk = F.kind === 'rsentry', Q = SENTRY[F.kind];
+      const m = turretModel(rk, F.kind === 'gsentry'); m.g.position.copy(F.pos).add(V(1.4, 0, 0)); m.g.scale.setScalar(0.01); this.root.add(m.g);
+      this.turrets.push({ ...m, t: 0, life: Q.life, ammo: Q.ammo, fireT: 0.8, target: null, scanT: 0, rocket: rk, Q, ghost: F.ghost });
     }
   }
   // 대인 지뢰 하나 놓기: 바닥에 박힘 · 1.5초 뒤 작동 · 4분 뒤 저절로 꺼짐
@@ -1468,7 +1523,7 @@ export class StrikeOps {
       T.pitch.updateWorldMatrix(true, false); if (T.mz) muzzle.copy(T.mz); else muzzle.set(0, 0.03, -1.15); T.pitch.localToWorld(muzzle);
       T.scanT -= dt;
       if (T.scanT <= 0) {   // 가장 가까운, 보이는 적
-        T.scanT = 0.3; T.target = null; let bd = T.rocket ? 70 : 48;
+        T.scanT = 0.3; T.target = null; let bd = T.Q.range;
         for (const d of soldiers.targets) {
           if (!d.alive || !d.root.visible) continue;
           const c = d.chest(tmp), dist = c.distanceTo(muzzle); if (dist > bd) continue;
@@ -1478,6 +1533,9 @@ export class StrikeOps {
         }
       }
       const d = T.target;
+      if (T.Q.spin) {   // 개틀링: 표적이 보이면 총열이 돌기 시작 → 다 돌면 발사
+        T.spinV = Math.max(0, Math.min(1, (T.spinV || 0) + (d?.alive ? dt / T.Q.spin : -dt / 1.5))); if (T.spin) T.spin.rotation.z += dt * T.spinV * T.spinV * 46;
+      }
       if (!d || !d.alive) { T.head.rotation.y += dt * 0.6; continue; }
       const c = d.chest(tmp), to = c.clone().sub(T.head.getWorldPosition(V()));
       const want = Math.atan2(-to.x, -to.z); let dy = want - T.head.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -1497,8 +1555,10 @@ export class StrikeOps {
         }
         continue;
       }
-      if (T.fireT <= 0 && Math.abs(dy) < 0.15) {
-        T.fireT = 0.11; if (!T.ghost) T.ammo--;
+      if (T.Q.spin && T.spinV < 1) { T.fireT = 0; continue; }
+      T.fireT = Math.max(T.fireT, -0.06);   // 프레임이 느리면 두 발까지 몰아서
+      while (T.fireT <= 0 && Math.abs(dy) < 0.15) {
+        T.fireT += T.Q.every; T.shots = (T.shots || 0) + 1; if (!T.ghost) T.ammo--;
         const dir = c.clone().sub(muzzle).normalize().add(V(rnd(-0.02, 0.02), rnd(-0.02, 0.02), rnd(-0.02, 0.02))).normalize();
         const rc = new THREE.Raycaster(muzzle, dir, 0, 60);
         const hit = rc.intersectObjects(soldiers.hitAll, false).find(h => { const x = h.object.userData.dummy; return x.alive && x.root.visible; });
@@ -1506,7 +1566,7 @@ export class StrikeOps {
         if (hit && T.ghost) { effects.impact(hit.point, dir.clone().negate(), 'flesh'); end = hit.point; }   // 동료 포탑: 모양만
         else if (hit) {
           const x = hit.object.userData.dummy, zone = hit.object.userData.zone, info = { point: hit.point, dir, proxy: hit.object, force: 1.6 };
-          info.stagger = 1; const killed = x.hit(zone === 'head' ? 60 : 24, info);
+          info.stagger = 1; const killed = x.hit(zone === 'head' ? T.Q.head : T.Q.dmg, info);
           if (killed) { stats.kills++; hud.kill(false, 'sentry'); }
           if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(hit.point, dir.clone().negate(), 'flesh');
           end = hit.point;
@@ -1514,7 +1574,7 @@ export class StrikeOps {
         effects.tracer(muzzle, end);
         effects.emit(muzzle, { life: 0.05, size: [0.25, 0.4], tex: 'flash', additive: true, color: 0xffd090 });
         const dist = muzzle.distanceTo(camera.position);
-        audio.enemyShot(dist + 6, 0, 'mg');
+        if (!T.Q.spin || T.shots % 2) audio.enemyShot(dist + 6, 0, 'mg');
         if (!T.ghost) soldiers.noise(muzzle, 30);
       }
     }

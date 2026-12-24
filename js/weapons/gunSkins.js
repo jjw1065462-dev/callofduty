@@ -18,6 +18,8 @@ export const SKINS = {
   launcher: { ads: [0, -0.112, -0.44], muz: [0, 0.055, -0.56] },
   stickygl: { src: 'launcher', tint: 0xa8c070, ads: [0, -0.112, -0.44], muz: [0, 0.055, -0.56] },
   mg: { sight: false, ads: [0, -0.098, -0.34], muz: [0, 0.027, -0.71] },
+  lmg: { ads: [0, -0.157, -0.3], muz: [0, 0.057, -0.72] },
+  dhe: { ads: [0, -0.128, -0.3], muz: [0, 0.045, -0.42], band: [0.0405, 0.045, -0.35, 0xd8a820] },
   minigun: { spinAt: [0.003, 0.0505], ads: [0, -0.2, -0.36], muz: [0, 0.05, -0.815] },
   flamer: { ads: [0, -0.112, -0.3], muz: [0, 0.03, -0.8], pilot: [0, -0.02, -0.78] },
   rocket: { ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
@@ -88,9 +90,12 @@ function dress(v, S, mat, C) {
   for (const [name, geo] of Object.entries(S.parts)) if (name !== 'lod') put(v[name] || root, geo);
   // 렌즈가 없는 모델의 조준경 뒤쪽을 유리로 막음
   for (const [y, z, r] of C.lens || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshStandardMaterial({ color: 0x0c1c2a, roughness: 0.06, metalness: 0.7 })); m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }
+  if (C.band) { const [r, y, z, c] = C.band, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.02, 28, 1, true), new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: 0.1 })); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }   // 탄 종류를 알리는 색 띠
   if (v.sight) { if (C.sight === false) v.sight.parent.remove(v.sight); else v.sight.position.y += C.sight || 0; }
 }
 
+// 총 한 자루의 겉모습 (버린 발사관 · 바닥에 놓인 지원 무기 · 상점 그림)
+export const gunMesh = (key) => skinMeshes(SKINS[key]?.src || key, null, SKINS[key]?.tint);
 // 겉모습만 필요한 곳 (던진 수류탄 · 적 병사 소총): 부품을 한 덩어리로
 export async function skinMeshes(file, names, tint) {
   const S = await loadSkin(file), mat = skinMat(S, tint), g = new THREE.Group();

@@ -330,5 +330,47 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, spin, hip: [0.15, -0.19, -0.54], hipRot: [0.02, 0.09, -0.05], ads: [0, -SY, -0.3] };
   }
 
-  return { mg: mg(), minigun: minigun(), flamer: flamer(), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
+  // ───────── 경기관총 (가벼운 벨트 급탄 · 아래 천 탄약통) ─────────
+  function lmg() {
+    const g = new THREE.Group(); g.name = 'lmg';
+    const recv = gunWear(L.flat(0x24262a, 0.5, 0.55), { amount: 0.7, bare: 0x8f918c, key: 'lmr' }), { black, port, nitride } = M;
+    side(g, [[-0.12, -0.03], [0.17, -0.03], [0.17, 0.09], [-0.12, 0.09]], 0.05, recv, { bevel: 0.004 });
+    prism(g, octagon(0.06, 0.07, 0.014), -0.12, -0.36, recv, 0.004).position.y = 0.045;
+    cylZ(g, 0.011, -0.36, -0.7, nitride, 0.055); add(g, roundBox(0.01, 0.06, 0.012, 0.003), black, 0, 0.12, -0.56); add(g, new THREE.CircleGeometry(0.007, 12), port, 0, 0.055, -0.7005, Math.PI, 0, 0, false);
+    gripAndTrigger(g, M, M.poly);
+    side(g, [[0.17, 0.08], [0.43, 0.08], [0.43, -0.06], [0.4, -0.06], [0.2, 0.02]], 0.044, M.poly, { bevel: 0.006 });
+    const mag = new THREE.Group(); g.add(mag);
+    add(mag, roundBox(0.12, 0.1, 0.075, 0.012), gunWear(L.flat(0x4a4f38, 0.9, 0), { amount: 0.3, bare: 0x6a6c58, key: 'lmb' }), 0, -0.035, -0.1);
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.17, -0.21, 0.1);
+    RGRIP(rh); rh.fit('lmg.r');
+    lh.grasp(V(0, 0.03, -0.27), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.036, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.fit('lmg.l'); const lhRest = lh.snap();
+    lh.grasp(V(-0.005, -0.045, -0.1), V(0, 0.985, -0.17), V(-1, 0, 0), 0.05, { thumb: [20, 30, 20], spread: 2 });
+    lh.fit('lmg.mag'); const lhMag = lh.snap();
+    lh.blend(lhRest, lhRest, 0);
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [-0.2, -0.98, 0.05], tilt: { gp: [-0.04, 0.05, 0.02], gr: [0.24, -0.05, -0.36] } });
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.055, -0.72); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, hip: [0.135, -0.18, -0.54], hipRot: [0.02, 0.1, -0.05], ads: [0, -0.157, -0.3] };
+  }
+
+  // ───────── 일회용 고폭탄 발사기 (한 발 쏘면 관째 버림 · 재장전 없음) ─────────
+  function dhe() {
+    const g = new THREE.Group(); g.name = 'dhe';
+    const TY = 0.045, tube = gunWear(L.flat(0x474a2e, 0.7, 0.2), { amount: 0.8, bare: 0x8a8c80, key: 'dhe' }), { black, port } = M;
+    cylZ(g, 0.0385, 0.29, -0.4, tube, TY, 0, 20); cylZ(g, 0.036, 0.62, 0.29, L.flat(0x18191a, 0.7, 0.3), TY, 0, 20);
+    add(g, new THREE.CircleGeometry(0.034, 20), port, 0, TY, -0.4005, Math.PI, 0, 0, false);
+    gripAndTrigger(g, M, M.poly); add(g, roundBox(0.03, 0.095, 0.034, 0.012), M.poly, 0, -0.03, -0.26);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0432, 0.0432, 0.022, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8a820, roughness: 0.65, metalness: 0.1 })); band.rotation.x = Math.PI / 2; band.position.set(0, TY, -0.33); g.add(band);   // 노란 띠 = 고폭탄
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.36, -0.08);
+    RGRIP(rh); rh.fit('rocket.r');
+    VGRIP(lh, V(0, -0.035, -0.26), 0.02); lh.fit('rocket.l');
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, TY, -0.42); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: null, muzzle, mag: null, hip: [0.17, -0.17, -0.44], hipRot: [0.0, 0.06, -0.03], ads: [0, -0.128, -0.3] };
+  }
+
+  return { mg: mg(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
 }

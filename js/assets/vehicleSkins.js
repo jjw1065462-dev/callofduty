@@ -34,6 +34,19 @@ export function jeepSkin(kind, { glow, hmgMount }) {
   const gun = kind === 'tav' ? hmgMount(g, 0, -1.0) : null;
   return { g, body, wheels, steer, gun, tailM, lampM, glows, exhaust: obj(body, -0.5, 0.42, -1.95), dust: [V(-TX, 0.1, RZ - 0.4), V(TX, 0.1, RZ - 0.4)] };
 }
+// 경량 오토바이 (앞 = +z): 앞 포크 · 핸들 · 앞바퀴는 기운 조향축을 따라 같이 돎 (fork)
+export const BIKE_SEAT = [0, 1.56, -0.2];   // 탄 사람 눈 위치
+export function bikeSkin({ glow }) {
+  const { part } = SKIN, g = new THREE.Group(); g.name = 'bike';
+  const body = grp(g), lampM = lampMat(), tailM = tailMat(), HY = 1.0, HZ = 0.37, TILT = -0.471;
+  part(body, 'strat/bike');
+  const head = grp(body, 0, HY, HZ); head.rotation.x = TILT; const fork = grp(head), fr = grp(fork); fr.rotation.x = -TILT;   // fr: 다시 차체 좌표로 세운 자리
+  part(fr, 'strat/bikeFront', 0, -HY, -HZ);
+  const fw = grp(fr, 0, 0.3754 - HY, 0.7385 - HZ), rw = grp(g, 0, 0.323, -0.6443); part(fw, 'strat/bikeWheelF'); part(rw, 'strat/bikeWheelR');
+  add(fr, new THREE.PlaneGeometry(0.128, 0.1), lampM, 0, 1.055 - HY, 0.513 - HZ); add(body, new THREE.BoxGeometry(0.08, 0.05, 0.03), tailM, 0, 0.8, -0.93);
+  const h = glow(0xfff0c8, 0.42); h.position.set(0, 1.055 - HY, 0.58 - HZ); fr.add(h); const t = glow(0xff2a18, 0.35); t.position.set(0, 0.8, -0.99); body.add(t);
+  return { g, body, fork, wheels: [{ spin: fw, r: 0.334 }, { spin: rw, r: 0.32 }], gun: null, tailM, lampM, glows: { head: [h], tail: [t], bar: [] }, exhaust: obj(body, -0.14, 0.55, -0.85), dust: [V(0, 0.1, -0.85)] };
+}
 // 중기관총 회전부에 얹는 총 (피치 축 기준)
 export function hmgSkin(pitch) { SKIN.part(pitch, 'mil/m2', 0, -0.17, 0.42); return 1.24; }
 

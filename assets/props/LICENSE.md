@@ -69,6 +69,8 @@
 | 지뢰 | [Land Mine PBR](https://sketchfab.com/3d-models/none-d7dbff9aae97468fa0804ed6b072ed94) | Test Models | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 단말기 | [Ericsson Military Control Terminal](https://sketchfab.com/3d-models/none-c5f7144f84ee4ed7bc91124ea3ef563a) | LuddePudde | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 무전기 | [Radiostation (rf5800 mp)](https://sketchfab.com/3d-models/none-847e08faf97d498da3697b95f7b2c37e) | IDALGAME | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 경량 오토바이 (strat) | [yamaha dt 125 repainted](https://sketchfab.com/3d-models/none-b58452d1b65e4db4b7fb3efad59862c3) (올리브색으로 다시 칠함 · 글자 지움) | e-restrepo1114 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 개틀링 센트리 총열 (strat) | [M134 handheld (Minigun)](https://sketchfab.com/3d-models/none-8f008c3e18934707a834cde8c72364f5) | Alexander_Borisevich | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 탄약함 | [Low poly Green crate 09](https://sketchfab.com/3d-models/none-e7e3fb01da994ed8bc48d60fee6bed73) | PXBR | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ### Poly Haven (CC0 1.0)

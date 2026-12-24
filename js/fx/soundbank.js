@@ -45,7 +45,7 @@ export const RELOADS = {
   irifle: [['act/magOutR2', D => 0.2 * D - 0.02, 0.8], ['act/shell2', D => 0.5 * D, 0.9], ['act/boltR', D => 0.69 * D + 0.05, 0.9]],
   // 저격 · 지정사수: 탄창만 갈고, 저격은 비었을 때 노리쇠(bolt)를 따로 당김
   sniper: [['act/magOutR', D => 0.2 * D - 0.02, 0.85], ['act/magInR2', (D, empty) => (empty ? 0.5 : 0.69) * D + 0.03, 1]],
-  mg: HEAVY, minigun: HEAVY, flamer: [['act/tube', D => 0.22 * D, 0.8], ['act/beltI', D => 0.7 * D + 0.02, 1]],
-  rocket: TUBE, crocket: TUBE, athe: TUBE,
+  mg: HEAVY, lmg: HEAVY, minigun: HEAVY, flamer: [['act/tube', D => 0.22 * D, 0.8], ['act/beltI', D => 0.7 * D + 0.02, 1]],
+  rocket: TUBE, crocket: TUBE, athe: TUBE, dhe: TUBE,
 };
 RELOADS.dmr = RIFLE;

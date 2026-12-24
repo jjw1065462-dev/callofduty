@@ -46,15 +46,18 @@ export function tentSkin() {
   part(g, 'fac/jerry', 2.7, 0, -0.5, 0.4, 1, OLIVE);
   return { g, mast, lamp, lights: [lamp], plant: V(3.3, 0.6, 0.6) };
 }
-// 자동 포탑: 받침 · 회전 머리 · 감지기 묶음 + 쌍열 기관포 (로켓형은 4연장 발사관). mz = 피치 축 기준 총구
-export function turretSkin(rocket) {
-  const g = new THREE.Group(), Z = -0.335, HY = 0.54, PY = 1.087, PZ = 0.03, c = rocket ? OLIVE : C(1);
+// 자동 포탑: 받침 · 회전 머리 · 감지기 묶음 + 쌍열 기관포 (로켓형은 4연장 발사관 · 개틀링형은 도는 6연장 총열). mz = 피치 축 기준 총구 · spin = 도는 총열
+export function turretSkin(rocket, gat = false) {
+  const g = new THREE.Group(), Z = -0.335, HY = 0.54, PY = 1.087, PZ = 0.03, c = rocket ? OLIVE : gat ? C(0.92, 0.9, 0.8) : C(1); let spin = null; gat = gat && SKIN.strat;
   part(g, 'fac/sentryBase', 0, 0, Z, 0, 1, c);
   const head = grp(g, 0, HY, 0); part(head, 'fac/sentryHead', 0, -HY, Z, 0, 1, c);
   const pitch = grp(head, 0, PY - HY, PZ); part(pitch, 'fac/sentryPod', 0, -PY, Z - PZ, 0, 1, c);
-  if (rocket) part(pitch, 'fac/kornet', 0.55, 0, -0.1, 0, 1, C(0.72, 0.85, 0.8)); else part(pitch, 'fac/sentryGun', 0, -PY, Z - PZ);
+  if (rocket) part(pitch, 'fac/kornet', 0.55, 0, -0.1, 0, 1, C(0.72, 0.85, 0.8)); else if (gat) {   // 개틀링: 몸통은 옆에 고정 · 총열 묶음만 축을 따라 돎
+    const s = 1.25, m = grp(pitch, 0.46, -0.1, -0.34); part(m, 'strat/gatBody', 0, 0, 0, 0, s); spin = grp(m, -0.001 * s, 0.095 * s, -0.191 * s); part(spin, 'strat/gatSpin', 0, 0, 0, 0, s);
+    const arm = mesh(pitch, new THREE.BoxGeometry(0.3, 0.09, 0.2), std(0x33372f), 0.3, 0.0, -0.12); arm.castShadow = true;
+  } else part(pitch, 'fac/sentryGun', 0, -PY, Z - PZ);
   const eye = mesh(head, new THREE.BoxGeometry(0.1, 0.035, 0.02), glow(0x5dff8a), -0.12, 0.33, -0.36);
-  return { g, head, pitch, eye, mz: rocket ? V(0.55, 0, -0.75) : V(0.31, 0.04, -1.62) };
+  return { g, head, pitch, eye, spin, mz: rocket ? V(0.55, 0, -0.75) : gat ? V(0.46, 0.02, -1.2) : V(0.31, 0.04, -1.62) };
 }
 // 항공 폭탄 (앞 = -z). 네이팜은 밝은 회녹색 · 굵은 통
 export function bombSkin(napalm) { const g = new THREE.Group(); part(g, 'fac/bomb', 0, 0, 0, Math.PI, napalm ? [1.45, 1.45, 0.95] : 1, napalm ? C(1.7, 1.65, 1.4) : C(1)); return g; }

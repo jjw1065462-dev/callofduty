@@ -104,6 +104,14 @@ export const WEAPONS = {
     hipSpread: 2.8, adsSpread: 0.35, moveSpread: 2.2, bloom: 0.22, bloomMax: 3.2,
     recoilPitch: 0.8, recoilYaw: 0.5, adsFov: 50, adsTime: 0.36, impulse: 3, force: 2.8, sound: 'mg', shell: 'dmr', heavy: 0.86,
   },
+  // 경기관총: 한 발은 소총보다 약하지만 연사가 빠르고 탄착이 안정적 · 탄창(150발)이 많고 재장전이 빠름
+  lmg: {
+    pen: 1, slot: 3, name: '경기관총', short: '경기관총', kind: 'gun', auto: true, support: true, stagger: 2,
+    rpm: 1050, damage: 22, headMul: 2.0, limbMul: 0.85, range: 190,
+    mag: 150, mags: 6, reload: 3.1, reloadEmpty: 3.5,
+    hipSpread: 1.7, adsSpread: 0.18, moveSpread: 1.3, bloom: 0.07, bloomMax: 1.1,
+    recoilPitch: 0.34, recoilYaw: 0.22, adsFov: 52, adsTime: 0.27, impulse: 2.4, force: 2.2, sound: 'mg', shell: 'dmr', heavy: 0.94,
+  },
   // 미니건: 누르면 0.5초 동안 총열이 돌며 예열한 뒤 발사, 쏘는 동안 계속 돎 (떼면 천천히 멈춤)
   minigun: {
     pen: 1, slot: 3, name: '미니건', short: '미니건', kind: 'gun', auto: true, support: true, stagger: 2, spin: 0.5,
@@ -156,6 +164,14 @@ export const WEAPONS = {
     hipSpread: 1.6, adsSpread: 0.1, moveSpread: 1.4, bloom: 0, bloomMax: 0,
     recoilPitch: 3.6, recoilYaw: 0.9, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.86,
   },
+  // 일회용 고폭탄 발사기: 포드에 두 개 · 하나당 한 발 쏘고 그 자리에 버림 (disposable) · 포물선 궤적을 미리 보여 줌 (arc)
+  dhe: {
+    pen: 2, slot: 3, name: '일회용 고폭탄 발사기', short: '일회용', kind: 'gun', auto: false, support: true, stagger: 6, disposable: true, arc: 0xffb050,
+    rpm: 40, proj: { speed: 60, arm: 4, g: 1, rocket: true }, radius: 11, damage: 640, range: 300,
+    mag: 1, mags: 0, reload: 3.0, reloadEmpty: 3.0,
+    hipSpread: 0.9, adsSpread: 0.05, moveSpread: 1.0, bloom: 0, bloomMax: 0,
+    recoilPitch: 3.2, recoilYaw: 0.8, adsFov: 52, adsTime: 0.28, impulse: 0, sound: 'rocket', heavy: 0.95,
+  },
   // 빈 지원 무기 칸 (스트라타젬으로 받기 전)
   nosupport: { slot: 3, name: '지원 무기 없음', short: '지원', kind: 'none' },
   grenade: {
@@ -190,8 +206,8 @@ export const WEAPONS = {
 };
 // 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
 //   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
-const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', minigun: 'crate', flamer: 'tank', rocket: 'rocket', crocket: 'rocket', athe: 'rocket' };
-const LOW_TRACER = { rifle: 6, mg: 18, minigun: 60 };
+const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
+const LOW_TRACER = { rifle: 6, mg: 18, lmg: 24, minigun: 60 };
 for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w.reserve = w.spare ?? w.mags * w.mag; w.shape = MAG_SHAPE[k] || 'box'; w.lowTracer = LOW_TRACER[k] || 0; }
 // 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
 export const capText = (w) => w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
@@ -203,7 +219,7 @@ export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve
 export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle'];
 export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol'];
 export const GRENADES = ['grenade', 'frag', 'sticky', 'impact'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe'];
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe'];
 const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3';
 let primary = 'rifle', secondary = 'pistol', grenade = 'grenade';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}
@@ -231,6 +247,9 @@ export const BLASTS = {
   bpround: { radius: 2.0, damage: 290, pen: 3, small: 0.5 },      // 전술 폭파 권총 탄
   incend: { radius: 1.3, damage: 55, pen: 1, small: 0.3, burn: 4 },   // 쌍발 소이 권총 탄
   cbomblet: { radius: 3.8, damage: 150, pen: 1, small: 0.55 },    // 집속탄 로켓 자탄
+  gunrun: { radius: 2.8, damage: 260, pen: 3, small: 0.35, noLos: 1.2, mute: true },   // 공중 기총 소사 (탄 하나하나): 좁게 · 중장갑 관통
+  clusterb: { radius: 5.2, damage: 210, pen: 1, small: 0.6 },      // 공중 집속탄 (자탄)
+  bikeboom: { radius: 3, damage: 45, pen: 1, small: 0.6 },         // 오토바이가 부서질 때
   apmine: { radius: 7, damage: 420, pen: 1, vsHeavy: 0.06 },      // 대인 지뢰: 넓고 강하지만 중장갑엔 거의 안 들어감
   nuke: { radius: 46, damage: 3900, pen: 3, curve: 2.1, noLos: 16, playerMul: 0.05 },   // 공중 전술핵: 가운데는 기가 워커도 빈사 · 16m 안은 벽 뒤도
 };

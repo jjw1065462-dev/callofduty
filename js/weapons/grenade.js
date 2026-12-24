@@ -121,12 +121,13 @@ export class Grenades {
   dress(k) { if (this.meshes[k] && this.skins[k] === undefined) { this.skins[k] = null; skinMeshes(k, ['body']).then(g => { this.skins[k] = g; }).catch(() => {}); } }
 
   // 궤적 계산: 점 목록 + 착지 지점
-  trace(origin, vel, excludeCollider) {
+  // g: 중력 배율 · dt: 점 간격 (빠른 탄은 길게)
+  trace(origin, vel, excludeCollider, gk = 1, dt = 0.035) {
     const pts = [origin.clone()];
-    const p = origin.clone(), v = vel.clone(), dt = 0.035;
+    const p = origin.clone(), v = vel.clone(), g = G * gk;
     let hit = null;
     for (let i = 1; i < this.N; i++) {
-      const np = p.clone().addScaledVector(v, dt); np.y -= 0.5 * G * dt * dt; v.y -= G * dt;
+      const np = p.clone().addScaledVector(v, dt); np.y -= 0.5 * g * dt * dt; v.y -= g * dt;
       const seg = np.clone().sub(p), len = seg.length();
       const h = this.physics.ray(p, seg.normalize(), len, excludeCollider, PLAYER_QUERY);
       if (h) { hit = h; pts.push(new THREE.Vector3(h.point.x, h.point.y, h.point.z)); break; }
@@ -134,8 +135,8 @@ export class Grenades {
     }
     return { pts, hit };
   }
-  showPreview(origin, vel, excludeCollider, color) {
-    const { pts, hit } = this.trace(origin, vel, excludeCollider);
+  showPreview(origin, vel, excludeCollider, color, gk, dt) {
+    const { pts, hit } = this.trace(origin, vel, excludeCollider, gk, dt);
     const arr = this.previewGeo.attributes.position.array;
     for (let i = 0; i < this.N; i++) { const q = pts[Math.min(i, pts.length - 1)]; arr[i * 3] = q.x; arr[i * 3 + 1] = q.y; arr[i * 3 + 2] = q.z; }
     this.previewGeo.attributes.position.needsUpdate = true;

@@ -46,7 +46,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { StrikeOps, BLAST, OPS as OP_TYPES, MODS, makeOperations } from './modes/strike.js';
 import { Zombies } from './enemies/zombies.js';
-import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, colorOf, CAT_NAME } from './modes/stratagems.js';
+import { hasModel, STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, colorOf, CAT_NAME } from './modes/stratagems.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
@@ -66,7 +66,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.40.0';
+export const VERSION = '0.41.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -298,8 +298,10 @@ async function boot() {
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
   strike.c.vehicles = vehicles; ctx.vehicles = vehicles;
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
-  let crewTpl = null;   // 차량에 앉은 대원 (처음 차량이 올 때 한 번 만듦)
-  const pveh = new PlayerVehicles({ scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: () => { crewTpl ??= seatedFigure(scene, operatorTpl); return crewTpl.clone(); },
+  const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 자세마다 한 번 만듦)
+  let riderS = null;   // 튕겨 나갈 때의 내 몸 (래그돌)
+  const pveh = new PlayerVehicles({ scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
+    rider: () => { if (!riderS) { riderS = new Soldier(scene, operatorTpl, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false) });
   strike.c.pveh = pveh; player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);
@@ -891,7 +893,7 @@ async function boot() {
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
     return { ts: Math.round(performance.now()), p: [r2(p.x), r2(player.feetY()), r2(p.z)], v: [r2(v.x), r2(v.z)], yaw: r3(player.yaw), pitch: r3(player.pitch),
-      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, board: strike.boarded ? 1 : 0,
+      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, ...(pveh.fly ? { tb: 1 } : {}), board: strike.boarded ? 1 : 0,
       ch: strike.drop ? (player.chute === 'free' ? 2 : player.chute === 'open' ? 3 : 1) : 0 };   // 강하: 1 수송기 안 · 2 자유 낙하 · 3 낙하산
   };
   const pause = () => {
@@ -1124,8 +1126,8 @@ async function boot() {
   for (const c of document.querySelectorAll('.gearCard[data-gun], .gearCard[data-sec], .gearCard[data-nade]')) { const w = WEAPONS[c.dataset.gun || c.dataset.sec || c.dataset.nade], p = w.pen; if (w.mag) c.querySelector('em').insertAdjacentHTML('beforebegin', `<span class="cap">${capText(w)}</span>`); c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
   {
     const cell = (name, p) => `<span class="p${p}"><b>${name}</b><i>${ARMOR[p]}</i></span>`;
-    const rows = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'pistol', 'bpistol', 'dualinc', 'mpistol', 'grenade', 'frag', 'sticky', 'impact', 'flash', 'knife', 'sniper', 'launcher', 'stickygl', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'athe'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))
-      .concat(['strike', 'barrage', 'napalm', 'nuke', 'apmines', 'sentry', 'rsentry'].map(k => cell(STRATAGEMS[k].name, STRATAGEMS[k].pen)));
+    const rows = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'pistol', 'bpistol', 'dualinc', 'mpistol', 'grenade', 'frag', 'sticky', 'impact', 'flash', 'knife', 'sniper', 'launcher', 'stickygl', 'mg', 'lmg', 'minigun', 'flamer', 'rocket', 'crocket', 'athe', 'dhe'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))
+      .concat(['strike', 'gunrun', 'cluster', 'barrage', 'napalm', 'nuke', 'apmines', 'sentry', 'gsentry', 'rsentry'].map(k => cell(STRATAGEMS[k].name, STRATAGEMS[k].pen)));
     const el = document.createElement('div'); el.className = 'penTable';
     el.innerHTML = `<div class="clKicker">장갑 관통 · 없음 &lt; 경 &lt; 일반 &lt; 중</div><p>관통이 맞힌 곳 장갑보다 높으면 피해 100% · 같으면 60% · 낮으면 튕김(0). 사람·좀비 = 없음 · 장갑차 = 경 · 전차 = 중 (뒤쪽 엔진 덮개는 일반)</p><div class="penGrid">${rows.join('')}</div>`;
     document.querySelector('#pGear .sgHelp')?.after(el);
@@ -1136,7 +1138,7 @@ async function boot() {
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
   const drawSg = () => {
-    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:${colorOf(id)}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초 · 관통 ${ARMOR[S.pen ?? WEAPONS[S.weapon]?.pen ?? 0]}` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
+    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}${hasModel(id) ? '' : ' np'}" data-sg="${id}" style="--c:${colorOf(id)}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초 · 관통 ${ARMOR[S.pen ?? WEAPONS[S.weapon]?.pen ?? 0]}` : '🔒 ' + eco.where('strat', id)}</small>${hasModel(id) ? `<img class="sgPic" src="assets/ui/pass/${id}.webp" alt="" loading="lazy" decoding="async" draggable="false">` : ''}</button>`; }).join('');
     $('sgCount').textContent = `${stratLoadout.list.filter(k => eco.ownsStrat(k)).length} / 4`;
   };
   drawSg();
@@ -1193,7 +1195,7 @@ async function boot() {
     const mine = !ENEMY_BOOM[type];
     const boost = mine ? 1 + (runBoom || 0) : 1;   // 폭파 숙련 (Volume 1 증강)
     if (type === 'nuke') nukeFx(pos, dist); else effects.explosion(pos, flash, W.small || 1);
-    audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
+    if (!W.mute) audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
     const tmp = new THREE.Vector3();
     if (!flash) {
       const h = physics.ray(src, { x: 0, y: -1, z: 0 }, 1.5, player.collider, PLAYER_QUERY);
@@ -1337,7 +1339,7 @@ async function boot() {
       for (const [d, keys] of [['U', ['KeyW', 'ArrowUp']], ['D', ['KeyS', 'ArrowDown']], ['L', ['KeyA', 'ArrowLeft']], ['R', ['KeyD', 'ArrowRight']]]) if (keys.some(k => input.hit(k))) strike.dir(d);
     }
     input.typing = pve && (strike.menu || !!strike.term);
-    const vSeat = pveh.ride && pveh.ride.role !== 'pass';   // 운전석 · 사수석: 내 총 대신 차량 조작
+    const vSeat = pveh.fly || (pveh.ride && pveh.ride.role !== 'pass');   // 운전석 · 사수석: 내 총 대신 차량 조작
     if (!vSeat) {
     if (input.hit('Digit1')) weapons.selectSlot(1);
     if (input.hit('Digit2')) weapons.selectSlot(2);
@@ -1374,6 +1376,7 @@ async function boot() {
       return null;
     }
     if (!$('tSeat').hidden) { $('tSeat').hidden = true; document.body.classList.remove('riding'); }
+    if (pveh.fly) { player.jumpQueued = false; player.diveQueued = false; player.stanceQueued = -1; return null; }   // 튕겨 나가는 중: 조작 불가
     const it = tdTarget ? null : nearbyInteract();
     if (!it && vPrompt && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.enter(); }
     if (it && !raid.on && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
@@ -1466,8 +1469,8 @@ async function boot() {
     if (settings.fireAds && fire && kind === 'gun' && !player.sprinting) fireAdsT = 0.35; else fireAdsT = Math.max(0, fireAdsT - dt);
     const ads = input.adsHeld() || (fireAdsT > 0 && kind === 'gun');
     const move = input.move();
-    const riding = !!pveh.ride;
-    const vSeatNow = riding && pveh.ride.role !== 'pass';   // 운전석 · 사수석: 조준 보조 끔
+    const riding = !!pveh.ride || !!pveh.fly;
+    const vSeatNow = pveh.fly || (riding && pveh.ride.role !== 'pass');   // 운전석 · 사수석: 조준 보조 끔
     const sprint = input.sprintHeld() && !fire && !riding;
 
     const aimRes = aim.update(dt, { player, eye: player.currEye, input, dummies, adsing: ads && kind === 'gun' && !vSeatNow, weaponKind: vSeatNow ? 'none' : kind, zoom: lensZoom || Math.min(1, camera.fov / settings.fov) });
@@ -1513,7 +1516,7 @@ async function boot() {
       if ($('score').textContent !== t) $('score').textContent = t;
     }
 
-    if (player.dead && pveh.ride) pveh.eject();
+    if (player.dead && (pveh.ride || pveh.fly)) pveh.eject();
     if (player.dead && gameMode === 'pve') {
       strike.died();
       if (strike.over) return;

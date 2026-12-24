@@ -88,7 +88,7 @@ export class Player {
       if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
     }
 
-    // 차량 탑승: 몸 · 눈은 차량 쪽(playerVehicles.seatPlayer)에서 좌석에 맞춰 옮김
+    // 차량 탑승 (튕겨 나가는 중도): 몸 · 눈은 차량 쪽(playerVehicles.seatPlayer)에서 좌석에 맞춰 옮김
     if (this.ride) { this.grounded = true; this.moving = 0; this.sprinting = false; this.airTime = 0; return; }
     // 수송기 안에서 대기 (강하 직전): 물리 없이 그 자리
     if (this.hold) { this.vel.set(0, 0, 0); this.grounded = false; this.computeEye(this.currEye); return; }

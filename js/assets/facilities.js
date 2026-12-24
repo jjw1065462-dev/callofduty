@@ -340,8 +340,8 @@ export function podModel() {
 }
 
 // ═══ 자동 포탑: 삼각대 (발판) · 회전부 · 방탄판 · 탄약통 + 탄띠 · 총열 덮개 · 소염기 · 감지기 ═══
-export function turretModel(rocket = false) {
-  if (SK.facReady()) return SK.turretSkin(rocket);
+export function turretModel(rocket = false, gatling = false) {
+  if (SK.facReady()) return SK.turretSkin(rocket, gatling);
   const g = new THREE.Group(), dark = mat(0x2a2f2a, { metalness: 0.5, roughness: 0.5 }), steel = mat(0x5f6468, { metalness: 0.7, roughness: 0.4 }), olive = mat(0x4a5233, { roughness: 0.65 });
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, f = V(Math.cos(a) * 0.72, 0.02, Math.sin(a) * 0.72); rod(g, V(0, 0.82, 0), f, 0.03, steel, 6); box(g, 0.14, 0.03, 0.14, dark, f.x, 0.015, f.z, 0, -a, 0); rod(g, V(0, 0.42, 0), V(f.x * 0.55, 0.42, f.z * 0.55), 0.015, steel, 4); }
   cyl(g, 0.09, 0.11, 0.2, dark, 0, 0.85, 0, 0, 0, 0, 10);

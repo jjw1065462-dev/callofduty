@@ -21,6 +21,8 @@
 | pistol | [FN 502 Tactical .22 LR](https://sketchfab.com/3d-models/none-f765da52ced747d4bcc3215a03225b62) | raimeiyonke | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | bpistol | [Desert Eagle](https://sketchfab.com/3d-models/none-cabde59f5cf24effaf80536e35d04e95) | ELIZION | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | mpistol | [Beretta 93R (Raffica) Machine Pistol](https://sketchfab.com/3d-models/none-ca7bfb138156462da32a42443064954e) | Shariff Butler Jr. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| lmg | [M249](https://sketchfab.com/3d-models/none-b1e60faa37de4461822103fe38e5c9ce) | Dmitriy Korotkov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| dhe | [LAW Light Anti-Tank weapon M72](https://sketchfab.com/3d-models/none-70814e3b3a0e40bdad0235c6f5637047) (손잡이는 rocket 과 같은 모델) | Vziuh | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | dualinc | [SIG Sauer Handgun](https://sketchfab.com/3d-models/none-60a8cea2656640f3b4e0968650a2167b) | Michael Egorov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | grenade | [Hand Grenade M67](https://sketchfab.com/3d-models/none-e10ddaba28ba44b2ac060706f7e85595) | Sean Thomas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | frag | [MK2 Fragmentation Grenade](https://sketchfab.com/3d-models/none-54af0de447594e5680d657e9f9e1089d) | Raymond | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
