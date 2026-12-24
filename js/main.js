@@ -5,6 +5,7 @@ import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHO
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
+import { loadSkins } from './assets/skins.js';
 import { setupGunSkins } from './weapons/gunSkins.js';
 import { buildLevel, makeFarCull } from './world/level.js';
 import { batchStatic } from './world/batch.js';
@@ -119,6 +120,7 @@ async function boot() {
   const pbr = new PBRLibrary(renderer, { quality: settings.quality, slim: RAID });
   setupGunSkins({ touch: !!pbr.maxSize, anisotropy: pbr.aniso });
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
+  if (!RAID) await loadSkins(kit, pbr);   // 맵 소품 실사 모델 (급습 실내는 자기 가구 세트를 씀)
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
   const BUILT_DIFF = getDiff(), SEED = mapSeed();   // 좀비 작전 맵: 판마다 새 seed · 난이도별 무너짐 정도

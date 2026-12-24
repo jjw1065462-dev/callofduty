@@ -18,7 +18,8 @@ const GROUND = 4, FH = 3.2; // 1층 높이(상점), 위층 높이
 
 // 해상 컨테이너 (40ft 의 절반, 6m) 틀: 색(tint)마다 템플릿 함수. 좀비 맵에서도 씀
 // shareTex: 색마다 텍스처를 새로 굽지 않고 골판 텍스처 한 벌 + 재질 색으로 칠함 (좀비 맵 · 아이패드 GPU 메모리)
-export function makeContainerT(k, L, PM, { shareTex = false } = {}) {
+export function makeContainerT(k, L, PM, { shareTex = false, skin = null } = {}) {
+  if (skin) return (tint) => skin(new THREE.Color(tint).offsetHSL(0, 0.14, 0.04));
   const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
   const paint = (m) => { m.metalness = 0.2; m.roughness = 0.75; return m; };
   const shared = {};
@@ -456,7 +457,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
   // ───── 컨테이너 야적장 ─────
   const CT = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, grey: 0x8a8f94, white: 0xd8d4cc, maroon: 0x7a3d32, navy: 0x2f5f8a };
   const CN = Object.keys(CT);
-  const containerT = makeContainerT(k, L, PM);
+  const containerT = makeContainerT(k, L, PM, { skin: kit.skins && Port.container });
   const container = (x, y, z, rot, color) => prop('container:' + color, containerT(CT[color]), x, y, z, rot, { map: y > 0 ? null : '#' + new THREE.Color(CT[color]).multiplyScalar(0.7).getHexString() });
   const stack = (x, z, rot, h) => { for (let i = 0; i < h; i++) container(x + (rand() - 0.5) * 0.12, i * 2.6, z + (rand() - 0.5) * 0.12, rot + (rand() - 0.5) * 0.03, CN[Math.floor(rand() * CN.length)]); };
   // [x 목록, z 목록, 회전, 높이표]

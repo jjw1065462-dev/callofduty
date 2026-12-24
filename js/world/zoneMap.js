@@ -390,7 +390,7 @@ export function buildZoneLevel(scene, physics, M, kit, { seed = 7707, ruin: RUIN
   };
 
   // 컨테이너: 사진 재질(PM)은 색마다 1024² 텍스처를 새로 만들어 아이패드 GPU 메모리가 넘침(v0.23.3 문맥 손실) → 공용 골판 재질에 색만 입힘
-  const contT = makeContainerT(k, L, null, { shareTex: true });
+  const contT = makeContainerT(k, L, null, { shareTex: true, skin: kit.skins && Port.container });
   const CTZ = { red: 0xb5574a, blue: 0x5a7fae, green: 0x6b8f6c, orange: 0xc9964a, rust: 0x7a4a34, burnt: 0x3a3430 };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const mtx = (x, y, z, ry, rx = 0, rz = 0, pre = null) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1)); return pre ? m.multiply(pre) : m; };
