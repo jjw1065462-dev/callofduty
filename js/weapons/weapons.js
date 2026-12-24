@@ -229,13 +229,11 @@ export class Weapons {
         if (x >= R.end + (R.chamber ? R.cyc : 0)) { this.rl = null; this.reloadT = 0; }
       }
     }
-    // ─ 재장전 ─
+    // ─ 재장전: 쓰던 탄창을 남은 탄과 함께 버리고 (탄창이 빠지는 순간부터 총이 빔) 새 탄창을 끼움 ─
     if (this.reloadT > 0 && !this.rl) {
-      this.reloadT -= dt;
-      if (this.reloadT <= 0) {
-        const s = this.cur, need = w.mag - s.mag, take = Math.min(need, s.reserve);
-        s.mag += take; s.reserve -= take; this.reloadT = 0;
-      }
+      const s = this.cur; this.reloadT -= dt;
+      if (s.mag > 0 && this.reloadT < this.reloadDur * 0.72) { s.mag = 0; this.ctx.hud.magDrop?.(); }
+      if (this.reloadT <= 0) { const take = Math.min(w.mag, s.reserve); s.mag = take; s.reserve -= take; this.reloadT = 0; }
     }
 
     // 엎드려 기는 중에는 무기를 내리고 쏘지 못함 (달리기와 같은 자세)
@@ -421,7 +419,9 @@ export class Weapons {
       this.ctx.effects.shake = Math.max(this.ctx.effects.shake, 0.35);
     }
     if (!w.quiet) {
-      if (end && Math.random() < (w.pellets ? 0.8 : w.scope ? 1 : 0.45)) effects.tracer(muzzleWorld, end);
+      const low = w.lowTracer && this.cur.mag <= w.lowTracer;   // 탄창이 거의 비면 붉은 예광탄 (한 발씩 건너)
+      if (end && low && this.cur.mag % (w.spin ? 4 : 2) === 0) effects.tracer(muzzleWorld, end, true);
+      else if (end && Math.random() < (w.pellets ? 0.8 : w.scope ? 1 : 0.45)) effects.tracer(muzzleWorld, end);
       effects.muzzleLight(muzzleWorld);
       m.flash.visible = true; m.flash.material.rotation = Math.random() * 6.28;
       m.flash.scale.setScalar(FS * (0.8 + Math.random() * 0.4));

@@ -2,7 +2,7 @@
 //   무기 · 차량 그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 공중 지원 · 포탑은 스트라타젬 아이콘
 import { PASSES, SHOP, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
 import { STRATAGEMS, arrows, CAT_NAME, iconOf, colorOf } from '../modes/stratagems.js';
-import { WEAPONS, ARMOR } from '../weapons/config.js';
+import { WEAPONS, ARMOR, capText } from '../weapons/config.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -101,7 +101,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
       if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', S.cd >= 120 ? `${Math.floor(S.cd / 60)}분${S.cd % 60 ? ` ${S.cd % 60}초` : ''}` : `${S.cd}초`]);
       if (W) {
         rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
-        if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]); else rows.push(['탄창', `${W.mag}발`]);
+        if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]); else rows.push(['탄약', capText(W), 1]);
         if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.mag > 1) rows.push(['연사', `분당 ${W.rpm}`]); else rows.push(['재장전', `${W.reload}초`]);
       }
       const pen = W ? W.pen : S?.pen; if (pen != null) rows.push(['장갑 관통', `<span class="pen p${pen}">${ARMOR[pen]}</span>`]);

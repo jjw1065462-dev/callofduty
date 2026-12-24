@@ -1,6 +1,7 @@
 // HUD 갱신 (값이 바뀔 때만 DOM 수정)
 import * as THREE from 'three';
-import { WEAPONS, SLOT_ORDER, ARMOR } from '../weapons/config.js';
+import { WEAPONS, SLOT_ORDER, ARMOR, magsLeft } from '../weapons/config.js';
+import { magIcon } from './magIcon.js';
 import { settings } from '../settings.js';
 
 // 무기 / 처치 아이콘 (SVG 실루엣, 에셋 시트 E 칸)
@@ -108,16 +109,7 @@ export class Hud {
     // 무기
     const key = weapons.current, w = weapons.def, s = weapons.state[key];
     this.set('wname', w.name + '|' + (w.pen ?? ''), () => { e.weaponName.innerHTML = w.name + (w.pen != null && w.kind !== 'none' ? ` <small class="penTag p${w.pen}">관통 ${ARMOR[w.pen]}</small>` : ''); });
-    if (w.kind === 'gun') {
-      this.set('mag', s.mag, v => { e.mag.textContent = v; e.mag.classList.toggle('low', v < w.mag && v <= Math.ceil(w.mag * 0.25)); });
-      this.set('res', s.reserve, v => { e.reserve.textContent = v; });
-    } else if (w.kind === 'melee') {
-      this.set('mag', '∞', () => { e.mag.textContent = '–'; e.mag.classList.remove('low'); });
-      this.set('res', '-', () => { e.reserve.textContent = '–'; });
-    } else {
-      this.set('mag', 'T' + s.count, () => { e.mag.textContent = s.count; e.mag.classList.remove('low'); });
-      this.set('res', '-', () => { e.reserve.textContent = '–'; });
-    }
+    this.drawAmmo(e, key, w, s, weapons.isReloading());
     const g = weapons.state[SLOT_ORDER[3]].count, f = weapons.state.flash.count;
     this.set('g', g + (weapons.banned?.has(SLOT_ORDER[3]) ? 'x' : ''), v => { e.gCount.textContent = g; e.twG.classList.toggle('empty', g === 0); e.twG.style.display = String(v).endsWith('x') ? 'none' : ''; });
     this.set('f', f, v => { e.fCount.textContent = v; e.twF.classList.toggle('empty', v === 0); });
@@ -172,6 +164,21 @@ export class Hud {
     const st = player.stance || 0;
     this.set('stance', st, v => { e.stIcon.innerHTML = STANCE[v][1]; e.stText.textContent = STANCE[v][0]; });
     this.drawDetect(dt, eye, yaw, dummies);
+  }
+
+  // 탄창 아이콘: 남은 탄만큼 차 있고 쏠수록 내려감 (숫자는 안 씀) · 얼마 안 남으면 붉게 · 옆은 예비 탄창 수
+  drawAmmo(e, key, w, s, reloading) {
+    const gun = w.kind === 'gun';
+    this.set('magK', key + (gun ? w.mag + w.shape : ''), () => { this.mi = null; e.mag.className = ''; e.mag.innerHTML = gun ? '' : w.kind === 'melee' || w.kind === 'none' ? '' : ICON[key] || ''; if (gun) { this.mi = magIcon(w.shape, w.mag); e.mag.append(this.mi.el); } delete this.cache.mag; delete this.cache.res; });
+    if (!gun) { this.set('res', 'T' + s.count, () => { e.reserve.className = s.count === 0 ? 'none' : ''; e.reserve.innerHTML = s.count == null ? '' : `<small>×</small>${s.count}`; }); return; }
+    this.set('mag', s.mag, (v) => { this.mi.set(v); e.mag.classList.toggle('low', v <= Math.max(1, Math.ceil(w.mag * 0.25)) && v < w.mag); e.mag.classList.toggle('out', v === 0); if (v === w.mag && reloading !== this.wasRl) { e.mag.classList.remove('in'); void e.mag.offsetWidth; e.mag.classList.add('in'); } });
+    this.wasRl = reloading;
+    this.set('res', magsLeft(w, s.reserve) + (w.perShell ? 's' : ''), () => { const n = magsLeft(w, s.reserve); e.reserve.className = n === 0 ? 'none' : ''; e.reserve.innerHTML = `<small>×</small>${n}${w.perShell ? '<small>발</small>' : ''}`; });
+  }
+  // 재장전: 쓰던 탄창이 아래로 떨어져 나감
+  magDrop() {
+    const m = this.el.mag, g = m.cloneNode(true); g.removeAttribute('id'); g.className = 'magFall' + (m.classList.contains('low') ? ' low' : ''); g.style.left = m.offsetLeft + 'px'; g.style.top = m.offsetTop + 'px';
+    m.parentElement.append(g); setTimeout(() => g.remove(), 460);
   }
 
   // 발각 게이지: 알아채는 중인 적마다 조준점 둘레에 그 방향으로 호 (흰색 → 노랑 → 빨강, 채워질수록 굵고 진함)

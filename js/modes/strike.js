@@ -1524,7 +1524,7 @@ export class StrikeOps {
   //   목표마다 잠든 떼(가까이 가거나 총소리에 깨어남) + 시간이 갈수록 늘어나는 떠도는 떼, 헌터 무리, 브루저 · 차저, 후반에 기가 워커 한 마리
   zStart() {
     const Zs = this.c.zombies; Zs.load(); Zs.on = true;
-    this.zt = { horde: 3, hunter: rnd(40, 60), high: rnd(25, 40), bruiser: rnd(25, 35), charger: rnd(160, 210), nest: 0 };
+    this.zt = { horde: 3, hunter: rnd(40, 60), high: rnd(16, 26), bruiser: rnd(25, 35), charger: rnd(160, 210), nest: 0 };
     this.giga = null; this.nested = false; this.gigaSaid = {};
     // 기가: 손이 터지면 · 처음 던질 때 무전
     Zs.onGiga = (z, ev) => {
@@ -1551,7 +1551,7 @@ export class StrikeOps {
     }
     return k;
   }
-  highCap(heat) { return Math.round((LITE ? 3 : 5) * this.D.en) + (heat > 0.5 ? 1 : 0) + (heat > 0.9 ? 1 : 0); }
+  highCap(heat) { return Math.round((LITE ? 5 : 8) * this.D.en) + (heat > 0.5 ? 1 : 0) + (heat > 0.9 ? 1 : 0); }
   bruiserCap(heat) { return (LITE ? 3 : 5) + (heat > 0.4 ? 1 : 0) + (heat > 0.8 ? 1 : 0) + (this.D.n >= 4 ? 1 : 0) + (this.D.n >= 5 ? 2 : 0); }
   updateZombies(dt) {
     const Zs = this.c.zombies, { player, comms, camera } = this.c, T = this.zt, pp = player.position();
@@ -1588,12 +1588,12 @@ export class StrikeOps {
       if (awake < want) {
         const n = this.zHorde(Math.min(want - awake, Math.round(rnd(5, 9 + heat * 6))), null, { minD: 28, maxD: 70 });
         // 무리에 브루저가 섞여 옴
-        if (n && rand01() < 0.3 + heat * 0.2 && Zs.alive('high') < this.highCap(heat)) this.zHorde(rand01() < 0.3 + heat * 0.3 ? 2 : 1, null, { kind: 'high', at: this.lastHordeAt });   // 무리에 하이 워커
+        if (n && rand01() < 0.5 + heat * 0.25 && Zs.alive('high') < this.highCap(heat)) this.zHorde(rand01() < 0.3 + heat * 0.3 ? 2 : 1, null, { kind: 'high', at: this.lastHordeAt });   // 무리에 하이 워커
         if (n && rand01() < 0.35 + heat * 0.2 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(this.D.n >= 3 && rand01() < 0.3 ? 2 : 1, null, { kind: 'bruiser', at: this.lastHordeAt });
       }
     }
     if (T.hunter <= 0) { T.hunter = rnd(35, 55) * (1.2 - heat * 0.5); if (this.t > 40 && Zs.alive('hunter') < Math.round((LITE ? 4 : 6) * this.D.en)) { const n = this.zHorde(2 + (rand01() < heat ? 1 : 0), null, { kind: 'hunter', minD: 30, maxD: 70 }); if (n) comms.triggerRadioComms('TF-09 HQ', '빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.', 3); } }
-    if (T.high <= 0) { T.high = rnd(28, 42) * (1.2 - heat * 0.4); if (this.t > 25 && Zs.alive('high') < this.highCap(heat)) this.zHorde(Math.round(rnd(1, 2 + heat * 2)), null, { kind: 'high', minD: 30, maxD: 70 }); }
+    if (T.high <= 0) { T.high = rnd(17, 27) * (1.2 - heat * 0.4); if (this.t > 18 && Zs.alive('high') < this.highCap(heat)) this.zHorde(Math.round(rnd(1, 2 + heat * 2)), null, { kind: 'high', minD: 30, maxD: 70 }); }
     if (T.bruiser <= 0) { T.bruiser = rnd(22, 34) / Math.max(0.8, this.D.en); if (this.t > 35 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(1 + (rand01() < heat * 0.6 ? 1 : 0), null, { kind: 'bruiser', minD: 35, maxD: 75 }); }
     if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.n >= 5 ? 1.5 : 1); if (this.D.n >= 3 && this.t > 170 && Zs.alive('charger') < 1) this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 }); }
     // 기가 워커: 난이도별 (1 없음 · 2 탈출 때 · 3 목표 2개 뒤 · 4~5 목표 1개 뒤, 5단계는 쓰러뜨리면 한 마리 더)

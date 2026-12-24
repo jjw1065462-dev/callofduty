@@ -115,6 +115,7 @@ export function buildGuns({ M, A, L, gunWear }) {
     lh.grasp(V(0, P.tubeY, pc), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), Math.min(P.pw, P.ph) / 2 + 0.002, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
     lh.fit(kind + '.l');
     const lhRest = lh.snap();
+    lh.elbow.set(-0.17, -0.21, 0.1);   // 장전할 때 팔꿈치는 몸 쪽으로
     // 장전: 손바닥을 위로 하고 탄을 장전구에 밀어 넣는 자세
     const portC = V(0, -0.062 - (gl ? 0.018 : 0), 0.045);
     const lhLoad = placeHand(lh, portC, V(0.25, -1, 0.1), V(0, 0.35, -1), { curl: [[30, 40, 26], [36, 46, 30], [44, 52, 34], [50, 56, 36]], spread: 2, thumb: [36, 34, 22] });

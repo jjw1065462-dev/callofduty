@@ -7,14 +7,14 @@ export const WEAPONS = {
   rifle: {
     pen: 1, slot: 1, name: '돌격소총', short: '소총', kind: 'gun', auto: true, primary: true, stagger: 1,
     rpm: 750, damage: 28, headMul: 2.0, limbMul: 0.8, range: 160,
-    mag: 30, reserve: 90, reload: 2.1, reloadEmpty: 2.5,
+    mag: 30, mags: 7, reload: 2.1, reloadEmpty: 2.5,
     hipSpread: 1.9, adsSpread: 0.2, moveSpread: 1.3, bloom: 0.35, bloomMax: 2.5,
     recoilPitch: 0.55, recoilYaw: 0.3, adsFov: 52, adsTime: 0.2, impulse: 2.2, sound: 'rifle',
   },
   pistol: {
     pen: 0, slot: 2, name: '소음 권총', short: '소음권총', kind: 'gun', auto: false, quiet: true, stagger: 1,   // 소음기: 가까운 적만 '의심'
     rpm: 400, damage: 34, headMul: 3.0, limbMul: 0.8, range: 80,
-    mag: 12, reserve: 48, reload: 1.4, reloadEmpty: 1.7,
+    mag: 12, mags: 5, reload: 1.4, reloadEmpty: 1.7,
     hipSpread: 2.0, adsSpread: 0.45, moveSpread: 1.2, bloom: 0.7, bloomMax: 2.5,
     recoilPitch: 0.9, recoilYaw: 0.35, adsFov: 63, adsTime: 0.15, impulse: 1.4, sound: 'pistolSup',
   },
@@ -23,7 +23,7 @@ export const WEAPONS = {
   irifle: {
     pen: 2, slot: 1, name: '개선형 소총', short: '개선형', kind: 'gun', auto: false, primary: true, stagger: 3,
     rpm: 300, damage: 170, headMul: 2.0, limbMul: 0.85, range: 320,
-    mag: 1, reserve: 40, reload: 0.6, reloadEmpty: 0.6,
+    mag: 1, mags: 40, reload: 0.6, reloadEmpty: 0.6,
     hipSpread: 1.0, adsSpread: 0.0, moveSpread: 0.5, bloom: 0, bloomMax: 0,
     recoilPitch: 0.55, recoilYaw: 0.12, adsFov: 24, adsTime: 0.22, impulse: 4, force: 4, sound: 'dmr', scope: 'dmr', shell: 'dmr',
   },
@@ -31,7 +31,7 @@ export const WEAPONS = {
   mpistol: {
     pen: 1, slot: 2, name: '기관권총', short: '기관권총', kind: 'gun', auto: true, stagger: 1,
     rpm: 1150, damage: 21, headMul: 1.8, limbMul: 0.85, range: 90,
-    mag: 20, reserve: 80, reload: 1.3, reloadEmpty: 1.55,
+    mag: 20, mags: 6, reload: 1.3, reloadEmpty: 1.55,
     hipSpread: 1.1, adsSpread: 0.12, moveSpread: 0.5, bloom: 0.08, bloomMax: 0.7,
     recoilPitch: 0.32, recoilYaw: 0.14, adsFov: 62, adsTime: 0.14, impulse: 1.2, sound: 'rifle',
   },
@@ -40,7 +40,7 @@ export const WEAPONS = {
   bpistol: {
     pen: 3, slot: 2, name: '전술 폭파 권총', short: '폭파권총', kind: 'gun', auto: false, stagger: 2,
     rpm: 170, damage: 22, headMul: 1.5, limbMul: 0.9, range: 90,
-    mag: 3, reserve: 18, reload: 1.9, reloadEmpty: 2.1,
+    mag: 3, mags: 7, reload: 1.9, reloadEmpty: 2.1,
     hipSpread: 2.0, adsSpread: 0.3, moveSpread: 1.2, bloom: 1.1, bloomMax: 3,
     recoilPitch: 3.0, recoilYaw: 0.7, adsFov: 62, adsTime: 0.16, impulse: 3, force: 2.4, sound: 'revolver',
     boom: 'bpround',
@@ -49,7 +49,7 @@ export const WEAPONS = {
   dualinc: {
     pen: 1, slot: 2, name: '쌍발 소이 권총', short: '소이권총', kind: 'gun', auto: false, stagger: 1, dual: true,
     rpm: 320, damage: 16, headMul: 1.5, limbMul: 0.9, range: 70,
-    mag: 2, reserve: 30, reload: 0.95, reloadEmpty: 0.95,
+    mag: 2, mags: 16, reload: 0.95, reloadEmpty: 0.95,
     hipSpread: 2.2, adsSpread: 0.6, moveSpread: 1.2, bloom: 0.8, bloomMax: 3,
     recoilPitch: 1.6, recoilYaw: 0.6, adsFov: 64, adsTime: 0.15, impulse: 1.6, sound: 'pistol',
     boom: 'incend',
@@ -59,7 +59,7 @@ export const WEAPONS = {
     pen: 1, slot: 1, name: '펌프 산탄총', short: '산탄총', kind: 'gun', auto: false, primary: true, stagger: 2,
     pellets: 9, pelletSpread: [3.6, 2.6],   // 산탄 퍼짐(도): 지향 / 정조준
     rpm: 100, damage: 17, headMul: 1.6, limbMul: 0.8, range: 60, falloff: [8, 40, 0.3],
-    mag: 7, reserve: 35, perShell: { start: 0.34, per: 0.5, end: 0.32 },
+    mag: 7, spare: 42, perShell: { start: 0.34, per: 0.5, end: 0.32 },
     hipSpread: 0.6, adsSpread: 0.2, moveSpread: 0.6, bloom: 0, bloomMax: 0,
     recoilPitch: 3.4, recoilYaw: 1.0, adsFov: 62, adsTime: 0.22, impulse: 3.5, force: 2.8, sound: 'shotgun',
     cycle: { dur: 0.55, at: 0.15, eject: 'shotgun', sound: 'pump' },
@@ -67,7 +67,7 @@ export const WEAPONS = {
   dmr: {
     pen: 2, slot: 1, name: '지정사수소총', short: 'DMR', kind: 'gun', auto: false, primary: true, stagger: 2,
     rpm: 320, damage: 48, headMul: 2.0, limbMul: 0.8, range: 260,
-    mag: 20, reserve: 80, reload: 2.3, reloadEmpty: 2.75,
+    mag: 20, mags: 6, reload: 2.3, reloadEmpty: 2.75,
     hipSpread: 2.6, adsSpread: 0.03, moveSpread: 1.6, bloom: 0.5, bloomMax: 2.2,
     recoilPitch: 1.5, recoilYaw: 0.45, adsFov: 22, adsTime: 0.26, impulse: 3, force: 3, sound: 'dmr', scope: 'dmr', shell: 'dmr',
   },
@@ -75,7 +75,7 @@ export const WEAPONS = {
   xdmr: {
     pen: 2, slot: 1, name: '폭발 지정사수소총', short: '폭발DMR', kind: 'gun', auto: false, primary: true, stagger: 2,
     rpm: 260, damage: 38, headMul: 1.8, limbMul: 0.8, range: 240,
-    mag: 10, reserve: 40, reload: 3.2, reloadEmpty: 3.7,
+    mag: 10, mags: 5, reload: 3.2, reloadEmpty: 3.7,
     hipSpread: 2.6, adsSpread: 0.04, moveSpread: 1.6, bloom: 0.6, bloomMax: 2.4,
     recoilPitch: 1.9, recoilYaw: 0.5, adsFov: 22, adsTime: 0.26, impulse: 3, force: 3, sound: 'dmr', scope: 'dmr', shell: 'dmr',
     boom: 'xround', boomDelay: 0.22,
@@ -83,7 +83,7 @@ export const WEAPONS = {
   sniper: {
     pen: 2, slot: 3, name: '저격소총', short: '저격', kind: 'gun', auto: false,
     rpm: 55, damage: 140, support: true, stagger: 4, headMul: 2.0, limbMul: 0.9, range: 420,
-    mag: 5, reserve: 25, reload: 2.7, reloadEmpty: 3.6,
+    mag: 5, mags: 6, reload: 2.7, reloadEmpty: 3.6,
     hipSpread: 5, adsSpread: 0, moveSpread: 3, bloom: 0, bloomMax: 0,
     recoilPitch: 4.5, recoilYaw: 1.1, adsFov: 9, adsTime: 0.32, impulse: 6, force: 4.5, sound: 'sniper', scope: 'sniper', pierce: 2,
     cycle: { dur: 1.0, at: 0.42, eject: 'sniper', sound: 'bolt', unscope: true },
@@ -92,7 +92,7 @@ export const WEAPONS = {
   launcher: {
     pen: 2, slot: 3, name: '유탄발사기', short: '유탄', kind: 'gun', auto: false, support: true, stagger: 4,
     rpm: 75, proj: { speed: 46, arm: 5 }, radius: 6.5, damage: 170, range: 300,
-    mag: 4, reserve: 12, perShell: { start: 0.4, per: 0.66, end: 0.36 },
+    mag: 4, spare: 16, perShell: { start: 0.4, per: 0.66, end: 0.36 },
     hipSpread: 1.2, adsSpread: 0.3, moveSpread: 1.2, bloom: 0, bloomMax: 0,
     recoilPitch: 4.2, recoilYaw: 1.2, adsFov: 58, adsTime: 0.25, impulse: 0, sound: 'launcher',
     cycle: { dur: 0.75, at: 0.2, eject: null, sound: 'pump' },
@@ -100,7 +100,7 @@ export const WEAPONS = {
   mg: {
     pen: 2, slot: 3, name: '기관총', short: '기관총', kind: 'gun', auto: true, support: true, stagger: 3,
     rpm: 780, damage: 34, headMul: 2.0, limbMul: 0.85, range: 200,
-    mag: 100, reserve: 300, reload: 5.0, reloadEmpty: 5.6,
+    mag: 100, mags: 3, reload: 5.0, reloadEmpty: 5.6,
     hipSpread: 2.8, adsSpread: 0.35, moveSpread: 2.2, bloom: 0.22, bloomMax: 3.2,
     recoilPitch: 0.8, recoilYaw: 0.5, adsFov: 50, adsTime: 0.36, impulse: 3, force: 2.8, sound: 'mg', shell: 'dmr', heavy: 0.86,
   },
@@ -108,21 +108,21 @@ export const WEAPONS = {
   minigun: {
     pen: 1, slot: 3, name: '미니건', short: '미니건', kind: 'gun', auto: true, support: true, stagger: 2, spin: 0.5,
     rpm: 1800, damage: 24, headMul: 1.8, limbMul: 0.85, range: 180,
-    mag: 500, reserve: 1000, reload: 6.0, reloadEmpty: 6.0,
+    mag: 500, mags: 2, reload: 6.0, reloadEmpty: 6.0,
     hipSpread: 3.2, adsSpread: 1.1, moveSpread: 2.0, bloom: 0.04, bloomMax: 1.2,
     recoilPitch: 0.22, recoilYaw: 0.35, adsFov: 58, adsTime: 0.42, impulse: 2, force: 2.2, sound: 'minigun', shell: 'dmr', heavy: 0.74,
   },
   flamer: {
     pen: 0, slot: 3, name: '화염방사기', short: '화염', kind: 'gun', auto: true, support: true, stagger: 0, flame: { range: 13, cone: 0.2, burn: 4 },
     rpm: 600, damage: 9, headMul: 1, limbMul: 1, range: 13,     // 탄 = 연료 1칸 (0.1초)
-    mag: 120, reserve: 240, reload: 3.2, reloadEmpty: 3.2,
+    mag: 120, mags: 3, reload: 3.2, reloadEmpty: 3.2,
     hipSpread: 0, adsSpread: 0, moveSpread: 0, bloom: 0, bloomMax: 0,
     recoilPitch: 0.04, recoilYaw: 0.05, adsFov: 64, adsTime: 0.25, impulse: 0, sound: 'flamer', quietShot: true, heavy: 0.9,
   },
   rocket: {
     pen: 3, slot: 3, name: '로켓발사기', short: '로켓', kind: 'gun', auto: false, support: true, stagger: 5,
     rpm: 40, proj: { speed: 78, arm: 3, g: 0.1, rocket: true }, radius: 5.5, damage: 520, range: 400,
-    mag: 1, reserve: 5, reload: 3.4, reloadEmpty: 3.4,
+    mag: 1, mags: 5, reload: 3.4, reloadEmpty: 3.4,
     hipSpread: 1.6, adsSpread: 0.12, moveSpread: 1.4, bloom: 0, bloomMax: 0,
     recoilPitch: 3.0, recoilYaw: 0.8, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.84,
   },
@@ -133,7 +133,7 @@ export const WEAPONS = {
     pen: 3, slot: 3, name: '집속탄 로켓 발사기', short: '집속로켓', kind: 'gun', auto: false, support: true, stagger: 5,
     rpm: 40, proj: { speed: 66, arm: 4, g: 0.1, rocket: true, prox: 2.2 }, direct: 900, radius: 3.2, damage: 90, range: 400,
     bomblets: { n: 11, spread: 8, type: 'cbomblet' },
-    mag: 1, reserve: 7, reload: 3.6, reloadEmpty: 3.6, standReload: true,
+    mag: 1, mags: 7, reload: 3.6, reloadEmpty: 3.6, standReload: true,
     hipSpread: 1.6, adsSpread: 0.12, moveSpread: 1.4, bloom: 0, bloomMax: 0,
     recoilPitch: 3.0, recoilYaw: 0.8, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.84,
   },
@@ -141,7 +141,7 @@ export const WEAPONS = {
   stickygl: {
     pen: 2, slot: 3, name: '점착 유탄 발사기', short: '점착유탄', kind: 'gun', auto: false, support: true, stagger: 4,
     rpm: 75, proj: { speed: 46, arm: 0, sticky: 0.55 }, radius: 6.5, damage: 170, range: 300,
-    mag: 4, reserve: 12, perShell: { start: 0.4, per: 0.66, end: 0.36 },
+    mag: 4, spare: 16, perShell: { start: 0.4, per: 0.66, end: 0.36 },
     hipSpread: 1.2, adsSpread: 0.3, moveSpread: 1.2, bloom: 0, bloomMax: 0,
     recoilPitch: 4.2, recoilYaw: 1.2, adsFov: 58, adsTime: 0.25, impulse: 0, sound: 'launcher',
     cycle: { dur: 0.75, at: 0.2, eject: null, sound: 'pump' },
@@ -152,7 +152,7 @@ export const WEAPONS = {
     pen: 3, slot: 3, name: '대전차 고폭탄 발사기', short: '대전차', kind: 'gun', auto: false, support: true, stagger: 6,
     rpm: 40, proj: { speed: 90, arm: 3, g: 0.06, rocket: true }, direct: 3400, radius: 3, damage: 160, range: 450,
     cone: { len: 15, ang: 0.42, damage: 900, force: 9 },
-    mag: 1, reserve: 1, reload: 3.0, reloadEmpty: 3.0,
+    mag: 1, mags: 1, reload: 3.0, reloadEmpty: 3.0,
     hipSpread: 1.6, adsSpread: 0.1, moveSpread: 1.4, bloom: 0, bloomMax: 0,
     recoilPitch: 3.6, recoilYaw: 0.9, adsFov: 40, adsTime: 0.34, impulse: 0, sound: 'rocket', heavy: 0.86,
   },
@@ -188,6 +188,16 @@ export const WEAPONS = {
     damage: 45, reach: 2.1, rate: 0.55,   // 뒤에서 / 눈치채지 못한 적은 한 번에
   },
 };
+// 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
+//   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
+const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', minigun: 'crate', flamer: 'tank', rocket: 'rocket', crocket: 'rocket', athe: 'rocket' };
+const LOW_TRACER = { rifle: 6, mg: 18, minigun: 60 };
+for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w.reserve = w.spare ?? w.mags * w.mag; w.shape = MAG_SHAPE[k] || 'box'; w.lowTracer = LOW_TRACER[k] || 0; }
+// 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
+export const capText = (w) => w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
+// 예비 탄창(또는 예비 탄) 수
+export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve / w.mag);
+
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
 export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle'];

@@ -258,6 +258,7 @@ export function buildHeavy({ M, A, L, gunWear }) {
     VGRIP(lh, V(0, -0.035, -0.26), 0.02);
     lh.fit('rocket.l');
     const lhRest = lh.snap();
+    lh.elbow.set(-0.3, -0.36, -0.08);
     lh.grasp(V(0, TY, -0.72), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.06, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
     const lhMag = lh.snap();
     lh.blend(lhRest, lhRest, 0);
@@ -319,6 +320,7 @@ export function buildHeavy({ M, A, L, gunWear }) {
     VGRIP(lh, V(0, AY - 0.13, -0.24), 0.02);
     lh.fit('minigun.l');
     const lhRest = lh.snap();
+    lh.elbow.set(-0.3, -0.4, -0.06);
     lh.grasp(V(-0.02, -0.12, -0.04), V(0, 0.985, -0.17), V(-1, 0, 0), 0.05, { thumb: [20, 30, 20], spread: 2 });
     const lhMag = lh.snap();
     lh.blend(lhRest, lhRest, 0);

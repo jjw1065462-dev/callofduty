@@ -37,7 +37,7 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR, BLASTS } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR, BLASTS, capText } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
 import { PlayerVehicles } from './modes/playerVehicles.js';
 const G_BASE = Object.fromEntries(['grenade', 'frag', 'sticky'].map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
@@ -66,7 +66,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.39.3';
+export const VERSION = '0.40.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1121,7 +1121,7 @@ async function boot() {
   $('odBioBtn').onclick = () => { const b = $('odBio'); b.hidden = !b.hidden; $('odBioBtn').textContent = `배경 및 인간사 ${b.hidden ? '▾' : '▴'}`; };
   $('oprBack').onclick = () => { audio.init(); audio.hudBlip?.(0); setPanel(oprBackTo); };
   // 장갑 관통 표기: 주무기 카드마다 + 장비 화면 아래 전체 표 (무기 · 스트라타젬)
-  for (const c of document.querySelectorAll('.gearCard[data-gun], .gearCard[data-sec], .gearCard[data-nade]')) { const p = WEAPONS[c.dataset.gun || c.dataset.sec || c.dataset.nade].pen; c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
+  for (const c of document.querySelectorAll('.gearCard[data-gun], .gearCard[data-sec], .gearCard[data-nade]')) { const w = WEAPONS[c.dataset.gun || c.dataset.sec || c.dataset.nade], p = w.pen; if (w.mag) c.querySelector('em').insertAdjacentHTML('beforebegin', `<span class="cap">${capText(w)}</span>`); c.insertAdjacentHTML('beforeend', `<small class="penTag p${p}">장갑 관통 ${ARMOR[p]}</small>`); }
   {
     const cell = (name, p) => `<span class="p${p}"><b>${name}</b><i>${ARMOR[p]}</i></span>`;
     const rows = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'pistol', 'bpistol', 'dualinc', 'mpistol', 'grenade', 'frag', 'sticky', 'impact', 'flash', 'knife', 'sniper', 'launcher', 'stickygl', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'athe'].map(k => cell(WEAPONS[k].name, WEAPONS[k].pen))

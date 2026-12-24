@@ -437,14 +437,15 @@ f.base.rotation.y = side * ((p.spread || 0) * (1.5 - i) + (p.yaw ? p.yaw[i] : 0)
       // 총마다 미리 맞춰 둔 손 자세 (gripPoses.js). 표에 없는 무기는 grasp 로 계산한 자세를 그대로 씀
       fit(key) {
         const g = GRIPS[key]; if (!g) return api;
-        hand.position.fromArray(g.p); hand.quaternion.fromArray(g.q).normalize();
+        hand.position.fromArray(g.p); hand.quaternion.fromArray(g.q).normalize(); if (g.e) api.elbow.fromArray(g.e);
         return api.setPose(g);
       },
       // 손 자세 저장 / 두 자세 사이 보간 (애니메이션용). dy: 추가 세로 이동
-      snap() { return { p: hand.position.clone(), q: hand.quaternion.clone(), pose: api.pose }; },
+      snap() { return { p: hand.position.clone(), q: hand.quaternion.clone(), pose: api.pose, e: api.elbow.clone() }; },
       blend(a, b, t, dy = 0) {
         hand.position.lerpVectors(a.p, b.p, t); hand.position.y += dy;
         hand.quaternion.slerpQuaternions(a.q, b.q, t);
+        if (a.e && b.e && !api.freeElbow) api.elbow.lerpVectors(a.e, b.e, t);   // 팔꿈치도 자세마다 (받칠 때는 왼쪽 바깥, 탄창을 쥘 때는 아래)
         applyPose(hand, lerpPose(a.pose, b.pose, t));
         return api.update();
       },

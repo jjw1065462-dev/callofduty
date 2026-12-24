@@ -51,7 +51,7 @@
 
   <div id="weaponBox">
     <div id="weaponName">돌격소총</div>
-    <div id="ammo"><span id="mag">30</span><span class="sep"></span><span id="reserve">90</span></div>
+    <div id="ammo"><i id="mag"></i><span id="reserve"></span></div>
     <div id="throwables">
       <span class="tw" id="twG"><svg viewBox="0 0 24 24"><path d="M10 3h4v2h-4zM12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/></svg><span id="gCount">2</span></span>
       <span class="tw" id="twF"><svg viewBox="0 0 24 24"><path d="M9 2h6v3H9zM8 6h8v16H8z"/></svg><span id="fCount">1</span></span>
@@ -171,18 +171,18 @@
       <section class="clPanel" id="pGear" hidden>
         <div class="clKicker">LOADOUT · 주무기 선택 (1번)</div>
         <div class="gearGrid" id="gearGrid">
-          <button class="gearCard" data-gun="rifle"><i>AR</i><b>돌격소총</b><span>5.56mm · 30발 · 연사</span><em>근·중거리 만능</em></button>
-          <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 7발 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
-          <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 20발 · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
-          <button class="gearCard" data-gun="xdmr"><i>XDMR</i><b>폭발 지정사수소총</b><span>폭발탄 · 10발 · 4배율 · 재장전 느림</span><em>맞은 곳이 곧 좁게 터짐</em></button>
-          <button class="gearCard" data-gun="irifle"><i>IR</i><b>개선형 소총</b><span>1발 · 빠른 재장전 · 4배율 · 일반 장갑 관통</span><em>한 발이 아주 셈 · 반동·퍼짐 거의 없음</em></button>
+          <button class="gearCard" data-gun="rifle"><i>AR</i><b>돌격소총</b><span>5.56mm · 연사</span><em>근·중거리 만능</em></button>
+          <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
+          <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
+          <button class="gearCard" data-gun="xdmr"><i>XDMR</i><b>폭발 지정사수소총</b><span>폭발탄 · 4배율 · 재장전 느림</span><em>맞은 곳이 곧 좁게 터짐</em></button>
+          <button class="gearCard" data-gun="irifle"><i>IR</i><b>개선형 소총</b><span>한 발씩 · 빠른 재장전 · 4배율</span><em>한 발이 아주 셈 · 반동·퍼짐 거의 없음</em></button>
         </div>
         <div class="clKicker sgKick">SIDEARM · 보조무기 선택 (2번)</div>
         <div class="gearGrid" id="secGrid">
-          <button class="gearCard" data-sec="pistol"><i>SP</i><b>소음 권총</b><span>9mm · 15발 · 소음기</span><em>조용히 · 잠입용</em></button>
-          <button class="gearCard" data-sec="bpistol"><i>BP</i><b>전술 폭파 권총</b><span>폭발탄 · 3발 · 단발</span><em>맞은 곳에 좁고 강한 폭발</em></button>
-          <button class="gearCard" data-sec="dualinc"><i>DI</i><b>쌍발 소이 권총</b><span>양손 번갈아 · 2발 · 재장전 짧음</span><em>작은 폭발 + 불붙임</em></button>
-          <button class="gearCard" data-sec="mpistol"><i>MP</i><b>기관권총</b><span>연사 · 20발 · 반동 아주 적음</span><em>짧은 시간 퍼붓는 화력</em></button>
+          <button class="gearCard" data-sec="pistol"><i>SP</i><b>소음 권총</b><span>9mm · 소음기</span><em>조용히 · 잠입용</em></button>
+          <button class="gearCard" data-sec="bpistol"><i>BP</i><b>전술 폭파 권총</b><span>폭발탄 · 단발</span><em>맞은 곳에 좁고 강한 폭발</em></button>
+          <button class="gearCard" data-sec="dualinc"><i>DI</i><b>쌍발 소이 권총</b><span>양손 번갈아 · 재장전 짧음</span><em>작은 폭발 + 불붙임</em></button>
+          <button class="gearCard" data-sec="mpistol"><i>MP</i><b>기관권총</b><span>연사 · 반동 아주 적음</span><em>짧은 시간 퍼붓는 화력</em></button>
         </div>
         <div class="clKicker sgKick">GRENADE · 수류탄 선택 (4번)</div>
         <div class="gearGrid" id="nadeGrid">

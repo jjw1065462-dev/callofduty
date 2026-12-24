@@ -292,7 +292,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
         wIdle = false;
         const s = wristHand(t), eb = val(s, 'eb');
         lh.elbow.set(eb[0], eb[1], eb[2]);
-        applyHand(lh, snaps, s);
+        lh.freeElbow = true; applyHand(lh, snaps, s); lh.freeElbow = false;
         wScrM.color.setHex(t > 0.95 && t < 2.1 ? ((t * 6) % 1 < 0.85 ? 0x39ff8a : 0x1a8a4a) : 0x0b1a12);
         const gs = wristGun(t);
         return { p: val(gs, 'gp'), r: val(gs, 'gr') };

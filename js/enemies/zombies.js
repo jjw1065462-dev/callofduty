@@ -20,7 +20,7 @@ const RAG_MAX = LITE ? 4 : 12, RAG_D = LITE ? 25 : 45;   // 동시에 물리로 
 export const ZDEF = {
   walker: { name: '워커', hp: 42, speed: [0.75, 1.4], r: 0.35, reach: 1.25, dmg: 16, hitAt: 0.62, atkT: 1.45, cd: 1.2, headKill: true, corpse: 9, groan: [150, 70], turn: 3 },
   hunter: { name: '헌터 워커', hp: 36, speed: [5.0, 6.4], r: 0.4, reach: 1.5, dmg: 14, hitAt: 0.8, atkT: 1.25, cd: 1.0, headKill: true, leap: [3.5, 9], corpse: 9, groan: [260, 120], turn: 7 },
-  high: { name: '하이 워커', hp: 280, speed: [3.0, 3.6], r: 0.5, reach: 2.1, dmg: 26, hitAt: 0.55, atkT: 1.2, cd: 1.0, corpse: 11, groan: [115, 55], turn: 4.5 },
+  high: { name: '하이 워커', hp: 180, speed: [3.0, 3.6], r: 0.5, reach: 2.1, dmg: 26, hitAt: 0.55, atkT: 1.2, cd: 1.0, corpse: 11, groan: [115, 55], turn: 4.5 },
   bruiser: { name: '브루저 워커', hp: 750, speed: [1.7, 2.05], r: 0.85, reach: 3.0, dmg: 42, aoe: 3.4, hitAt: 0.72, atkT: 1.6, cd: 1.8, blastMul: 1.4, corpse: 14, groan: [90, 40], turn: 1.8, shake: 0.5 },
   charger: { name: '차저 워커', hp: 2000, speed: [2.4, 2.7], r: 2.0, reach: 5.2, dmg: 38, aoe: 5, hitAt: 0.62, atkT: 1.4, cd: 2, charge: 13, chargeDmg: 70, blastMul: 1.5, corpse: 18, groan: [60, 28], turn: 1.4, shake: 0.8 },
   giga: { name: '기가 워커', hp: 7200, armHp: 1100, speed: [2.0, 2.3], r: 3.2, reach: 10.5, dmg: 60, aoe: 7, hitAt: 0.92, atkT: 2.2, cd: 2.4, blastMul: 1.6, corpse: 25, groan: [42, 22], turn: 0.7, shake: 1.2, noWalls: true },

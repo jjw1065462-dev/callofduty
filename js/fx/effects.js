@@ -241,10 +241,11 @@ export class Effects {
     P.t = 0; P.max = 1.1 + Math.random() * 0.5; P.m.scale.setScalar(0.05); P.m.visible = true;
   }
 
-  tracer(from, to) {
+  // red: 탄창이 거의 비었음을 알리는 굵고 붉은 예광탄
+  tracer(from, to, red = false) {
     const t = this.tracers[this.ti]; this.ti = (this.ti + 1) % this.tracers.length;
     const len = from.distanceTo(to);
-    t.m.position.copy(from); t.m.lookAt(to); t.m.scale.set(1, 1, len); t.m.visible = true; t.life = 0.05;
+    t.m.position.copy(from); t.m.lookAt(to); t.m.scale.set(red ? 2 : 1, red ? 2 : 1, len); t.m.visible = true; t.life = red ? 0.075 : 0.05; t.m.material.color.setHex(red ? 0xff3a1c : 0xffd27a);
     t.m.material.opacity = 0.85;
   }
 

@@ -14,6 +14,7 @@
 | shotgun | [Remington 870 Tactical Shotgun](https://sketchfab.com/3d-models/none-7c8a8f89d3464573bea6bf06082677a1) | Johan Pindeville | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | launcher·stickygl | [China Lake Finalized](https://sketchfab.com/3d-models/none-05c8f48496f0433581de059749a65bdd) | TatumWilbanks | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | mg | [M240B Machine gun](https://sketchfab.com/3d-models/none-3d0d13cb1c694164b78b279e1d6da0e3) | unleasharun | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| mg 드럼 탄창 | [.308 X-FAL Drum](https://sketchfab.com/3d-models/none-e7ceae68099f484999876160a4b7b1bd) | veter12131 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | minigun | [M134 handheld (Minigun)](https://sketchfab.com/3d-models/none-8f008c3e18934707a834cde8c72364f5) | Alexander_Borisevich | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | flamer | [Flamethrower](https://sketchfab.com/3d-models/none-1795a3b46ec24d39a0089b5338de894d) | Charlie Tinley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | rocket·crocket·athe | [RPG 7 ( Free Model )](https://sketchfab.com/3d-models/none-99c0af8a1803490a86edc48cd3bfc700) | javadbayat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
