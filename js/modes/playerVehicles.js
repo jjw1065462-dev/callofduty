@@ -138,8 +138,9 @@ export class PlayerVehicles {
     if (open) for (const c of L.chutes) {
       if (!c.g.visible) { c.g.visible = true; audio.chuteOpen?.(); }
       const k = clamp((L.t - 1.3 - c.ph * 0.03) / 1.4, 0.05, 1), e = 1 - Math.pow(1 - k, 3);
-      c.g.scale.set(e, Math.min(1, 0.4 + e * 0.6), e); c.g.position.set(c.off.x * e, 0.3, c.off.z * e);
-      c.g.rotation.set(c.off.z * 0.06 * e, 0, -c.off.x * 0.06 * e);
+      c.g.scale.set(e, Math.min(1, 0.4 + e * 0.6), e); // 실사 낙하산은 줄이 한 점에 모임 → 화물 모서리에 매고 바깥으로 더 기울임
+      const px = c.skin ? 0.22 : 1, tl = c.skin ? 0.115 : 0.06; c.g.position.set(c.off.x * e * px, c.skin ? 1.1 : 0.3, c.off.z * e * px);
+      c.g.rotation.set(c.off.z * tl * e, 0, -c.off.x * tl * e);
       c.canopy.scale.y = c.skin ? 0.985 + 0.015 * Math.sin(L.t * 2.4 + c.ph) : 0.9 + 0.08 * Math.sin(L.t * 2.4 + c.ph);   // 숨 쉬듯 출렁
     }
     // 땅에 닿음

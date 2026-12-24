@@ -52,12 +52,12 @@ export function turretSkin(rocket) {
   part(g, 'fac/sentryBase', 0, 0, Z, 0, 1, c);
   const head = grp(g, 0, HY, 0); part(head, 'fac/sentryHead', 0, -HY, Z, 0, 1, c);
   const pitch = grp(head, 0, PY - HY, PZ); part(pitch, 'fac/sentryPod', 0, -PY, Z - PZ, 0, 1, c);
-  if (rocket) part(pitch, 'fac/kornet', 0.55, 0, -0.1, 0, 1, C(1.15)); else part(pitch, 'fac/sentryGun', 0, -PY, Z - PZ);
+  if (rocket) part(pitch, 'fac/kornet', 0.55, 0, -0.1, 0, 1, C(0.72, 0.85, 0.8)); else part(pitch, 'fac/sentryGun', 0, -PY, Z - PZ);
   const eye = mesh(head, new THREE.BoxGeometry(0.1, 0.035, 0.02), glow(0x5dff8a), -0.12, 0.33, -0.36);
   return { g, head, pitch, eye, mz: rocket ? V(0.55, 0, -0.75) : V(0.31, 0.04, -1.62) };
 }
 // 항공 폭탄 (앞 = -z). 네이팜은 밝은 회녹색 · 굵은 통
-export function bombSkin(napalm) { const g = new THREE.Group(); part(g, 'fac/bomb', 0, 0, 0, 0, napalm ? [1.45, 1.45, 0.95] : 1, napalm ? C(1.7, 1.65, 1.4) : C(1)); return g; }
+export function bombSkin(napalm) { const g = new THREE.Group(); part(g, 'fac/bomb', 0, 0, 0, Math.PI, napalm ? [1.45, 1.45, 0.95] : 1, napalm ? C(1.7, 1.65, 1.4) : C(1)); return g; }
 // 보급 포드: 밀폐 수송통 · 착지 다리 · 표시등 줄
 export function podSkin() {
   const g = new THREE.Group(), dark = std(0x1d1f20); part(g, 'fac/canister', 0, 0.12, 0, 0, [1.62, 1.55, 1.62], C(1.5));
