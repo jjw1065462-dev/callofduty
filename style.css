@@ -1192,3 +1192,11 @@ body.phone .rpFoot { padding-top: 6px; } body.phone .rpFoot .btn { min-height: 3
 .dbStamp.fail { color: #e0604c; border-color: #e0604c; }
 .btn.danger { border-color: rgba(224,96,76,.6); color: #f5a596; }
 #touch .tb.dim { opacity: .4; }
+
+/* ───── v0.30 터치 버튼의 자판 표시 (작게) ───── */
+.tb[data-key]::after, #pauseBtn::after, #mapBtn::after, #pvPad button::after, #joyBase::after { content: attr(data-key); position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font: 700 max(8.5px, calc(9px * var(--bs, 1)))/1.15 var(--lzF, inherit); letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
+.tb[data-key]::after { bottom: calc(5px * var(--bs)); }
+#tFire::after, #tAds::after { bottom: calc(12px * var(--bs)); }
+#pauseBtn::after, #mapBtn::after { bottom: -7px; font-size: 8.5px; }
+#pvPad button { position: relative; } #pvPad button::after { bottom: 3px; }
+#joyBase::after { bottom: calc(7px * var(--bs)); background: none; opacity: .8; }

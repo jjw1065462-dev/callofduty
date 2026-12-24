@@ -69,8 +69,8 @@
   <div id="objective" hidden><span class="lbl">목표</span><span id="objText"></span></div>
   <div id="radio"></div>
   <div id="waypoint" hidden><i></i><span id="wpDist"></span></div>
-  <button id="pauseBtn" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
-  <button id="mapBtn" aria-label="전체 지도"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+  <button id="pauseBtn" data-key="P" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg></button>
+  <button id="mapBtn" data-key="Tab" aria-label="전체 지도"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   <button id="fullBtn" aria-label="전체화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zM15 4h5v5h-2V6h-3zM18 15h2v5h-5v-2h3zM4 15h2v3h3v2H4z"/></svg></button>
 </div>
 
@@ -88,22 +88,22 @@
 <!-- ───────── 터치 조작 ───────── -->
 <div id="touch" hidden>
   <div id="lookZone"></div>
-  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
-  <button class="tb" id="tFire" data-act="fire">사격</button>
-  <button class="tb" id="tAds" data-act="ads">조준</button>
-  <button class="tb sm" id="tJump" data-act="jump">점프</button>
-  <button class="tb sm" id="tCrouch" data-act="crouch">앉기</button>
-  <button class="tb sm" id="tDive" data-act="dive">다이브</button>
-  <button class="tb sm" id="tSeat" data-act="seat" hidden>좌석</button>
-  <button class="tb sm" id="tReload" data-act="reload">재장전</button>
-  <button class="tb sm" id="tWeapon" data-act="weapon">무기</button>
-  <button class="tb sm" id="tInteract" data-act="interact" hidden>보급</button>
-  <button class="tb sm" id="tMelee" data-act="melee">대거</button>
-  <button class="tb sm" id="tNV" data-act="nv">야투</button>
-  <button class="tb sm" id="tLight" data-act="light" hidden>손전등</button>
-  <button class="tb sm" id="tLeanL" data-act="leanL" hidden>◀</button>
-  <button class="tb sm" id="tLeanR" data-act="leanR" hidden>▶</button>
-  <button class="tb sm" id="tHeal" data-act="heal">치료<i id="tHealN">4</i></button>
+  <div id="joyZone"><div id="joyBase" data-key="W A S D"><div id="joyKnob"></div></div></div>
+  <button class="tb" id="tFire" data-key="클릭 · K" data-act="fire">사격</button>
+  <button class="tb" id="tAds" data-key="우클릭 · L" data-act="ads">조준</button>
+  <button class="tb sm" id="tJump" data-key="Space" data-act="jump">점프</button>
+  <button class="tb sm" id="tCrouch" data-key="C" data-act="crouch">앉기</button>
+  <button class="tb sm" id="tDive" data-key="Alt" data-act="dive">다이브</button>
+  <button class="tb sm" id="tSeat" data-key="T" data-act="seat" hidden>좌석</button>
+  <button class="tb sm" id="tReload" data-key="R" data-act="reload">재장전</button>
+  <button class="tb sm" id="tWeapon" data-key="Q" data-act="weapon">무기</button>
+  <button class="tb sm" id="tInteract" data-key="E" data-act="interact" hidden>보급</button>
+  <button class="tb sm" id="tMelee" data-key="F" data-act="melee">대거</button>
+  <button class="tb sm" id="tNV" data-key="V" data-act="nv">야투</button>
+  <button class="tb sm" id="tLight" data-key="T" data-act="light" hidden>손전등</button>
+  <button class="tb sm" id="tLeanL" data-key="Q" data-act="leanL" hidden>◀</button>
+  <button class="tb sm" id="tLeanR" data-key="E" data-act="leanR" hidden>▶</button>
+  <button class="tb sm" id="tHeal" data-key="X" data-act="heal">치료<i id="tHealN">4</i></button>
 </div>
 
 <!-- ───────── 화면들 ───────── -->

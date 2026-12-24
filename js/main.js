@@ -62,7 +62,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.29.0';
+export const VERSION = '0.29.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1240,6 +1240,12 @@ async function boot() {
     if (on) { mapRelock = input.locked; bigMap.show(true); $('bmHint').textContent = uiMode === 'touch' ? '손가락으로 끌기: 이동 · 두 손가락: 확대' : '우클릭 드래그·방향키: 이동 · 휠: 확대 · Tab/M: 닫기'; if (document.pointerLockElement) document.exitPointerLock(); }
     else { bigMap.show(false); if (mapRelock && state === 'playing') lockPointer(); mapRelock = false; }
   };
+  // 터치 버튼 아래의 작은 자판 표시 (키보드를 붙이면 무엇을 눌러야 하는지) — 모드에 따라 다른 것만 바꿈
+  let tkMode = '';
+  const touchKeys = (r, ride) => {
+    const m = r ? 'raid' : ride ? 'ride' : ''; if (m === tkMode) return; tkMode = m;
+    for (const [id, base, inRaid, inRide] of [['tInteract', 'E', 'F', 'E'], ['tMelee', 'F', 'G', 'F'], ['tWeapon', 'Q', '1 · 2', 'Q'], ['joyBase', 'W A S D', 'W A S D', 'W A S D']]) $(id).dataset.key = r ? inRaid : ride ? inRide : base;
+  };
   $('mapBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapShow(!bigMap.open); });
   $('bmX').addEventListener('click', e => { e.stopPropagation(); mapShow(false); });
   addEventListener('keydown', e => { if (bigMap.open && (e.code === 'Tab' || e.code === 'KeyM') && state !== 'playing') e.preventDefault(); });
@@ -1433,6 +1439,7 @@ async function boot() {
     effects.update(dt);
     weapons.shells.update(dt);
     { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
+    touchKeys(raid.on, !!pveh.ride);
     { const t = raid.on ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)

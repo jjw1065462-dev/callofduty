@@ -350,7 +350,7 @@ export class StrikeOps {
     const marks = document.createElement('div'); marks.id = 'pvMarks';
     const arm = document.createElement('div'); arm.id = 'pvArm'; arm.hidden = true;
     const pad = document.createElement('div'); pad.id = 'pvPad';
-    pad.innerHTML = ['U', 'L', 'R', 'D'].map(d => `<button data-dir="${d}">${ARROW[d]}</button>`).join('');
+    pad.innerHTML = ['U', 'L', 'R', 'D'].map(d => `<button data-dir="${d}" data-key="${{ U: 'W', L: 'A', R: 'D', D: 'S' }[d]}">${ARROW[d]}</button>`).join('');
     const term = document.createElement('div'); term.id = 'pvTerm'; term.hidden = true;
     hud.append(box, calls, marks, arm, pad, term);
     this.ui = { box, calls, marks, arm, pad, term, lives: box.querySelector('#pvLives'), objs: box.querySelector('#pvObjs'), cells: [], hint: null };
