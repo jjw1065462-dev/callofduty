@@ -1,19 +1,10 @@
-// 다른 기기에서도 같은 계정으로 로그인하려면 서버(Firebase)가 필요합니다.
-//   1) https://console.firebase.google.com 에서 프로젝트 만들기 → 웹 앱 추가 → 나오는 firebaseConfig 값을 아래에 붙여 넣기
-//   2) Authentication → 로그인 방법 → '이메일/비밀번호' 사용 설정
-//   3) Firestore Database 만들기 → 규칙(Rules)에 아래 내용:
-//        rules_version = '2';
-//        service cloud.firestore { match /databases/{db}/documents {
-//          match /players/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; } } }
-//   4) Authentication → 설정 → 승인된 도메인에 jjw1065462-dev.github.io 추가
-// 이 값들은 공개돼도 되는 웹 설정입니다 (비밀번호는 Firebase 가 보관하고, 게임 코드에는 저장되지 않음).
+// 다른 기기에서도 같은 계정으로 로그인하려면 계정 서버(Firebase, 무료)가 필요합니다.
+//   1) https://console.firebase.google.com 에서 프로젝트 만들기 → 첫 화면의 웹(</>) 아이콘으로 앱 등록 → 나오는 firebaseConfig 에서 apiKey · projectId 두 값만 아래에 넣기
+//   2) Security → Authentication → Sign-in method → Email/Password 켜기
+//   3) Databases & Storage → Firestore → Create database (Production mode) → Rules 탭에 docs/firestore.rules 내용을 붙여 넣고 게시
+// 이 값들은 공개돼도 되는 웹 설정입니다 (비밀번호는 Firebase 가 보관. 기록은 규칙 때문에 본인만 읽고 쓸 수 있음).
 // null 이면 계정이 이 기기 안에만 저장됩니다 (비밀번호는 해시로만 저장).
 export const FIREBASE = null;
 /* 예시
-export const FIREBASE = {
-  apiKey: '...',
-  authDomain: 'xxx.firebaseapp.com',
-  projectId: 'xxx',
-  appId: '...',
-};
+export const FIREBASE = { apiKey: '...', projectId: '...' };
 */

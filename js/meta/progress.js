@@ -44,3 +44,7 @@ export function xpFor(kind, r) {
   const total = Math.max(0, Math.round(lines.reduce((s, l) => s + l[1], 0)));
   return { total, lines: lines.filter(l => l[1]) };
 }
+
+// 급습 기록 비교: 등급 → 점수 → 시간
+const GR = { S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
+export const betterRaid = (a, b) => !b || GR[a.grade] > GR[b.grade] || (a.grade === b.grade && (a.total > b.total || (a.total === b.total && a.time < b.time)));

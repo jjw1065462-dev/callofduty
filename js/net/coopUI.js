@@ -40,8 +40,11 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   document.body.appendChild(root);
   const $ = (id) => root.querySelector('#' + id);
   const nameIn = $('coopName');
-  nameIn.value = (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } })() || (account.user ? account.callsign : 'GUEST-' + Math.floor(1000 + Math.random() * 9000));
-  nameIn.addEventListener('change', () => { nameIn.value = nameIn.value.trim().slice(0, 16) || 'GUEST'; try { localStorage.setItem(NAME_KEY, nameIn.value); } catch (e) {} });
+  // 이름: 계정에 정한 대원 이름 → 전에 방에서 쓴 이름 → GUEST-번호 (이메일 앞부분은 남에게 보이므로 쓰지 않음)
+  const guestName = 'GUEST-' + Math.floor(1000 + Math.random() * 9000); let typed = false;
+  const fillName = () => { if (!typed) nameIn.value = account.nick || (() => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } })() || guestName; };
+  fillName(); account.ready?.then(fillName);
+  nameIn.addEventListener('change', () => { typed = true; nameIn.value = nameIn.value.trim().slice(0, 16) || 'GUEST'; try { localStorage.setItem(NAME_KEY, nameIn.value); } catch (e) {} });
   $('coopCode').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
 
   let net = null, inGame = false, busy = false;
@@ -145,7 +148,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   root.querySelector('[data-x]').addEventListener('click', () => close());
 
   let pt = 'mouse';
-  const open = () => { draw(); root.hidden = false; };
+  const open = () => { if (!net?.active) fillName(); draw(); root.hidden = false; };
   const close = () => { root.hidden = true; };
 
   // ── 게임 중 분대 목록 (HUD 왼쪽) ──

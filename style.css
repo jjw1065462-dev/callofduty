@@ -757,6 +757,12 @@ body.phone #loading, body.phone #loading.op { background-image: linear-gradient(
 #acForm label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--hud-dim); }
 #acForm input { font: 16px/1.3 inherit; padding: 10px 12px; border-radius: 5px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--hud); outline: none; -webkit-user-select: text; user-select: text; }
 #acForm input:focus { border-color: var(--accent); }
+#acMe { display: flex; flex-direction: column; gap: 10px; } #acMe[hidden], #acForm[hidden] { display: none; }
+#acMe input { min-width: 0; font: 16px/1.3 inherit; padding: 8px 10px; border-radius: 5px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--hud); outline: none; -webkit-user-select: text; user-select: text; } #acMe input:focus { border-color: var(--accent); }
+.acNick, .acDel > div { display: flex; align-items: center; gap: 8px; } .acNick label { font-size: 12px; color: var(--hud-dim); flex: none; } .acNick input, .acDel input { flex: 1; } #acMe .acNick .btn, #acMe .acDel .btn { min-height: 38px; padding: 6px 14px; font-size: 13px; flex: none; }
+.acDel { padding: 10px 12px; border: 1px solid rgba(224,96,76,.5); border-radius: 6px; background: rgba(120,30,20,.18); } .acDel p { margin: 0 0 8px; font-size: 12px; color: #ffb3a8; } #acDelGo { background: rgba(190,50,36,.85); border-color: rgba(224,96,76,.9); }
+.acEnd { display: flex; gap: 8px; } .acEnd .btn { flex: 1; } #acMove { font-size: 13.5px; min-height: 42px; }
+.acCard .acSync { color: #9be08a; } .acCard .acSync.bad { color: #ffb070; }
 .acTabs { display: flex; gap: 4px; }
 .acTabs button { flex: 1; padding: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 5px; color: var(--hud-dim); font-weight: 700; cursor: pointer; }
 .acTabs button.sel { color: var(--hud); border-color: rgba(240,180,41,.8); background: rgba(240,180,41,.16); }
@@ -765,7 +771,7 @@ body.phone #loading, body.phone #loading.op { background-image: linear-gradient(
 .acLinks { display: flex; justify-content: space-between; gap: 6px; }
 .acLinks .btn { min-height: 36px; padding: 6px 4px; font-size: 13px; }
 .acNote { margin: 0; font-size: 11px; line-height: 1.5; color: var(--hud-dim); }
-.acCard { display: flex; gap: 14px; align-items: center; padding: 12px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0,0,0,.25); }
+.acCard { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: rgba(0,0,0,.25); }
 .acCard b { display: block; font-size: 16px; }
 .acCard span { display: block; color: var(--hud-dim); font-size: 12px; margin-top: 2px; }
 .rkIns { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 4px; background: linear-gradient(135deg, #2a3a2a, #11160f); border: 1px solid rgba(240,180,41,.5); }
@@ -809,6 +815,8 @@ body.touchUI #mapBtn { display: block; }
   .acHead { margin-bottom: 8px; } .acHead small { display: none; } .acHead h2 { font-size: 18px; }
   #acForm { gap: 6px; } #acForm input { padding: 7px 10px; } .acTabs button { padding: 6px; }
   #acGo { min-height: 38px; padding: 6px; } .acNote { display: none; }
+  .acctBox { width: min(620px, 100%); } #acForm { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; align-items: end; } #acForm .acTabs, #acForm .acMsg, #acGo, #acForm .acLinks { grid-column: 1 / -1; }
+  #acMe { gap: 6px; } #acMe .btn { min-height: 34px; padding: 4px 10px; } .acCard { padding: 8px 12px; } #acMe input { padding: 6px 10px; }
 }
 
 /* ───── v0.17 재화 · 패스 · 매일 미션 · 잠금 ───── */

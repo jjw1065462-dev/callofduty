@@ -329,6 +329,7 @@
     <form id="acForm" autocomplete="on" novalidate>
       <div class="acTabs"><button type="button" data-m="in" class="sel">로그인</button><button type="button" data-m="up">새 계정 만들기</button></div>
       <label>이메일<input id="acEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="name@example.com"></label>
+      <label id="acNameL" hidden>대원 이름 <input id="acName" type="text" autocomplete="nickname" maxlength="12" spellcheck="false" placeholder="다른 대원에게 보이는 이름"></label>
       <label>비밀번호<input id="acPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
       <label id="acPw2L" hidden>비밀번호 확인<input id="acPw2" type="password" autocomplete="new-password"></label>
       <p class="acMsg" id="acMsg"></p>
@@ -338,7 +339,12 @@
     </form>
     <div id="acMe" hidden>
       <div class="acCard" id="acCard"></div>
-      <div class="col gap"><button class="btn" id="acOut">로그아웃</button><button class="btn primary" id="acClose">닫기</button></div>
+      <div class="acNick"><label for="acNick">대원 이름</label><input id="acNick" type="text" maxlength="12" spellcheck="false" autocomplete="off" placeholder="2~12자"><button type="button" class="btn" id="acNickGo">바꾸기</button></div>
+      <button class="btn primary" id="acMove" type="button" hidden>서버 계정으로 옮기기 (다른 기기에서도 사용)</button>
+      <p class="acMsg" id="acMsg2"></p>
+      <div class="acLinks"><button type="button" class="btn ghost" id="acPwMail">비밀번호 바꾸기</button><button type="button" class="btn ghost" id="acDel">계정 삭제</button></div>
+      <div class="acDel" id="acDelBox" hidden><p>레벨 · 재화 · 산 물건이 모두 지워지고 되돌릴 수 없습니다.</p><div><input id="acDelPw" type="password" autocomplete="current-password" placeholder="비밀번호 확인"><button type="button" class="btn" id="acDelGo">완전히 삭제</button></div></div>
+      <div class="acEnd"><button class="btn" id="acOut">로그아웃</button><button class="btn primary" id="acClose">닫기</button></div>
     </div>
   </div>
 </div>

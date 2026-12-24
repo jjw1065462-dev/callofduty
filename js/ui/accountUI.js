@@ -1,5 +1,6 @@
 // 계정 창 · 계급장 · 경험치 팝업
 import { levelOf, MAX_LV } from '../meta/progress.js';
+import { cleanName, NAME_MAX } from '../meta/account.js';
 
 const $ = id => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,59 +42,88 @@ export function showXp(res, lines, extra = '') {
 }
 
 // 계정 창
-export function setupAccountUI(acc, { onClose } = {}) {
-  let mode = 'in', busy = false;
+//   로그인 · 새 계정 만들기 · 내 계정(이름 바꾸기 · 비밀번호 바꾸기 메일 · 로그아웃 · 삭제)
+//   move: 서버가 생기기 전에 이 기기에 만든 계정을 서버 계정으로 옮기기 (이메일은 그대로, 비밀번호만 입력)
+export function setupAccountUI(acc, { onClose, onState } = {}) {
+  let mode = 'in', busy = false, move = false, wantMove = false;
   const msg = (t, ok) => { $('acMsg').textContent = t || ''; $('acMsg').classList.toggle('ok', !!ok); };
+  const say = (t, ok) => { $('acMsg2').textContent = t || ''; $('acMsg2').classList.toggle('ok', !!ok); };
   const setMode = (m) => {
     mode = m;
     for (const b of document.querySelectorAll('.acTabs button')) b.classList.toggle('sel', b.dataset.m === m);
-    $('acTitle').textContent = m === 'up' ? '새 계정 만들기' : '로그인';
-    $('acGo').textContent = m === 'up' ? '계정 만들기' : '로그인';
-    $('acPw2L').hidden = m !== 'up'; $('acReset').hidden = m === 'up' || !acc.cloud;
+    $('acTitle').textContent = move ? '서버 계정으로 옮기기' : m === 'up' ? '새 계정 만들기' : '로그인';
+    $('acGo').textContent = move ? (m === 'up' ? '이 기록으로 계정 만들기' : '로그인하고 기록 합치기') : m === 'up' ? '계정 만들기' : '로그인';
+    $('acPw2L').hidden = $('acNameL').hidden = m !== 'up'; $('acReset').hidden = m === 'up' || !acc.cloud;
     $('acPw').autocomplete = m === 'up' ? 'new-password' : 'current-password';
     msg('');
   };
-  const note = () => acc.cloud && !acc.offline
-    ? '계정은 서버에 저장되어 다른 기기에서도 같은 이메일·비밀번호로 로그인할 수 있습니다. 한 번 로그인한 기기에서는 다시 묻지 않습니다.'
-    : acc.cloud ? '로그인 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하세요.'
+  const note = () => move ? '지금까지는 계정이 이 기기에만 있었습니다. 비밀번호를 정하면 레벨 · 재화 · 산 물건이 그대로 서버 계정으로 옮겨지고, 다른 기기에서도 로그인할 수 있습니다.'
+    : acc.cloud ? '계정과 진행도는 서버에 저장되어 다른 기기에서도 같은 이메일·비밀번호로 이어서 할 수 있습니다. 한 번 로그인한 기기에서는 다시 묻지 않습니다.'
     : '지금은 계정이 이 기기에만 저장됩니다 (서버 연결 준비 중). 비밀번호는 암호화(해시)해서 보관하며, 한 번 로그인하면 이 기기에서는 다시 묻지 않습니다.';
+  const card = () => {
+    const L = acc.level, p = acc.prog, bad = ['offline', 'expired', 'error'].includes(acc.sync);
+    $('acCard').innerHTML = `<i class="rkIns">${insignia(L.rank.idx)}</i><div><b>${esc(L.rank.name)} ${esc(acc.callsign)}</b><span>${esc(acc.user.email)}</span><span>${lvLine(L)}</span><span>출격 ${p.plays | 0}회 · 처치 ${(p.kills | 0).toLocaleString()} · 작전 성공 ${p.wins | 0}</span><span class="${acc.user.cloud ? 'acSync' : ''}${bad ? ' bad' : ''}">${esc(acc.stateText)}</span></div>`;
+  };
   const draw = () => {
-    const me = !!acc.user;
-    $('acForm').hidden = me; $('acMe').hidden = !me;
+    const again = !!acc.user?.cloud && acc.sync === 'expired', me = !!acc.user && !move && !again;
+    $('acForm').hidden = me; $('acMe').hidden = !me; $('acDelBox').hidden = true; say('');
     if (me) {
-      const L = acc.level, p = acc.prog;
-      $('acTitle').textContent = '내 계정';
-      $('acCard').innerHTML = `<i class="rkIns">${insignia(L.rank.idx)}</i><div><b>${esc(L.rank.name)} ${esc(acc.callsign)}</b><span>${esc(acc.user.email)}</span><span>${lvLine(L)}</span><span>출격 ${p.plays | 0}회 · 처치 ${(p.kills | 0).toLocaleString()} · 작전 성공 ${p.wins | 0}${acc.user.cloud ? ' · 서버 저장' : ' · 이 기기 저장'}</span></div>`;
-    } else setMode(mode);
+      $('acTitle').textContent = '내 계정'; card();
+      $('acNick').value = acc.nick; $('acMove').hidden = !acc.canUpgrade; $('acPwMail').hidden = !acc.user.cloud;
+    } else {
+      if (acc.user) $('acEmail').value = acc.user.email;
+      $('acName').value = acc.nick;
+      setMode(move ? 'up' : again ? 'in' : mode);
+      if (move) msg('비밀번호를 정하면 이 기기의 기록이 서버 계정으로 옮겨집니다.', true);
+      if (again) msg('로그인이 만료됐습니다. 다시 로그인하면 이 기기의 기록도 합쳐집니다.');
+    }
     $('acNote').textContent = note();
   };
   const open = (force = false) => {
-    draw(); $('acX').hidden = force; $('acGuest').hidden = !force && !acc.user ? false : !!acc.user;
+    move = wantMove; wantMove = false;
+    draw(); $('acX').hidden = force; $('acGuest').hidden = !!acc.user;
     $('acct').hidden = false;
-    if (!acc.user && !matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { $('acEmail').focus({ preventScroll: true }); } catch (e) {} }, 50);   // 터치 기기는 키보드가 바로 뜨지 않게
+    if (!$('acForm').hidden && !matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { $($('acEmail').value ? 'acPw' : 'acEmail').focus({ preventScroll: true }); } catch (e) {} }, 50);   // 터치 기기는 키보드가 바로 뜨지 않게
   };
-  const close = () => { $('acct').hidden = true; onClose?.(); };
+  const clear = () => { for (const k of ['acPw', 'acPw2', 'acDelPw']) $(k).value = ''; };
+  const close = () => { $('acct').hidden = true; clear(); onClose?.(); };
+  acc.onSync = () => { if (!$('acct').hidden && !$('acMe').hidden) card(); onState?.(); };
   for (const b of document.querySelectorAll('.acTabs button')) b.addEventListener('click', () => setMode(b.dataset.m));
   $('acForm').addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy) return;
-    const em = $('acEmail').value, pw = $('acPw').value;
-    if (mode === 'up' && pw !== $('acPw2').value) { msg('비밀번호 확인이 다릅니다.'); return; }
-    busy = true; $('acGo').disabled = true; msg(mode === 'up' ? '계정을 만드는 중…' : '로그인 중…', true);
+    const em = $('acEmail').value, pw = $('acPw').value, up = mode === 'up';
+    if (up && cleanName($('acName').value).length < 2) { msg(`대원 이름을 2~${NAME_MAX}자로 정하세요 (한글 · 영문 · 숫자).`); return; }
+    if (up && pw !== $('acPw2').value) { msg('비밀번호 확인이 다릅니다.'); return; }
+    busy = true; $('acGo').disabled = true; msg(up ? '계정을 만드는 중…' : '로그인 중…', true);
     try {
-      if (mode === 'up') await acc.signUp(em, pw); else await acc.signIn(em, pw);
-      $('acPw').value = $('acPw2').value = ''; msg('');
-      close();
-    } catch (err) { msg(err.message || String(err)); }
+      if (up) await acc.signUp(em, pw, $('acName').value); else await acc.signIn(em, pw);
+      clear(); msg(''); move = false;
+      if (acc.user.cloud && acc.sync !== 'saved') { draw(); $('acX').hidden = false; say(up ? '계정은 만들었지만 기록을 서버에 저장하지 못했습니다. 잠시 뒤 자동으로 다시 저장합니다.' : '로그인했지만 서버 기록을 받아 오지 못했습니다. 잠시 뒤 자동으로 다시 받습니다.'); }
+      else close();
+    } catch (err) { if (err.code === 'EMAIL_EXISTS') setMode('in'); msg(err.message || String(err)); }
     busy = false; $('acGo').disabled = false;
   });
   $('acGuest').addEventListener('click', () => { acc.guest(); close(); });
-  $('acReset').addEventListener('click', async () => {
-    try { await acc.resetPassword($('acEmail').value); msg('비밀번호 재설정 메일을 보냈습니다.', true); } catch (err) { msg(err.message); }
+  const mail = async (em, out) => { try { await acc.resetPassword(em); out('비밀번호를 바꾸는 메일을 보냈습니다. 메일이 안 보이면 스팸함도 확인하세요.', true); } catch (err) { out(err.message); } };
+  $('acReset').addEventListener('click', () => mail($('acEmail').value, msg));
+  $('acPwMail').addEventListener('click', () => mail(acc.user.email, say));
+  $('acMove').addEventListener('click', () => { move = true; draw(); });
+  $('acNickGo').addEventListener('click', () => {
+    const n = cleanName($('acNick').value); if (n.length < 2) { say(`대원 이름은 2~${NAME_MAX}자입니다 (한글 · 영문 · 숫자).`); return; }
+    acc.setName(n); $('acNick').value = n; card(); say('이름을 바꿨습니다.', true);
   });
-  $('acOut').addEventListener('click', async () => { await acc.signOut(); draw(); open(true); });
+  $('acNick').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('acNickGo').click(); });
+  $('acOut').addEventListener('click', async () => { if (busy) return; busy = true; $('acOut').disabled = true; say('기록을 저장하고 로그아웃하는 중…', true); await acc.signOut(); $('acOut').disabled = false; busy = false; mode = 'in'; $('acEmail').value = ''; draw(); open(true); });
+  $('acDel').addEventListener('click', () => { const b = $('acDelBox'); b.hidden = !b.hidden; $('acDelPw').value = ''; say(''); if (!b.hidden) b.scrollIntoView({ block: 'nearest' }); });
+  $('acDelGo').addEventListener('click', async () => {
+    if (busy) return; if (!$('acDelPw').value) { say('비밀번호를 입력하세요.'); return; }
+    busy = true; $('acDelGo').disabled = true; say('계정을 지우는 중…', true);
+    try { await acc.remove($('acDelPw').value); clear(); mode = 'in'; $('acEmail').value = ''; open(true); msg('계정과 기록을 지웠습니다.', true); } catch (err) { say(err.message); }
+    busy = false; $('acDelGo').disabled = false;
+  });
   $('acClose').addEventListener('click', close);
-  $('acX').addEventListener('click', close);
+  $('acX').addEventListener('click', () => { if (move) { move = false; mode = 'in'; } close(); });
   // 입력 칸에서 누른 키가 게임(로비 Space·Enter 등)으로 새지 않게
   for (const ev of ['keydown', 'keyup']) $('acct').addEventListener(ev, (e) => e.stopPropagation());
-  return { open, close, get isOpen() { return !$('acct').hidden; } };
+  return { open, close, move: () => { wantMove = true; open(false); }, get isOpen() { return !$('acct').hidden; } };
 }

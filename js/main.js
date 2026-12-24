@@ -63,9 +63,9 @@ import { Avatars } from './net/avatars.js';
 import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
-import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
+import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.36.0';
+export const VERSION = '0.37.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -771,7 +771,7 @@ async function boot() {
     menu.hideAll(); $('hud').hidden = true; operator.root.visible = false;
     state = 'rplan'; input.active = false; input.releaseTouches();
     if (document.pointerLockElement) document.exitPointerLock();
-    raidPlan.open({ seed: SEED, intel: { ...people.intel(), flash: WEAPONS.flash?.count ?? 1 }, stims: raidStims(), best: raidBest(RMAP), touch: uiMode === 'touch' },
+    raidPlan.open({ seed: SEED, intel: { ...people.intel(), flash: WEAPONS.flash?.count ?? 1 }, stims: raidStims(), best: account.raidBest(RMAP), touch: uiMode === 'touch' },
       { go: (kit, p2) => raidGo(kit, p2 || pt), lobby: () => { raidPlan.close(); quit(); }, map: (id) => { setRaidMap(id); location.href = raidUrl(id, pt); } });
   };
   const raidGo = (kit, pt) => {
@@ -810,8 +810,8 @@ async function boot() {
     const s = people.score(); people.done = true;
     if (!ok) s.grade = 'F';
     const time = people.time, acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
-    const prev = raidBest(RMAP), rec = { grade: s.grade, total: s.total, time };
-    const isNew = ok && betterRaid(rec, prev); if (isNew) saveRaidBest(RMAP, rec);
+    const prev = account.raidBest(RMAP), rec = { grade: s.grade, total: s.total, time };
+    const isNew = ok && account.saveRaid(RMAP, rec);
     const why2 = { dead: '대원 사망', abort: '철수 — 건물을 확보하지 못함', ok: '인질 사망' }[why] || why;
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -945,12 +945,12 @@ async function boot() {
     const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
     const L = account.level;
     $('acctLabel').textContent = account.user ? account.user.email : '게스트 · 로그인';
-    $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><u></u></i><div class="pfId"><b>${account.callsign}</b><span>LV. ${L.lv}</span></div></div>
+    $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><u></u></i><div class="pfId"><b>${account.callsign}</b><span>LV. ${L.lv}${account.stateShort}</span></div></div>
       <div class="pfXp"><div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div><em>${lvLine(L).replace(/^Lv \d+ · /, '')}</em></div>
       <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${done}/${MISSIONS.length} 작전 완료</span></div>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
-  const acctUI = setupAccountUI(account, { onClose: () => showBest() });
+  const acctUI = setupAccountUI(account, { onClose: () => showBest(), onState: () => showBest() });
   account.onChange = () => showBest();
   $('btnAcct').addEventListener('click', () => acctUI.open(false));
   $('clProfile').addEventListener('click', () => acctUI.open(false));
@@ -986,7 +986,7 @@ async function boot() {
     const bd = $('opdBdg'); bd.hidden = !I.bdg; bd.textContent = I.bdg || ''; bd.classList.toggle('line', !!I.line);
     $('diffBox').hidden = !I.diff;
     $('raidMaps').hidden = !I.maps; $('opDetail').classList.toggle('maps', !!I.maps);
-    if (I.maps) { const m = raidMapById(getRaidMap()), b = raidBest(m.id); $('opdSub').textContent = `${m.name} // ${m.sub}`; for (const x of $('raidMaps').querySelectorAll('[data-rm]')) x.classList.toggle('sel', x.dataset.rm === m.id); $('raidMapInfo').innerHTML = `${m.size} · ${m.feel} · 난이도 <b>${m.level}</b>${b ? ` · 최고 <b>${b.grade}</b> ${b.total}점` : ''}`; }
+    if (I.maps) { const m = raidMapById(getRaidMap()), b = account.raidBest(m.id); $('opdSub').textContent = `${m.name} // ${m.sub}`; for (const x of $('raidMaps').querySelectorAll('[data-rm]')) x.classList.toggle('sel', x.dataset.rm === m.id); $('raidMapInfo').innerHTML = `${m.size} · ${m.feel} · 난이도 <b>${m.level}</b>${b ? ` · 최고 <b>${b.grade}</b> ${b.total}점` : ''}`; }
     const foot = I.diff ? [['난이도', D.name], ['목표', D.sites + '개'], ['시간', Math.round(D.time / 60) + '분']] : I.foot;
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
@@ -1643,7 +1643,7 @@ async function boot() {
   window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
-  account.ready.then(() => { showBest(); if (account.needsLogin && state === 'title' && !intro) acctUI.open(true); });
+  account.ready.then(() => { showBest(); if (state !== 'title' || intro) return; if (account.needsLogin) acctUI.open(true); else if (account.askUpgrade()) acctUI.move(); });
   requestAnimationFrame(frame);
   // 로비에서 고른 모드로 바로 (페이지를 옮겨 온 경우): 같은 작업 안에서 시작해 로비가 한 번도 보이지 않음
   { const q = new URLSearchParams(location.search), op = q.get('op');

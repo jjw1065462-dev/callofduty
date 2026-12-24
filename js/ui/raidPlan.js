@@ -22,13 +22,7 @@ export const SHIELD_KIT = {
 };
 const GRADE_NAME = { S: '완벽한 급습', A: '모범적인 작전', B: '무난한 작전', C: '아쉬운 작전', D: '규정 위반이 많음', F: '작전 실패' };
 export const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const KEY = 'cf.raidKit', BEST = 'cf.raidBest';
-// 최고 기록은 맵마다 따로 (첫 맵은 예전 자리 그대로)
-const bestKey = (id) => id && id !== 'office' ? `${BEST}.${id}` : BEST;
-export const raidBest = (id) => { try { return JSON.parse(localStorage.getItem(bestKey(id))) || null; } catch (e) { return null; } };
-export const saveRaidBest = (id, r) => { try { localStorage.setItem(bestKey(id), JSON.stringify(r)); } catch (e) {} };
-const GR = { S: 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
-export const betterRaid = (a, b) => !b || GR[a.grade] > GR[b.grade] || (a.grade === b.grade && (a.total > b.total || (a.total === b.total && a.time < b.time)));
+const KEY = 'cf.raidKit';
 
 export class RaidPlan {
   // o: { level, audio }
