@@ -88,7 +88,7 @@ export class Input {
 
     // 조이스틱
     const jz = $('joyZone');
-    const R = () => 55 * settings.buttonScale;
+    const R = () => 49 * settings.buttonScale;
     const placeBase = (x, y) => { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; };
     jz.addEventListener('pointerdown', e => {
       if (!touchy(e) || joyId !== null) return;

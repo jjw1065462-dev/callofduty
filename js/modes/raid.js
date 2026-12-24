@@ -54,7 +54,7 @@ export class Raid {
     this.makeLight(); this.setLight(false, false);
     this.buttons(true);
   }
-  buttons(on) { for (const id of ['tLight', 'tLeanL', 'tLeanR']) { const e = document.getElementById(id); if (e) e.hidden = !on; } }
+  buttons(on) { for (const id of ['tLight', 'tLeanL', 'tLeanR']) { const e = document.getElementById(id); if (e) e.hidden = !on; } document.body.classList.toggle('raidOn', on); }
   stop() {
     const { player } = this.o;
     this.active = false;

@@ -791,7 +791,7 @@ async function boot() {
     people.time = 0;
     play(pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse');
     audio.radio?.();
-    hud.toast(`${E.name}으로 진입 — ` + (uiMode === 'touch' ? '행동 버튼: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / 문 앞 램 · ◀ ▶ 기울이기 · 손전등' : 'F: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / G 배터링 램 · Q/E 기울이기 · T 손전등'), 6);
+    hud.toast(`${E.name}으로 진입 — ` + (pt === 'touch' || pt === 'pen' ? '행동 버튼: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / 문 앞 램 · ◀ ▶ 기울이기 · 손전등' : 'F: 외치기 · 문 · 수갑(길게) · 보고 · 회수 / G 배터링 램 · Q/E 기울이기 · T 손전등'), 6);
   };
   // 건물 확보: 무전 · 목소리가 나갈 틈을 두고 결과 화면
   const raidFinish = () => { setTimeout(() => { if (gameMode === 'raid' && (state === 'playing' || state === 'paused')) raidEnd('ok'); }, 2600); };
@@ -1302,10 +1302,10 @@ async function boot() {
       if ((input.hit('KeyT') || input.tap.has('seat'))) pveh.switchSeat();
       if (interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.exit(); }
       player.jumpQueued = false; player.diveQueued = false; player.stanceQueued = -1;
-      $('tSeat').hidden = false;
+      if ($('tSeat').hidden) { $('tSeat').hidden = false; document.body.classList.add('riding'); }
       return null;
     }
-    $('tSeat').hidden = true;
+    if (!$('tSeat').hidden) { $('tSeat').hidden = true; document.body.classList.remove('riding'); }
     const it = tdTarget ? null : nearbyInteract();
     if (!it && vPrompt && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.enter(); }
     if (it && !raid.on && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
