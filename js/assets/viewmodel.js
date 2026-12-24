@@ -596,8 +596,8 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(item, new THREE.TorusGeometry(0.008, 0.001, 4, 14, Math.PI * 1.3), M.steel, 0.008, top + 0.012, 0.009, 0, 0, 2.2);
     const RING = V(-0.026, top + 0.008, 0.008);
 
-    const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.3);
-    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), round ? 0.03 : kind === 'impact' ? 0.027 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] }); rh.fit(kind + '.r');
+    const rh = A.arm(1); rh.elbow.set(0.2, -0.24, 0.42);
+    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, -0.25), round ? 0.03 : kind === 'impact' ? 0.027 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] }); rh.fit(kind + '.r');
     rh.update(); rig.add(rh.group);
     const grip = rh.pose;
     // 왼손: 화면 밖 / 고리에 검지 걸기 / 앞으로 뻗어 겨눔
@@ -613,7 +613,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     lh.blend(sLow, sLow, 0); lh.group.visible = false;
     // 왼손에 따라가는 고리 (핀이 뽑힌 뒤)
     const handRing = new THREE.Group(); g.add(handRing); handRing.visible = false;
-    const pinCopy = pinGrp.clone(); handRing.add(pinCopy);
+    { add(handRing, ringG, M.steel, RING.x, RING.y, RING.z, 0, Math.PI / 2, 0.5); add(handRing, new THREE.CylinderGeometry(0.0011, 0.0011, 0.014, 6), M.steel, RING.x + 0.008, top + 0.014, 0.006, 0, 0, Math.PI / 2); }
     const ringBase = presentM.clone();
 
     // 쿠킹(누르고 있는 동안) 시간표 (초)
@@ -668,7 +668,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
         return null;
       },
     };
-    return { group: g, arms: { r: rh, l: lh }, anim, item, pin: pinGrp, hip: [0.12, -0.115, -0.34], hipRot: [0.1, 0.15, 0.1], ads: [0.1, -0.1, -0.34] };
+    return { group: g, arms: { r: rh, l: lh }, anim, item, pin: pinGrp, hip: [0.12, -0.1, -0.35], hipRot: [0.1, 0.15, 0.1], ads: [0.1, -0.09, -0.35] };
   }
 
   // ───────── 전투 대거 ─────────
@@ -690,20 +690,31 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(item, hg, gripM, 0, 0.0, 0);
     for (let i = 0; i < 4; i++) { const tg = new THREE.TorusGeometry(0.0133, 0.0016, 6, 20).rotateX(Math.PI / 2); tg.scale(0.78, 1, 1); add(item, tg, gripM, 0, -0.036 + i * 0.022, 0); }
     add(item, roundBox(0.017, 0.014, 0.03, 0.005), steelD, 0, -0.058, 0);                         // 폼멜
-    const A_ = V(0, -0.55, 0.83).normalize();
-    item.quaternion.setFromUnitVectors(V(0, 1, 0), A_.clone().negate());
-    const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.32);
-    rh.grasp(V(0, 0, 0), A_, V(1, 0, 0.1), 0.0135, { thumb: [16, 8, 30] }); rh.fit('knife.r');
+    // 날은 왼쪽 위 · 앞으로, 손등은 오른쪽 위로. 날등이 손목 쪽, 날이 너클 쪽
+    const A_ = V(0.75, -0.64, 0.12).normalize(), UP = V(0.5, 0.7, 0.5);
+    { const y = A_.clone().negate(), x = UP.clone().addScaledVector(y, -UP.dot(y)).normalize(); item.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))); }
+    const rh = A.arm(1); rh.elbow.set(0.2, -0.22, 0.42);
+    rh.grasp(V(0, 0, 0), A_, UP, 0.0135, { thumb: [35, 20, 30] }); rh.fit('knife.r');
     rh.update(); g.add(rh.group);
+    // 찌르기: 손목 · 칼(w: 0 쉼 → 1 날이 앞을 향함)은 돌고 팔꿈치는 그 자리 → 팔이 뻗으며 찌름
+    const h0 = rh.snap(), i0 = item.quaternion.clone(), qS = new THREE.Quaternion().setFromUnitVectors(A_.clone().negate(), V(-0.4, 0.42, -0.81).normalize()), q = new THREE.Quaternion(), ID = new THREE.Quaternion();
+    const wrist = (w) => {
+      q.slerpQuaternions(ID, qS, w); item.quaternion.copy(i0).premultiply(q);
+      rh.hand.quaternion.copy(h0.q).premultiply(q); rh.hand.position.copy(h0.p).applyQuaternion(q); rh.update();
+    };
     const stabTrack = track([
-      { t: 0, gp: [0, 0, 0], gr: [0, 0, 0] },
-      { t: 0.08, gp: [0.012, 0.012, 0.05], gr: [0.14, -0.06, 0.06] },              // 뒤로 당김
-      { t: 0.15, gp: [-0.075, 0.06, -0.21], gr: [-0.3, 0.32, 0.12], e: 'out' },    // 찌름
-      { t: 0.26, gp: [-0.068, 0.055, -0.19], gr: [-0.28, 0.3, 0.1] },
-      { t: 0.55, gp: [0, 0, 0], gr: [0, 0, 0] },
-    ]);
-    const anim = { stab(t) { if (t < 0) return null; const s = stabTrack(t); return { p: val(s, 'gp'), r: val(s, 'gr') }; } };
-    return { group: g, arms: { r: rh }, anim, item, hip: [0.09, -0.105, -0.36], hipRot: [0.06, 0.2, -0.1], ads: [0.09, -0.105, -0.36] };
+      { t: 0, gp: [0, 0, 0], gr: [0, 0, 0], w: [0, 0, 0] },
+      { t: 0.08, gp: [0.03, -0.01, 0.05], gr: [0.04, -0.04, 0], w: [0.5, 0, 0] },              // 뒤로 당기며 날을 앞으로
+      { t: 0.15, gp: [-0.065, 0.0, -0.2], gr: [0, 0.06, 0], w: [1, 0, 0], e: 'out' },           // 찌름
+      { t: 0.26, gp: [-0.06, -0.002, -0.18], gr: [0, 0.05, 0], w: [1, 0, 0] },
+      { t: 0.55, gp: [0, 0, 0], gr: [0, 0, 0], w: [0, 0, 0] },
+    ], { w: [0, 0, 0] });
+    let moved = false;
+    const anim = { stab(t) {
+      if (t < 0) { if (moved) { wrist(0); moved = false; } return null; }
+      const s = stabTrack(t); wrist(val(s, 'w')[0]); moved = true; return { p: val(s, 'gp'), r: val(s, 'gr') };
+    } };
+    return { group: g, arms: { r: rh }, anim, item, hip: [0.16, -0.135, -0.42], hipRot: [0.04, 0.04, 0], ads: [0.16, -0.135, -0.42] };
   }
 
   // ───────── 맨손 제압 ─────────
