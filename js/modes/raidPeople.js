@@ -18,7 +18,7 @@ const HP0 = 65;
 const TRAITS = { coward: { p: 0.55, fake: 0 }, normal: { p: 0.3, fake: 0.25 }, fanatic: { p: 0.07, fake: 0.6 } };
 const TRAIT_N = { coward: '겁쟁이', normal: '보통', fanatic: '광신' };
 // 외침: 대원 목소리 파일(y1~y6) + 자막
-const YELLS = [['y1', '엎드려! 당장 엎드려!'], ['y2', '바닥에 엎드려! 당장!'], ['y3', '손! 손 보여!'], ['y4', '무기 버려!'], ['y5', '손 들어!'], ['y6', '엎드려! 엎드려!']];
+const YELLS = [['y4', '무기 버려!'], ['y5', '손 들어!']];
 const SHIRTS = [0x5f7f9f, 0xb7b2a6, 0x8a3a33, 0x3d5a3a, 0x7d8188, 0xb08f52, 0x2f3c57, 0xc2beb5, 0x6a4b5e, 0x9fb3c4];   // 셔츠 · 티셔츠 (흰색은 손전등에 날아가지 않게 조금 어둡게)
 const PANTS = [0x2b3447, 0x3a3630, 0x55504a, 0x1f2024, 0x6b5d48, 0x34405a];   // 청바지 · 면바지 · 정장 바지
 const ETH = ['white', 'white', 'asian', 'asian', 'latino', 'black', 'mideast'];
@@ -337,7 +337,7 @@ export class RaidPeople {
       this.cuffs--; P.st = 'cuffed'; P.cuffed = true; P.secured = P.kind !== 'sus'; d.poseK = 0.2;
       if (P.kind === 'sus') d.ctl = (dt) => this.susCtl(P, dt);
       for (let i = 0; i < 4; i++) audio.click?.(i * 0.07, 3000 - i * 200);
-      hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3); this.say(Math.random() < 0.5 ? 'c1' : 'c2', { delay: 0.1 });
+      hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3); this.say('c2', { delay: 0.1 });
     } else if (A.kind === 'free') {
       P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3); this.say('f1', { delay: 0.1 });
     } else if (A.kind === 'collect') {

@@ -9,12 +9,12 @@ from https://huggingface.co/rhasspy/piper-voices, then EQ / compression applied 
 | heavy | BEAR | en_US-norman-medium (pitched down) | public domain (LibriVox) |
 | colossal | BULWARK | en_US-bryce-medium (pitched down) | public domain |
 
-Shouted lines (y*, c*, w1) are sped up, pitched up and overdriven to sound like barked commands;
+Remaining generated lines: w1 and f1 are sped up, pitched up and overdriven to sound like barked commands;
 radio reports (r*, ok) are band-limited to sound like a radio.
 
 ## Third-party clips (owner's choice)
 
-`y4`, `y5` (both cut from one "Drop your weapon! Get those hands up!" clip), `c2`, `rs` and `rd` in all three
+`y4`, `y5` (both cut from one "Drop your weapon! Get those hands up!" clip; the quiet end of "weapon" lifted +4 dB), `c2`, `rs` and `rd` in all three
 folders are clips the project owner supplied from www.voicy.network. Their original source and license are
 unknown; they are **not** covered by the licenses above. y4/y5/c2 got a light room reverb, rs/rd the same
 radio filter as the other radio reports.
