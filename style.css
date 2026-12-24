@@ -1133,6 +1133,12 @@ body.touch #vehHud .vh-help { display: none; }
 .rpBest b { font-size: 26px; line-height: 1; font-weight: 900; } .rpBest span { font-size: 11.5px; }
 .rpBody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr); gap: 16px; padding: 12px 0; }
 .rpMap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.rpMaps { display: flex; gap: 6px; padding: 8px 0 0; } .rpMaps button { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255,255,255,.04); cursor: pointer; font-size: 13px; text-align: left; }
+.rpMaps b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rpMaps small { color: var(--hud-dim); font-size: 11px; flex: none; } .rpMaps button.on { border-color: var(--accent); background: rgba(240,180,41,.14); color: #ffe2a0; }
+body.phone .rpMaps { padding-top: 4px; } body.phone .rpMaps button { padding: 4px 6px; font-size: 11.5px; } body.phone .rpMaps small { display: none; }
+#campLobby .mapRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #campLobby .mapRow button { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: 13px; }
+#raidMapInfo { margin: 7px 0 0; font: 500 12.5px/1.4 var(--lzF); color: rgba(255,255,255,.8); }
+@media (max-height: 520px) { #opDetail.maps .odDesc, #opDetail.maps .odFoot { display: none; } #campLobby #opDetail.maps .diffBox { margin-top: 7px; } #campLobby .mapRow button { font-size: 12px; padding: 5px 6px; } #raidMapInfo { font-size: 11.5px; margin-top: 5px; } }
 .rpTabs { display: flex; gap: 6px; }
 .rpTabs button { flex: 1; padding: 8px 10px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255,255,255,.05); cursor: pointer; font-weight: 700; font-size: 13.5px; }
 .rpTabs button.on { border-color: var(--accent); background: rgba(240,180,41,.14); color: #ffe2a0; }

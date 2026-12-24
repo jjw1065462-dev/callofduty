@@ -9,6 +9,14 @@ const STEPS = {
   run: { buf: 'stepRun', len: 0.26, vol: 0.55, at: [0.1, 0.4, 0.66, 0.95, 1.2, 1.51, 1.81, 2.1, 2.41, 2.73, 3.04, 3.36, 3.68, 3.99, 4.28, 4.57] },
 };
 
+// 문 녹음 (assets/sfx/door/*.mp3): 재질 · 종류마다 후보 여러 개
+const DOOR = {
+  wood: { open: ['openW1', 'openW2'], close: [], latch: ['closeW1', 'closeW2'], locked: ['lockW'], creak: ['creakW1', 'creakW2'], kick: ['kickW1', 'kickW2', 'kickW3'], break: ['breakW1', 'breakW2', 'breakW3'], kickFail: ['holdW1', 'holdW2'], bump: ['holdW2'] },
+  metal: { open: ['openM'], close: [], latch: ['closeM'], locked: ['lockM'], creak: ['creakM'], kick: ['kickM1', 'kickM2'], break: ['breakM', 'kickM1'], kickFail: ['holdM'], bump: ['holdM'] },
+  glass: { open: ['openG'], close: [], latch: ['closeG'], locked: ['lockM'], creak: ['openG'], kick: ['kickM2'], break: ['breakM'], kickFail: ['holdM'], bump: ['holdM'] },
+};
+const DOOR_VOL = { open: 0.75, latch: 0.8, locked: 0.75, creak: 0.5, kick: 1, break: 1.15, kickFail: 0.9, bump: 0.35 };
+
 // 재장전 소리 구간: 파일의 [시작, 길이]를 재장전 진행도 at(0~1)에 맞춰 재생
 // 애니메이션: 탄창이 빠지는 때 ≈ 20%, 끼워지는 때 ≈ 69%, 끝 = 장전 손잡이/슬라이드
 const RELOAD = {
@@ -495,23 +503,37 @@ export class Audio {
     const f = 620 + Math.random() * 260;
     this.tone({ f0: f, f1: f * 0.78, dec: 0.55, peak: 0.07, type: 'sawtooth' }); this.noiseHit({ f0: f * 2.2, f1: f * 1.6, type: 'bandpass', q: 3, peak: 0.1, dec: 0.5 });
   }
-  // 문 (급습 작전): k 거리 감쇠 · mat 'wood' | 'metal' | 'glass'
-  door(kind, k = 1, mat = 'wood') {
-    if (!this.ok) return;
-    const m = mat === 'metal', g = mat === 'glass', v = Math.max(0.1, k);
-    const latch = (d = 0) => { this.click(d, m ? 3200 : 2200); this.noiseHit({ f0: m ? 2600 : 1500, f1: m ? 1800 : 900, type: 'bandpass', q: 4, peak: 0.25 * v, dec: 0.05, delay: d + 0.03 }); };
-    const creak = (d = 0, len = 0.5, p = 0.12) => { if (!g) this.noiseHit({ f0: m ? 900 : 520, f1: m ? 1300 : 760, type: 'bandpass', q: 9, peak: p * v, dec: len, delay: d }); };
-    const thud = (p = 0.5, d = 0) => { this.tone({ f0: m ? 130 : 95, f1: m ? 70 : 48, dec: 0.18, peak: p * v, delay: d }); this.noiseHit({ f0: m ? 1600 : 700, f1: 150, peak: p * 0.6 * v, dec: 0.12, q: 0.8, delay: d }); if (m) this.ping(420, { dec: 0.35, peak: 0.05 * v, delay: d }); if (g) this.ping(2600, { dec: 0.2, peak: 0.04 * v, delay: d }); };
-    if (kind === 'open') { latch(); creak(0.08, 0.45); }
-    else if (kind === 'swing') creak(0, 0.35, 0.08);
-    else if (kind === 'creak') creak(0, 1.1, 0.1);
-    else if (kind === 'close') { creak(0, 0.3, 0.06); thud(0.3, 0.32); latch(0.32); }
-    else if (kind === 'latch') latch();
-    else if (kind === 'locked') { for (const d of [0, 0.09, 0.17]) this.click(d, m ? 2800 : 1900); this.noiseHit({ f0: 1400, f1: 900, type: 'bandpass', q: 3, peak: 0.18 * v, dec: 0.2 }); }
-    else if (kind === 'kick') { thud(1.0); this.noiseHit({ f0: 2400, f1: 600, type: 'bandpass', q: 1.2, peak: 0.45 * v, dec: 0.1 }); thud(0.45, 0.16); }
-    else if (kind === 'kickFail') { thud(0.9); for (const d of [0.05, 0.12]) this.click(d, 1700); }
-    else if (kind === 'bump') thud(0.35);
+  // 문 소리: 녹음 파일(assets/sfx/door, CC0) — 급습에서만 쓰므로 필요할 때 받아 둠
+  loadDoors() {
+    if (this.dbuf) return this.dbuf.ready;
+    const D = this.dbuf = { b: {}, last: {} }, keys = [...new Set(Object.values(DOOR).flatMap(o => Object.values(o).flat()))].concat('cuff', 'ratchet');
+    D.ready = Promise.all(keys.map(k => fetch(`${SFX}door/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+      .then(ab => ab && this.ctx && new Promise((res, rej) => { const p = this.ctx.decodeAudioData(ab, res, rej); p?.catch?.(rej); }))
+      .then(b => { if (b) D.b[k] = b; }).catch(() => {})));
+    return D.ready;
   }
+  doorPlay(name, vol, o = {}) {
+    const b = this.dbuf?.b[name]; if (!b) return null;
+    this.buf['door:' + name] = b; return this.play('door:' + name, { vol, rate: 0.97 + Math.random() * 0.06, ...o });
+  }
+  // 문 (급습 작전): k 거리 감쇠 · mat 'wood' | 'metal' | 'glass' · pan 좌우. 멀수록 먹먹하게
+  //   kind: open 손잡이+열림 · swing 다시 밀기 · creak 살짝 열기 · close 닫기 · latch 걸쇠 · locked 잠김 · kick 차서 열림 · break 잠금이 부서짐 · kickFail 버팀 · bump 사람에 걸림
+  door(kind, k = 1, mat = 'wood', pan = 0) {
+    if (!this.ok) return;
+    const m = mat === 'metal', g = mat === 'glass', v = Math.max(0.1, k), set = DOOR[mat] || DOOR.wood, list = set[kind === 'swing' ? 'creak' : kind];
+    if (list && !list.length && this.dbuf?.b.openW1) return;   // 닫기 시작은 조용히 (문이 문틀에 닿을 때 latch 가 울림)
+    if (list?.length && this.dbuf) {
+      let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === this.dbuf.last[mat + kind]) i = (i + 1) % list.length; this.dbuf.last[mat + kind] = i;   // 같은 소리가 연달아 나지 않게
+      const sw = kind === 'swing' ? { len: 0.6 } : null, lp = k < 0.85 ? 900 + 9000 * k * k : 0, vol = (DOOR_VOL[kind] ?? 0.8) * v;
+      if (this.doorPlay(list[i], sw ? vol * 0.5 : vol, { pan, lp, ...sw })) { if (kind === 'break' || kind === 'kick') this.tone({ f0: 88, f1: 42, dec: 0.16, peak: 0.4 * v }); return; }
+    }
+    // 녹음을 아직 못 받았으면 합성음
+    const latch = (d = 0) => { this.click(d, m ? 3200 : 2200); this.noiseHit({ f0: m ? 2600 : 1500, f1: m ? 1800 : 900, type: 'bandpass', q: 4, peak: 0.25 * v, dec: 0.05, delay: d + 0.03 }); };
+    const thud = (p = 0.5, d = 0) => { this.tone({ f0: m ? 130 : 95, f1: m ? 70 : 48, dec: 0.18, peak: p * v, delay: d }); this.noiseHit({ f0: m ? 1600 : 700, f1: 150, peak: p * 0.6 * v, dec: 0.12, q: 0.8, delay: d }); };
+    if (kind === 'kick' || kind === 'break' || kind === 'kickFail') thud(0.9); else if (kind === 'close') thud(0.3); else if (kind === 'bump') thud(0.35); else if (kind !== 'swing' && !g) latch();
+  }
+  // 수갑: 0 채우기 시작(철컥) · 1 조임
+  cuff(end = 0) { if (!this.ok) return; if (!this.doorPlay(end ? 'cuff' : 'ratchet', end ? 0.7 : 0.45)) this.click(0, 2600); else if (end) this.doorPlay('ratchet', 0.5, { delay: 0.24 }); }
 
   // ───── 캠페인 연출음 (블랙 타이드) — 전부 합성음 ─────
   // 무전 시작: 짧은 잡음(스쿼크) + 딸깍 (적 무전은 더 거칠고 낮게)

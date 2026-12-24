@@ -52,10 +52,11 @@ export class RaidPeople {
 
   // ───── 배치 (seed 마다 같은 자리) ─────
   setup(seed) {
+    this.o.physics.world.step();   // 방금 만든 벽·가구를 충돌 검사에 반영 (안 하면 빈자리 검사가 모두 통과해 가구 위에 섬)
     const { level, dummies, civs, physics } = this.o, R = level.raid, rnd = mulberry((seed | 0) ^ 0x5eed);
-    this.o.audio.loadVoice?.(this.op);
+    this.o.audio.loadVoice?.(this.op); this.o.audio.loadDoors?.();
     this.on = true; this.done = false; this.cuffs = 6; this.events = []; this.act = null; this.list = []; this.byD.clear(); this.time = 0;
-    const rooms = R.rooms.filter(r => !/복도/.test(r.name) && r.name !== '로비');
+    const rooms = R.rooms.filter(r => !/복도|욕실/.test(r.name) && r.name !== '로비'), g = R.cfg.g;
     const halls = R.rooms.filter(r => /복도/.test(r.name));
     const used = new Map();
     const spotIn = (r, m = 0.9) => {
@@ -68,8 +69,8 @@ export class RaidPeople {
     };
     const pickRoom = (pool, max = 2) => { for (let k = 0; k < 30; k++) { const r = pool[Math.floor(rnd() * pool.length)]; if ((used.get(r) || 0) < max) { used.set(r, (used.get(r) || 0) + 1); return r; } } return pool[0]; };
     const faceTo = (p, r) => Math.atan2(-((r.x0 + r.x1) / 2 - p.x), -((r.z0 + r.z1) / 2 - p.z)) + (rnd() - 0.5) * 1.2;
-    // 인질 방: 지하 또는 2층의 방 하나 (지키는 용의자 1명)
-    const hostRoom = pickRoom(rooms.filter(r => r.f !== 1), 1);
+    // 인질 방: 맵이 정한 방들(없으면 들어가는 층이 아닌 방) 중 하나 (지키는 용의자 1명)
+    const hr = rooms.filter(R.host || (r => r.f !== g)), hostRoom = pickRoom(hr.length ? hr : rooms, 1);
     this.hostRoom = hostRoom;
     // 용의자
     const sus = dummies.list.filter(d => !civs.includes(d));
@@ -84,7 +85,7 @@ export class RaidPeople {
     });
     // 민간인 (첫 번째는 인질)
     civs.forEach((d, i) => {
-      const hos = i === 0, r = hos ? hostRoom : pickRoom(rooms.filter(x => x.f >= 1 || rnd() < 0.3));
+      const hos = i === 0, r = hos ? hostRoom : pickRoom(rooms.filter(x => x.f >= g || rnd() < 0.3));
       const p = spotIn(r); if (!p) { dummies.hide(d); return; }
       d.base.copy(p); d.patrol = null; d.yaw0 = faceTo(p, r); d.reset(); d.rise = 1; d.hp = 40;
       d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false;
@@ -97,6 +98,18 @@ export class RaidPeople {
     const d = P.d; d.ctl = P.kind === 'sus' ? null : (dt) => this.civCtl(P, dt); d.noAim = P.kind !== 'sus';
     d.pose = P.kind === 'sus' ? null : 'side'; d.poseK = 0;
     this.list.push(P); this.byD.set(d, P);
+  }
+  // 숨긴 층(맵 cull)이나 화면 밖에 있는 사람의 몸을 잠깐 감춤 → 감춘 목록 (그린 뒤 되돌림)
+  //   몸은 뼈로 움직여 자동으로 걸러지지 않으므로 직접: 둘레 2.6m(쓰러진 몸은 6m)가 화면에 안 걸치면 뺌 (그림자가 갑자기 사라지지 않을 만큼 넉넉히)
+  hideFar() {
+    const R = this.o.level.raid, out = [], c = this.o.camera, F = this._fr ??= new THREE.Frustum(), S = this._sp ??= new THREE.Sphere();
+    c.updateMatrixWorld(); F.setFromProjectionMatrix((this._pm ??= new THREE.Matrix4()).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    for (const P of this.list) {
+      const r = P.d.root; if (!r.visible) continue;
+      S.center.copy(r.position); S.center.y += 1; S.radius = P.d.alive === false ? 6 : 2.6;
+      if (!R.shown[R.floorOf(r.position.y + 0.2)] || !F.intersectsSphere(S)) { r.visible = false; out.push(r); }
+    }
+    return out;
   }
   stop() {
     this.on = false; this.act = null;
@@ -322,7 +335,7 @@ export class RaidPeople {
     if (t.kind === 'report') { this.report(t.P); return null; }
     if (t.kind === 'cuff' && this.cuffs <= 0) { this.o.hud.toast('수갑이 없습니다', 1); return null; }
     this.act = { ...t, k: 0, need: t.kind === 'collect' ? COLLECT_T : t.kind === 'free' ? FREE_T : CUFF_T };
-    if (t.kind !== 'collect') this.o.audio.click?.(0, 1500);
+    if (t.kind === 'cuff') this.o.audio.cuff?.(0); else if (t.kind !== 'collect') this.o.audio.click?.(0, 1500);
     return 0;
   }
   // 누르는 동안: 조준이 조금 흔들려도 끊기지 않게 대상 상태 · 거리만 확인
@@ -342,7 +355,7 @@ export class RaidPeople {
     if (A.kind === 'cuff') {
       this.cuffs--; P.st = 'cuffed'; P.cuffed = true; P.secured = P.kind !== 'sus'; d.poseK = 0.2;
       if (P.kind === 'sus') d.ctl = (dt) => this.susCtl(P, dt);
-      for (let i = 0; i < 4; i++) audio.click?.(i * 0.07, 3000 - i * 200);
+      audio.cuff?.(1);
       hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3); this.say('c2', { delay: 0.1 });
     } else if (A.kind === 'free') {
       P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3);
@@ -385,13 +398,14 @@ export class RaidPeople {
   intel() {
     const S = this.list.filter(P => P.kind === 'sus'), tr = { coward: 0, normal: 0, fanatic: 0 };
     for (const P of S) tr[P.trait]++;
-    return { sus: S.length, civ: this.list.filter(P => P.kind === 'civ').length, hos: this.list.filter(P => P.kind === 'hos').length, hosF: this.hostRoom?.f ?? 2, traits: tr, cuffs: this.cuffs,
+    return { sus: S.length, civ: this.list.filter(P => P.kind === 'civ').length, hos: this.list.filter(P => P.kind === 'hos').length, hosF: this.hostRoom?.f ?? 0, traits: tr, cuffs: this.cuffs,
       dark: this.o.level.raid.rooms.filter(r => r.dark).length, locks: this.entryLocks() };
   }
   // 진입구마다 바깥문이 잠겼는지 (진입구 문 자리에서 가장 가까운 바깥문)
   entryLocks() {
     const R = this.o.level.raid, out = {};
     for (const E of R.entries) {
+      if (E.open) { out[E.id] = false; continue; }   // 바깥 계단: 문이 없음
       let best = null, bd = 1e9;
       for (const d of R.doors.list) if (d.ext) { const k = Math.hypot(d.hx + d.ux * d.w / 2 - E.dx, d.hz + d.uz * d.w / 2 - E.dz); if (k < bd) { bd = k; best = d; } }
       out[E.id] = !!(best && best.locked && !best.broken);

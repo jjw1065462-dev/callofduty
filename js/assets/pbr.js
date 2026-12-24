@@ -8,12 +8,14 @@ const BASE = new URL('../../assets/tex/', import.meta.url).href;
 const HERO = new Set(['hangar_concrete_floor', 'container_paint']);   // v0.7.34: 4종 → 2종 (아이패드 메모리)
 
 export class PBRLibrary {
-  constructor(renderer, { anisotropy = 8, quality = 'medium' } = {}) {
+  constructor(renderer, { anisotropy = 8, quality = 'medium', slim = false } = {}) {
     this.loader = new THREE.TextureLoader();
     this.aniso = Math.min(anisotropy, renderer.capabilities.getMaxAnisotropy());
     this.quality = quality;
     // 터치 기기(높음 제외): 1024 사진 텍스처를 512로 줄여 올림 → GPU 메모리 1/4 (보급형 아이패드)
     this.maxSize = device.isTouch && quality !== 'high' ? 512 : quality === 'low' ? 512 : 0;
+    // slim(급습 실내): 요철·재질 그림만 반으로 (색 그림은 그대로라 거의 티 안 남) → 맵마다 다른 질감·가구 묶음을 더 써도 메모리는 비슷
+    this.auxMax = this.maxSize || (slim ? 512 : 0);
     this.tex = new Map(); this.mats = new Map();
     this.pending = [];
     // 터치 기기: GPU에 올린 뒤 CPU 쪽 그림 사본을 버림 (사진·캔버스 수십 장 = 수십 MB, 아이패드 메모리 부족 → 탭 튕김)
@@ -31,7 +33,7 @@ export class PBRLibrary {
   texture(name, kind, srgb) {
     const key = name + '/' + kind;
     if (!this.tex.has(key)) {
-      const max = this.maxSize && !HERO.has(name) ? this.maxSize : 0;   // 화면을 넓게 차지하는 재질은 줄이지 않음
+      const max = HERO.has(name) && !(this.auxMax && !this.maxSize) ? 0 : kind === 'diff' ? this.maxSize : this.auxMax;   // 화면을 넓게 차지하는 재질은 줄이지 않음
       const t = this.loader.load(BASE + key + '.jpg', (t) => {
         this.dropAfterUpload(t);
         const im = t.image; if (!max || !im || Math.max(im.width, im.height) <= max) return;

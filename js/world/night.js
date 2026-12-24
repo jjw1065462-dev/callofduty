@@ -134,15 +134,15 @@ const SIGNS = [
   ['부두식당 24시', '#ffd84a'], ['해든마트 24', '#36ff9a'], ['동해해운 대리점', '#38c8ff'], ['남항수산 직판장', '#ff3a4c'],
   ['치킨 & 호프', '#ffae1c'], ['코인노래방', '#ff4ed6'], ['SHIP CHANDLER 선용품', '#7cd8ff'], ['HOTEL 마리나', '#ff5a7a'],
 ];
-function signTexture(text, color) {
-  const [c, x] = canvas(512, 52);
-  x.fillStyle = '#07080a'; x.fillRect(0, 0, 512, 52);
+function signTexture(text, color, H = 52) {   // H: 그림 높이 (간판 비율에 맞춤 → 글자가 안 늘어남)
+  const [c, x] = canvas(512, H), k = H / 52;
+  x.fillStyle = '#07080a'; x.fillRect(0, 0, 512, H);
   x.shadowColor = color; x.shadowBlur = 14; x.strokeStyle = color; x.lineWidth = 3;
-  x.strokeRect(8, 6, 496, 40);
-  x.font = 'bold 34px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+  x.strokeRect(8, 6, 496, H - 12);
+  x.font = 'bold ' + Math.min(34 * k, 58).toFixed(0) + 'px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = color; x.fillText(text, 256, 28); x.fillText(text, 256, 28);
-  x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText(text, 256, 28);
+  x.fillStyle = color; x.fillText(text, 256, 28 * k); x.fillText(text, 256, 28 * k);
+  x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText(text, 256, 28 * k);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -229,9 +229,10 @@ export class Night {
   // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
   updatePool(cam, fwd) {
     // 가까운 순, 단 등 뒤 멀리 있는 가로등은 뒤로 미룬다 (광원 수가 적은 태블릿에서 화면 안쪽을 먼저 밝힌다)
-    const score = (l) => { const dx = l.head.x - cam.x, dz = l.head.z - cam.z, d2 = l.head.distanceToSquared(cam); return fwd && d2 > 144 && dx * fwd.x + dz * fwd.z < 0 ? d2 * 4 : d2; };
+    const ok = this.lampOk || (() => true);   // 급습: 지금 그리는 층의 등만
+    const score = (l) => { if (!ok(l)) return 1e9; const dx = l.head.x - cam.x, dz = l.head.z - cam.z, d2 = l.head.distanceToSquared(cam); return fwd && d2 > 144 && dx * fwd.x + dz * fwd.z < 0 ? d2 * 4 : d2; };
     const d = this.lamps.map((l, i) => ({ l, i, d: score(l) })).sort((a, b) => a.d - b.d);
-    for (let i = 0; i < this.lampVis.length; i++) { const far = this.lamps[i].head.distanceToSquared(cam) > 115 * 115; for (const o of this.lampVis[i]) o.visible = !far; }
+    for (let i = 0; i < this.lampVis.length; i++) { const far = this.lamps[i].head.distanceToSquared(cam) > 115 * 115; const v = !far && ok(this.lamps[i]); for (const o of this.lampVis[i]) o.visible = v; }
     const near = d.slice(0, this.spots.length), shadowSpots = this.spots.filter(s => s.castShadow), plain = this.spots.filter(s => !s.castShadow);
     const want = [...near.filter(x => x.l.shadow), ...near.filter(x => !x.l.shadow)];
     // 이미 맞는 광원은 그대로 두고 나머지만 다시 배정
@@ -250,10 +251,10 @@ export class Night {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     this.flicker = null;
     signs.forEach((s, i) => {
-      const [text, hex] = SIGNS[i % SIGNS.length];
-      const mat = new THREE.MeshBasicMaterial({ map: signTexture(text, hex) });
+      const [text, hex] = s.text ? [s.text, s.hex] : SIGNS[i % SIGNS.length];
+      const mat = new THREE.MeshBasicMaterial({ map: signTexture(text, hex, s.h ? Math.round(512 * s.h / s.w) : 52) });
       mat.color.setScalar(2.4);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 0.5), mat);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w || 5.3, s.h || 0.5), mat);
       m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; this.scene.add(m);
       if (i === 1) this.flicker = mat;
       const col = new THREE.Color(hex);

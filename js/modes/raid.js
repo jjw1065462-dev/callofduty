@@ -160,7 +160,9 @@ export class Raid {
 
   doorSound(kind, d, p) {
     const a = this.o.audio, dist = p.distanceTo(this.o.camera.position), k = Math.max(0.15, 1 - dist / 30);
-    a.door?.(kind, k, d.mat);
+    const c = this.o.camera, e = c.matrixWorld.elements, dx = p.x - c.position.x, dz = p.z - c.position.z, l = Math.hypot(dx, dz) || 1, pan = dist < 1 ? 0 : Math.max(-0.8, Math.min(0.8, (dx * e[0] + dz * e[2]) / l * 0.7));
+    const wall = Math.abs(p.y - c.position.y) > 2.2 ? 0.45 : 1;   // 다른 층 문은 바닥에 막혀 작게
+    a.door?.(kind, k * wall, d.mat, pan);
   }
   // HUD 안내 문구 (겨눈 문)
   prompt(touch) {
