@@ -3,7 +3,7 @@
 //   SKIN.part 가 비어 있으면(못 받음) 부르는 쪽이 절차 생성 모델을 그대로 씀
 import * as THREE from 'three';
 
-export const SKIN = { part: null, ready: false };
+export const SKIN = { part: null, ready: false, fac: false };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lampMat = () => new THREE.MeshStandardMaterial({ color: 0xfff4d0, roughness: 0.2, metalness: 0.1, emissive: 0xffe6a0, emissiveIntensity: 0.7 });
 const tailMat = () => new THREE.MeshStandardMaterial({ color: 0x5a0a06, roughness: 0.3, metalness: 0.1, emissive: 0xc01a10, emissiveIntensity: 0.6 });
@@ -45,18 +45,18 @@ export const JEEP_SEATS = {
 
 // 전차: 차체 · 도로 바퀴 7쌍 · 구동륜 · 궤도 위/아래 줄 · 포탑 · 포
 const OLIVE = new THREE.Color(0.66, 0.72, 0.5);
-export function tankSkin({ glow }) {
+export function tankSkin({ glow, tint = OLIVE }) {
   const { part } = SKIN, g = new THREE.Group(); g.name = 'ltank';
   const DZ = 0.72, DY = 0.08, body = grp(g), lampM = lampMat(), tailM = tailMat();
-  part(body, 'mil/hull', 0, DY, DZ, 0, 1, OLIVE);
+  part(body, 'mil/hull', 0, DY, DZ, 0, 1, tint);
   const wheels = [], tracks = [];
   for (const s of [-1, 1]) {
-    for (const z of [0.972, 0.312, -0.246, -0.782, -1.325, -1.864, -2.395]) { const W = grp(g, s * 1.054, 0.234 + DY, z + DZ); part(W, 'mil/tkWheel', 0, 0, 0, s < 0 ? Math.PI : 0, 1, OLIVE); wheels.push({ spin: W, r: 0.234 }); }
-    const S = grp(g, s * 1.058, 0.515 + DY, -3.009 + DZ); part(S, 'mil/tkSprk', 0, 0, 0, s < 0 ? Math.PI : 0, 1, OLIVE); wheels.push({ spin: S, r: 0.28 });
+    for (const z of [0.972, 0.312, -0.246, -0.782, -1.325, -1.864, -2.395]) { const W = grp(g, s * 1.054, 0.234 + DY, z + DZ); part(W, 'mil/tkWheel', 0, 0, 0, s < 0 ? Math.PI : 0, 1, tint); wheels.push({ spin: W, r: 0.234 }); }
+    const S = grp(g, s * 1.058, 0.515 + DY, -3.009 + DZ); part(S, 'mil/tkSprk', 0, 0, 0, s < 0 ? Math.PI : 0, 1, tint); wheels.push({ spin: S, r: 0.28 });
   }
   for (const side of [0, 1]) { const top = grp(g), bot = grp(g); part(top, 'mil/trTop' + side, 0, DY, DZ); part(bot, 'mil/trBot' + side, 0, DY, DZ); tracks.push({ top, bot }); }
-  const TY = 1.14, TZ = 0.2, turret = grp(g, 0, TY, TZ); part(turret, 'mil/turret', 0, DY - TY, DZ - TZ, 0, 1, OLIVE);
-  const GY = 1.34, GZ = 0.72, gun = grp(turret, 0, GY + DY - TY, GZ + DZ - TZ); part(gun, 'mil/gun', 0, -GY, -GZ, 0, 1, OLIVE);
+  const TY = 1.14, TZ = 0.2, turret = grp(g, 0, TY, TZ); part(turret, 'mil/turret', 0, DY - TY, DZ - TZ, 0, 1, tint);
+  const GY = 1.34, GZ = 0.72, gun = grp(turret, 0, GY + DY - TY, GZ + DZ - TZ); part(gun, 'mil/gun', 0, -GY, -GZ, 0, 1, tint);
   const muzzle = obj(gun, 0, 0, 2.98), coax = obj(gun, -0.21, 0.13, 0.5);
   const glows = { head: [], tail: [], bar: [] };
   for (const s of [-1, 1]) {
@@ -65,6 +65,28 @@ export function tankSkin({ glow }) {
     const t = glow(0xff2a18, 0.5); t.position.set(s * 1.12, 1.12, -3.0); body.add(t); glows.tail.push(t);
   }
   return { g, body, wheels, turret, gun, muzzle, coax, tracks, pitch: 0.132, tailM, lampM, glows, exhaust: obj(body, 0.5, 1.0, -3.1), dust: [V(-1.05, 0.1, -2.7), V(1.05, 0.1, -2.7)] };
+}
+
+// ── 적 차량 (병사 작전): 부서지면 검게 타야 해서 차량마다 재질을 복사 ──
+function own(m) {
+  const by = new Map(), mats = new Set(); m.g.traverse(o => { if (!o.isMesh) return; if (o.material.map && !by.has(o.material)) { const c = o.material.clone(); c.onBeforeCompile = o.material.onBeforeCompile; by.set(o.material, c); } o.material = by.get(o.material) || o.material; mats.add(o.material); });
+  m.mats = [...mats]; return m;
+}
+export function enemyTankSkin() {
+  const t = tankSkin({ glow: () => new THREE.Object3D(), tint: new THREE.Color(0.98, 0.88, 0.62) }), g = new THREE.Group(); t.g.scale.setScalar(1.17); g.add(t.g);
+  const barrel = new THREE.Group(); for (const c of [...t.gun.children]) barrel.add(c); t.gun.add(barrel);
+  return own({ g, turret: t.turret, gun: t.gun, barrel, muzzle: t.muzzle, wheels: t.wheels.map(w => w.spin), wr: 0.27, ty: t.turret.position.y });
+}
+// 8륜 장갑차: 구운 모델은 앞이 -z 라 반 바퀴 돌려 끼움
+export function apcSkin() {
+  const { part } = SKIN, g = new THREE.Group(), U = 0.53, c = new THREE.Color(0.7, 0.72, 0.52), RUB = new THREE.Color(0.8, 0.8, 0.8), wheels = [];
+  part(g, 'fac/apc', 0, U, 0, Math.PI, 1, c);
+  for (const s of [-1, 1]) for (const z of [1.647, 0.436, -0.862, -2.069]) { const W = grp(g, s * 0.983, 0.52, z); part(W, 'mil/jeepWheel', 0, 0, 0, s < 0 ? Math.PI : 0, [1.35, 1.2, 1.2], RUB); wheels.push(W); }
+  const turret = grp(g, 0.15, 2.07, -1.0); part(turret, 'fac/apcTurret', -0.15, U - 2.07, 1.0, Math.PI, 1, c);
+  const gun = grp(turret, -0.004, 0.229, 0.3), barrel = grp(gun); part(barrel, 'fac/apcGun', -0.146, -1.769, 0.7, Math.PI, 1, c);
+  const muzzle = obj(barrel, 0, 0, 2.18), lampM = lampMat();
+  for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.16, 0.1, 0.05), lampM, s * 0.8, 1.62, 2.72);
+  return own({ g, turret, gun, barrel, muzzle, wheels, wr: 0.52, ty: 2.07 });
 }
 
 // 승용차 · 화물차 · 밴 (색은 정점 색), 불탄 차 3종

@@ -3,6 +3,7 @@
 //   움직이지 않는 부품은 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄임 (merge)
 import * as THREE from 'three';
 import { LITE } from '../settings.js';
+import * as SK from './facilitySkins.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -74,6 +75,7 @@ function signTex(key, lines, bg = '#d8c23a', fg = '#111') {
 
 // ═══ 통신 중계탑: 격자 철탑 (X 보강) · 사다리 · 꼭대기 발판 · 판형 안테나 3개 · 마이크로파 접시 2개 · 급전선 · 장비 컨테이너 · 발전기 ═══
 export function relayModel() {
+  if (SK.facReady()) return SK.relaySkin();
   seed = 101;
   const g = new THREE.Group(), mast = new THREE.Group(); g.add(mast);
   const galv = mat(0x8d9296, { metalness: 0.7, roughness: 0.45 }), dark = mat(0x2a2d30, { roughness: 0.6 }), white = mat(0xd6d8d6, { roughness: 0.5 }), conc = mat(0x8b877e, { roughness: 0.95, metalness: 0 });
@@ -138,6 +140,7 @@ export function relayModel() {
 
 // ═══ 전파 방해 트레일러: 2축 트레일러 · 발전기 · 장비함(환기창 · 화면) · 신축 기둥 끝 회전 안테나 묶음 · 지지대 ═══
 export function jammerModel() {
+  if (SK.facReady()) return SK.jammerSkin();
   seed = 202;
   const g = new THREE.Group(), olive = mat(0xffffff, { map: paintTex('jam', '#4a5238', { lines: 3, rust: 0.2 }), roughness: 0.7, metalness: 0.25 });
   const dark = mat(0x22251f, { roughness: 0.6 }), steel = mat(0x7c8186, { metalness: 0.65, roughness: 0.4 }), tire = mat(0x151515, { roughness: 0.9 });
@@ -200,6 +203,7 @@ export function mortarModel() {
     const R = 1.95 - row * 0.05, n = 18;
     for (let i = 0; i < n; i++) {
       const a = (i + (row % 2) * 0.5) / n * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - 1.2), Math.cos(a - 1.2))) < 0.3) continue;   // 입구
+      if (SK.facReady()) { SK.bag(g, Math.cos(a) * R, row * 0.17, Math.sin(a) * R, -a + Math.PI / 2 + (rnd() - 0.5) * 0.12, i + row); continue; }
       const o = add(g, SB, sand, Math.cos(a) * R, 0.1 + row * 0.19, Math.sin(a) * R, (rnd() - 0.5) * 0.06, -a + Math.PI / 2 + (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.05);
       o.scale.set(1.08, 1, 1);
     }
@@ -216,7 +220,7 @@ export function mortarModel() {
   // 탄약 상자 (하나는 열려 포탄이 보임) · 쏜 탄통
   const crateT = ctex('crate', 128, 64, (c, W, H) => { c.fillStyle = '#4a5233'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.strokeRect(2, 2, W - 4, H - 4); c.fillStyle = '#d8d0a0'; c.font = 'bold 13px Arial'; c.fillText('81MM HE  M821', 10, 26); c.fillText('LOT 07-23', 10, 46); grime(c, W, H, 8); });
   const crate = mat(0xffffff, { map: crateT, roughness: 0.85 });
-  for (const [x, z, r] of [[0.95, 0.75, 0.2], [1.2, 0.35, 0.5]]) box(g, 0.55, 0.25, 0.32, crate, x, 0.13, z, 0, r, 0);
+  for (const [x, z, r] of [[0.95, 0.75, 0.2], [1.2, 0.35, 0.5]]) if (SK.facReady()) SK.ammo(g, x, z, r); else box(g, 0.55, 0.25, 0.32, crate, x, 0.13, z, 0, r, 0);
   box(g, 0.55, 0.22, 0.32, wood, -0.9, 0.11, 0.8, 0, -0.3, 0);
   const shell = mat(0x6b6b40, { metalness: 0.5, roughness: 0.4 });
   for (let i = 0; i < 4; i++) { const r = add(g, new THREE.CapsuleGeometry(0.035, 0.22, 4, 8), shell, -0.9 + Math.cos(-0.3) * (-0.18 + i * 0.12), 0.25, 0.8 - Math.sin(-0.3) * (-0.18 + i * 0.12), Math.PI / 2, -0.3, 0); r.rotation.order = 'YXZ'; }
@@ -251,10 +255,11 @@ export function nestModel() {
   seed = 404;
   const g = new THREE.Group(), mast = new THREE.Group(); g.add(mast);
   const flesh = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.05 }), bone = mat(0xc9bb9a, { roughness: 0.6, metalness: 0 }), vein = mat(0x2a0c12, { roughness: 0.4, metalness: 0 });
+  if (SK.facReady()) SK.wrinkle(flesh, vein, bone);
   const rubble = mat(0x6c6860, { roughness: 0.95, metalness: 0 });
-  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, d = 1.4 + rnd() * 1.5; box(g, 0.4 + rnd() * 0.8, 0.2 + rnd() * 0.4, 0.4 + rnd() * 0.7, rubble, Math.cos(a) * d, 0.1, Math.sin(a) * d, rnd() * 0.4, rnd() * 3, rnd() * 0.4); }
+  for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, d = 1.4 + rnd() * 1.5; if (SK.facReady()) { SK.rock(g, Math.cos(a) * (d + 0.9), Math.sin(a) * (d + 0.9), 0.5 + rnd() * 0.9, a * 3); continue; } box(g, 0.4 + rnd() * 0.8, 0.2 + rnd() * 0.4, 0.4 + rnd() * 0.7, rubble, Math.cos(a) * d, 0.1, Math.sin(a) * d, rnd() * 0.4, rnd() * 3, rnd() * 0.4); }
   const blob = (r, x, y, z, sx, sy, sz, k) => { const o = add(mast, fleshGeo(r, LITE ? 2 : 3, k, x + z), flesh, x, y, z); o.scale.set(sx, sy, sz); return o; };
-  blob(2.3, 0, 0.3, 0, 1.25, 0.55, 1.1, 0.35);
+  if (SK.facReady()) SK.mound(mast); else blob(2.3, 0, 0.3, 0, 1.25, 0.55, 1.1, 0.35);
   blob(1.55, 0.3, 1.3, -0.2, 1, 1.15, 0.95, 0.3);
   blob(1.05, -0.65, 2.5, 0.3, 0.9, 1.25, 0.9, 0.3);
   blob(0.62, -0.4, 3.55, 0.2, 0.8, 1.35, 0.8, 0.25);
@@ -287,6 +292,7 @@ export function nestModel() {
 
 // ═══ 폭탄: 뾰족한 머리 · 몸통 · 노란 띠 · 꼬리 날개 4장 + 고리 · 걸이 / 네이팜: 둥근 통 + 작은 꼬리 ═══
 export function bombModel(napalm = false) {
+  if (SK.facReady()) return SK.bombSkin(napalm);
   const g = new THREE.Group(), m = mat(napalm ? 0x7a7a5e : 0x3b4237, { metalness: 0.45, roughness: 0.45 }), yel = mat(0xc8a020, { roughness: 0.5 }), dark = mat(0x1e201c);
   if (napalm) {
     const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, z = -0.9 + t * 1.9; pts.push(new THREE.Vector2(0.2 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.05)))) + 0.005, z)); }
@@ -306,6 +312,7 @@ export function bombModel(napalm = false) {
 
 // ═══ 보급 포드: 팔각 몸통 · 보강 띠 · 주황 줄 표시등 · 착지 다리 4개 · 꼭대기 낙하산 고정쇠 · 그을린 밑동 · 글씨 ═══
 export function podModel() {
+  if (SK.facReady()) return SK.podSkin();
   seed = 505;
   const t = ctex('pod', 512, 256, (c, W, H) => {
     c.fillStyle = '#353b40'; c.fillRect(0, 0, W, H);
@@ -334,6 +341,7 @@ export function podModel() {
 
 // ═══ 자동 포탑: 삼각대 (발판) · 회전부 · 방탄판 · 탄약통 + 탄띠 · 총열 덮개 · 소염기 · 감지기 ═══
 export function turretModel(rocket = false) {
+  if (SK.facReady()) return SK.turretSkin(rocket);
   const g = new THREE.Group(), dark = mat(0x2a2f2a, { metalness: 0.5, roughness: 0.5 }), steel = mat(0x5f6468, { metalness: 0.7, roughness: 0.4 }), olive = mat(0x4a5233, { roughness: 0.65 });
   for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, f = V(Math.cos(a) * 0.72, 0.02, Math.sin(a) * 0.72); rod(g, V(0, 0.82, 0), f, 0.03, steel, 6); box(g, 0.14, 0.03, 0.14, dark, f.x, 0.015, f.z, 0, -a, 0); rod(g, V(0, 0.42, 0), V(f.x * 0.55, 0.42, f.z * 0.55), 0.015, steel, 4); }
   cyl(g, 0.09, 0.11, 0.2, dark, 0, 0.85, 0, 0, 0, 0, 10);

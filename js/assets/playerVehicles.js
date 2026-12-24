@@ -3,6 +3,7 @@
 //   경량 공수 차량: 지붕 없는 4인승 공격 차량 — 굵은 롤 케이지 · 큰 험지 바퀴 · 앞 엔진 덮개 · 뒤 예비 바퀴
 //   전술 공수 차량: 같은 차대, 뒤 오른쪽 좌석 자리에 회전 받침 + 중기관총(방패 · 탄약통) → 좌석 3 + 사수 1
 //   경량 공수 전차: 알루미늄 차체 · 도로 바퀴 5쌍 · 낮고 넓은 포탑 · 짧고 굵은 주포 · 전차장 기관총 방패(셰리든 모티브)
+import { facReady, canopySkin } from './facilitySkins.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox } from './geo.js';
@@ -443,6 +444,7 @@ export function platformModel(len, wid) {
 }
 // 둥근 화물 낙하산: 반구 덮개(띠 색 번갈아) + 꼭대기 구멍 + 줄(덮개 가장자리 → 아래 한 점)
 export function canopyModel(D = 12, lineLen = 14, colors = [0x5a6040, 0x7a7552]) {
+  if (facReady()) return canopySkin(D, lineLen);
   const g = new THREE.Group(), R = D / 2, GORES = 16;
   const canopy = new THREE.Group(); canopy.position.y = lineLen; g.add(canopy);
   for (let i = 0; i < GORES; i++) {

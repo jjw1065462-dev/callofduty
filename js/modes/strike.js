@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { jetModel } from '../assets/aircraft.js';
 import { relayModel, jammerModel, mortarModel, nestModel, bombModel, podModel, turretModel, beaconModel } from '../assets/facilities.js';
+import * as SK from '../assets/facilitySkins.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
 import { STRATAGEMS, stratLoadout, arrows, iconOf, ARROW } from './stratagems.js';
@@ -97,6 +98,7 @@ function cyl(g, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) { const
 
 // 주 목표 모형: 위성 송신 단말기 · 운반할 샘플 용기 · 회수 지점
 function terminalModel() {
+  if (SK.facReady()) return SK.terminalSkin();
   const g = new THREE.Group(), body = mat(0x3b4238, { metalness: 0.5, roughness: 0.55 }), dark = mat(0x16191a, { metalness: 0.4 });
   box(g, 1.1, 1.0, 0.7, body, 0, 0.5, 0); box(g, 1.16, 0.08, 0.76, dark, 0, 1.02, 0);
   const scr = box(g, 0.86, 0.5, 0.06, glow(0x48ffa0), 0, 1.36, -0.12, -0.45); void scr;
@@ -109,6 +111,7 @@ function terminalModel() {
   return { g, lamp, dish };
 }
 function canisterModel() {
+  if (SK.facReady()) return SK.canisterSkin();
   const g = new THREE.Group(), steel = mat(0x9aa0a4, { metalness: 0.75, roughness: 0.35 }), dark = mat(0x1d2022, { metalness: 0.5 });
   cyl(g, 0.17, 0.17, 0.62, steel, 0, 0.36, 0, 0, 0, 0, 16);
   cyl(g, 0.19, 0.19, 0.08, dark, 0, 0.08, 0, 0, 0, 0, 16); cyl(g, 0.19, 0.19, 0.08, dark, 0, 0.66, 0, 0, 0, 0, 16);
@@ -119,6 +122,7 @@ function canisterModel() {
 
 // 가스관 밸브: 받침 위 가로 관 + 세운 관 + 붉은 손잡이 바퀴 (돌리면 회전)
 function valveModel() {
+  if (SK.facReady()) return SK.valveSkin();
   const g = new THREE.Group(), steel = mat(0x6d7268, { metalness: 0.7, roughness: 0.45 }), rust = mat(0x6a4a32, { metalness: 0.4, roughness: 0.8 }), red = mat(0xb02a1e, { metalness: 0.4, roughness: 0.5 });
   cyl(g, 0.16, 0.16, 2.6, rust, 0, 0.45, 0, 0, 0, Math.PI / 2, 14);
   for (const x of [-1, 1]) { box(g, 0.14, 0.4, 0.5, steel, x * 1.05, 0.2, 0); cyl(g, 0.2, 0.2, 0.08, steel, x * 0.7, 0.45, 0, 0, 0, Math.PI / 2, 14); }
@@ -131,6 +135,7 @@ function valveModel() {
 }
 // 비상 발전기: 몸통 · 통풍구 · 배기관 · 조작반 · 연료 꽂는 자리 2개 (채우면 불 켜짐)
 function generatorModel() {
+  if (SK.facReady()) return SK.generatorSkin();
   const g = new THREE.Group(), body = mat(0x4f5a3c, { metalness: 0.5, roughness: 0.6 }), dark = mat(0x1b1d1e, { metalness: 0.5 });
   box(g, 2.4, 1.3, 1.2, body, 0, 0.75, 0); box(g, 2.5, 0.1, 1.3, dark, 0, 0.05, 0); box(g, 2.46, 0.06, 1.26, dark, 0, 1.42, 0);
   for (let i = 0; i < 6; i++) box(g, 0.05, 0.7, 0.02, dark, -0.95 + i * 0.12, 0.8, 0.61);
@@ -142,6 +147,7 @@ function generatorModel() {
 }
 // 연료 셀 (노란 띠 금속 통)
 function fuelCellModel() {
+  if (SK.facReady()) return SK.fuelCellSkin();
   const g = new THREE.Group(), steel = mat(0xc9a227, { metalness: 0.6, roughness: 0.4 }), dark = mat(0x23262a, { metalness: 0.5 });
   box(g, 0.34, 0.5, 0.2, steel, 0, 0.27, 0); box(g, 0.36, 0.06, 0.22, dark, 0, 0.04, 0); box(g, 0.36, 0.06, 0.22, dark, 0, 0.52, 0);
   box(g, 0.345, 0.08, 0.205, glow(0xffd84a), 0, 0.3, 0); box(g, 0.2, 0.05, 0.04, dark, 0, 0.62, 0);
@@ -162,6 +168,7 @@ function zoneModel(r) {
 
 // 정렬할 안테나: 기둥 위 접시 (정렬하면 회전 · 불이 초록)
 function dishModel() {
+  if (SK.facReady()) return SK.dishSkin();
   const g = new THREE.Group(), steel = mat(0x7b8079, { metalness: 0.6, roughness: 0.45 }), dark = mat(0x1d2022, { metalness: 0.5 });
   box(g, 0.8, 0.12, 0.8, dark, 0, 0.06, 0); cyl(g, 0.07, 0.09, 1.7, steel, 0, 0.9, 0);
   const wheel = new THREE.Group(); wheel.position.set(0, 1.8, 0); g.add(wheel);
@@ -172,6 +179,7 @@ function dishModel() {
 }
 // 착륙 유도등: 삼각대 위 회전등
 function beaconLightModel() {
+  if (SK.facReady()) return SK.beaconLightSkin();
   const g = new THREE.Group(), dark = mat(0x26292b, { metalness: 0.5 });
   for (let i = 0; i < 3; i++) { const a = i * 2.09; cyl(g, 0.025, 0.025, 1.0, dark, Math.cos(a) * 0.22, 0.45, Math.sin(a) * 0.22, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
   box(g, 0.3, 0.16, 0.3, dark, 0, 0.92, 0);
@@ -181,6 +189,7 @@ function beaconLightModel() {
 }
 // 가스관 분기점: 굵은 관 두 줄 + 플랜지 + 계기판 (폭약을 붙이는 자리)
 function junctionModel() {
+  if (SK.facReady()) return SK.junctionSkin();
   const g = new THREE.Group(), rust = mat(0x6a4a32, { metalness: 0.4, roughness: 0.8 }), steel = mat(0x6d7268, { metalness: 0.7, roughness: 0.45 }), dark = mat(0x1b1d1e);
   for (const z of [-0.7, 0.7]) { cyl(g, 0.45, 0.45, 9, rust, 0, 0.75, z, 0, 0, Math.PI / 2, 18); for (const x of [-3, 0, 3]) cyl(g, 0.55, 0.55, 0.16, steel, x, 0.75, z, 0, 0, Math.PI / 2, 18); for (const x of [-3.6, 3.6]) box(g, 0.3, 0.6, 0.9, dark, x, 0.3, z); }
   box(g, 1.6, 1.4, 2.4, steel, 0, 0.9, 0); cyl(g, 0.3, 0.3, 1.2, steel, 0, 1.9, 0, 0, 0, 0, 14);
@@ -189,6 +198,7 @@ function junctionModel() {
 }
 // 폭약 상자 (운반)
 function crateModel() {
+  if (SK.facReady()) return SK.crateSkin();
   const g = new THREE.Group(), wood = mat(0x5a4a2c, { roughness: 0.85 }), dark = mat(0x1d2022);
   box(g, 0.6, 0.36, 0.4, wood, 0, 0.18, 0); box(g, 0.62, 0.05, 0.42, dark, 0, 0.12, 0); box(g, 0.3, 0.12, 0.02, glow(0xff5a2a), 0, 0.24, 0.205);
   return g;
@@ -227,6 +237,7 @@ export function makeOperations(diff) {
 
 // 대인 지뢰: 납작한 원판 + 깜박이는 작동등
 function mineModel() {
+  if (SK.facReady()) return SK.mineSkin();
   const g = new THREE.Group();
   const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.07, 14), mat(0x3b4232, { metalness: 0.4, roughness: 0.7 })); b.position.y = 0.035; b.castShadow = true; g.add(b);
   const l = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 0 })); l.position.y = 0.08; g.add(l);
@@ -234,6 +245,7 @@ function mineModel() {
 }
 // 적 거점 생산 구조물 (병사): 천막 막사 + 무전 안테나 — 살아 있으면 가까이 간 동안 병력이 계속 나옴
 function tentModel() {
+  if (SK.facReady()) return SK.tentSkin();
   const g = new THREE.Group(), cloth = mat(0x4f5640, { roughness: 0.95, metalness: 0 }), dark = mat(0x1d2022, { metalness: 0.5 });
   const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 2.6, 2.4, 4, 1), cloth); tent.position.y = 1.2; tent.rotation.y = Math.PI / 4; tent.scale.set(1.3, 1, 0.9); tent.castShadow = true; g.add(tent);
   box(g, 0.6, 0.5, 0.4, dark, 2.2, 0.25, 0.6);   // 무전기
@@ -244,6 +256,7 @@ function tentModel() {
 }
 // 관심 지점 상자 (? 표시): 열면 보급 · 샘플 · 지원 무기
 function poiModel() {
+  if (SK.facReady()) return SK.poiSkin();
   const g = new THREE.Group(), body = mat(0x3c4434, { metalness: 0.5, roughness: 0.6 }), dark = mat(0x1d2022);
   box(g, 1.0, 0.5, 0.6, body, 0, 0.25, 0); const lid = box(g, 1.02, 0.08, 0.62, dark, 0, 0.54, 0);
   const lamp = box(g, 0.08, 0.08, 0.08, glow(0x4fc3ff), 0.42, 0.62, 0.22);
@@ -1426,7 +1439,7 @@ export class StrikeOps {
       const T = this.turrets[i]; T.t += dt;
       T.g.scale.setScalar(Math.min(1, T.t / 0.6));
       if (T.t > T.life || T.ammo <= 0) { effects.explosion(T.g.position.clone().setY(T.g.position.y + 0.8), false); audio.explosion(T.g.position.distanceTo(camera.position), false); this.root.remove(T.g); this.turrets.splice(i, 1); continue; }
-      T.pitch.updateWorldMatrix(true, false); muzzle.set(0, 0.03, -1.15); T.pitch.localToWorld(muzzle);
+      T.pitch.updateWorldMatrix(true, false); if (T.mz) muzzle.copy(T.mz); else muzzle.set(0, 0.03, -1.15); T.pitch.localToWorld(muzzle);
       T.scanT -= dt;
       if (T.scanT <= 0) {   // 가장 가까운, 보이는 적
         T.scanT = 0.3; T.target = null; let bd = T.rocket ? 70 : 48;

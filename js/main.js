@@ -24,7 +24,7 @@ import { CorpseField } from './enemies/corpseField.js';
 import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
-import { Soldiers, Soldier } from './enemies/soldier.js';
+import { Soldiers, Soldier, seatedFigure } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
@@ -284,7 +284,8 @@ async function boot() {
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
   strike.c.vehicles = vehicles; ctx.vehicles = vehicles;
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
-  const pveh = new PlayerVehicles({ scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS,
+  let crewTpl = null;   // 차량에 앉은 대원 (처음 차량이 올 때 한 번 만듦)
+  const pveh = new PlayerVehicles({ scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: () => { crewTpl ??= seatedFigure(scene, operatorTpl); return crewTpl.clone(); },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false) });
   strike.c.pveh = pveh; player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);

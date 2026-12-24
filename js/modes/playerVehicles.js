@@ -140,7 +140,7 @@ export class PlayerVehicles {
       const k = clamp((L.t - 1.3 - c.ph * 0.03) / 1.4, 0.05, 1), e = 1 - Math.pow(1 - k, 3);
       c.g.scale.set(e, Math.min(1, 0.4 + e * 0.6), e); c.g.position.set(c.off.x * e, 0.3, c.off.z * e);
       c.g.rotation.set(c.off.z * 0.06 * e, 0, -c.off.x * 0.06 * e);
-      c.canopy.scale.y = 0.9 + 0.08 * Math.sin(L.t * 2.4 + c.ph);   // 숨 쉬듯 출렁
+      c.canopy.scale.y = c.skin ? 0.985 + 0.015 * Math.sin(L.t * 2.4 + c.ph) : 0.9 + 0.08 * Math.sin(L.t * 2.4 + c.ph);   // 숨 쉬듯 출렁
     }
     // 땅에 닿음
     if (L.p.y <= d.ground + 0.02 && open) {
@@ -186,7 +186,7 @@ export class PlayerVehicles {
       prev: V(pos.x, pos.y, pos.z), curr: V(pos.x, pos.y, pos.z), pitch: 0, roll: 0, hits: new Map(), crashCd: 0, wreckT: 0, smokeT: 0, grounded: true,
       hmg: D.seats.some(s => s.role === 'hmg') ? { ammo: 150, mags: 3, cd: 0, reloadT: 0, heat: 0, yaw: 0, pitch: 0 } : null,
       tank: kind === 'ltank' ? { sel: 0, main: 24, coax: 400, coaxMags: 4, mainCd: 0, coaxCd: 0, coaxReload: 0, tyaw: 0, gpitch: 0 } : null };
-    v.crew = crewFigure(); v.crew.visible = false; (kind === 'ltank' ? m.turret : m.g).add(v.crew);
+    v.crew = this.c.figure?.() || crewFigure(); v.crew.visible = false; (kind === 'ltank' ? m.turret : m.g).add(v.crew);
     this.list.push(v); this.place(v, 1);
     return v;
   }

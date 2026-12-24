@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { R, quatY } from '../physics.js';
 import { penMul, ARMOR } from '../weapons/config.js';
+import { SKIN, apcSkin, enemyTankSkin } from '../assets/vehicleSkins.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -29,6 +30,7 @@ function kit() {
 
 // 전차: 앞 = +z. 궤도 · 보기륜 · 옆 치마 · 경사 앞판 · 엔진 덮개 · 포탑(주포 · 포방패 · 전차장 해치 · 기관총 · 연막탄 발사기)
 function tankModel() {
+  if (SKIN.ready) return enemyTankSkin();
   const K = kit(), { box, cyl, M } = K, g = new THREE.Group();
   const hull = M(0x4d5541), dark = M(0x23261f, { roughness: 0.9 }), track = M(0x1b1c1a, { roughness: 0.95, metalness: 0.4 }), steel = M(0x5f6656), grill = M(0x2a2e27);
   box(g, 2.5, 0.85, 6.6, hull, 0, 0.95, 0);                          // 차체 아래
@@ -67,6 +69,7 @@ function tankModel() {
 
 // 장갑차 (8륜): 앞 = +z. 각진 차체 · 바퀴 8개 · 작은 포탑(기관포) · 뒷문 · 전조등
 function apcModel() {
+  if (SKIN.fac) return apcSkin();
   const K = kit(), { box, cyl, M } = K, g = new THREE.Group();
   const hull = M(0x6c6a55), dark = M(0x262622, { roughness: 0.9 }), tire = M(0x1a1a18, { roughness: 0.95, metalness: 0.1 }), steel = M(0x75735f);
   box(g, 2.6, 1.05, 6.4, hull, 0, 1.2, 0);
@@ -257,7 +260,7 @@ export class Vehicles {
       const hf = gy(v.pos.x + fwd.x * D.len * 0.4, v.pos.z + fwd.z * D.len * 0.4), hb = gy(v.pos.x - fwd.x * D.len * 0.4, v.pos.z - fwd.z * D.len * 0.4);
       const ty = (hf + hb) / 2; v.pos.y += (ty - v.pos.y) * Math.min(1, dt * 6);
       v.pitch += (Math.atan2(hb - hf, D.len * 0.8) - v.pitch) * Math.min(1, dt * 5);
-      for (const w of v.m.wheels) w.rotation.x += step / 0.56;
+      for (const w of v.m.wheels) w.rotation.x += step / (v.m.wr || 0.56);
       // 포탑: 플레이어 가슴을 향해 (차체 기준 각도, 속도 제한). 전차는 쏘기 직전 0.9초 동안 고정(피할 틈)
       const aim = V3(pp.x, pp.y + 1.1, pp.z);
       const tw = v.m.turret.getWorldPosition(this.tmp);
@@ -341,7 +344,7 @@ export class Vehicles {
     const { effects } = this.c;
     if (v.pop && v.pop.t < 3) {
       const P = v.pop; P.t += dt;
-      const t = v.m.turret, y0 = v.kind === 'tank' ? 1.8 : 2.3;
+      const t = v.m.turret, y0 = v.m.ty ?? (v.kind === 'tank' ? 1.8 : 2.3);
       P.y = (P.y ?? y0) + (P.vy -= 18 * dt) * dt;
       if (P.y < y0 - 0.2) { P.y = y0 - 0.2; P.vy = 0; P.spin = 0; }
       t.position.y = P.y; t.rotation.x = P.rx * Math.min(1, P.t * 2); t.rotation.z = P.rz * Math.min(1, P.t * 2); t.rotation.y += P.spin * dt;
