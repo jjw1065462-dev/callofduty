@@ -1,7 +1,7 @@
 // 스토어 (패스 표지 · 스트라타젬 상점) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) · 지갑 · 장비 카드 잠금 표시
-//   보상 그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것
+//   무기 · 차량 그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 공중 지원 · 포탑은 스트라타젬 아이콘
 import { PASSES, SHOP, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
-import { STRATAGEMS, arrows, CAT_NAME } from '../modes/stratagems.js';
+import { STRATAGEMS, arrows, CAT_NAME, iconOf } from '../modes/stratagems.js';
 import { WEAPONS, ARMOR } from '../weapons/config.js';
 
 const $ = id => document.getElementById(id);
@@ -16,6 +16,9 @@ const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
 const IMG = 'assets/ui/pass/';
 const pic = (k, cls = 'art') => `<img class="${cls}" src="${IMG}${k}.webp" alt="" loading="lazy" decoding="async" draggable="false">`;
+// 공중 지원 · 포탑은 그림 대신 게임 속 호출 목록과 같은 스트라타젬 아이콘 (무기 · 차량은 모델 그림)
+const iconOnly = (k) => /^(air|sentry)$/.test(STRATAGEMS[k]?.cat);
+const art = (k) => iconOnly(k) ? `<span class="sgi" style="--c:#${STRATAGEMS[k].color.toString(16).padStart(6, '0')}">${iconOf(k)}</span>` : pic(k);
 const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const CHEV = (d) => `<svg class="chev" viewBox="0 0 24 24"><path d="${d < 0 ? 'M15.5 4L7.5 12l8 8' : 'M8.5 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>`;
 const CHECK = '<svg class="ck" viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
@@ -41,7 +44,6 @@ const BST = {
 };
 const bVal = (k, v) => k === 'grenade' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
 const bIcon = (k) => `<svg class="bi" viewBox="0 0 24 24">${BST[k][2]}</svg>`;
-const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ'];
 const hhmm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
 
 export function setupEconomyUI(eco, { audio, onChange } = {}) {
@@ -83,7 +85,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
         + '</span></button>'; }).join('')
       + '</div><div class="stShop"><h4>스트라타젬 상점<small>코인으로 구매</small></h4>'
       + SHOP.map(x => { const S = STRATAGEMS[x.key], own = !!e.strat[x.key], can = e.coins >= x.cost;
-        return `<div class="shRow${own ? ' own' : ''}">${pic(x.key)}<div><b>${esc(S.name)}</b><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small><span class="arr">${arrows(S.code)}</span></div>`
+        return `<div class="shRow${own ? ' own' : ''}">${art(x.key)}<div><b>${esc(S.name)}</b><small>${CAT_NAME[S.cat]} · 대기 ${S.cd}초</small><span class="arr">${arrows(S.code)}</span></div>`
           + (own ? `<em class="have">${CHECK}보유</em>` : `<button class="shBuy${can ? ' can' : ''}" data-shop="${x.key}">${price('coins', x.cost, e.coins)}<small>${can ? '구매' : '부족'}</small></button>`) + '</div>'; }).join('')
       + '<div class="stEarn"><p><i class="credits">' + ICON.credits + '</i>차저 10 · 기가 워커 50 · 샘플 20 → 패스 열기</p><p><i class="tokens">' + ICON.tokens + '</i>매일 미션 → 패스 안의 보상</p><p><i class="coins">' + ICON.coins + '</i>판이 끝날 때 성과만큼 → 스트라타젬</p></div></div></div>';
   };
@@ -114,7 +116,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
       act = `<button class="dtBuy ghost" data-pg="${firstPage(P)}">보상 보러 가기</button>`;
     } else {
       const it = P.tiers[page].find(x => x.id === pick) || order(P.tiers[page])[0], has = own && eco.ownsItem(it), open = eco.tierOpen(P, page);
-      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : pic(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc((it.desc || '').replace(/^(주무기|보조무기|수류탄|지원 무기|공중 지원) · /, '').replace(/^지원 무기 스트라타젬$/, '작전 중에 호출해서 받는 지원 무기'))}</p>${statsHtml(it)}`;
+      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc((it.desc || '').replace(/^(주무기|보조무기|수류탄|지원 무기|공중 지원) · /, '').replace(/^지원 무기 스트라타젬$/, '작전 중에 호출해서 받는 지원 무기'))}</p>${statsHtml(it)}`;
       if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 장비 화면에서 고르기'}</div>`;
       else if (!own) act = '';
       else if (!open) act = `<div class="dtLock">${LOCK}${page}단계 보상을 더 사면 열립니다</div>`;
@@ -128,7 +130,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     const own = eco.ownsPass(P.id), open = eco.tierOpen(P, page), T = order(P.tiers[page]), w = T.filter(it => it.type !== 'boost').length, e = eco.e;
     const have = P.tiers[page].filter(it => eco.ownsItem(it)).length, need = Math.max(0, NEED_PER_TIER - have), last = page === P.tiers.length - 1;
     const tiles = T.map(it => { const has = own && eco.ownsItem(it), can = own && open && !has && e.tokens >= it.cost, B = it.type === 'boost';
-      return `<button class="tile ${B ? 'bst' : 'wpn'}${has ? ' own' : ''}${can ? ' can' : ''}${it.id === pick ? ' sel' : ''}${it.id === got ? ' got' : ''}" data-tile="${it.id}">${B ? bIcon(it.key) : pic(it.key)}<i>${typeOf(it)}</i>${B ? `<strong>${bVal(it.key, it.v)}</strong>` : ''}<b>${esc(it.name)}</b>${has ? `<em class="have">${CHECK}보유</em>` : price('tokens', it.cost, own ? e.tokens : Infinity)}</button>`; }).join('');
+      return `<button class="tile ${B ? 'bst' : 'wpn'}${has ? ' own' : ''}${can ? ' can' : ''}${it.id === pick ? ' sel' : ''}${it.id === got ? ' got' : ''}" data-tile="${it.id}">${B ? bIcon(it.key) : art(it.key)}<i>${typeOf(it)}</i>${B ? `<strong>${bVal(it.key, it.v)}</strong>` : ''}<b>${esc(it.name)}</b>${has ? `<em class="have">${CHECK}보유</em>` : price('tokens', it.cost, own ? e.tokens : Infinity)}</button>`; }).join('');
     const note = !own ? '미리 보기 · 패스를 열어야 살 수 있습니다' : !open ? `${LOCK}${page}단계에서 ${NEED_PER_TIER}개를 사면 열립니다` : have === T.length ? '이 단계를 모두 모았습니다' : last ? '마지막 단계입니다' : need ? `${need}개 더 사면 ${page + 2}단계가 열립니다` : `${page + 2}단계가 열렸습니다`;
     return `<div class="psPage${slide ? slide > 0 ? ' inR' : ' inL' : ''}${own && open ? '' : ' shut'}"><div class="tiles w${w}">${tiles}</div><div class="psFoot"><button data-pg="${page - 1}" ${page ? '' : 'disabled'} aria-label="앞 단계">${CHEV(-1)}</button><div>${last || !own || !open ? '' : `<span class="pips">${Array.from({ length: NEED_PER_TIER }, (_, i) => `<u class="${i < have ? 'on' : ''}"></u>`).join('')}</span>`}${note}</div><button data-pg="${page + 1}" ${last ? 'disabled' : ''} aria-label="다음 단계">${CHEV(1)}</button></div></div>`;
   }
