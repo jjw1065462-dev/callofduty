@@ -1,9 +1,12 @@
-// 급습 맵 ④ 부두 옆 모텔: 지상 2층 · 방마다 남쪽 바깥 복도로 문이 열림 — 객실 12 + 사무실 · 세탁실 · 린넨실
+// 급습 맵 ④ 부두 옆 모텔: 지상 2층 · 방마다 남쪽 바깥 복도로 문이 열림 — 객실 8 + 사무실 · 세탁실 · 린넨실 (방마다 6.4m 너비, 문은 6.4m 간격)
 //   진입구 4곳: 사무실 유리문 · 서쪽 바깥 계단 · 동쪽 바깥 계단 · 세탁실 뒷문
-const x0 = -18, x1 = 14, z0 = -3.4, z1 = 3.8, zw = 5.7, FH = 3.0, PI = Math.PI, W = 4, BZ = -1.1;   // zw: 바깥 복도 끝 · W: 객실 너비 · BZ: 욕실 앞벽
+const x0 = -18, x1 = 6, z0 = -3.4, z1 = 3.8, zw = 5.7, FH = 3.0, PI = Math.PI, W = 4, BZ = -1.1;   // zw: 바깥 복도 끝 · W: 객실 너비 · BZ: 욕실 앞벽
 
 export default {
   cfg: { x0, x1, z0, z1, FH, floors: [0, 3], roof: 6, g: 0, bound: 46, fl: ['1층', '2층'], stairs: [], inner: [[x0, x1, z0, z1]], dry: [[x0, x1, z0, zw]], yardLabel: '주차장', planPad: [9.5, 9.5, 5.5, 10.5] },
+  //   넓히기: 24 x 9.1m → 38.4 x 12m
+  stretch: { x: [0, 1, 2, 3, 4, 5, 6].map(i => [x0 + i * W, -20 + i * 6.4]), z: [[z0, -4.6], [BZ, -1.7], [z1, 5.2], [zw, 7.2]] },
+  fill: (r) => /0\d호$/.test(r.name) ? [[['home/table', 0, 0], ['home/chair', 0, -0.8], ['home/chair', 0, 0.8, Math.PI]], [['home/sofa2', 0, 0]]] : null,
   sets: ['home'],
   lamp: 'round', lampColor: 0xffdcae,
   doors: { wood: ['teal'], metal: ['steelG', 'steel'], numbers: false },
@@ -16,15 +19,15 @@ export default {
     slab(0, all, null, MT.carpet, MT.slabC, { gT: 'f0', gB: 'f0' }); slab(3, all, null, MT.carpet, MT.ceilP, { gT: 'f1', gB: 'f0' }); slab(6, all, null, MT.roofTop, MT.ceilP, { gT: 'out', gB: 'f1' });
     // 바깥 복도 (2층 판 · 지붕 차양) · 기둥 · 난간
     slab(3, [[x0, x1, z1, zw]], null, MT.walk, MT.ceilP, { gT: 'out', gB: 'out' }); at('out'); slab2(x0 - 0.4, x1 + 0.4, z1, zw + 0.5, 5.86, 6.0, MT.roofTop); slab2(x0 - 0.4, x1 + 0.4, zw + 0.42, zw + 0.5, 5.7, 6.06, MT.base); B.parapet(x0, x1, z0, z1, 6, 0.4, MT.outW);
-    for (let i = 0; i <= 8; i++) box(x0 + 0.1 + i * (x1 - x0 - 0.2) / 8, 2.93, zw - 0.1, 0.14, 5.86, 0.14, MT.base); slab2(x0, x1, zw - 0.03, zw + 0.03, 2.72, 3.08, MT.base); B.railing(x0, 3, zw - 0.1, x1, 3, zw - 0.1, { mid: true, every: 2 });
+    for (let i = 0; i <= 6; i++) box(x0 + 0.1 + i * (x1 - x0 - 0.2) / 6, 2.93, zw - 0.1, 0.14, 5.86, 0.14, MT.base); slab2(x0, x1, zw - 0.03, zw + 0.03, 2.72, 3.08, MT.base); B.railing(x0, 3, zw - 0.1, x1, 3, zw - 0.1, { mid: true, every: 2 });
 
-    // 칸 배치: 1층 [세탁실, 101~105, 사무실 2칸] · 2층 [201~207, 린넨실]
-    const bays = [['wash', 'r', 'r', 'r', 'r', 'r', 'off', 'off2'], ['r', 'r', 'r', 'r', 'r', 'r', 'r', 'linen']], guest = [];
+    // 칸 배치: 1층 [세탁실, 101~103, 사무실 2칸] · 2층 [201~205, 린넨실] — 배치를 뒤집지 않아 옆방 문과 붙지 않음
+    const bays = [['wash', 'r', 'r', 'r', 'off', 'off2'], ['r', 'r', 'r', 'r', 'r', 'linen']], guest = [];
     for (let f = 0; f < 2; f++) {
       const y = f * 3, g = 'f' + f; at(f);
       const s = [], n = [];
       bays[f].forEach((t, i) => { const a = i * W;
-        if (t === 'r') { const k = i % 2; s.push(k ? [a + 2.65, a + 3.55, 'door', { no: `${f + 1}0${f ? i + 1 : i}호`, style: 'panel', lock: 0.3 }] : [a + 0.45, a + 1.35, 'door', { no: `${f + 1}0${f ? i + 1 : i}호`, style: 'panel', lock: 0.3 }], [k ? a + 0.5 : a + 1.75, k ? a + 2.25 : a + 3.5, 'win']); n.push([k ? a + 0.7 : a + 2.5, k ? a + 1.5 : a + 3.3, 'win', { sill: 1.6, head: 2.2, bars: -1 }]); }
+        if (t === 'r') { const k = 0; s.push(k ? [a + 2.65, a + 3.55, 'door', { no: `${f + 1}0${f ? i + 1 : i}호`, style: 'panel', lock: 0.3 }] : [a + 0.45, a + 1.35, 'door', { no: `${f + 1}0${f ? i + 1 : i}호`, style: 'panel', lock: 0.3 }], [k ? a + 0.5 : a + 1.75, k ? a + 2.25 : a + 3.5, 'win']); n.push([k ? a + 0.7 : a + 2.5, k ? a + 1.5 : a + 3.3, 'win', { sill: 1.6, head: 2.2, bars: -1 }]); }
         else if (t === 'wash') { s.push([a + 1.5, a + 2.45, 'door', { mat: 'metal', no: '세탁실', lock: 0.15 }]); n.push([a + 1.5, a + 2.45, 'door', { mat: 'metal', ext: true, lock: 0.4 }]); }
         else if (t === 'linen') s.push([a + 1.5, a + 2.45, 'door', { mat: 'metal', no: '린넨실', lock: 0.3 }]);
         else if (t === 'off') s.push([a + 0.35, a + 1.6, 'win', { sill: 0.6 }], [a + 1.9, a + 3.7, 'door', { dbl: true, mat: 'glass', ext: true, lock: 0 }]);
@@ -33,8 +36,8 @@ export default {
       wall(x0, z1, x1, z1, y, FH, 0.22, [MT.inW, MT.outW], s, O); wall(x0, z0, x1, z0, y, FH, 0.26, [MT.outW, MT.tileW], n, { gN: 'out', gP: g, gm: 'out' });
       wall(x0, z0, x0, z1, y, FH, 0.26, [MT.outW, MT.inW], [], { gN: 'out', gP: g }); wall(x1, z0, x1, z1, y, FH, 0.26, [MT.inW, MT.outW], f ? [] : [[4.2, 5.8, 'win']], { gN: g, gP: 'out', gm: 'out' });
       bays[f].forEach((t, i) => {
-        const a = x0 + i * W, b = a + W, k = i % 2, da = { dado: [MT.woodP, MT.woodP, 0.85] };
-        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, f && (i === 2 || i === 6) ? [[4.9, 5.75, 'door', { style: 'flush', lock: 0.35, tint: 'white' }]] : [], da); }   // 2층: 옆방으로 통하는 문 2곳
+        const a = x0 + i * W, b = a + W, k = 0, da = { dado: [MT.woodP, MT.woodP, 0.85] };
+        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, f && (i === 2 || i === 4) ? [[4.9, 5.75, 'door', { style: 'flush', lock: 0.35, tint: 'white' }]] : [], da); }   // 2층: 옆방으로 통하는 문 2곳
         if (t !== 'r') return;
         // 욕실: 뒤쪽 2.1m · 옆에 옷 거는 칸
         const c0 = k ? a : a + 1.7, c1 = k ? a + 2.3 : b, xd = k ? c1 : c0;
@@ -43,10 +46,10 @@ export default {
         const no = `${f + 1}0${f ? i + 1 : i}`; room(`${no}호`, f, a, b, BZ, z1, { n: 1, dark: 0.4 }); room(`${no}호 욕실`, f, c0, c1, z0, BZ, { n: 1, dark: 0.3, power: 0.3, color: 0xeef2f6 }); guest.push([f, i, k, a, b, c0, c1]);
       });
     }
-    at(0); const ax = x0, ox = x0 + 6 * W; slab2(ax + 0.13, ax + W - 0.07, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF); slab2(ox + 0.07, x1 - 0.13, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF);
+    at(0); const ax = x0, ox = x0 + 4 * W; slab2(ax + 0.13, ax + W - 0.07, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF); slab2(ox + 0.07, x1 - 0.13, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF);
     room('세탁실', 0, ax, ax + W, z0, z1, { n: 1, color: 0xe8f0ff }); room('로비', 0, ox, ox + W, z0, z1, { n: 1, dark: 0.1 }); room('사무실', 0, ox + W, x1, z0, z1, { n: 1, dark: 0.25 }); room('린넨실', 1, x1 - W, x1, z0, z1, { n: 1, dark: 0.6 });
     room('1층 바깥 복도', 0, x0, x1, z1, zw, { n: 0, dark: 0 }); room('2층 바깥 복도', 1, x0, x1, z1, zw, { n: 0, dark: 0 });
-    at('out'); for (const y of [0, 3]) for (let i = 0; i < 4; i++) { const x = x0 + 4 + i * 8; box(x, y + 2.72 , z1 + 0.9, 0.3, 0.05, 0.3, MT.lampOn, false); lamp(x, y + 2.66, z1 + 0.9, { power: 0.42, color: 0xffcf96, dist: 6.5, ty: y }); }
+    at('out'); for (const y of [0, 3]) for (let i = 0; i < 6; i++) { const x = x0 + 2 + i * 4; box(x, y + 2.72 , z1 + 0.9, 0.3, 0.05, 0.3, MT.lampOn, false); lamp(x, y + 2.66, z1 + 0.9, { power: 0.42, color: 0xffcf96, dist: 6.5, ty: y }); }
 
     // ───── 객실 가구 ─────
     guest.forEach(([f, i, k, a, b, c0, c1], j) => {
@@ -67,8 +70,8 @@ export default {
     at('out'); const L = 3 / Math.round(3 / 0.172) , run = 0.3, n = Math.round(3 / 0.172);
     B.straight({ x: x0 - n * run, z: zw - 0.95, dir: 1, y1: 3 }); B.straight({ x: x1 + n * run, z: zw - 0.95, dir: -1, y1: 3 });
     for (const [x, s] of [[x0, -1], [x1, 1]]) B.railing(x, 3, z1 + 0.02, x, 3, zw - 1.72, { every: 0.5 });
-    F('x:ice', -17.3, z1 + 0.55, 0); F('home/ext', -6.2, z1 + 0.3, 0); F('home/ext', -6.2, z1 + 0.3, 0, { y: 3 }); F('home/pchair', -7.2, z1 + 0.6, 0.2, N); F('home/pchair', 0.6, z1 + 0.6, -0.2, { y: 3, c: false }); F('home/plant', 11.8, z1 + 0.5);
-    for (let i = 0; i < 6; i++) F(i % 2 ? 'home/aircon2' : 'home/aircon', -12 + i * 4, z0 - 0.4, PI, N);
+    F('x:ice', -17.3, z1 + 0.55, 0); F('home/ext', -6.2, z1 + 0.3, 0); F('home/ext', -6.2, z1 + 0.3, 0, { y: 3 }); F('home/pchair', -7.2, z1 + 0.6, 0.2, N); F('home/pchair', 0.6, z1 + 0.6, -0.2, { y: 3, c: false }); F('home/plant', 4.6, z1 + 0.5);
+    for (let i = 0; i < 6; i++) F(i % 2 ? 'home/aircon2' : 'home/aircon', -15.4 + i * 4, z0 - 0.4, PI, N);
     B.band(x0 - 0.13, x1 + 0.13, z0 - 0.13, z1 + 0.11, 0, 0.55, 0.03, MT.base);
     B.yard({ holes: [all[0]], pave: [[x0 - 1, x1 + 1, z1, zw + 0.3], [x0 - 1, x1 + 1, z0 - 1.6, z0]], paveH: 0.06, far: [[-30, -60, 40, 18, 9], [20, -62, 36, 20, 12], [-62, -10, 18, 50, 8], [62, 0, 20, 60, 13], [-40, 62, 30, 16, 7], [34, 64, 34, 18, 10]] });
     for (let i = 0; i < 10; i++) F('x:parkstop', -15.6 + i * 3.1, zw + 1.6, 0, N); F('home/car', -14, zw + 4.9, 0.02); F('home/car', -4.8, zw + 5, PI); F('home/car', 7.6, zw + 4.8, 0.03); F('x:dumpster', -21, -7, PI / 2); F('home/bag', -19.6, -6.4); F('home/can', -15, z0 - 1.0);

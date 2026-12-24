@@ -5,6 +5,10 @@ const S = { x0: 15.6, x1: 20, door: c0, run: -3.3, land: -6.7, back: -8.1 };
 
 export default {
   cfg: { x0, x1, z0, z1, FH, floors: [0, 3.4], roof: 6.8, g: 0, bound: 46, fl: ['1층', '2층'], stairs: [S], inner: [[x0, x1, z0, z1]], open: [[A, C, z0, c0], [C, 11, z0, c0]], yardLabel: '하역 마당', planPad: [7.5, 7.5, 6.8, 7.6] },
+  //   넓히기: 40 x 24m → 53 x 29m (계단실은 그대로)
+  stretch: { x: [[-20, -26.5], [-6, -9], [6, 6], [11, 14.2], [13, 16.6], [15.6, 22], [20, 26.4]], z: [[-12, -14], [-8.1, -8.1], [-1.5, -1.5], [1.5, 1.7], [12, 15]] },
+  fill: (r) => /복도|배전|탈의/.test(r.name) ? null : r.f === 0 ? [[['x:pallet', 0, 0], ['x:palletS', 1.35, 0.05]], [['store/crate', 0, 0], ['store/crate2', 0.95, 0.1, 0.2]], [['store/barrelB', 0, 0], ['store/barrel', 0.65, 0.1], ['store/barrelR', 0.3, 0.6]]]
+    : [[['x:file', 0, 0], ['x:file', 0.52, 0], ['x:file', 0, -0.62, Math.PI], ['x:file', 0.52, -0.62, Math.PI]], [['office/couch', 0, 0], ['office/ctable', 0, 1.15, Math.PI / 2]]],
   sets: ['store', 'office'],
   lamp: 'panel', lampColor: 0xdfeaff,
   doors: { wood: ['white', 'oak'], metal: ['steel', 'steelB'] },

@@ -30,7 +30,6 @@ FILES = {   # 파일 → 어디에 쓰이는지
   'js/modes/insertion.js': '낙하산 투입 안내',
   'js/modes/difficulty.js': '난이도 이름·설명',
   'js/modes/stratagems.js': '지원 요청(스트라타젬) 이름·설명',
-  'js/modes/waves.js': '웨이브 모드 문구',
   'js/weapons/config.js': '무기 이름·설명',
   'js/weapons/weapons.js': '무기 안내 문구',
   'js/enemies/zombies.js': '좀비 종류 이름',

@@ -454,7 +454,7 @@ export class StrikeOps {
     const { soldiers, level, comms, objective, weapons, player } = this.c;
     if (!this.spots) this.spots = this.cfg.spots.map(([x, z]) => this.okSpot(x, 0, z)).filter(Boolean);
     this.stop(true);
-    this.variant = variant; this.support = false;
+    this.variant = variant;
     this.active = true; this.over = false; this.t = 0;
     // 작전 수정자
     this.mods = opts.mods || []; const MD = (k) => this.mods.includes(k);
@@ -557,24 +557,10 @@ export class StrikeOps {
     if (this.cfg.inPlay(x, z) && this.okSpot(x, 0, z)) return { x, z, ok: true };
     const q = this.nearDrop(x, z); return { x: q[0], z: q[1], ok: false };
   }
-  // 교전·웨이브: 스트라타젬만 (목표·적 관리 없음)
-  startSupport() {
-    this.stop(true);
-    this.active = true; this.support = true; this.variant = 'soldier'; this.over = false; this.t = 0; this.phase = 'support';
-    this.D = DIFFS[3]; this.maxAlive = MAX_ALIVE; this.guardsN = GUARDS; this.zAlive = Z_ALIVE;
-    this.lives = LIVES; this.exfilT = null; this.ship = null; this.sites = []; this.cur = null; this.drop = null; this.calm = { on: false, t: 1e9 };
-    this.events = []; this.flyers = []; this.pods = []; this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = []; this.items = [];
-    this.calls = stratLoadout.active().map(id => ({ id, ...STRATAGEMS[id] })); this.nCalls = 0;
-    this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
-    this.renderCalls();
-    this.markEls = new Map(); this.ui.marks.replaceChildren();
-    this.root.visible = true;
-    this.ui.box.hidden = true; this.ui.calls.hidden = false; document.body.classList.add('pve');
-  }
   stop(keepUi = false) {
     const { level, hud } = this.c;
     if (this.variant === 'zombie') this.c.zombies?.clear();
-    this.support = false; this.ins.cancel(); this.ins.heli.g.visible = false;
+    this.ins.cancel(); this.ins.heli.g.visible = false;
     this.c.vehicles?.clear();
     this.c.pveh?.clear();
     if (this.items) for (const it of this.items) { const i = level.interactables.indexOf(it); if (i >= 0) level.interactables.splice(i, 1); }
@@ -1795,10 +1781,10 @@ export class StrikeOps {
     if (this.term) { const tp = this.term.term, pp0 = player.position(); if (player.dead || Math.hypot(tp.x - pp0.x, tp.z - pp0.z) > 4) this.closeTerm(); }
     // 탈출
     if (this.phase === 'exfil' && !this.over) this.updateExfil(dt);
-    if (!this.over && !this.support && !this.guest && this.anyAlive()) this.tickCalm(dt);
-    if (!this.over && !this.support) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
-    if (!this.support) this.updateVehicles(dt);
-    if (!this.support && !this.over) this.updateOutposts(dt);
+    if (!this.over && !this.guest && this.anyAlive()) this.tickCalm(dt);
+    if (!this.over) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
+    this.updateVehicles(dt);
+    if (!this.over) this.updateOutposts(dt);
     this.updateTurrets(dt); this.updateMines(dt);
     // 지원 요청 지정
     // 신호기 들고 있음: 궤적 미리보기 → 사격(K · 터치 사격)으로 던짐 → 떨어진 자리에서 발동 (P: 발밑에 바로)

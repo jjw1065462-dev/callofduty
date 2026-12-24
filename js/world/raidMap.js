@@ -1,6 +1,8 @@
 // 급습 맵 공통 건축 도우미 (?map=raid&rm=<맵>) — 맵마다 다른 것은 js/world/raid/*.js 의 배치표
 //   벽(문 · 창 · 통로) · 바닥 판 · 꺾인 계단 · 바깥 계단 · 난간 · 천장등 · 가구 · 마당을 배치표대로 지음
 //   부하: 재질마다 한 덩어리로 합치되 '층 묶음'(층마다 · 바깥 out · 계단 st)으로 나눔 → 건물 안에서는 지금 층만 그림 (cull)
+//   넓히기(layout.stretch): 배치표의 좌표를 축마다 [원래, 새 자리] 로 늘림 — 벽 · 문 · 창은 새 자리로 (문 · 창 너비는 그대로), 계단은 그대로,
+//     가구는 가까이 붙은 것끼리 한 묶음으로 옮기고 벽에 붙은 묶음은 벽에 붙은 채로 · 넓어진 방 가운데는 layout.fill 물건으로 채움 (엄폐물)
 //   문은 모두 실제로 열고 닫히는 문짝 (doors.js) · 천장등은 방마다 켜짐/꺼짐이 판마다 다름 (seed)
 import * as THREE from 'three';
 import { boxGeo } from './kit.js';
@@ -15,7 +17,16 @@ import { raidMapById } from './raidMaps.js';
 const DOOR_H = 2.1, SILL = 0.95, HEAD = 2.2, SLAB = 0.25;
 
 export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = null } = {}) {
-  const info = raidMapById(map), layout = (await info.load()).default, cfg = layout.cfg;
+  const info = raidMapById(map), layout = (await info.load()).default;
+  // 축 늘이기: 매듭(벽 줄) 0.3m 안은 거리를 그대로 두고 그 사이만 늘림. 바깥은 통째로 밀림
+  const axis = (K) => (v) => {
+    if (!K) return v; const n = K.length - 1; if (v <= K[0][0]) return v + K[0][1] - K[0][0]; if (v >= K[n][0]) return v + K[n][1] - K[n][0];
+    let i = 0; while (v > K[i + 1][0]) i++; const [a, A] = K[i], [b, B] = K[i + 1], w = b - a, W = B - A, e = Math.min(0.3, w * 0.25), t = v - a;
+    return t < e ? A + t : t > w - e ? B - (w - t) : A + e + (t - e) * (W - 2 * e) / (w - 2 * e);
+  };
+  const mx = axis(layout.stretch?.x), mz = axis(layout.stretch?.z), mR = ([a, b, c, d]) => [mx(a), mx(b), mz(c), mz(d)], c0 = layout.cfg;
+  const mS = (S) => ({ x0: mx(S.x0), x1: mx(S.x1), door: mz(S.door), run: mz(S.run), land: mz(S.land), back: mz(S.back) });
+  const cfg = { ...c0, x0: mx(c0.x0), x1: mx(c0.x1), z0: mz(c0.z0), z1: mz(c0.z1), stairs: (c0.stairs || []).map(mS), inner: c0.inner.map(mR), open: c0.open?.map(mR), dry: c0.dry?.map(mR) };
   const L = kit.lib;
   const rand = (() => { let s = (seed % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
   const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
@@ -189,7 +200,9 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   // ───── 방 · 천장등: 방마다 1~3개 · 판마다 일부 방은 꺼져 있음 ─────
   //   o: { n 등 수, dark 꺼질 확률, color, power, dist, y 등 높이, style 'panel'|'round'|'bulb'|'bay' }
   const room = (name, f, a, b, c, d, o = {}) => {
-    const r = { name, f, x0: a, x1: b, z0: c, z1: d, dark: rand() < (o.dark ?? 0.35) }; rooms.push(r);
+    const src = [a, b, c, d], area0 = (b - a) * (d - c); [a, b, c, d] = mR(src); const area = (b - a) * (d - c);
+    const r = { name, f, x0: a, x1: b, z0: c, z1: d, dark: rand() < (o.dark ?? 0.35), src }; rooms.push(r);
+    if (o.n) o = { ...o, n: Math.min(5, Math.round(o.n * Math.sqrt(area / area0) + 0.15)), dist: (o.dist ?? 5.2) * Math.min(1.25, (area / area0) ** 0.25) };
     const yF = cfg.floors[f], cy = yF + (o.y ?? cfg.FH - SLAB) - 0.03, longX = b - a >= d - c, st = o.style || layout.lamp || 'panel';
     const cnt = o.n ?? Math.max(1, Math.min(3, Math.round((b - a) * (d - c) / 30)));
     for (let i = 0; i < cnt; i++) {
@@ -216,6 +229,8 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     }
     return [key, tpl.get(key)];
   };
+  const later = [];   // 가구는 모아 두었다가 묶음을 지어 한꺼번에 놓음 (flushF)
+  const Fq = (id, x, z, rot = 0, o = {}) => { later.push({ id, x, z, rot, o, G, yG }); };
   //   rot 0 = 앞이 +z · o: { y 바닥에서 높이, s 크기, c 충돌(기본 켬), args }
   const F = (id, x, z, rot = 0, o = {}) => {
     const [key, t] = make(id, o), y = yG + (o.y || 0);
@@ -226,11 +241,11 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   };
   // 자주 쓰는 묶음: 책상 + 모니터 + 의자 (rot = 앉은 사람이 있는 쪽)
   const desk = (x, z, rot = 0, { chair = true, pc = true } = {}) => {
-    F('office/desk', x, z, rot, { s: 0.8, sy: 0.93 }); const s = Math.sin(rot), c = Math.cos(rot);
-    if (pc) F('x:pc', x + s * 0.02, z + c * 0.02, rot, { y: 0.735, c: false });
-    if (chair) F('x:ochair', x + s * 0.72 + c * 0.08, z + c * 0.72 - s * 0.08, rot + Math.PI + (rand() - 0.5) * 0.9);
+    Fq('office/desk', x, z, rot, { s: 0.8, sy: 0.93 }); const s = Math.sin(rot), c = Math.cos(rot);
+    if (pc) Fq('x:pc', x + s * 0.02, z + c * 0.02, rot, { y: 0.735, c: false });
+    if (chair) Fq('x:ochair', x + s * 0.72 + c * 0.08, z + c * 0.72 - s * 0.08, rot + Math.PI + (rand() - 0.5) * 0.9);
   };
-  const boxes = (x, z, n, rot = 0, set = 'store') => { for (let i = 0; i < n; i++) F(set + '/box', x + (i % 2) * 0.03, z, rot + (rand() - 0.5) * 0.3, { y: i * 0.335, s: 1 }); };
+  const boxes = (x, z, n, rot = 0, set = 'store') => { for (let i = 0; i < n; i++) Fq(set + '/box', x + (i % 2) * 0.03, z, rot + (rand() - 0.5) * 0.3, { y: i * 0.335, s: 1 }); };
 
   // ───── 마당: 땅(건물 자리는 비움) · 보도 · 담장 · 도로 쪽 입구 · 가로등 · 담 너머 어두운 건물 ─────
   const yard = ({ holes, pave = [], far = [[-30, -60, 40, 18, 12], [20, -62, 36, 20, 14], [-62, -10, 18, 50, 11], [62, 0, 20, 60, 13], [-40, 62, 30, 16, 10], [34, 64, 34, 18, 12]], posts = [-30, -10, 10, 30], paveH = 0.12 }) => {
@@ -251,9 +266,57 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   };
   const parapet = (x0, x1, z0, z1, y, h, m) => { for (const [a, b, c, d] of [[x0, x1, z0, z0 + 0.2], [x0, x1, z1 - 0.2, z1], [x0, x0 + 0.2, z0, z1], [x1 - 0.2, x1, z0, z1]]) slab2(a, b, c, d, y, y + h, m, true); };
 
-  const B = { THREE, cfg, MT, OP, X, props, physics, rand, lamps, signs, footprints, interactables, SLAB, WH: cfg.FH - SLAB, rooms,
-    at, inG, put, box, slab2, coll, wall, slab, railing, stairs, straight, room, lamp, F, desk, boxes, yard, band, parapet, get y() { return yG; } };
+  // ───── 배치표용 함수: 배치표의 (넓히기 전) 좌표를 받아 새 자리에 지음 ─────
+  const span = (m, c, w) => { const a = m(c - w / 2), b = m(c + w / 2); return w > 2.5 || w < 0.3 && Math.abs(b - a - w) < 0.01 ? [(a + b) / 2, w > 2.5 ? b - a : w] : [m(c), w]; };   // 큰 것은 같이 늘어나고 작은 것은 크기 그대로 옮김
+  const boxM = (x, y, z, w, h, d, m, c) => { const [X1, W1] = span(mx, x, w), [Z1, D1] = span(mz, z, d); box(X1, y, Z1, W1, h, D1, m, c); };
+  const slab2M = (a, b, c, d, y0, y1, m, k) => slab2(mx(a), mx(b), mz(c), mz(d), y0, y1, m, k);
+  const wallM = (ax, az, bx, bz, yF, h, th, sides, ops = [], o) => {
+    const alongX = az === bz, m = alongX ? mx : mz, s = alongX ? ax : az, S1 = m(s), L1 = m(alongX ? bx : bz) - S1;
+    const q = ops.map(([t0, t1, ...r]) => { const w = t1 - t0, c = Math.max(w / 2 + 0.05, Math.min(L1 - w / 2 - 0.05, m(s + (t0 + t1) / 2) - S1)); return [c - w / 2, c + w / 2, ...r]; });
+    wall(mx(ax), mz(az), mx(bx), mz(bz), yF, h, th, sides, q, o);
+    for (const [t0, t1, k] of q) if (k !== 'win') openings.push(alongX ? [S1 + (t0 + t1) / 2, mz(az), yF] : [mx(ax), S1 + (t0 + t1) / 2, yF]);
+  };
+  const openings = [];
+  const flushF = () => {
+    const R0 = (p) => rooms.find(r => p.G === 'f' + r.f && p.x > r.src[0] - 0.1 && p.x < r.src[1] + 0.1 && p.z > r.src[2] - 0.1 && p.z < r.src[3] + 0.1), done = new Set();
+    for (const p of later) p.r = R0(p);
+    for (const p of later) {
+      if (done.has(p)) continue; const c = [p]; done.add(p);
+      for (let i = 0; i < c.length; i++) for (const q of later) if (!done.has(q) && q.G === p.G && q.r === p.r && Math.hypot(q.x - c[i].x, q.z - c[i].z) < 1.3) { done.add(q); c.push(q); }
+      // 묶음 하나를 축마다 통째로 옮김: 벽에 붙은 쪽이 있으면 그 벽에 붙은 채로, 아니면 양쪽 빈 거리의 비율대로
+      const sh = (k, m, a, b) => {
+        const v = c.map(q => q[k]), lo = Math.min(...v), hi = Math.max(...v); if (!p.r) return m((lo + hi) / 2) - (lo + hi) / 2;
+        const A = m(a), Bb = m(b), dl = lo - a, dh = b - hi; if (dl < 1.25 && dl <= dh) return A - a; if (dh < 1.25) return Bb - b;
+        return A + dl / (dl + dh) * (Bb - A - (hi - lo)) - lo;
+      }, s = p.r?.src || [], dx = sh('x', mx, s[0], s[1]), dz = sh('z', mz, s[2], s[3]);
+      for (const q of c) { q.x += dx; q.z += dz; }
+    }
+    const put1 = (p) => { G = p.G; yG = p.yG; F(p.id, p.x, p.z, p.rot, p.o); };
+    later.forEach(put1);
+    // 넓어진 방의 빈 자리: 문 · 다른 가구에서 떨어진 곳에 엄폐물 묶음 (판마다 같은 자리 = seed)
+    if (layout.fill) for (const r of rooms) {
+      const set = layout.fill(r); if (!set?.length) continue;
+      const near = later.filter(p => p.r === r), y = cfg.floors[r.f], op = openings.filter(o => Math.abs(o[2] - y) < 0.1), placed = [], w = r.x1 - r.x0, d = r.z1 - r.z0;
+      const want = Math.min(4, Math.floor(w * d / 38));
+      for (let k = 0; k < 60 && placed.length < want; k++) {
+        const x = r.x0 + 1.5 + rand() * Math.max(0, w - 3), z = r.z0 + 1.5 + rand() * Math.max(0, d - 3), far = (list, m) => list.every(q => Math.hypot(q[0] - x, q[1] - z) > m);
+        if (w < 5 || d < 5 || !far(near.map(p => [p.x, p.z]), 2.1) || !far(op, 2.6) || !far(placed, 3.2)) continue;
+        placed.push([x, z]); const g = set[Math.floor(rand() * set.length)], a = Math.floor(rand() * 4) * Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a);
+        for (const [id, ox, oz, rot = 0, o] of g) put1({ id, x: x + ox * cs + oz * sn, z: z - ox * sn + oz * cs, rot: a + rot, o, G: 'f' + r.f, yG: y });
+      }
+    }
+  };
+  const B = { THREE, cfg: c0, MT, OP, X, props, physics, rand, lamps, signs, footprints, interactables, SLAB, WH: cfg.FH - SLAB, rooms,
+    at, box: boxM, slab2: slab2M, wall: wallM, slab: (y, rects, holes, ...r) => slab(y, rects.map(mR), holes?.map(mR), ...r),
+    railing: (ax, ay, az, bx, by, bz, o) => railing(mx(ax), ay, mz(az), mx(bx), by, mz(bz), o), stairs: (S, ...r) => stairs(mS(S), ...r), straight: (o) => straight({ ...o, x: mx(o.x), z: mz(o.z) }),
+    room, lamp: (x, y, z, o) => lamp(mx(x), y, mz(z), o), F: Fq, desk, boxes, yard: (o) => yard({ ...o, holes: o.holes.map(mR), pave: (o.pave || []).map(mR) }),
+    band: (a, b, c, d, ...r) => band(...mR([a, b, c, d]), ...r), parapet: (a, b, c, d, ...r) => parapet(...mR([a, b, c, d]), ...r), get y() { return yG; } };
   const out = layout.build(B) || {};
+  flushF();
+  for (const s of signs) { s.x = mx(s.x); s.z = mz(s.z); }
+  for (const p of footprints) { const [a, b, c, d] = mR([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2]); Object.assign(p, { x: (a + b) / 2, z: (c + d) / 2, w: b - a, d: d - c }); }
+  for (const e of out.entries) Object.assign(e, { x: mx(e.x), z: mz(e.z), dx: mx(e.dx), dz: mz(e.dz) });
+  for (const m of out.marks || []) Object.assign(m, { x0: mx(m.x0), x1: mx(m.x1), z0: mz(m.z0), z1: mz(m.z1) });
 
   // ───── 합치기 (묶음 · 재질마다 하나) ─────
   for (const { g, buckets, inst } of groups.values()) {

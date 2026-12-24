@@ -47,8 +47,6 @@ export class Menu {
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => this.back()));
     $('btnPlay').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnPlay').addEventListener('click', () => this.h.start('range', this.lastPointer));
-    $('btnWave').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
-    $('btnWave').addEventListener('click', () => this.h.start('wave', this.lastPointer));
     $('btnRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnRetry').addEventListener('click', () => this.h.retry(this.lastPointer));
     $('btnDeadQuit').addEventListener('click', () => this.h.quit());
@@ -56,8 +54,6 @@ export class Menu {
     $('btnResRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnResRetry').addEventListener('click', () => this.h.resultRetry(this.lastPointer));
     $('btnResQuit').addEventListener('click', () => this.h.quit());
-    $('btnCombat').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
-    $('btnCombat').addEventListener('click', () => this.h.start('combat', this.lastPointer));
     $('btnResume').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnResume').addEventListener('click', () => this.h.resume(this.lastPointer));
     $('btnQuit').addEventListener('click', () => this.h.quit());

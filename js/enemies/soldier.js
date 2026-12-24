@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { reaction, blastPower } from './stagger.js';
 import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
-import { Ragdoll } from './ragdoll.js';
+import { Ragdoll, RagBind, CORPSE_GROUPS } from './ragdoll.js';
 import { R, LOOSE_GROUPS } from '../physics.js';
 import { bloodMaterial } from '../fx/effects.js';
 import { buildTriIndex, gatherSurface, raySurface, projectDecal, growMaterial } from '../fx/wounds.js';
@@ -16,6 +16,8 @@ import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
 import { settings, device, LITE, PHONE } from '../settings.js';
 
+// 래그돌 조각 → 움직일 뼈
+const RAG_BONES = [['pelvis', 'Hips'], ['chest', 'Spine1'], ['head', 'Head'], ...['Left', 'Right'].flatMap(s => ['Arm', 'ForeArm', 'UpLeg', 'Leg'].map(n => [s + n, s + n]))];
 const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 발
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -251,7 +253,7 @@ export class Soldier {
     if (this.gore?.ready && this.physics) this.goreHit(dmg, info, zone);
     if (info.point && info.dir) {
       const d = V(info.dir.x, info.dir.y, info.dir.z).normalize();
-      this.ragdoll.impulse(info.point, d.multiplyScalar((info.force ?? 2) * 3));
+      this.ragdoll.hitAt(info.point, d, 0.2 + (info.force ?? 2) * 0.2);
     }
     this.anatDirty = true;
   }
@@ -524,22 +526,12 @@ export class Soldier {
     if (!this.physics) return;
     this.root.updateMatrixWorld(true);
     const ref = this.root.getWorldQuaternion(new THREE.Quaternion());
-    this.ragdoll = new Ragdoll(this.physics.world, this.nodes, ref, this.cut);
+    const n = this.nodes, w = V();
+    this.ragdoll = new Ragdoll(this.physics.world, (k) => n[k].getWorldPosition(w), ref, { skip: this.cut, vel: this.vel, vmax: info.blast ? 6.5 : 4 });
+    this.ragBind = new RagBind(this.ragdoll, Object.fromEntries(RAG_BONES.map(([p, b]) => [p, n[b]])));
     const dir = info.dir ? V(info.dir.x, info.dir.y, info.dir.z).normalize() : V(0, 0, 1).applyQuaternion(ref);
-    if (info.blast) {
-      // 폭발: 가까운 부위일수록 세게 밀려 몸이 쓸려 넘어짐 (통째로 하늘로 솟지 않음)
-      this.ragdoll.blast(info.blast, info.force || 3, 0.35);
-    } else {
-      // 총알: 몸 전체를 총알 방향으로 살짝 밀고, 윗몸은 더 세게 → 발은 남고 윗몸이 넘어감
-      const v = info.force ?? 2;
-      const flat = V(dir.x, 0, dir.z).normalize();
-      this.ragdoll.push(flat.clone().multiplyScalar(v * 0.35));
-      this.ragdoll.push(flat.clone().multiplyScalar(v).add(V(0, -0.2, 0)), ['chest', 'head', 'LeftArm', 'RightArm']);
-      // 맞은 곳은 조금 더 (머리를 맞으면 고개가 젖혀짐)
-      if (info.point) this.ragdoll.impulse(info.point, dir.clone().multiplyScalar(v * 4));
-      // 무릎이 먼저 꺾이도록 엉덩이를 아래로
-      this.ragdoll.push(V(0, -0.8, 0), ['pelvis']);
-    }
+    if (info.blast) this.ragdoll.blast(info.blast, info.force || 3, 0.3);   // 폭발: 가까운 부위일수록 세게 밀려 쓸려 넘어짐
+    else this.ragdoll.shot(dir, info.force ?? 2, info.point);               // 총알: 힘이 풀려 그 자리에서 무너짐
     // 소총: 손에서 놓쳐서 따로 떨어짐 (이미 놓쳤으면 그대로)
     if (!this.rifleBody && !this.noRifle && !this.disarmed) this.dropRifle(dir, 1.2);
   }
@@ -559,7 +551,7 @@ export class Soldier {
     if (!this.ragdoll || !this.root.visible) return;
     const d = this.ragdoll.center().distanceTo(center);
     if (d > radius) return;
-    this.ragdoll.blast(center, force / Math.max(1, d), 0.3);
+    this.ragdoll.blast(center, force / Math.max(1, d), 0.25);
     const k = 1 - d / radius;
     if (k < 0.2) return;
     const gored = this.gore?.ready && this.physics ? this.goreHit(140 * k, { blast: center, k }, 'body') : false;
@@ -662,7 +654,7 @@ export class Soldier {
       this.deathT += dt;
       if (this.ragdoll) {
         this.ragdoll.tick(dt);
-        if (this.ragdoll.active(alpha != null)) { this.ragdoll.sync(setWorldQuat, alpha); this.anatDirty = true; }
+        if (this.ragdoll.active(alpha != null)) { this.ragBind.sync(alpha); this.anatDirty = true; }
         if (this.rifleBody && !this.rifleBody.isSleeping()) {
           const t = this.rifleBody.translation(), q = this.rifleBody.rotation();
           this.rifle.position.set(t.x, t.y, t.z); this.rifle.quaternion.set(q.x, q.y, q.z, q.w);
@@ -680,6 +672,9 @@ export class Soldier {
       if (!this.manual && this.deathT > (this.brain?.on ? 22 : RESPAWN_T) && !(this.brain?.on && playerPos.distanceTo(this.base) < 14)) { this.reset(); this.rise = 0; this.rifle.visible = true; }
       if (this.root.visible) this.root.updateMatrixWorld(true);   // 숨겨 둔 병사는 뼈 행렬 계산 생략
       return;
+    }
+    if (dt > 0) {   // 이동 속도 (쓰러질 때 래그돌이 이어받음 · 순간 이동은 빼고)
+      const p = this.root.position, q = this.lastP ||= p.clone(), v = this.vel ||= V(); v.subVectors(p, q).multiplyScalar(1 / dt); v.y = 0; if (v.length() > 7) v.set(0, 0, 0); else v.clampLength(0, 3.5); q.copy(p);
     }
     if (this.disarmed && this.rifleBody && !this.rifleBody.isSleeping()) {
       const t = this.rifleBody.translation(), q = this.rifleBody.rotation();
@@ -892,7 +887,7 @@ export class Soldiers {
     if (ph) {
       const bb = new THREE.Box3().setFromObject(c.group), h = Math.min(0.38, Math.max(0.12, (bb.max.y - bb.min.y) * 0.5));
       const hx = Math.max(0.2, (bb.max.x - bb.min.x) / 2 * 0.8), hz = Math.max(0.2, (bb.max.z - bb.min.z) / 2 * 0.8);
-      if (isFinite(hx) && isFinite(hz) && hx < 2 && hz < 2) c.col = ph.world.createCollider(R.ColliderDesc.cuboid(hx, h / 2, hz).setTranslation((bb.min.x + bb.max.x) / 2, bb.min.y + h / 2, (bb.min.z + bb.max.z) / 2).setFriction(0.8));
+      if (isFinite(hx) && isFinite(hz) && hx < 2 && hz < 2) c.col = ph.world.createCollider(R.ColliderDesc.cuboid(hx, h / 2, hz).setTranslation((bb.min.x + bb.max.x) / 2, bb.min.y + h / 2, (bb.min.z + bb.max.z) / 2).setFriction(0.8).setCollisionGroups(CORPSE_GROUPS));
       c.ph = ph;
     }
     const max = PHONE ? 16 : LITE ? 24 : settings.quality === 'high' ? 60 : 40;
@@ -929,11 +924,6 @@ export class Soldiers {
       if (d.brain) { d.brain.on = on; d.brain.hunt = false; d.brain.boost = 1; }
       d.reset(false); d.rise = 1; d.rifle.visible = true;
     });
-  }
-  // 웨이브 모드: 모두 숨겨 두고 감독(modes/waves.js)이 spawn() 으로 하나씩 투입. 죽어도 저절로 살아나지 않음
-  setWaves() {
-    this.setAI(true);
-    for (const d of this.list) { d.manual = true; d.brain.hunt = true; this.hide(d); }
   }
   // 캠페인: 모두 숨겨 두고 임무가 spawnGuard / spawn 으로 꺼냄. 저절로 살아나지 않음
   setCampaign() {

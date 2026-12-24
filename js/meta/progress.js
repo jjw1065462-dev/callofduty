@@ -36,12 +36,8 @@ export function xpFor(kind, r) {
     lines.push(['작전 참가', 150]);
     if (r.ok) lines.push([`임무 점수 ${r.total}`, (r.total | 0) * 10], ['건물 확보', 500], [`등급 ${r.grade}`, { S: 600, A: 400, B: 250, C: 120, D: 50 }[r.grade] || 0], ['체포', (r.arrested | 0) * 40]);
     else lines.push([`임무 점수 ${r.total} (실패)`, Math.round((r.total | 0) * 3)]);
-  } else if (kind === 'wave') {
-    lines.push(['웨이브 참가', 100], ['처치', k * 10], ['헤드샷', h * 5], ['도달 웨이브', (r.wave | 0) * 80]);
   } else if (kind === 'mission') {
     lines.push(['작전 완료', 800], ['처치', k * 10], ['헤드샷', h * 5]);
-  } else if (kind === 'combat') {
-    lines.push(['처치', k * 10], ['헤드샷', h * 5]);
   } else if (kind === 'range') {
     lines.push(['표적 처치', k * 2]);
   }

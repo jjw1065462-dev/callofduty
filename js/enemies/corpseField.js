@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { R } from '../physics.js';
 import { bakeSkinned } from './corpse.js';
+import { CORPSE_GROUPS } from './ragdoll.js';
 
 const LOW = new WeakMap();   // 원본 기하 → 저품질 기하
 
@@ -83,7 +84,7 @@ export class CorpseField {
     if (this.physics && isFinite(x0)) {
       const h = Math.min(0.4, Math.max(0.12, (bb.max.y - bb.min.y) * 0.55)), hx = Math.max(0.15, (x1 - x0) / 2 * 0.85), hz = Math.max(0.15, (z1 - z0) / 2 * 0.85);
       const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, cx = lx * cs + lz * sn, cz = -lx * sn + lz * cs;
-      col = this.physics.world.createCollider(R.ColliderDesc.cuboid(hx, h / 2, hz).setTranslation(cx, bb.min.y + h / 2, cz).setRotation({ x: 0, y: Math.sin(-yaw / 2), z: 0, w: Math.cos(-yaw / 2) }).setFriction(0.8));
+      col = this.physics.world.createCollider(R.ColliderDesc.cuboid(hx, h / 2, hz).setTranslation(cx, bb.min.y + h / 2, cz).setRotation({ x: 0, y: Math.sin(-yaw / 2), z: 0, w: Math.cos(-yaw / 2) }).setFriction(0.8).setCollisionGroups(CORPSE_GROUPS));
     }
     // 묶음에 넣기
     let ch = this.chunks[this.chunks.length - 1];

@@ -7,6 +7,9 @@ const U = [[-17, 1], [-9.6, -1], [2.2, 1], [9.6, -1]], UW = 7.4, LW = 4.3, BZ = 
 
 export default {
   cfg: { x0, x1, z0, z1, FH, floors: [0, 3, 6], roof: 9, g: 0, bound: 46, fl: ['1층', '2층', '3층'], stairs: [S], inner: [[x0, x1, z0, z1]], yardLabel: '주차장', planPad: [7, 3, 6.8, 6.6] },
+  //   넓히기: 34 x 10m → 46 x 13.5m (세대마다 방이 따로 떨어지게 · 계단은 그대로)
+  stretch: { x: [[-17, -23.4], [-12.7, -17.2], [-9.6, -12.7], [-6.5, -8.3], [-2.2, -2.2], [2.2, 2.2], [6.5, 8.3], [9.6, 12.7], [12.7, 17.2], [17, 23.4]], z: [[-5.2, -5.8], [-3.2, -3.2], [-1, -0.2], [2, 2.8], [5.2, 7.9]] },
+  fill: (r) => /거실/.test(r.name) ? [[['home/table', 0, 0], ['home/wchair', 0, -0.85], ['home/wchair', 0, 0.85, Math.PI]], [['home/sofa2', 0, 0]], [['home/bookshelf', 0, 0], ['home/bookshelf', 0, -0.4, Math.PI]]] : null,
   sets: ['home'],
   lamp: 'round', lampColor: 0xffe6c0,
   doors: { wood: ['white', 'oak'], metal: ['steelG', 'steelB'], numbers: false },
@@ -43,7 +46,7 @@ export default {
         const no = `${f + 1}0${i + 1}`, L0 = k > 0 ? u : u + UW - LW, L1 = L0 + LW, R0 = k > 0 ? L1 : u, R1 = R0 + UW - LW, xm = k > 0 ? L1 : L0;
         // 욕실 문은 벽(xm)의 북쪽, 안방 문은 가운데
         const mats = k > 0 ? [MT.paper, MT.tileW] : [MT.tileW, MT.paper];
-        wall(xm, zc, xm, BZ, y, WH, IT, mats, [[0.7, 1.58, 'door', { tint: 'white', style: 'flush', lock: 0.12 }]]); wall(xm, BZ, xm, z1, y, WH, IT, MT.paper, [D(0.5, { hinge: 0 })]);
+        wall(xm, zc, xm, BZ, y, WH, IT, mats, [[0.7, 1.58, 'door', { tint: 'white', style: 'flush', lock: 0.12 }]]); wall(xm, BZ, xm, z1, y, WH, IT, MT.paper, [D(1.9, { hinge: 0 })]);
         wall(R0, BZ, R1, BZ, y, WH, IT, [MT.tileW, MT.paper]);
         const e = 0.075; slab2(L0 + e, L1 - e, zc + e, z1 - 0.13, y, y + 0.012, MT.lamin); slab2(R0 + e, R1 - e, BZ + e, z1 - 0.13, y, y + 0.012, MT.lamin); slab2(R0 + e, R1 - e, zc + e, BZ - e, y, y + 0.012, MT.bathF);
         slab2(L0 + e, L1 - e, zc + e, zc + 1.05, y + 0.012, y + 0.016, MT.bathF);   // 현관 바닥 타일
@@ -74,7 +77,7 @@ export default {
         F('home/daybed', w(0.5), 2.9, face); F('home/tvstand', m(0.5), 2.9, -face); F('home/tv', m(0.5), 2.7, -face, { y: 0.83, c: false }); F('home/table', (L0 + L1) / 2 + q * 0.2, 0.7, 0); F('home/pchair', (L0 + L1) / 2 + q * 0.2, 1.5, PI); F('home/micro', w(0.36), -1.7, face, { y: 0.9, c: false }); F('home/bag', w(0.4), 4.4); boxes(m(0.5), 4.6, 2, 0.4, 'home');
         F('x:bed', b(0.98), 3.0, bf); F('x:wardrobe', b(0.95), BZ + 0.4, 0); F('home/bookshelf', R0 + (R1 - R0) / 2 - q * 0.6, z1 - 0.5, PI, { s: 0.8, y: 0, sy: 0.42 }); F('home/case1', b(2.2), 0.6, 0.6);
       } else {   // 작업장: 상자 · 탁자
-        F('home/bench', (L0 + L1) / 2, 2.6, PI / 2, { sy: 1.35 }); F('home/chair', (L0 + L1) / 2 + q * 0.75, 2.4, -face); F('home/chair', (L0 + L1) / 2 - q * 0.75, 3, face); boxes(w(0.5), 1.4, 4, 0.1, 'home'); boxes(w(0.5), 2.1, 3, 0.2, 'home'); boxes(w(1.1), 4.5, 2, 1.4, 'home'); F('home/sofa', w(0.62), 3.6 , face, { s: 0.8 }); F('home/case2', m(0.5), 4.4, 1.2); F('home/propane', m(0.4), 0.9 + 0.2, 0);
+        F('home/bench', (L0 + L1) / 2, 2.6, PI / 2, { sy: 1.35 }); F('home/chair', (L0 + L1) / 2 + q * 0.75, 2.4, -face); F('home/chair', (L0 + L1) / 2 - q * 0.75, 3, face); boxes(w(0.5), 1.4, 4, 0.1, 'home'); boxes(w(0.5), 2.1, 3, 0.2, 'home'); boxes(w(1.1), 4.5, 2, 1.4, 'home'); F('home/sofa', w(0.62), 3.6 , face, { s: 0.8 }); F('home/case2', m(0.5), 4.4, 1.2); F('home/propane', m(0.4), 2.6, 0);
         F('home/bedframe', b(0.65), 3.2, PI); F('home/bedframe', b(2.1), 3.2, PI, { s: 0.95 }); F('home/commode', b(0.75), BZ + 0.38, 0); F('home/tv', b(0.75), BZ + 0.4, 0, { y: 1.21, c: false });
       }
     }

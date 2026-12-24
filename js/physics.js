@@ -14,9 +14,6 @@ export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER
 export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 // 적이 설 자리 검사: 지형·소품만 (플레이어·래그돌·총알 제외)
 export const STAND_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
-// 쓰러진 병사(래그돌): 지형·소품 + 래그돌끼리 부딪힘 → 팔다리가 자기 몸·다른 시체를 통과하지 않음
-// (관절로 이어진 바로 옆 조각끼리는 관절에서 충돌을 꺼 둠). 플레이어·수류탄과는 통과
-export const RAGDOLL_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE);
 // 떨어진 총: 지형·소품과만 (손에 쥔 채 시작하므로 몸과 부딪히면 튕겨 나감)
 export const LOOSE_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 

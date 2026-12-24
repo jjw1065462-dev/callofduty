@@ -84,9 +84,7 @@ export function coinsFor(kind, r) {
   const mul = DIFF_MUL[r.diff | 0] || 1;
   if (kind === 'pve') return Math.round((30 + (r.kills | 0) * 0.6 + (r.done | 0) * 20 + (r.ok ? 60 : 0)) * mul);
   if (kind === 'raid') return r.ok ? Math.round(40 + (r.total | 0) * 0.6 + ({ S: 40, A: 25, B: 15, C: 8 }[r.grade] || 0)) : 10;
-  if (kind === 'wave') return Math.round(15 + (r.wave | 0) * 8 + (r.kills | 0) * 0.3);
   if (kind === 'mission') return 120;
-  if (kind === 'combat') return Math.round((r.kills | 0) * 0.5);
   return 0;
 }
 
