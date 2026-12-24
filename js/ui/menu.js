@@ -3,7 +3,7 @@ import { settings, setSetting, resetSettings, onSettings } from '../settings.js'
 
 const SCHEMA = [
   { group: '게임', items: [
-    { k: 'difficulty', label: '적 난이도 (교전 · 웨이브)', type: 'select', options: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']],
+    { k: 'difficulty', label: '적 난이도 (급습 · 캠페인)', type: 'select', options: [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']],
       note: '적의 명중률, 반응 속도, 사격 빈도, 시야 거리가 달라집니다.' },
   ] },
   { group: '조작', items: [
