@@ -45,8 +45,6 @@ export class Menu {
     this.buildSettings();
     document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => this.open(b.dataset.open)));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => this.back()));
-    $('btnPlay').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
-    $('btnPlay').addEventListener('click', () => this.h.start('range', this.lastPointer));
     $('btnRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnRetry').addEventListener('click', () => this.h.retry(this.lastPointer));
     $('btnDeadQuit').addEventListener('click', () => this.h.quit());

@@ -72,7 +72,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.43.0';
+export const VERSION = '0.43.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -364,10 +364,11 @@ async function boot() {
   let uiMode = null;
   let wasLocked = false;
   let deadT = 0, interactCd = 0;
-  const lockPointer = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+  const lockPointer = () => { if (lastPointer === 'touch' || lastPointer === 'pen') return; try {   // 손가락으로 하는 중에는 잠그지 않음: 잠기면 손가락 좌표가 멈춰 조이스틱 · 시점이 엉뚱하게 움직임
+    const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
-    if (!locked && wasLocked && state === 'playing' && !bigMap.open) pause();
+    if (!locked && wasLocked && state === 'playing' && !bigMap.open && lastPointer !== 'touch') pause();
     wasLocked = locked;
   });
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
@@ -404,7 +405,7 @@ async function boot() {
   function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 강습 작전을 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   document.querySelector('#clMenu [data-panel="camp"]')?.classList.add('locked');
   let lastPointer = null;
-  addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; }, true);
+  addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; if (e.pointerType === 'touch' && document.pointerLockElement) document.exitPointerLock(); }, true);   // 트랙패드로 하다가 손가락을 대면 잠금을 풂
   const setHud = (m) => { const h = $('hud'); h.hidden = false; h.classList.toggle('cine', m === 'cine'); if (m === 'boot') h.classList.add('boot'); };
   const cine = BTS ? new BlackTideIntro({ scene, camera, player, weapons, audio, comms, mission, bt: BTS, operator, setHud, onEnd: () => endIntro() }) : null;
   let intro = null;
@@ -782,7 +783,7 @@ async function boot() {
   const play = (pointerType) => {
     audio.init(); tryFull();   // 시작·계속하기 버튼(탭) 때마다 전체화면 유지
     menu.hideAll(); $('hud').hidden = false;
-    state = 'playing'; input.active = true; operator.root.visible = false;
+    input.reset(); state = 'playing'; input.active = true; operator.root.visible = false;
     if (pointerType === 'mouse') lockPointer();
   };
   // 합동 정찰 (멀티 M1): 적 · 목표 없이 같은 맵을 같이 돌아다님. 모두 시작 지점 옆에 분대 순서대로 섬
@@ -1080,7 +1081,7 @@ async function boot() {
     $('raidMaps').hidden = !I.maps; $('opDetail').classList.toggle('maps', !!I.maps);
     if (I.maps) { const m = raidMapById(getRaidMap()), b = account.raidBest(m.id); $('opdSub').textContent = `${m.name} // ${m.sub}`; for (const x of $('raidMaps').querySelectorAll('[data-rm]')) x.classList.toggle('sel', x.dataset.rm === m.id); $('raidMapInfo').innerHTML = `${m.size} · ${m.feel} · 난이도 <b>${m.level}</b>${b ? ` · 최고 <b>${b.grade}</b> ${b.total}점` : ''}`; }
     const d = getDiff(), foot = I.war ? [['난이도', `${d} ${DIFFS[d].name}`], ['끝낸 작전', Object.keys(eco.e.ops).reduce((n, k) => n + (eco.e.ops[k] >> 3), 0)], ['인원', '1~4명']] : I.foot;
-    $('clStartT').textContent = I.war ? '작전 지도 [SPACE]' : 'DEPLOY [SPACE]'; $('clStartS').textContent = I.war ? '지역 · 난이도 · 임무 고르기' : 'PRESS TO START';
+    $('clStartT').textContent = I.war ? '작전 지도 [SPACE]' : opSel === 'coop' ? '같이 하기 [SPACE]' : 'DEPLOY [SPACE]'; $('clStartS').textContent = I.war ? '지역 · 난이도 · 임무 고르기' : opSel === 'coop' ? '방 만들기 · 코드로 참가' : `${OPN[opSel]} 시작`;
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
   const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '강습 작전 ① 병사', raid: '급습 작전', pvez: '강습 작전 ② 좀비', coop: '합동 정찰 · 같이 하기' };
@@ -1157,7 +1158,6 @@ async function boot() {
   onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
   account.onChange = () => refreshEco();
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
-  for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('pointerenter', () => { opSel = c.dataset.mode; setPanel(panel); });
   const lobbyGo = (pt) => {
     if (panel === 'camp') { if (CAMP_LOCK) campLocked(); else if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
     else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); warMap.open({ pointer: pt }); } else start(opSel, pt); }
@@ -1178,11 +1178,8 @@ async function boot() {
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
-  $('btnRaid').addEventListener('pointerdown', (e) => { $('btnRaid').pt = e.pointerType; });
-  $('btnRaid').addEventListener('click', () => start('raid', $('btnRaid').pt || 'mouse'));
-  $('btnPvez').addEventListener('pointerdown', (e) => { $('btnPvez').pt = e.pointerType; });
-  $('btnPvez').addEventListener('click', () => { audio.init(); warMap.open({ pointer: $('btnPvez').pt }); });
-  $('btnCoop').addEventListener('click', () => start('coop', 'mouse'));
+  // 모드 카드는 고르기만 함. 시작은 아래 큰 버튼 (또는 SPACE)
+  for (const c of document.querySelectorAll('.opCard[data-mode]')) c.addEventListener('click', () => { audio.init(); if (opSel !== c.dataset.mode) audio.hudBlip?.(0); opSel = c.dataset.mode; setPanel(panel); });
   $('clCoop').addEventListener('click', () => { audio.init(); start('coop', 'mouse'); });
   { const q = new URLSearchParams(location.search).get('op');   // 다른 맵에서 고른 모드로 바로
     if (OPS.includes(q)) { opSel = q; setPanel('ops'); } else setPanel(CAMPUI && !CAMP_LOCK ? 'camp' : 'ops'); }

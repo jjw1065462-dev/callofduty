@@ -25,15 +25,20 @@ export class Input {
 
     // iPad 사파리는 Esc 를 code 없이 key='UIKeyInputEscape' 로 보내는 경우가 있어 맞춰 줌
     const codeOf = e => (e.key === 'Escape' || e.key === 'Esc' || e.key === 'UIKeyInputEscape') ? 'Escape' : e.code;
+    // 글자를 치는 칸(로그인 · 방 코드 · 이름)에서 누른 키는 게임 조작이 아님 (화면 키보드는 keyup 을 빼먹어 W·A·S·D 가 눌린 채 게임이 시작되기도 함)
+    const inField = e => { const t = e.target; return !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit)$/.test(t.type))); };
     addEventListener('keydown', e => {
       const code = codeOf(e);
+      if (inField(e) && code !== 'Escape') return;
       if (GAME_CODES.has(code) && this.active) e.preventDefault();
       this.usedKeyboard = true;
+      if (e.metaKey && !code.startsWith('Meta')) return;   // ⌘ 조합은 keyup 이 안 와서 키가 눌린 채로 남음 (맥 · 아이패드 키보드)
       if (!e.repeat) { this.pressed.add(code); this.stamp(code, e.timeStamp); }
       this.keys.add(code);
     });
-    addEventListener('keyup', e => { const c = codeOf(e); this.keys.delete(c); if ((c === 'AltLeft' || c === 'AltRight') && this.active) e.preventDefault(); });   // Alt 를 떼도 브라우저 메뉴로 안 넘어가게
+    addEventListener('keyup', e => { const c = codeOf(e); this.keys.delete(c); if (c.startsWith('Meta')) this.keys.clear(); if ((c === 'AltLeft' || c === 'AltRight') && this.active) e.preventDefault(); });   // Alt 를 떼도 브라우저 메뉴로 안 넘어가게
     addEventListener('blur', () => { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); } });
 
     // 마우스 (포인터 락 상태에서만 시점)
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
@@ -76,23 +81,25 @@ export class Input {
       if (Math.abs(dy) > 0.5) this.lastManualPitch = performance.now();
     };
     const lookEnd = e => look.delete(e.pointerId);
+    const grab = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (_) {} };
 
     const lz = $('lookZone');
     lz.addEventListener('pointerdown', e => {
       if (!touchy(e)) return;
-      lz.setPointerCapture(e.pointerId);
+      grab(lz, e);
       look.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
     lz.addEventListener('pointermove', lookMove);
-    lz.addEventListener('pointerup', lookEnd); lz.addEventListener('pointercancel', lookEnd);
+    lz.addEventListener('pointerup', lookEnd); lz.addEventListener('pointercancel', lookEnd); lz.addEventListener('lostpointercapture', lookEnd);
 
     // 조이스틱
     const jz = $('joyZone');
     const R = () => 49 * settings.buttonScale;
     const placeBase = (x, y) => { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; };
     jz.addEventListener('pointerdown', e => {
-      if (!touchy(e) || joyId !== null) return;
-      jz.setPointerCapture(e.pointerId);
+      if (!touchy(e)) return;
+      if (joyId !== null) this.releaseJoy();   // 앞 손가락의 '손 뗌'을 놓쳤을 수 있으므로 새로 짚은 손가락이 이어받음
+      grab(jz, e);
       joyId = e.pointerId;
       if (settings.joystick === 'floating') { placeBase(e.clientX, e.clientY); joyCx = e.clientX; joyCy = e.clientY; }
       else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R()); }
@@ -112,7 +119,7 @@ export class Input {
       this.joyKnob.style.transform = ''; this.joyBase.classList.remove('active');
       if (settings.joystick === 'floating') { this.joyBase.style.left = ''; this.joyBase.style.top = ''; }
     };
-    jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd);
+    jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd); jz.addEventListener('lostpointercapture', joyEnd);
     this.releaseJoy = () => joyEnd({ pointerId: joyId });
 
     // 버튼
@@ -120,7 +127,7 @@ export class Input {
       const act = btn.dataset.act;
       btn.addEventListener('pointerdown', e => {
         e.preventDefault();
-        btn.setPointerCapture(e.pointerId);
+        grab(btn, e);
         if (act === 'ads') { // 탭할 때마다 정조준 켜기/끄기 (손을 떼도 유지)
           this.touch.ads = !this.touch.ads; btn.classList.toggle('on', this.touch.ads); return;
         }
@@ -134,8 +141,18 @@ export class Input {
         btn.classList.remove('on'); this.held.delete(act);
         if (act === 'fire') { this.touch.fire = false; lookEnd(e); }
       };
-      btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
     }
+    // 안전장치: 아이패드는 시스템 제스처 · 알림 · 화면 전환 때 pointerup/pointercancel 을 빼먹는 일이 있음 → 조이스틱이 마지막 방향에 붙잡힘
+    //   터치 이벤트에는 '지금 화면에 닿아 있는 손가락' 목록이 늘 정확히 들어 있으므로, 거기 없는 것은 모두 뗀 것으로 봄
+    const btns = [...document.querySelectorAll('#touch .tb')];
+    const audit = (e) => {
+      const on = [...e.touches].map(t => t.target), has = (el) => on.some(t => el.contains(t));
+      if (joyId !== null && !has(jz)) this.releaseJoy();
+      for (const b of btns) if (b.dataset.act !== 'ads' && b.classList.contains('on') && !has(b)) { b.classList.remove('on'); this.held.delete(b.dataset.act); if (b.dataset.act === 'fire') this.touch.fire = false; }
+      if (!on.length) look.clear();
+    };
+    for (const ev of ['touchstart', 'touchend', 'touchcancel']) addEventListener(ev, audit, { capture: true, passive: true });
     this.releaseTouches = () => {
       look.clear(); this.touch.fire = this.touch.ads = false; this.held.clear();
       if (joyId !== null) this.releaseJoy();
@@ -196,6 +213,9 @@ export class Input {
     if (this.usedTouch) return 'touch';
     return 'keyboard';
   }
+
+  // 게임을 시작하거나 다시 이어갈 때: 메뉴에서 눌린 채 남은 것 모두 비움 (정말 누르고 있는 키는 자동 반복으로 곧 다시 들어옴)
+  reset() { this.keys.clear(); this.mouse.fire = this.mouse.ads = false; this.releaseTouches(); this.endFrame(); }
 
   endFrame() { this.pressed.clear(); this.tap.clear(); this.pressAt.clear(); }
 }
