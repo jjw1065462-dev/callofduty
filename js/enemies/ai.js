@@ -425,6 +425,7 @@ export class Brain {
     }
     w.effects.tracer(muzzle, end);
     w.audio.enemyShot?.(dist, this.pan());
+    this.s.onFire?.();
     if (hit) w.onPlayerHit(D.dmg * rand(0.85, 1.15), this.s.root.position);
   }
   // 소리 좌우 위치 (-1 왼쪽 ~ 1 오른쪽)

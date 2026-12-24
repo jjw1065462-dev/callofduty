@@ -124,6 +124,7 @@ export class Raid {
     effects.shake = Math.max(effects.shake, r === 'hold' ? 0.25 : 0.4);
     if (r === 'hold') hud.toast(`문이 버팁니다 (${d.kickHits}번째)`, 0.9);
     else if (r === 'break') hud.toast('잠금 부숨', 1);
+    if (r !== 'hold') this.people?.breach(this.doors.center(d));   // 문이 터지면 가까운 용의자의 사기가 꺾임
   }
 
   update(dt) {
@@ -167,7 +168,7 @@ export class Raid {
   // HUD 안내 문구 (겨눈 문)
   prompt(touch) {
     if (!this.active) return null;
-    if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
+    if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중', arm: '회수 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
     if (this.tgt) return this.people.label(this.tgt, touch);
     const d = this.aim;
     if (!d) return touch === 'btn' && this.people ? '외치기' : null;

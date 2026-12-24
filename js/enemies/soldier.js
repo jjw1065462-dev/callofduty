@@ -204,6 +204,7 @@ export class Soldier {
     const zone = info.zone || info.proxy?.userData.zone;
     if (zone === 'head') dmg = Math.max(dmg, this.hp + 1);   // 헤드샷은 한 방
     this.hp -= dmg;
+    if (this.hp <= 0 && this.mercy?.(zone, info)) this.hp = 6;   // 급습: 숨이 붙은 채 쓰러짐
     // 피격 반응 (stagger.js): 무기 충격 vs 버팀. 움찔 = 맞은 방향으로 윗몸이 젖혀짐, 휘청 = 잠깐 멈칫(조준·이동 중단)
     const lv = reaction(this.kind || 'soldier', info.blast ? blastPower(info.k || 0) : (info.stagger ?? 1), zone);
     if (lv > 0 && this.hp > 0) {
@@ -792,6 +793,18 @@ export class Soldier {
       } else if (kind === 'head') {
         t = this.b.Head.getWorldPosition(V()).addScaledVector(up, this.headOff * 0.6).addScaledVector(right, sx * 0.09).addScaledVector(fwd, 0.02);
         pole = sp.clone().addScaledVector(right, sx * 0.45).addScaledVector(fwd, 0.35);
+      } else if (kind === 'waist') {   // 오른손은 뒤 허리춤, 왼손은 앞으로 내밂
+        if (sx > 0) { t = this.b.Hips.getWorldPosition(V()).addScaledVector(up, 0.08).addScaledVector(fwd, -0.12).addScaledVector(right, 0.17); pole = sp.clone().addScaledVector(right, 0.5).addScaledVector(fwd, -0.4); }
+        else { t = sp.clone().addScaledVector(up, 0.02).addScaledVector(right, -0.1).addScaledVector(fwd, 0.36); pole = sp.clone().addScaledVector(right, -0.4).addScaledVector(up, -0.3); }
+      } else if (kind === 'point') {   // 두 손으로 권총 겨누기
+        const cy = Math.cos(this.aimPitch || 0), sy = Math.sin(this.aimPitch || 0);
+        t = this.b.Neck.getWorldPosition(V()).addScaledVector(fwd, 0.46 * cy).addScaledVector(up, 0.46 * sy - 0.02).addScaledVector(right, sx > 0 ? 0.035 : -0.03);
+        if (sx < 0) t.addScaledVector(up, -0.035);
+        pole = sp.clone().addScaledVector(right, sx * 0.35).addScaledVector(up, -0.4);
+      } else if (kind === 'stab') {   // 칼: 오른손을 들었다가 앞으로 찌름
+        const q = this.stabK || 0;
+        if (sx > 0) { t = sp.clone().addScaledVector(up, 0.12 - 0.12 * q).addScaledVector(fwd, 0.24 + 0.3 * q).addScaledVector(right, 0.12 - 0.14 * q); pole = sp.clone().addScaledVector(right, 0.5).addScaledVector(up, -0.15); }
+        else { t = sp.clone().addScaledVector(up, -0.08).addScaledVector(right, 0.03).addScaledVector(fwd, 0.36); pole = sp.clone().addScaledVector(right, -0.45).addScaledVector(up, -0.3); }
       } else if (kind === 'back') {
         t = this.b.Hips.getWorldPosition(V()).addScaledVector(up, 0.06).addScaledVector(fwd, -0.19).addScaledVector(right, sx * 0.045);
         pole = sp.clone().addScaledVector(right, sx * 0.35).addScaledVector(fwd, -0.45).addScaledVector(up, -0.25);
@@ -800,6 +813,10 @@ export class Soldier {
         pole = sp.clone().addScaledVector(up, -0.25).addScaledVector(fwd, -0.5).addScaledVector(right, sx * 0.1);
       }
       twoBoneIK(this.b[sd + 'Arm'], this.b[sd + 'ForeArm'], this.b[sd + 'Hand'], cur.lerp(t, k), pole);
+    }
+    if (this.sideArm) {   // 손에 든 권총 · 칼
+      const h = this.b.RightHand.getWorldPosition(V()), a = this.sideArm;
+      a.position.copy(h).addScaledVector(fwd, 0.07).addScaledVector(up, 0.03); a.rotation.set(kind === 'point' ? this.aimPitch || 0 : kind === 'stab' ? -0.4 - 0.95 * (this.stabK || 0) : 0, yaw, 0, 'YXZ');
     }
   }
 }

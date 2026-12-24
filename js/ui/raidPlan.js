@@ -95,15 +95,20 @@ export class RaidPlan {
       return `<button class="rpEnt${K.entry === E.id ? ' on' : ''}" data-k="entry" data-v="${E.id}"><b>${E.name}</b><em class="${lk ? 'lk' : 'op'}">${E.open ? '문 없음' : lk ? '잠김 · 차서 부숨' : '잠기지 않음'}</em><small>${E.desc}</small></button>`;
     }).join('');
     $('rpSide').innerHTML = `
-      <section><h4>상황</h4><p>${this.R.info.story} 인질은 ${I.hos}명입니다. 사살은 마지막 수단 — 외쳐서 항복시키고 체포하십시오.</p></section>
+      <section><h4>상황</h4><p>${this.R.info.story} 인질은 ${I.hos}명입니다. 살려서 체포하는 것이 임무입니다. 사살은 마지막 수단입니다.</p></section>
       <section><h4>목표</h4><ul class="rpObj">
-        <li><b>용의자 ${I.sus}명</b> 체포 또는 제압 <i>체포가 점수가 더 큼</i></li>
+        <li><b>용의자 ${I.sus}명</b> 체포 <i>체포 35점 · 사살과 중상 5점</i></li>
         <li><b>민간인 ${I.civ}명</b> 수갑으로 안전 확보</li>
         <li><b>인질 ${I.hos}명</b> 풀어 주기 <i>${this.fl[I.hosF]}으로 추정 · 죽으면 작전 실패</i></li>
-        <li>쓰러진 사람 · 체포한 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>점수</i></li></ul></section>
+        <li>모든 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>하나에 5점 · 다 확보하면 45초 여유</i></li></ul></section>
+      <section><h4>교전 규칙</h4><ul class="rpObj">
+        <li><b>쏘기 전에 외치기</b> <i>싸우는 중이거나 경고를 들은 무장 용의자만 정당</i></li>
+        <li><b>쏴도 됨</b>: 총을 쏨 · 떨어진 총을 집으러 감 · 숨긴 무기를 꺼냄 <i>그 뒤 2초까지</i></li>
+        <li><b>쏘면 감점</b>: 항복 · 망설임 · 비무장 · 중상 · 수갑 · 민간인 <i>계속 공격하면 감점 취소</i></li>
+        <li><b>S 등급</b>: 사살과 부당 사격이 없어야 함</li></ul></section>
       <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${pc(tr.coward)}%"></span><span class="n" style="width:${pc(tr.normal)}%"></span><span class="f" style="width:${pc(tr.fanatic)}%"></span></div>
         <div class="rpBarL"><span class="c">겁쟁이 ${tr.coward}</span><span class="n">보통 ${tr.normal}</span><span class="f">광신 ${tr.fanatic}</span></div>
-        <p class="rpNote">겁쟁이는 외치면 잘 항복 · 광신은 거의 항복하지 않고 거짓 항복도 잦음. 2명은 복도를 순찰.</p></section>
+        <p class="rpNote">외치기 · 섬광탄 · 문 부수기 · 동료 체포로 사기가 꺾이면 항복. 망설일 때 겨눈 채 한 번 더 외치세요. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 2명은 복도를 순찰.</p></section>
       <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 차서 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li></ul></section>
       <section><h4>진입구</h4><div class="rpEnts">${ent}</div></section>
       <section><h4>장비</h4>
@@ -230,11 +235,11 @@ export function showRaidResult(r) {
   $('resMedalName').innerHTML = `<b>${s.total}점</b><span>${r.ok ? GRADE_NAME[s.grade] : '실패하면 점수와 관계없이 F'}</span>`;
   const evs = s.events.length ? s.events.map(e => `<li class="no"><i></i><span>${e.label} · ${fmtT(e.t)}</span><em class="bad">${e.pts}</em></li>`).join('') : '<li class="ok"><i></i><span>부당한 무력 사용 없음</span><em class="gold">0</em></li>';
   $('resCrit').innerHTML = s.lines.map(([l, v]) => `<li class="${v > 0 ? 'ok' : 'no'}"><i></i><span>${l}</span><em class="silver">+${v}</em></li>`).join('') + evs
-    + `<li class="sum"><i></i><span>임무 점수 ${s.base} · 감점 ${s.pen}</span><em class="gold">${s.total}</em></li>`;
+    + `<li class="sum"><i></i><span>임무 점수 ${s.base} (${s.earned}/${s.max}) · 감점 ${s.pen}${s.noS ? ' · ' + s.noS : ''}</span><em class="gold">${s.total}</em></li>`;
   const tiles = [
     ['걸린 시간', r.time, v => fmtT(v), r.best ? `최고 ${r.best.grade} · ${fmtT(r.best.time)}` : ''],
     ['체포', r.arrested, v => Math.round(v), `용의자 ${r.susN}명 중`],
-    ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? '체포보다 점수가 적음' : '한 명도 쏘지 않음'],
+    ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? '체포 35점 · 사살 5점' : r.incap ? `중상 체포 ${r.incap}명` : '모두 살려서 확보'],
     ['민간인 · 인질', r.safe, v => Math.round(v) + '/' + r.civN, r.safe === r.civN ? '모두 안전 확보' : '확보하지 못한 사람 있음'],
     ['명중률', r.acc, v => Math.round(v) + '%', `${r.hits ?? 0} / ${r.shots ?? 0}발`],
     ['부당 사격', r.bad, v => Math.round(v) + '회', r.bad ? '교전 규칙 위반' : '규칙 준수'],

@@ -65,7 +65,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.33.0';
+export const VERSION = '0.34.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -184,7 +184,7 @@ async function boot() {
   // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
   { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), growMaterial(bloodMaterial('entry0'))); w.visible = false; w.receiveShadow = true; scene.add(w); }
   for (const d of dummies.list) d.effects = effects;
-  const audio = new Audio(); if (RAID) audio.room(0.32);   // 급습: 실내 울림
+  const audio = new Audio(); if (RAID) { audio.room(0.32); WEAPONS.flash.count = WEAPONS.flash.max = 3; }   // 급습: 실내 울림 · 섬광탄 3개
   const grenades = new Grenades(scene, physics, effects, audio);
   const projectiles = new Projectiles(scene, physics, effects, audio);
   const aim = new Aim(physics);
@@ -826,7 +826,7 @@ async function boot() {
     showRaidResult({ ok, why: why2, name: opName(SEED), s, time, kills: stats.kills, heads: stats.heads, shots: stats.shots, hits: stats.hits, acc, ...T, best: prev, isNew });
     grant('raid', { ok, total: s.total, grade: s.grade, kills: stats.kills, heads: stats.heads, arrested: T.arrested }, ok);
   };
-  $('btnRaidOut').addEventListener('click', () => { if (state === 'paused' && gameMode === 'raid') raidEnd('abort'); });
+  $('btnRaidOut').addEventListener('click', () => { if (state === 'paused' && gameMode === 'raid') raidEnd(people.clearLeft != null ? 'ok' : 'abort'); });   // 모두 확보한 뒤면 성공으로
   const raidRetry = (pt) => { location.href = raidUrl(RMAP, pt); };
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
@@ -993,7 +993,7 @@ async function boot() {
     range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
     wave: { sub: '포트 발틱 // 생존', desc: '점점 많아지고 강해지는 적을 버텨냅니다. 웨이브 사이에 보급을 받습니다.', foot: [['맵', '포트 발틱'], ['적', '웨이브마다 증가'], ['보급', '웨이브 사이']] },
     pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
-    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 작전 지도에서 진입구 · 무기 · 방탄을 고르고 들어갑니다. 용의자 8명 · 민간인 4명 · 인질 1명 — 외쳐서 항복시키고 수갑을 채우세요. 무기를 든 용의자만 쏠 수 있습니다. 모두 체포 · 확보하면 건물 확보 → 등급 S~F · 경험치 · 코인. 쓰러지거나 철수하면 실패.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 차기 / Q·E 기울이기 / T 손전등'], ['인원', '혼자']] },
+    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 작전 지도에서 진입구 · 무기 · 방탄을 고르고 들어갑니다. 용의자 8명 · 민간인 4명 · 인질 1명 — 외쳐서 항복시키고 수갑을 채우세요. 쏘기 전에 먼저 외치세요. 살려서 체포해야 점수가 큽니다. 모두 체포 · 확보하면 건물 확보 → 등급 S~F · 경험치 · 코인. 쓰러지거나 철수하면 실패.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 차기 / Q·E 기울이기 / T 손전등'], ['인원', '혼자']] },
     pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
@@ -1459,7 +1459,7 @@ async function boot() {
     { const t = raid.on ? '차기' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
-      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 보고 ${c.rep}/${c.all} · 수갑 ${c.cuffs} · ${fmtT(people.time)}`;
+      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 보고 ${c.rep}/${c.all} · 무기 ${c.wep.got}/${c.wep.all} · ${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초' : '수갑 ' + c.cuffs + ' · ' + fmtT(people.time)}`;
       if ($('score').textContent !== t) $('score').textContent = t;
     }
 
