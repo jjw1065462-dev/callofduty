@@ -55,7 +55,8 @@ export class Input {
     });
     addEventListener('mouseup', e => { if (e.button === 0) this.mouse.fire = false; if (e.button === 2) this.mouse.ads = false; });
     addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') this.usedTouch = true; }, true);
+    // staleXY: 마우스 잠금 중에 댄 손가락 — 이 순간의 좌표는 잠긴 자리에 멈춰 있어 믿을 수 없음 (main.js 가 바로 잠금을 풂)
+    addEventListener('pointerdown', e => { this.staleXY = !!document.pointerLockElement; if (e.pointerType === 'touch' || e.pointerType === 'pen') this.usedTouch = true; }, true);
     // iOS 확대 제스처 막기
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('dblclick', e => e.preventDefault());
@@ -72,7 +73,8 @@ export class Input {
     const touchy = e => e.pointerType !== 'mouse';
 
     const lookMove = e => {
-      const p = look.get(e.pointerId); if (!p) return;
+      const p = look.get(e.pointerId); if (!p || document.pointerLockElement) return;
+      if (p.x === null) { p.x = e.clientX; p.y = e.clientY; return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
       const s = 0.0052 * settings.touchSens;
@@ -87,7 +89,7 @@ export class Input {
     lz.addEventListener('pointerdown', e => {
       if (!touchy(e)) return;
       grab(lz, e);
-      look.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      look.set(e.pointerId, this.staleXY ? { x: null, y: null } : { x: e.clientX, y: e.clientY });   // 마우스 잠금 중에는 좌표가 멈춰 있어 믿을 수 없음 → 풀린 뒤 첫 움직임부터
     });
     lz.addEventListener('pointermove', lookMove);
     lz.addEventListener('pointerup', lookEnd); lz.addEventListener('pointercancel', lookEnd); lz.addEventListener('lostpointercapture', lookEnd);
@@ -96,18 +98,22 @@ export class Input {
     const jz = $('joyZone');
     const R = () => 49 * settings.buttonScale;
     const placeBase = (x, y) => { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; };
+    const joyStart = e => {
+      if (settings.joystick === 'floating') { placeBase(e.clientX, e.clientY); joyCx = e.clientX; joyCy = e.clientY; }
+      else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R()); }
+    };
     jz.addEventListener('pointerdown', e => {
       if (!touchy(e)) return;
       if (joyId !== null) this.releaseJoy();   // 앞 손가락의 '손 뗌'을 놓쳤을 수 있으므로 새로 짚은 손가락이 이어받음
       grab(jz, e);
       joyId = e.pointerId;
-      if (settings.joystick === 'floating') { placeBase(e.clientX, e.clientY); joyCx = e.clientX; joyCy = e.clientY; }
-      else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R()); }
+      joyCx = null; if (!this.staleXY) joyStart(e);
       this.joyBase.classList.add('active');
       sprintT = performance.now();
     });
     jz.addEventListener('pointermove', e => {
-      if (e.pointerId !== joyId) return;
+      if (e.pointerId !== joyId || document.pointerLockElement) return;
+      if (joyCx === null) joyStart(e);
       this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R());
       // 앞으로 끝까지 0.4초 유지하면 달리기
       if (this.touch.my > 0.88 && Math.abs(this.touch.mx) < 0.45) { if (performance.now() - sprintT > 400) this.touch.sprint = true; }
