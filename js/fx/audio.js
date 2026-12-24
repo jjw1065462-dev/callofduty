@@ -81,11 +81,11 @@ export class Audio {
     return { s, g, t };
   }
   // 대원 목소리 (assets/sfx/voice/<대원>/<대사>.mp3 — 공개 음성 모델로 만든 외침 · 대원마다 한 목소리)
-  //   급습에서만 쓰므로 필요할 때 받아 둠. 대사: y4 y5 외침 · c2 수갑 · w1 무기 회수 · f1 인질 · rs rc rh rd rx 보고 · ok 확보
+  //   급습에서만 쓰므로 필요할 때 받아 둠. 대사: y1 y4 y5 y6 외침 · c2 수갑 · w1 무기 회수 · rs rc rh rd rx 보고 · ok 확보
   loadVoice(op) {
     this.vbuf ??= {};
     if (this.vbuf[op]) return this.vbuf[op].ready;
-    const V = this.vbuf[op] = { b: {} }, keys = ['y4', 'y5', 'c2', 'w1', 'f1', 'rs', 'rc', 'rh', 'rd', 'rx', 'ok'];
+    const V = this.vbuf[op] = { b: {} }, keys = ['y1', 'y4', 'y5', 'y6', 'c2', 'w1', 'rs', 'rc', 'rh', 'rd', 'rx', 'ok'];
     V.ready = Promise.all(keys.map(k => fetch(`${SFX}voice/${op}/${k}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
       .then(ab => ab && this.ctx && new Promise((res, rej) => { const p = this.ctx.decodeAudioData(ab, res, rej); p?.catch?.(rej); }))
       .then(b => { if (b) V.b[k] = b; }).catch(() => {})));

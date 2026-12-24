@@ -18,7 +18,9 @@ const HP0 = 65;
 const TRAITS = { coward: { p: 0.55, fake: 0 }, normal: { p: 0.3, fake: 0.25 }, fanatic: { p: 0.07, fake: 0.6 } };
 const TRAIT_N = { coward: '겁쟁이', normal: '보통', fanatic: '광신' };
 // 외침: 대원 목소리 파일(y1~y6) + 자막
-const YELLS = [['y4', '무기 버려!'], ['y5', '손 들어!']];
+// 외치기: 아직 항복 안 한 용의자가 외치는 범위 안에 있으면 '무기 버려', 아니면 손 들어/엎드려 줄을 차례로
+const YELL_SUS = ['y4', '무기 버려!'];
+const YELLS = [['y5', '손 들어!'], ['y6', '엎드려! 손 들어!'], ['y1', '엎드려! 당장!']];
 const SHIRTS = [0x5f7f9f, 0xb7b2a6, 0x8a3a33, 0x3d5a3a, 0x7d8188, 0xb08f52, 0x2f3c57, 0xc2beb5, 0x6a4b5e, 0x9fb3c4];   // 셔츠 · 티셔츠 (흰색은 손전등에 날아가지 않게 조금 어둡게)
 const PANTS = [0x2b3447, 0x3a3630, 0x55504a, 0x1f2024, 0x6b5d48, 0x34405a];   // 청바지 · 면바지 · 정장 바지
 const ETH = ['white', 'white', 'asian', 'asian', 'latino', 'black', 'mideast'];
@@ -111,10 +113,7 @@ export class RaidPeople {
     this.yellCd = 0.9;
     const { camera, audio, hud, physics, player } = this.o;
     const eye = camera.position, fwd = camera.getWorldDirection(V());
-    let k = Math.floor(Math.random() * YELLS.length); if (k === this.lastYell) k = (k + 1) % YELLS.length; this.lastYell = k;
-    if (!this.say(YELLS[k][0])) audio.shout?.();   // 목소리를 아직 못 받았으면 예전 소리
-    hud.toast(YELLS[k][1], 1.1);
-    let n = 0;
+    const hit = [];
     for (const P of this.list) {
       const d = P.d; if (!d.alive || !d.root.visible) continue;
       const c = d.chest(V()), to = c.clone().sub(eye), dist = to.length(); to.divideScalar(dist);
@@ -123,8 +122,15 @@ export class RaidPeople {
       if (P.kind === 'sus' && P.st === 'free' && dist < 11 && d.brain?.state === 'patrol') d.brain.suspect(eye, 0.6);
       if (dist > 14 || (!near && cone < 0.8) || (near && cone < 0.2)) continue;
       if (physics.ray(eye, to, Math.max(0, dist - 0.35), player.collider, PLAYER_QUERY)) continue;
-      n++; this.yelledAt(P, dist);
+      hit.push([P, dist]);
     }
+    let line;
+    if (hit.some(([P]) => P.kind === 'sus' && P.st === 'free')) line = YELL_SUS;
+    else { this.yellI = ((this.yellI ?? -1) + 1) % YELLS.length; line = YELLS[this.yellI]; }
+    if (!this.say(line[0])) audio.shout?.();   // 목소리를 아직 못 받았으면 예전 소리
+    hud.toast(line[1], 1.1);
+    for (const [P, dist] of hit) this.yelledAt(P, dist);
+    const n = hit.length;
     return n;
   }
   yelledAt(P, dist) {
@@ -339,7 +345,7 @@ export class RaidPeople {
       for (let i = 0; i < 4; i++) audio.click?.(i * 0.07, 3000 - i * 200);
       hud.toast(`${P.kind === 'sus' ? '용의자 체포' : '민간인 안전 확보'} · 남은 수갑 ${this.cuffs}`, 1.3); this.say('c2', { delay: 0.1 });
     } else if (A.kind === 'free') {
-      P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3); this.say('f1', { delay: 0.1 });
+      P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3);
     } else if (A.kind === 'collect') {
       if (d.rifleBody) { d.physics.world.removeRigidBody(d.rifleBody); d.rifleBody = null; }
       d.rifle.visible = false; P.weapon = { collected: true };
