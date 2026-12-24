@@ -19,8 +19,8 @@ export const resume = {
   tried(c) { c.tries = (c.tries | 0) + 1; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} },
   auto(c) { return (c.tries | 0) < MAX_TRY; },
   // 지금 페이지의 맵이 저장한 판의 맵과 같은지
-  same(c, id) { return ['map', 'rm', 'seed', 'diff', 'mp'].every(k => String(c.id?.[k] ?? '') === String(id[k] ?? '')); },
-  url(c) { const q = new URLSearchParams(); for (const k of ['map', 'rm', 'seed', 'diff', 'mp']) if (c.id?.[k] != null && c.id[k] !== '') q.set(k, c.id[k]); q.set('resume', '1'); return location.pathname + '?' + q; },
+  same(c, id) { return ['map', 'rm', 'seed', 'diff', 'mp', 'mis'].every(k => String(c.id?.[k] ?? '') === String(id[k] ?? '')); },
+  url(c) { const q = new URLSearchParams(); for (const k of ['map', 'rm', 'seed', 'diff', 'mp', 'mis']) if (c.id?.[k] != null && c.id[k] !== '') q.set(k, c.id[k]); q.set('resume', '1'); return location.pathname + '?' + q; },
   // 로비에서 묻는 창: 이어서 할지 그만둘지
   ask(c, yes) {
     const b = document.getElementById('resumeAsk'), m = Math.max(0, Math.round((Date.now() - c.at) / 60000));

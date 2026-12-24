@@ -23,6 +23,7 @@ export function merge(base, mine, theirs, key = '') {
   if (theirs === undefined || (key !== 'raid' && same(theirs, base) && !COUNT.has(key))) return mine;
   if (COUNT.has(key)) { const v = Math.max(0, (theirs | 0) + (mine | 0) - (base | 0)); return key === 'xp' ? Math.min(XP_MAX, v) : v; }
   if (key === 'daily') return daily(mine, theirs);
+  if (key === 'ops') { const o = { ...theirs }; for (const k in mine) { const a = mine[k] | 0, b = o[k] | 0; o[k] = a >> 3 === b >> 3 ? a | b : Math.max(a, b); } return o; }   // 작전 진행도: 같은 작전이면 깬 임무를 합치고, 아니면 더 앞선 작전
   if (key === 'raid') { const o = { ...theirs }; for (const m in mine) if (betterRaid(mine[m], o[m])) o[m] = mine[m]; return o; }
   if (obj(mine) && obj(theirs)) { const o = {}, b = obj(base) ? base : {}; for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) o[k] = merge(b[k], mine[k], theirs[k], k); return o; }
   return typeof mine === 'number' && typeof theirs === 'number' ? Math.max(mine, theirs) : mine ?? theirs;

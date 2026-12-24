@@ -1,7 +1,7 @@
 // 재화 · 매일 미션 · 패스 · 스트라타젬 상점 · 해금
 //   재화 3가지 (계정 진행도 prog.eco 에 저장 → 로그인 계정이면 서버에도 같이)
 //     킬 크레딧: 판이 끝날 때 그 판에서 잡은 차저 10 · 기가 워커 50 → 패스 구매
-//     미션 토큰: 매일 미션을 깨면 → 패스 안의 보상(무기 · 지원 무기 스트라타젬 · 능력치 증강) 구매
+//     미션 토큰: 매일 미션 · 강습 작전의 임무를 깨면(뒤 임무일수록 · 난이도가 높을수록 많이) → 패스 안의 보상(무기 · 지원 무기 스트라타젬 · 능력치 증강) 구매
 //   로비 스토어 → 패스 화면 (매일 미션은 패스 화면 안에서 확인)
 //     코인: 판이 끝날 때 성과에 따라 → 스토어의 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
 //     샘플: 강습 작전에서 줍고 탈출하면 남음 → 격납고에서 수송기 · 공격기 강화 (hangar.js)
@@ -11,6 +11,7 @@
 import { settings } from '../settings.js';
 import { DIFF_MUL } from './progress.js';
 import { LINE, LINES, TIERS, TIER_COST } from './hangar.js';
+import { DIFFS } from '../modes/difficulty.js';
 
 export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], strat: ['mg', 'strike'] };
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
@@ -70,7 +71,7 @@ export const MISSION_POOL = [
   { k: 'extract', t: n => `헬기 탈출 ${n}회 성공`, g: [[1, 1], [3, 2]], w: 2 },
   { k: 'ops', t: n => `강습 작전 ${n}판 출격`, g: [[2, 1], [4, 2]], w: 1.5 },
   { k: 'strat', t: n => `스트라타젬 ${n}번 호출`, g: [[6, 1], [15, 2]], w: 1.5 },
-  { k: 'hard', t: n => `난이도 3 이상에서 탈출 ${n}회`, g: [[1, 2]], w: 1 },
+  { k: 'hard', t: n => `난이도 4 이상에서 탈출 ${n}회`, g: [[1, 2]], w: 1 },
 ];
 export const DAILY_N = 5, DAILY_REFILLS = 2;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -90,13 +91,16 @@ export const missionText = (m) => (MISSION_POOL.find(x => x.k === m.k)?.t || (n 
 // 판이 끝날 때 주는 코인
 export function coinsFor(kind, r) {
   const mul = DIFF_MUL[r.diff | 0] || 1;
-  if (kind === 'pve') return Math.round((30 + (r.kills | 0) * 0.6 + (r.done | 0) * 20 + (r.ok ? 60 : 0)) * mul);
+  if (kind === 'pve') return Math.round(30 + ((r.kills | 0) * 0.6 + (r.done | 0) * 20 + (r.ok ? 60 : 0)) * mul);   // 참가 30은 배율 없음
   if (kind === 'raid') return r.ok ? Math.round(40 + (r.total | 0) * 0.6 + ({ S: 40, A: 25, B: 15, C: 8 }[r.grade] || 0)) : 10;
   if (kind === 'mission') return 120;
   return 0;
 }
 
-const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, daily: null });
+// 작전 완료 보너스 코인 (작전 안의 임무를 모두 깼을 때)
+export const opBonus = (diff) => Math.round(30 * DIFFS[diff].mis * DIFF_MUL[diff] / 5) * 5;
+
+const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, ops: {}, daily: null });
 
 export class Economy {
   constructor(account) { this.acc = account; this.onChange = null; }
@@ -131,6 +135,26 @@ export class Economy {
     const cost = this.upNext(k); if (!cost) return '이미 끝까지 강화함';
     if (this.e.samples < cost) return `샘플이 ${cost - this.e.samples}개 모자랍니다 · 강습 작전에서 모아 탈출하면 남음`;
     this.e.samples -= cost; this.e.up[k] = this.upLevel(k) + 1; this.save(); return null;
+  }
+  // ── 작전 진행도 (operations.js): 'TX.5.1' → 작전 번호 × 8 + 깬 임무 비트 ──
+  opState(st, diff, ar) {
+    const v = this.e.ops[`${st}.${diff}.${ar}`] | 0, n = DIFFS[diff].mis, all = (1 << n) - 1;
+    return (v & 7 & all) === all ? { gen: (v >> 3) + 1, mask: 0, n } : { gen: v >> 3, mask: v & 7, n };
+  }
+  // 주마다 끝까지 마친 작전 수
+  opsDone(st) { let n = 0; for (const k in this.e.ops) if (k.startsWith(st + '.')) n += this.opState(...((a) => [a[0], +a[1], +a[2]])(k.split('.'))).gen; return n; }
+  // 임무 성공: 몇 번째로 깬 임무인지에 따라 토큰 · 작전의 임무를 모두 깨면 보너스 코인 + 새 작전
+  //   kth: 멀티 참가자는 방장의 작전 기준 순서를 받음 (내 진행도와 달라도 토큰은 받고, 같은 작전이면 내 진행도에도 남음)
+  missionDone(m, kth = 0) {
+    const S = this.opState(m.st, m.diff, m.ar), D = DIFFS[m.diff], cnt = (x) => (x & 1) + (x >> 1 & 1) + (x >> 2 & 1);
+    const mine = S.gen === m.gen && !(S.mask >> m.i & 1);
+    if (!mine && !kth) return null;   // 이미 깬 임무
+    const k = kth || cnt(S.mask) + 1, tok = D.tok[Math.min(k, D.tok.length) - 1];
+    let full = false;
+    if (mine) { const mask = S.mask | 1 << m.i; full = cnt(mask) >= S.n; this.e.ops[`${m.st}.${m.diff}.${m.ar}`] = full ? (m.gen + 1) * 8 : m.gen * 8 + mask; }
+    const coins = full ? opBonus(m.diff) : 0;
+    this.e.tokens += tok; this.e.coins += coins; this.save();
+    return { k, n: S.n, tok, full, coins };
   }
   // ── 패스 ──
   tierOpen(P, t) { if (t === 0) return true; const T = P.tiers[t - 1]; return T.filter(it => this.ownsItem(it)).length >= Math.min(NEED_PER_TIER, T.length); }

@@ -24,11 +24,14 @@ export const lvLine = (L) => L.lv >= MAX_LV ? `Lv ${L.lv} · 최고 레벨` : `L
 // 판이 끝난 뒤 경험치 팝업
 let popT = 0;
 export function showXp(res, lines, extra = '') {
-  const el = $('xpPop');
+  const el = $('xpPop'), dead = $('dead'), res0 = !dead.hidden;
+  // 결과 창이 떠 있으면 그 옆에 붙어 있고(가리지 않게), 아니면 위쪽에 잠깐 떴다 사라짐
+  (res0 ? dead : document.body).append(el); el.classList.toggle('in', res0);
+  const hide = (ms) => { clearTimeout(popT); if (!res0) popT = setTimeout(() => { el.hidden = true; }, ms); };
   if (!res) {   // 경험치 없이 재화만
     el.innerHTML = `<div class="xpTop"><div><b>보상</b></div></div>${extra}`;
     el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
-    clearTimeout(popT); popT = setTimeout(() => { el.hidden = true; }, 6500); return;
+    hide(6500); return;
   }
   const { before: B, after: A, gained } = res;
   const up = A.lv > B.lv, rankUp = A.rank.idx > B.rank.idx;
@@ -38,7 +41,7 @@ export function showXp(res, lines, extra = '') {
     ${up ? `<div class="xpUp">${rankUp ? `진급! ${A.rank.name}` : 'LEVEL UP'} · Lv ${A.lv}</div>` : ''}${extra}`;
   el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
   requestAnimationFrame(() => requestAnimationFrame(() => { const s = el.querySelector('.xpBar span'); if (s) s.style.width = Math.round(A.frac * 100) + '%'; }));
-  clearTimeout(popT); popT = setTimeout(() => { el.hidden = true; }, up ? 9000 : 7500);
+  hide(up ? 9000 : 7500);
 }
 
 // 계정 창

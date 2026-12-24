@@ -1,11 +1,10 @@
-// 스토어 (패스 표지 · 스트라타젬 상점 문) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) / 상점 화면 (종류별 · 설명) · 지갑 · 장비 카드 잠금 표시
-//   그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 스트라타젬은 아이콘 + 모델 그림을 나란히 (공중 지원은 아이콘만)
+// 스토어 (패스 표지 · 스트라타젬 상점 문) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) / 상점 화면 (종류별 · 설명) · 지갑
+//   그림 · 설명 · 수치는 gearInfo.js
 import { PASSES, SHOP, SHOP_CATS, START, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
-import { STRATAGEMS, PICKABLE, arrows, CAT_NAME, CAT_COLOR, iconOf, colorOf, descOf, factsOf, hasModel } from '../modes/stratagems.js';
-import { WEAPONS, ARMOR, capText } from '../weapons/config.js';
+import { STRATAGEMS, PICKABLE, CAT_NAME, CAT_COLOR, colorOf, descOf } from '../modes/stratagems.js';
+import { IMG, esc, sgi, duo, art, secs, LOCK, CHECK, CHEV, gearDesc, specRows, specHtml } from './gearInfo.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ICON = {
   credits: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4.4 1 6.6L12 17l-5.5 3 1-6.6L3 9l6-1z"/></svg>',
   tokens: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11z"/><path d="M8 12l3 3 5-6" stroke="#111" stroke-width="2" fill="none"/></svg>',
@@ -14,15 +13,6 @@ const ICON = {
 export const curChip = (k, n, plus = false) => `<span class="cur ${k}"><i>${ICON[k]}</i>${plus && n > 0 ? '+' : ''}${(n | 0).toLocaleString()}<small>${CUR[k]}</small></span>`;
 const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', strat: '지원 무기', boost: '능력치 증강' };
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
-const IMG = 'assets/ui/pass/';
-const pic = (k, cls = 'art') => `<img class="${cls}" src="${IMG}${k}.webp" alt="" loading="lazy" decoding="async" draggable="false">`;
-const sgi = (k) => `<span class="sgi" style="--c:${colorOf(k)}">${iconOf(k)}</span>`;
-// 스트라타젬: 게임 속 호출 목록과 같은 아이콘 + 모델 그림 (공중 지원은 아이콘만)
-const duo = (k) => hasModel(k) ? `<span class="duo">${sgi(k)}${pic(k)}</span>` : `<span class="duo solo">${sgi(k)}</span>`;
-const art = (k) => STRATAGEMS[k] ? duo(k) : pic(k);
-const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
-const CHEV = (d) => `<svg class="chev" viewBox="0 0 24 24"><path d="${d < 0 ? 'M15.5 4L7.5 12l8 8' : 'M8.5 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>`;
-const CHECK = '<svg class="ck" viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 // 패스마다 표지 그림 · 대표 색 · 한 줄 소개
 const LOOK = {
   base: { c: '#7fb4e6', tag: '모든 대원의 기본 보급' },
@@ -45,7 +35,6 @@ const BST = {
 };
 const bVal = (k, v) => k === 'grenade' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
 const bIcon = (k) => `<svg class="bi" viewBox="0 0 24 24">${BST[k][2]}</svg>`;
-const secs = (n) => n >= 60 ? `${Math.floor(n / 60)}분${n % 60 ? ` ${n % 60}초` : ''}` : `${n}초`;
 const hhmm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
 
 export function setupEconomyUI(eco, { audio, onChange } = {}) {
@@ -103,7 +92,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     const chip = (k) => { const has = eco.ownsStrat(k), P = passHas(k); return `<button class="shChip${has ? ' own' : ''}${k === spick ? ' sel' : ''}" data-sp="${k}" style="--c:${colorOf(k)}">${sgi(k)}<span><b>${esc(STRATAGEMS[k].name)}</b><small>${has ? '보유' : P ? `VOL ${P[0].en.match(/\d/)[0]} · ${P[1] + 1}단계` : ''}</small></span></button>`; };
     let act;
     if (x && !e.strat[spick]) { const can = e.coins >= x.cost; act = `<button class="dtBuy${can ? '' : ' no'}" data-shop="${spick}">${price('coins', x.cost, e.coins)}<span>${can ? '구매' : `코인 ${(x.cost - e.coins).toLocaleString()} 모자람`}</span></button>`; }
-    else if (x || own) act = `<div class="dtHave">${CHECK}${START.strat.includes(spick) ? '기본 지급' : '보유 중'} · 장비 화면에서 고르기</div>`;
+    else if (x || own) act = `<div class="dtHave">${CHECK}${START.strat.includes(spick) ? '기본 지급' : '보유 중'} · 출격 준비에서 고르기</div>`;
     else act = ph ? `<small class="dtHint">${esc(ph[0].name)} ${ph[1] + 1}단계 보상입니다</small><button class="dtBuy ghost" data-goto="${ph[0].id}:${ph[1]}">패스에서 보기</button>` : '';
     const n = L.buy.length;
     return `<div class="psWrap shWrap" style="--pc:${CAT_COLOR[cat]};--cv:url(${IMG}cover_shop.webp)"><div class="psHead"><button class="psBack" data-back aria-label="스토어로">${CHEV(-1)}</button><div class="psName"><i>코인</i><b>스트라타젬 상점</b><small>${SHOP.filter(q => e.strat[q.key]).length} / ${SHOP.length} 보유</small></div><div class="psTabs shTabs">`
@@ -114,21 +103,9 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
 
   // 상세 칸: 능력치 표
   function statsHtml(it) {
-    const rows = [];
-    if (it.type === 'boost') {
-      const now = eco.boosts()[it.key] || 0, own = eco.ownsItem(it) && eco.ownsPass(view);
-      rows.push([BST[it.key][0], bVal(it.key, it.v), 1], [own ? '지금 합계' : '산 뒤 합계', (own || !now ? '' : `<s>${bVal(it.key, now)}</s> `) + bVal(it.key, own ? now : now + it.v), 1]);
-    } else {
-      const S = it.type === 'strat' ? STRATAGEMS[it.key] : null, W = WEAPONS[S ? S.weapon : it.key];
-      if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
-      if (W) {
-        rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
-        if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]); else rows.push(['탄약', W.disposable ? '일회용 2개 · 한 발씩' : capText(W), 1]);
-        if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.mag > 1) rows.push(['연사', `분당 ${W.rpm}`]); else rows.push(['재장전', `${W.reload}초`]);
-      } else if (S) for (const f of factsOf(it.key)) rows.push(f);
-      const pen = W ? W.pen : S?.pen; if (pen != null) rows.push(['장갑 관통', `<span class="pen p${pen}">${ARMOR[pen]}</span>`]);
-    }
-    return '<dl>' + rows.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';
+    if (it.type !== 'boost') return specHtml(specRows(it.key));
+    const now = eco.boosts()[it.key] || 0, own = eco.ownsItem(it) && eco.ownsPass(view);
+    return specHtml([[BST[it.key][0], bVal(it.key, it.v), 1], [own ? '지금 합계' : '산 뒤 합계', (own || !now ? '' : `<s>${bVal(it.key, now)}</s> `) + bVal(it.key, own ? now : now + it.v), 1]]);
   }
   function detailHtml(P) {
     const e = eco.e, own = eco.ownsPass(P.id), [g, n] = count(P);
@@ -139,8 +116,8 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     } else {
       const it = P.tiers[page].find(x => x.id === pick) || order(P.tiers[page])[0], has = own && eco.ownsItem(it), open = eco.tierOpen(P, page);
       st = it.type === 'strat';
-      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'strat' ? descOf(it.key) : (it.desc || '').replace(/^(주무기|보조무기|수류탄|지원 무기|공중 지원) · /, ''))}</p>${statsHtml(it)}`;
-      if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 장비 화면에서 고르기'}</div>`;
+      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'boost' ? it.desc || '' : gearDesc(it.key))}</p>${statsHtml(it)}`;
+      if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 출격 준비에서 고르기'}</div>`;
       else if (!own) act = '';
       else if (!open) act = `<div class="dtLock">${LOCK}${page}단계 보상을 더 사면 열립니다</div>`;
       else { const can = e.tokens >= it.cost; act = `<button class="dtBuy${can ? '' : ' no'}" data-item="${it.id}">${price('tokens', it.cost, e.tokens)}<span>${can ? '구매' : `토큰 ${it.cost - e.tokens}개 모자람`}</span></button>`; }
@@ -176,7 +153,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   $('pPass')?.addEventListener('click', (ev) => {
     const on = (a) => ev.target.closest(`[data-${a}]`);
     let b;
-    if ((b = on('shop'))) { const k = b.dataset.shop, err = eco.buyStrat(k); if (!err) got = k; return buyMsg(err, `${STRATAGEMS[k].name} 구매 완료 · 장비에서 고를 수 있습니다`); }
+    if ((b = on('shop'))) { const k = b.dataset.shop, err = eco.buyStrat(k); if (!err) got = k; return buyMsg(err, `${STRATAGEMS[k].name} 구매 완료 · 출격 준비에서 고를 수 있습니다`); }
     if (on('shopdoor')) { view = 'shop'; openCat(cat); slide = 0; audio?.hudBlip?.(1); return renderPass(); }
     if ((b = on('cat'))) { if (cat === b.dataset.cat) return; openCat(b.dataset.cat); audio?.hudBlip?.(1); return renderPass(); }
     if ((b = on('sp'))) { if (spick === b.dataset.sp) return; spick = b.dataset.sp; audio?.hudBlip?.(1); return renderPass(); }
@@ -199,11 +176,5 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   }
   const toStore = () => { view = null; };
 
-  // ───── 장비 카드: 잠금 표시 ─────
-  function decorateGear() {
-    for (const c of document.querySelectorAll('.gearCard[data-gun]')) { const own = eco.ownsPrimary(c.dataset.gun); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('primary', c.dataset.gun); }
-    for (const c of document.querySelectorAll('.gearCard[data-sec]')) { const own = eco.ownsSecondary(c.dataset.sec); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('secondary', c.dataset.sec); }
-    for (const c of document.querySelectorAll('.gearCard[data-nade]')) { const own = eco.ownsGrenade(c.dataset.nade); c.classList.toggle('locked', !own); c.dataset.where = own ? '' : '🔒 ' + eco.where('grenade', c.dataset.nade); }
-  }
-  return { renderPass, decorateGear, wallet, toStore, key };
+  return { renderPass, wallet, toStore, key };
 }

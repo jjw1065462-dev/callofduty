@@ -18,7 +18,7 @@ function b64(buf) { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i
 function unb64(str) { const s = atob(str), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
 
 export class CoopStrike {
-  // o: { net(), strike, zombies, player, onHurt(dmg, from, kind), onKillCredit(z, head), onGo(x, z), onSync(m) }
+  // o: { net(), strike, zombies, player, onHurt(dmg, from, kind), onKillCredit(z, head), onGo(x, z), onReady(), onSync(m) }
   constructor(o) { this.o = o; this.on = false; this.byNid = new Map(); this.hitQ = new Map(); this.deadN = new Set(); this.mute = false; }
   get net() { return this.o.net(); }
   get host() { return this.on && this.role === 'host'; }
@@ -27,7 +27,7 @@ export class CoopStrike {
     const net = this.net, { zombies, strike } = this.o;
     this.on = true; this.role = net.role; this.slot = net.slot; this.op = op;
     this.byNid.clear(); this.hitQ.clear(); this.deadN.clear();
-    this.snapT = 0; this.flushT = 0; this.noiseT = 0; this.staleT = 0; this.off = null; this._plT = -1; this.go = null; this.sent = { snaps: 0, bytes: 0 };
+    this.snapT = 0; this.flushT = 0; this.noiseT = 0; this.staleT = 0; this.off = null; this._plT = -1; this.go = null; this.rdy = new Set(); this.sent = { snaps: 0, bytes: 0 };
     zombies.cs = this; strike.cs = this; zombies.netT = 0;
   }
   end() {
@@ -199,6 +199,7 @@ export class CoopStrike {
       }
       case 'hurt': this.o.onHurt?.(m.d, V(m.f[0], m.f[1], m.f[2]), m.kd || undefined); return;
       case 'go': this.go = [m.x, m.z]; this.o.onGo?.(m.x, m.z); return;
+      case 'rdy': if (this.host) { if (m.on) this.rdy.add(m.from); else this.rdy.delete(m.from); this.o.onReady?.(); } return;   // 참가자: 출격 준비 완료
       case 'hello2': if (this.host) this.o.onHello?.(m.from); return;
       case 'sync': if (this.guest) this.o.onSync?.(m); return;
       default: strike.applyNet(m);

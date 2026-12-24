@@ -156,7 +156,6 @@
           <div class="odTop"><b id="opdTitle"></b><em class="lzBdg" id="opdBdg" hidden></em></div>
           <div class="odSubT" id="opdSub"></div>
           <p class="odDesc" id="opdDesc"></p>
-          <div class="diffBox" id="diffBox"><div class="diffRow"><button data-d="1">1 정찰</button><button data-d="2">2 교전</button><button data-d="3">3 강습</button><button data-d="4">4 섬멸</button><button data-d="5">5 지옥</button></div><p id="diffDesc" hidden></p></div>
           <div class="diffBox" id="raidMaps" hidden><div class="diffRow mapRow"></div><p id="raidMapInfo"></p></div>
           <div class="odFoot" id="opdFoot"></div>
         </div>
@@ -170,32 +169,7 @@
         <div class="best" id="bestLine" hidden></div>
       </section>
       <section class="clPanel" id="pGear" hidden>
-        <div class="clKicker">LOADOUT · 주무기 선택 (1번)</div>
-        <div class="gearGrid" id="gearGrid">
-          <button class="gearCard" data-gun="rifle"><i>AR</i><b>돌격소총</b><span>5.56mm · 연사</span><em>근·중거리 만능</em></button>
-          <button class="gearCard" data-gun="shotgun"><i>SG</i><b>펌프 산탄총</b><span>12게이지 · 한 발씩 장전</span><em>근거리 일격 · 펌프 장전</em></button>
-          <button class="gearCard" data-gun="dmr"><i>DMR</i><b>지정사수소총</b><span>7.62mm · 반자동 · 4배율</span><em>중·원거리 · 몸통 2발</em></button>
-          <button class="gearCard" data-gun="xdmr"><i>XDMR</i><b>폭발 지정사수소총</b><span>폭발탄 · 4배율 · 재장전 느림</span><em>맞은 곳이 곧 좁게 터짐</em></button>
-          <button class="gearCard" data-gun="irifle"><i>IR</i><b>개선형 소총</b><span>한 발씩 · 빠른 재장전 · 4배율</span><em>한 발이 아주 셈 · 반동·퍼짐 거의 없음</em></button>
-        </div>
-        <div class="clKicker sgKick">SIDEARM · 보조무기 선택 (2번)</div>
-        <div class="gearGrid" id="secGrid">
-          <button class="gearCard" data-sec="pistol"><i>SP</i><b>소음 권총</b><span>9mm · 소음기</span><em>조용히 · 잠입용</em></button>
-          <button class="gearCard" data-sec="bpistol"><i>BP</i><b>전술 폭파 권총</b><span>폭발탄 · 단발</span><em>맞은 곳에 좁고 강한 폭발</em></button>
-          <button class="gearCard" data-sec="dualinc"><i>DI</i><b>쌍발 소이 권총</b><span>양손 번갈아 · 재장전 짧음</span><em>작은 폭발 + 불붙임</em></button>
-          <button class="gearCard" data-sec="mpistol"><i>MP</i><b>기관권총</b><span>연사 · 반동 아주 적음</span><em>짧은 시간 퍼붓는 화력</em></button>
-        </div>
-        <div class="clKicker sgKick">GRENADE · 수류탄 선택 (4번)</div>
-        <div class="gearGrid" id="nadeGrid">
-          <button class="gearCard" data-nade="grenade"><i>HE</i><b>고폭 수류탄</b><span>6개 · 반경 7.5m</span><em>기본 수류탄</em></button>
-          <button class="gearCard" data-nade="frag"><i>FR</i><b>세열 수류탄</b><span>6개 · 반경 11m</span><em>넓게 · 피해는 조금 약함</em></button>
-          <button class="gearCard" data-nade="sticky"><i>ST</i><b>점착 수류탄</b><span>4개 · 붙은 대상 하나</span><em>괴멸적 피해 · 늦게 터짐</em></button>
-          <button class="gearCard" data-nade="impact"><i>IM</i><b>충격 수류탄</b><span>5개 · 반경 6.5m · 닿으면 바로</span><em>시간 신관 없음 · 적 몸에 맞아도 즉시</em></button>
-        </div>
-        <div class="gearFixed"><b>항상 휴대</b> 5 섬광탄 · 6 대거 · <b>3 지원 무기</b>는 스트라타젬으로만 · <b>Alt</b> 다이브 (공중에선 조작 불가 · 폭발 피해 감소) · 잠긴 장비는 <b>스토어 › 패스</b>에서 미션 토큰으로 얻음</div>
-        <div class="clKicker sgKick">STRATAGEMS · 강습 작전에서 쓸 4개 <span id="sgCount"></span></div>
-        <div class="sgGrid" id="sgGrid"></div>
-        <div class="gearFixed sgHelp"><b>잠긴 스트라타젬</b> 스토어의 패스(미션 토큰)나 스트라타젬 상점(코인)에서 얻음 · <b>쓰는 법</b> Z 로 단말기 → WASD·방향키로 코드 입력 → 사격(K)으로 신호기를 던지면 떨어진 자리에 호출 · P 는 발밑에 바로 · 터치는 목록 탭 → 화살표 버튼 → 사격 버튼으로 던지기 · 보급 투하는 항상 있음</div>
+        <div id="gearBody"></div>
       </section>
       <section class="clPanel" id="pPass" hidden>
         <div id="ecoWallet"></div>
@@ -214,7 +188,7 @@
     </div>
     <div class="clDeploy">
       <button class="clCoop" id="clCoop"><b>같이 하기</b><span>멀티 · 최대 4명 · 방 코드</span></button>
-      <button class="clStart" id="clStart"><b>DEPLOY [SPACE]</b><small>PRESS TO START</small></button>
+      <button class="clStart" id="clStart"><b id="clStartT">DEPLOY [SPACE]</b><small id="clStartS">PRESS TO START</small></button>
       <div class="clLaunch"><kbd>SPACE</kbd> TO LAUNCH OPERATION</div>
       <div class="clSel" id="clCur"></div>
     </div>
@@ -340,12 +314,12 @@
   <div class="bmHead"><b>전술 지도</b><span id="bmHint">드래그·방향키: 이동 · 휠: 확대 · Tab: 닫기</span></div>
   <div class="bmLegend"><span><i class="lgObj"></i>목표</span><span><i class="lgEx">H</i>탈출</span><span><i class="lgZ"></i>적 출현 지역</span><span><i class="lgMe"></i>나</span></div>
   <div id="bmPlan" hidden>
-    <b>작전 지도</b>
+    <b>강하 지점 고르기</b>
     <div id="bmOps"></div>
     <p>지도를 눌러 <em>강하 지점</em>을 고르세요. 수송기가 그 위에서 떨궈 줍니다.</p>
     <ul id="bmPlanList"></ul>
-    <p class="bmNote">부가 목표는 한 곳만 알려져 있음 · 나머지는 돌아다니며 찾기 (45m 안에서 발견). 정찰 부가 목표를 끝내면 전부 지도에 표시. 붉은 사각은 적 거점 — 생산 구조물을 부수면 증원이 끊김. 샘플은 탈출해야 남음</p>
-    <div class="bmPlanBtns"><button id="bmGo" class="go">강하</button><button id="bmReroll">작전 새로 받기</button><button id="bmLobby">로비로</button></div>
+    <p class="bmNote">부가 목표는 한 곳만 알려져 있음 · 나머지는 돌아다니며 찾기 (45m 안에서 발견). 정찰 부가 목표를 끝내면 전부 지도에 표시. 붉은 사각은 적 거점 — 생산 구조물을 부수면 증원이 끊김. 샘플은 탈출해야 남음.</p>
+    <div class="bmPlanBtns"><button id="bmGo" class="go">출격 준비</button><button id="bmLobby">그만두기</button></div>
   </div>
   <div class="bmBtns"><button data-z="+" aria-label="확대">+</button><button data-z="-" aria-label="축소">−</button><button id="bmMe" aria-label="내 위치">◎</button><button id="bmX">닫기</button></div>
 </div>
@@ -381,7 +355,7 @@
 
 <div id="dead" class="screen dim red" hidden>
   <div class="panel"><h2 id="deadTitle">사망</h2><p id="deadText">자기 수류탄에 당했습니다.</p><p class="note" id="deadNote">잠시 후 다시 시작합니다…</p>
-    <div class="col gap" id="deadBtns" hidden><button class="btn primary" id="btnRetry">다시 하기</button><button class="btn" id="btnDeadQuit">타이틀로</button></div></div>
+    <div class="col gap" id="deadBtns" hidden><button class="btn primary" id="btnRetry">다시 하기</button><button class="btn" id="btnDeadMap" hidden>다른 임무 고르기</button><button class="btn" id="btnDeadQuit">타이틀로</button></div></div>
 </div>
 
 <div id="result" class="screen dim" hidden>

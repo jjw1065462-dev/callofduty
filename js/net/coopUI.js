@@ -1,12 +1,13 @@
 // 멀티 M1 로비: '같이 하기' 방 화면 (방 만들기 · 코드로 참가 · 초대 링크 · 명단 · 출격) + 게임 중 분대 목록
-//   방장이 지금 있는 맵(기본 항구 · 격리구역 seed)이 작전 맵. 참가자의 맵이 다르면 ?room=코드 로 그 맵을 다시 불러와 자동 참가
+//   방장이 지금 있는 맵(기본 항구 · 작전 지도에서 고른 임무의 맵)이 작전 맵. 참가자의 맵이 다르면 ?room=코드 로 그 맵을 다시 불러와 자동 참가
+//   방장이 임무를 바꾸면: 새 코드를 참가자에게 알리고 다 같이 새 맵으로 옮겨 감 (참가자는 방장이 올 때까지 다시 시도)
 import { Net, SQUAD, MAX_PLAYERS, newCode, cleanCode, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
 
 const NAME_KEY = 'cityfront.netName';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast, audio, onMsg, onZs, canZombie, zombieUrl, prepOp }) {
+export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast, audio, onMsg, onZs, canZombie, mission, missionInfo, urlOf, pickMission, prepOp }) {
   const MODES = { patrol: '합동 정찰', pvez: '강습 작전 ② 좀비' };
   const urlQ = new URLSearchParams(location.search);
   let mode = urlQ.get('cmode') === 'pvez' || mapOp().map === 'zone' ? 'pvez' : 'patrol';
@@ -23,10 +24,11 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
         <button class="btn primary" id="coopHost">방 만들기</button>
         <div class="coopJoin"><input id="coopCode" maxlength="6" placeholder="방 코드 6자리" autocomplete="off" spellcheck="false" autocapitalize="characters"><button class="btn" id="coopJoinB">참가</button></div>
       </div>
-      <p class="coopNote">방장이 작전을 고르고 방을 만들면 6자리 코드가 나옵니다. 친구는 코드를 넣거나 초대 링크를 열면 됩니다 (작전 · 맵은 방장을 따라감).<br>좀비 작전은 방장 기기가 좀비를 모두 계산합니다 — <b>방장은 PC 권장</b>.</p>
+      <p class="coopNote">방장이 작전을 고르고 방을 만들면 6자리 코드가 나옵니다. 좀비 작전은 먼저 작전 지도에서 지역 · 난이도 · 임무를 고릅니다. 친구는 코드를 넣거나 초대 링크를 열면 됩니다 (작전 · 맵은 방장을 따라감).<br>좀비 작전은 방장 기기가 좀비를 모두 계산합니다 — <b>방장은 PC 권장</b>.</p>
     </div>
     <div class="coopRoom" hidden>
       <div class="coopModes room" data-modes><button data-mode="pvez">강습 작전 ② 좀비</button><button data-mode="patrol">합동 정찰</button></div>
+      <div class="coopOp" id="coopOp" hidden></div>
       <div class="coopCodeBox"><span>방 코드</span><b id="coopCodeV"></b><button class="btn small" id="coopCopy">초대 링크 복사</button></div>
       <ul class="coopList" id="coopList"></ul>
       <div class="coopStatus" id="coopStatus"></div>
@@ -59,11 +61,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-mode]'); if (!b || b.disabled) return;
     const m = b.dataset.mode; if (m === mode) return;
-    if (m === 'pvez' && !canZombie()) {   // 좀비 작전은 격리구역 맵에서: 새 맵을 불러오고 방을 다시 엶
-      if (net?.active && !confirm('좀비 작전은 격리구역 맵에서 합니다. 맵을 새로 불러오고 방을 다시 만듭니다 (방 코드가 바뀌어 동료는 다시 들어와야 함).')) return;
-      if (net?.active) { net.endOp(); net.leave(); }
-      location.href = zombieUrl() + '&mkroom=1&cmode=pvez'; return;
-    }
+    if (m === 'pvez' && !canZombie() && net?.active) { pickMission(e.pointerType); return; }   // 방에서 좀비 작전으로: 임무를 고르면 다 같이 옮겨 감
     mode = m; if (net?.role === 'host') net.op = { ...net.op, mode };
     if (net?.role === 'host') net._roster();
     audio?.hudBlip?.(1); draw();
@@ -83,8 +81,10 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
       } else li.innerHTML = `<i class="empty"></i><b class="dim">빈 자리</b>`;
       L.appendChild(li);
     }
-    const host = net.role === 'host', go = $('coopGo');
-    go.hidden = !host && !net.playing; go.textContent = host ? (net.playing ? '작전 중 · 합류' : '출격') : '작전 중 · 합류';
+    const host = net.role === 'host', go = $('coopGo'), pvez = (host ? mode : net.op?.mode) === 'pvez', M = pvez ? host ? mission() : missionInfo(net.op) : null, next = host && pvez && !net.playing && (!M || M.done);
+    const O = $('coopOp'); O.hidden = !pvez;
+    if (pvez) O.innerHTML = `<div>${M ? `<b>${esc(M.place)}</b><span>${esc(M.op)} ${M.i + 1}/${M.n} · ${esc(M.name)} · 난이도 ${M.diff} ${esc(M.dname)}</span>${next ? '<em>성공한 임무</em>' : ''}` : '<b>임무를 고르세요</b>'}</div>${host && !net.playing ? '<button class="btn small" data-pick>작전 바꾸기</button>' : ''}`;
+    go.hidden = !host && !net.playing; go.textContent = host ? (net.playing ? '작전 중 · 합류' : next ? '다음 임무 고르기' : '출격') : '작전 중 · 합류'; go.next = next;
     $('coopStatus').textContent = `${MODES[(host ? mode : net.op?.mode) || 'patrol']} · ` + (net.playing ? '작전 진행 중' : host ? `동료를 기다리는 중 (${net.roster.length}/${MAX_PLAYERS}) — 준비되면 출격` : '방장이 출격하기를 기다리는 중…');
   };
 
@@ -93,43 +93,62 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
     net.on.status = () => draw();
     net.on.error = (m) => { err(m); if (!net.active) { if (inGame) { inGame = false; onEnd('방장과 연결이 끊겼습니다'); } draw(); open(); } };
     net.on.leave = (slot, name) => toast?.(`${name} 님이 나갔습니다`);
-    net.on.msg = (m) => onMsg?.(m);
+    net.on.msg = (m) => { if (m.k === 'mv') { if (net.role === 'guest' && m.from === 0 && m.op) reloadTo(m.op, cleanCode(m.code), true); return; } onMsg?.(m); };
     net.on.zs = (m) => onZs?.(m);
     net.on.start = () => { draw(); if (!inGame) { close(); inGame = true; onStart(net); } };
     net.on.end = () => { draw(); if (inGame) { inGame = false; onEnd('방장이 작전을 끝냈습니다'); open(); } };
   };
   // 맵이 다르면 맞춰서 다시 불러오고 자동 참가
   const sameMap = (op) => { const m = mapOp(); return op && op.map === m.map && (op.map !== 'zone' || (op.seed === m.seed && op.diff === m.diff && (op.mp | 0) === (m.mp | 0))); };
-  const reloadTo = (op, code) => {
-    const q = new URLSearchParams(); if (op.map) q.set('map', op.map); if (op.map === 'zone') { q.set('seed', op.seed); q.set('diff', op.diff); if (op.mp) q.set('mp', '1'); }
-    q.set('room', code); location.href = location.pathname + '?' + q;
+  const reloadTo = (op, code, wait = false) => {
+    const q = new URLSearchParams(); if (op.map === 'zone') { q.set('map', 'zone'); q.set('seed', op.seed); q.set('diff', op.diff); if (op.mp) q.set('mp', '1'); if (op.mis) q.set('mis', op.mis); }
+    q.set('room', code); if (wait) q.set('rw', '1'); location.href = location.pathname + '?' + q;
+  };
+  // 작전 지도에서 임무를 고름 (방장): 이미 그 맵이면 바로 방을 열고, 아니면 맵을 새로 불러와 방을 엶. 동료가 있으면 새 방 코드를 알려 같이 옮김
+  const toMission = (m) => {
+    const cur = canZombie() && mission(), same = cur && cur.id === m.id && cur.diff === m.diff; mode = 'pvez';
+    if (same) { if (net?.active) { net.op = { ...mapOp(), mode }; net._roster(); draw(); open(); } else { open(); host(); } return; }
+    const code = net?.active ? newCode() : '1';
+    if (net?.active) { net.send({ k: 'mv', code, op: { map: 'zone', seed: m.seed, diff: m.diff, mp: 1, mis: m.id } }); $('coopStatus').textContent = '분대와 함께 새 작전 지역으로 이동합니다…'; }
+    setTimeout(() => { if (net) { net.on.error = net.on.roster = net.on.end = null; net.leave(); } location.href = location.pathname + urlOf(m) + '&mkroom=' + code + '&cmode=pvez'; }, net?.active ? 600 : 0);
   };
 
-  const host = async () => {
+  const host = async (code = '') => {
     if (busy) return;
-    // 좀비 작전 · 격리구역: 기기와 상관없이 같은 맵이 되도록 멀티용(mp) 맵으로 다시 불러온 뒤 방을 엶
-    if ((mode === 'pvez' || mapOp().map === 'zone') && !canZombie()) { location.href = zombieUrl() + '&mkroom=1&cmode=' + mode; return; }
+    // 좀비 작전: 작전 지도에서 고른 임무의 멀티용(mp) 맵에서만 (기기와 상관없이 같은 맵)
+    if (mode === 'pvez' && (!canZombie() || !mission() || mission().done)) { pickMission(pt); return; }
+    if (mode === 'patrol' && mapOp().map === 'zone') { location.href = location.pathname + '?mkroom=1&cmode=patrol'; return; }
     busy = true; err(''); audio?.init?.();
     net = new Net(me()); bind();
     try {
       let ok = false;
-      for (let i = 0; i < 3 && !ok; i++) { try { await net.hostRoom(newCode(), { ...mapOp(), mode }); ok = true; } catch (e) { if (!/이미 쓰이는/.test(e.message) || i === 2) throw e; net = new Net(me()); bind(); } }
+      for (let i = 0; i < 3 && !ok; i++) { try { await net.hostRoom(i === 0 && code || newCode(), { ...mapOp(), mode }); ok = true; } catch (e) { if (!/이미 쓰이는/.test(e.message) || i === 2) throw e; net = new Net(me()); bind(); } }
     } catch (e) { err(e.message); net = null; }
     busy = false; draw();
   };
-  const join = async (code) => {
+  const join = async (code, waitMs = 0) => {
     code = cleanCode(code); if (code.length !== 6) { err('방 코드 6자리를 넣어 주세요.'); return; }
     if (busy) return; busy = true; err(''); audio?.init?.();
-    net = new Net(me()); bind();
-    $('coopStatus').textContent = '방 찾는 중…'; root.querySelector('.coopPick').hidden = true; root.querySelector('.coopRoom').hidden = false; $('coopCodeV').textContent = code;
-    try {
-      const w = await net.joinRoom(code);
-      if (!sameMap(w.op)) { net.leave(); reloadTo(w.op, code); return; }
-      if (w.playing) net.on.start();
-    } catch (e) { err(e.message); net = null; }
+    const until = performance.now() + waitMs;
+    for (;;) {
+      net = new Net(me()); bind();
+      $('coopStatus').textContent = waitMs ? '방장을 기다리는 중…' : '방 찾는 중…'; $('coopOp').hidden = true; root.querySelector('.coopPick').hidden = true; root.querySelector('.coopRoom').hidden = false; $('coopCodeV').textContent = code;
+      try {
+        const w = await net.joinRoom(code);
+        if (!sameMap(w.op)) { net.leave(); reloadTo(w.op, code); return; }
+        if (w.playing) net.on.start();
+        break;
+      } catch (e) {
+        net = null;
+        if (performance.now() < until && /찾지 못했습니다|연결하지 못했습니다/.test(e.message)) { await new Promise(r => setTimeout(r, 2500)); continue; }   // 방장이 아직 맵을 불러오는 중
+        err(e.message); break;
+      }
+    }
     busy = false; draw();
   };
-  $('coopHost').addEventListener('click', host);
+  $('coopHost').addEventListener('pointerdown', (e) => { pt = e.pointerType || pt; });
+  $('coopHost').addEventListener('click', () => host());
+  $('coopOp').addEventListener('click', (e) => { if (e.target.closest('[data-pick]')) pickMission(e.pointerType); });
   $('coopJoinB').addEventListener('click', () => join($('coopCode').value));
   $('coopCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join($('coopCode').value); e.stopPropagation(); });
   nameIn.addEventListener('keydown', (e) => e.stopPropagation());
@@ -142,6 +161,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   $('coopGo').addEventListener('click', () => {
     if (!net?.active) return;
     pt = $('coopGo').pt || 'mouse';
+    if ($('coopGo').next) { pickMission(pt); return; }
     if (net.role === 'host' && !net.playing) { net.op = { ...mapOp(), mode, n: net.roster.length, ...(prepOp?.(mode, net) || {}) }; net.startOp(); }   // → on.start
     else if (net.playing && !inGame) net.on.start();
   });
@@ -166,15 +186,15 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   };
 
   // 초대 링크로 들어옴: 바로 참가
-  if (urlQ.get('mkroom')) setTimeout(() => { open(); host(); }, 400);
+  const mk = urlQ.get('mkroom'); if (mk) setTimeout(() => { open(); host(mk.length === 6 ? cleanCode(mk) : ''); }, 400);
   const q = urlQ.get('room');
-  if (q) { $('coopCode').value = cleanCode(q); setTimeout(() => { open(); join(q); }, 300); }
+  if (q) { $('coopCode').value = cleanCode(q); const rw = urlQ.get('rw'); if (rw) { urlQ.delete('rw'); history.replaceState(null, '', location.pathname + '?' + urlQ); } setTimeout(() => { open(); join(q, rw ? 120000 : 0); }, 300); }
 
   return {
     get net() { return net; },
     get inGame() { return inGame; },
     get pt() { return pt; },
-    open, close,
+    open, close, toMission,
     get did() { return DID; },
     rejoin(code, old = null) { was = old; $('coopCode').value = cleanCode(code); open(); join(code); },   // 꺼졌다 다시 열렸을 때 있던 방으로
     isOpen: () => !root.hidden,

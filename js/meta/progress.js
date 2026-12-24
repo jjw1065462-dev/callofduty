@@ -22,16 +22,16 @@ export function levelOf(xp) {
   return { lv, into, need: n, frac: lv >= MAX_LV ? 1 : into / n, rank: rankOf(lv), xp };
 }
 
-// 판이 끝날 때 주는 경험치 (높은 난이도일수록 배율 ↑)
-export const DIFF_MUL = [1, 0.7, 0.85, 1, 1.35, 1.8];
+// 판이 끝날 때 주는 경험치 · 코인의 난이도 배율 (강습 난이도 1~10)
+export const DIFF_MUL = [1, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.4, 2.8, 3.3, 4];
 export function xpFor(kind, r) {
   const k = r.kills | 0, h = r.heads | 0;
   const lines = [];   // 내역 [이름, 점수]
   if (kind === 'pve') {
     lines.push(['작전 참가', 150], ['처치', k * 12], ['헤드샷', h * 6], ['목표 달성', (r.done | 0) * 350]);
     if (r.ok) lines.push(['탈출 성공', 1000]);
-    const base = lines.reduce((s, l) => s + l[1], 0), mul = DIFF_MUL[r.diff | 0] || 1;
-    if (mul !== 1) lines.push([`난이도 ${r.diff} 배율 ×${mul}`, Math.round(base * mul) - base]);
+    const base = lines.reduce((s, l) => s + l[1], 0) - 150, mul = DIFF_MUL[r.diff | 0] || 1;   // 참가 점수는 배율 없음 (높은 난이도에 들어갔다 바로 나오기 방지)
+    if (mul !== 1 && base > 0) lines.push([`난이도 ${r.diff} 배율 ×${mul}`, Math.round(base * mul) - base]);
   } else if (kind === 'raid') {   // 급습: 점수 · 등급 (실패하면 참가 + 점수 일부)
     lines.push(['작전 참가', 150]);
     if (r.ok) lines.push([`임무 점수 ${r.total}`, (r.total | 0) * 10], ['건물 확보', 500], [`등급 ${r.grade}`, { S: 600, A: 400, B: 250, C: 120, D: 50 }[r.grade] || 0], ['체포', (r.arrested | 0) * 40]);

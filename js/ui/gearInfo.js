@@ -1,0 +1,64 @@
+// 무기 · 스트라타젬의 그림 · 설명 · 수치 (스토어 · 장비 보기 · 출격 준비 화면이 같이 씀)
+//   그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 스트라타젬은 아이콘 + 모델 그림 (공중 지원은 아이콘만)
+import { STRATAGEMS, PICKABLE, arrows, CAT_NAME, iconOf, colorOf, descOf, factsOf, hasModel } from '../modes/stratagems.js';
+import { WEAPONS, ARMOR } from '../weapons/config.js';
+
+export const IMG = 'assets/ui/pass/';
+export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const pic = (k, cls = 'art') => `<img class="${cls}" src="${IMG}${k}.webp" alt="" loading="lazy" decoding="async" draggable="false">`;
+export const sgi = (k) => `<span class="sgi" style="--c:${colorOf(k)}">${iconOf(k)}</span>`;
+export const duo = (k) => hasModel(k) ? `<span class="duo">${sgi(k)}${pic(k)}</span>` : `<span class="duo solo">${sgi(k)}</span>`;
+export const art = (k) => STRATAGEMS[k] ? duo(k) : pic(k);
+export const secs = (n) => n >= 60 ? `${Math.floor(n / 60)}분${n % 60 ? ` ${n % 60}초` : ''}` : `${n}초`;
+export const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
+export const CHECK = '<svg class="ck" viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+export const CHEV = (d) => `<svg class="chev" viewBox="0 0 24 24"><path d="${d < 0 ? 'M15.5 4L7.5 12l8 8' : 'M8.5 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>`;
+
+export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle'];
+export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol'];
+export const GRENADES = ['grenade', 'frag', 'sticky', 'impact'];
+export const SLOT_NAME = { primary: '주무기', secondary: '보조무기', grenade: '수류탄' };
+
+const DESC = {
+  rifle: '어떤 상황에서도 제 몫을 하는 표준형 돌격소총입니다. 연사와 정확도가 고르고 탄창이 일곱 개라 오래 싸울 수 있지만, 한 발의 위력이 평범해 덩치 큰 적을 눕히는 데 시간이 걸립니다.',
+  shotgun: '한 번에 산탄 아홉 발을 쏟아 내는 펌프식 산탄총입니다. 코앞까지 온 적을 한 발에 쓰러뜨리지만, 멀어지면 위력이 크게 떨어지고 탄을 한 발씩 채워야 합니다.',
+  dmr: '4배율 조준경을 단 반자동 소총입니다. 먼 거리에서 정확하고 일반 장갑까지 뚫지만, 반동이 있어 한 발씩 끊어 쏴야 하고 몰려드는 무리에는 손이 바빠집니다.',
+  xdmr: '맞은 자리가 곧바로 좁게 터지는 폭발탄을 쓰는 소총입니다. 뭉쳐 있는 적을 함께 때릴 수 있지만, 탄창에 열 발뿐이고 재장전이 느립니다.',
+  irifle: '한 발에 모든 힘을 싣는 특수 소총입니다. 위력이 아주 세고 반동과 퍼짐이 거의 없어 정확하지만, 쏠 때마다 한 발씩 다시 채워야 해서 빗나가면 빈틈이 생깁니다.',
+  pistol: '소음기를 단 기본 권총입니다. 총소리를 들은 적이 적어 조용히 움직이기 좋고 머리를 맞히면 강하지만, 장갑에는 통하지 않습니다.',
+  bpistol: '맞은 곳에 좁고 강한 폭발을 일으키는 단발 권총입니다. 권총이면서 중장갑까지 뚫지만, 세 발마다 재장전해야 하고 반동이 큽니다.',
+  dualinc: '양손에 한 자루씩 들고 번갈아 쏘는 소이 권총입니다. 작은 폭발과 함께 적에게 불을 붙이지만, 두 발마다 재장전해야 하고 멀리서는 잘 맞지 않습니다.',
+  mpistol: '짧은 순간에 탄을 퍼붓는 연사 권총입니다. 반동이 아주 적고 재장전이 빨라 급할 때 든든하지만, 탄창이 금방 비고 한 발의 위력이 약합니다.',
+  grenade: '던지고 3초 뒤에 터지는 기본 수류탄입니다. 위력과 범위가 고르고 일반 장갑까지 뚫지만, 터지기까지 시간이 있어 달리는 적은 놓칠 수 있습니다.',
+  frag: '파편을 아주 넓게 뿌리는 수류탄입니다. 흩어진 무리를 한꺼번에 맞히기 좋지만, 한 곳에 들어가는 피해는 기본 수류탄보다 약합니다.',
+  sticky: '처음 닿은 것에 달라붙는 수류탄입니다. 붙은 대상 하나에게 중장갑도 뚫는 엄청난 피해를 주지만, 터지는 범위가 거의 없고 늦게 터집니다.',
+  impact: '어디든 닿는 순간 바로 터지는 수류탄입니다. 달려오는 적에게 던지기 좋지만, 범위가 조금 좁고 가까이 던지면 자신도 다칩니다.',
+  flash: '눈과 귀를 잠시 마비시키는 섬광탄입니다. 모든 대원이 항상 들고 가며, 피해는 없지만 몰린 상황에서 빠져나올 시간을 벌어 줍니다.',
+  knife: '모든 대원이 항상 들고 가는 전투용 칼입니다. 소리가 없고 뒤에서 찌르면 한 번에 쓰러뜨리지만, 손이 닿는 거리까지 다가가야 합니다.',
+  reinf: '쓰러진 동료를 하늘에서 다시 투입하는 신호기입니다. 멀티 작전에서 모든 대원에게 기본으로 지급되며 칸을 차지하지 않습니다. 혼자일 때는 부르지 않아도 스스로 다시 강하합니다.',
+};
+export const gearDesc = (k) => DESC[k] || descOf(k);
+export const nameOf = (k) => k === 'reinf' ? '증원' : STRATAGEMS[k]?.name || WEAPONS[k]?.name || k;
+// 종류 이름 (작은 글씨)
+export const typeName = (k) => k === 'reinf' || k === 'supply' ? '공통 지급' : STRATAGEMS[k] ? CAT_NAME[STRATAGEMS[k].cat] : PRIMARIES.includes(k) ? '주무기' : SECONDARIES.includes(k) ? '보조무기' : k === 'knife' ? '근접' : '투척';
+export const stratsOf = (cat) => PICKABLE.filter(k => STRATAGEMS[k].cat === cat);
+
+// 수치 표 [이름, 값, 한 줄 전체?]
+export function specRows(k) {
+  const rows = [], S = STRATAGEMS[k], W = WEAPONS[S ? S.weapon : k];
+  if (k === 'reinf') return [['호출 코드', `<span class="arr">${arrows('UDRLU')}</span>`, 1], ['대기 시간', '12초']];
+  if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
+  if (W) {
+    rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
+    if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
+    else if (W.kind === 'gun') {
+      if (W.disposable) rows.push(['탄약', '일회용 2개']);
+      else rows.push(['탄창 용량', `${W.mag}발`], W.perShell || W.mag === 1 ? ['예비 탄', `${W.reserve}발`] : ['예비 탄창', `${W.mags}개`]);
+    }
+    if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.mag > 1) rows.push(['연사', `분당 ${W.rpm}`]);
+    if (W.kind === 'gun' && !W.disposable && !W.perShell) rows.push(['재장전', `${W.reload}초`]);
+  } else if (S) for (const f of factsOf(k)) rows.push(f);
+  const pen = W ? W.pen : S?.pen; if (pen != null) rows.push(['장갑 관통', `<span class="pen p${pen}">${ARMOR[pen]}</span>`]);
+  return rows;
+}
+export const specHtml = (rows) => '<dl>' + rows.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';
