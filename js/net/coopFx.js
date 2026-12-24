@@ -78,7 +78,8 @@ export class CoopFx {
   }
   sound(key, p) {
     const dist = p.distanceTo(this.o.camera.position);
-    this.o.audio.enemyShot?.(QUIET.has(key) ? dist * 3 + 20 : dist, this.pan(p));
+    if (QUIET.has(key) && dist < 30) this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.6 * 8 / (8 + dist), { pan: this.pan(p) });
+    else this.o.audio.enemyShot?.(QUIET.has(key) ? dist * 3 + 20 : dist, this.pan(p), WEAPONS[key]?.sound);
   }
   draw(slot, e) {
     const [key, , ends, fdir] = e, W = WEAPONS[key]; if (!W) return;

@@ -1488,7 +1488,7 @@ export class StrikeOps {
         effects.tracer(muzzle, end);
         effects.emit(muzzle, { life: 0.05, size: [0.25, 0.4], tex: 'flash', additive: true, color: 0xffd090 });
         const dist = muzzle.distanceTo(camera.position);
-        audio.enemyShot(dist + 6, 0);
+        audio.enemyShot(dist + 6, 0, 'mg');
         if (!T.ghost) soldiers.noise(muzzle, 30);
       }
     }

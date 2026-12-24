@@ -720,6 +720,7 @@ export class Zombies {
     const d = z.root.position.distanceTo(camera.position), k = Math.min(1, 10 * Math.sqrt(z.s) / (10 * Math.sqrt(z.s) + d)) * loud;
     if (k < 0.04) return;
     this.groanCd = 0.35;
+    if (audio.zombie?.(z.s > 3 ? 2 : z.s > 1.5 ? 1 : 0, Math.min(1.25, 0.75 * k), audio.at?.(z.root.position).pan, !z.alive)) return;
     const [f0, f1] = z.D.groan, j = rnd(0.85, 1.15), dur = rnd(0.5, 1.0) * (z.s > 1.5 ? 1.6 : 1) * (loud > 1.4 ? 1.5 : 1);
     audio.tone({ f0: f0 * j, f1: f1 * j, dec: dur, peak: 0.16 * k, type: 'sawtooth' });
     audio.tone({ f0: f0 * j * 1.5, f1: f1 * j * 1.2, dec: dur * 0.8, peak: 0.07 * k, type: 'square' });

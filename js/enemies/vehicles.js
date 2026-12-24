@@ -331,7 +331,7 @@ export class Vehicles {
         const to = hit ? e.clone().add(V3(rnd(-0.2, 0.2), -0.4, rnd(-0.2, 0.2))) : e.clone().add(V3(rnd(-3, 3), rnd(-1.5, 1), rnd(-3, 3)));
         effects.emit(mw, { life: 0.05, size: [0.6, 0.2], tex: 'flash', additive: true, color: 0xffc070 });
         effects.tracer(mw, to);
-        audio.enemyShot(mw.distanceTo(e) * 0.7, 0);
+        audio.enemyShot(mw.distanceTo(e) * 0.7, audio.at?.(mw).pan || 0, 'mg');
         if (hit) this.c.hurt(11, v.pos);
         else if (to.distanceTo(e) < 2.5) audio.whiz?.(0);
       }

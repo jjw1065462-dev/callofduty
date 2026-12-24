@@ -59,6 +59,9 @@ function basisQuat(K, N) {
 const RESPAWN_T = 9;   // 사격장: 쓰러진 뒤 다시 서는 시간 (쓰러진 몸은 굳은 시체로 남음)
 const WOUNDS = 8;                  // 병사 한 명에 남는 총상 자국 수
 
+// 맞거나 쓰러질 때 부르는 소리 (main.js 가 채움): fn(병사, 'hurt' | 'dead' | 'quiet')
+export const voiceHook = { fn: null };
+
 export class Soldier {
   // opts: { physics, effects } (없으면 래그돌 대신 간단히 넘어짐)
   constructor(scene, tpl, spot, idx, opts = {}) {
@@ -197,6 +200,7 @@ export class Soldier {
   hit(dmg, info = {}) {
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
     this.onHurt?.(this, dmg, info);   // 급습: 맞기 직전 상태로 교전 규칙 판정
+    const hp0 = this.hp;
     const zone = info.zone || info.proxy?.userData.zone;
     if (zone === 'head') dmg = Math.max(dmg, this.hp + 1);   // 헤드샷은 한 방
     this.hp -= dmg;
@@ -222,8 +226,10 @@ export class Soldier {
       this.fallDir = Math.random() < 0.5 ? -1 : 1;
       this.die(info);
       this.onDown?.(this);
+      voiceHook.fn?.(this, zone === 'head' ? 'quiet' : 'dead');
       return true;
     }
+    if (hp0 > this.hp && !(info.burn && Math.random() > 0.06)) voiceHook.fn?.(this, 'hurt');
     return false;
   }
 

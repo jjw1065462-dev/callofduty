@@ -254,7 +254,7 @@ export class PlayerVehicles {
     this.damage(v, impact * impact * 0.75 * k * (D.tracked ? 0.45 : 1), 'crash');
     if (enemy) { const r = this.c.vehicles.hit(enemy, impact * impact * (D.tracked ? 5 : 2.2), D.tracked ? 2 : 1, enemy.pos.clone().setY(enemy.pos.y + 1), V(Math.sin(v.yaw), 0, Math.cos(v.yaw))); if (r.mul > 0) hud.hitmarker(enemy.dead, false); }
     if (D.open && impact > 10) this.hurtRiders(v, (impact - 10) * 4);
-    audio.land?.(1); audio.hit?.(false);
+    audio.land?.(1); audio.hitMetal?.(3);
     effects.shake = Math.max(effects.shake, Math.min(1, impact / 18) * (this.ride?.v === v ? 1 : 0.3));
     const p = v.curr.clone().addScaledVector(V(Math.sin(v.yaw), 0, Math.cos(v.yaw)), D.len / 2 * Math.sign(v.spd || 1)).setY(v.curr.y + 0.8);
     for (let i = 0; i < 10; i++) effects.emit(p, { vel: [rnd(-4, 4), rnd(1, 5), rnd(-4, 4)], life: rnd(0.3, 0.6), size: [0.1, 0.04], tex: 'spark', additive: true, gravity: 12, color: 0xffd080 });
@@ -280,8 +280,8 @@ export class PlayerVehicles {
       const killed = d.hit(dmg, { blast: c.clone().setY(c.y + 0.6), k: Math.min(1, as / 14), force: 2 + as * 0.35, dir, point: chest, stagger: 8 });
       if (killed) this.c.onKill?.(d); else hud.hitmarker(false, false);
       effects.blood?.(chest, dir, null, 'body');
-      if (M === 0) { v.spd *= D.tracked ? 0.99 : 0.96; audio.hit?.(false); continue; }
-      if (M === 1) { v.spd *= D.tracked ? 0.95 : 0.85; this.damage(v, as * 3.2 * (D.tracked ? 0.4 : 1), 'crash'); audio.hit?.(false); continue; }
+      if (M === 0) { v.spd *= D.tracked ? 0.99 : 0.96; audio.hitMetal?.(3); continue; }
+      if (M === 1) { v.spd *= D.tracked ? 0.95 : 0.85; this.damage(v, as * 3.2 * (D.tracked ? 0.4 : 1), 'crash'); audio.hitMetal?.(3); continue; }
       // 큰 놈: 차도 크게 다치고 튕겨 나옴 (지붕 없는 차는 빠르면 탑승자도)
       const hk = HEAVY_K[M];
       this.damage(v, as * as * hk * 0.9 * (D.tracked ? 0.45 : 1), 'crash');

@@ -36,7 +36,7 @@ export function civLooks(n, seed = 7) {
   return Array.from({ length: n }, (_, i) => {
     const person = ids[i % ids.length], f = PEOPLE[person] === 'f';
     const collar = r() < 0.55;
-    return { civ: true, build: builds[i % 3], eth: pick(ETH), face: 'open', beard: r() < 0.25, hair: r() < 0.4 ? 'full' : 'short', glasses: r() < 0.3,
+    return { civ: true, woman: f, build: builds[i % 3], eth: pick(ETH), face: 'open', beard: r() < 0.25, hair: r() < 0.4 ? 'full' : 'short', glasses: r() < 0.3,
       collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: (f ? 0.93 : 0.97) + r() * 0.07, shirt: pick(SHIRTS), pants: pick(PANTS), person };
   });
 }
@@ -118,6 +118,7 @@ export class RaidPeople {
 
   // 대원 목소리 (고른 대원마다 한 목소리)
   get op() { return opById(settings.operator).id; }
+  scream(P, d) { const A = this.o.audio.at?.(d.root.position) || {}; this.o.audio.scream?.(A.pan ?? this.pan(d), !!d.woman, A.dist); }
   say(key, o) { return this.o.audio.voice?.(this.op, key, o); }
 
   // ───── 외치기 ─────
@@ -154,7 +155,7 @@ export class RaidPeople {
       if (P.st === 'comply' || P.st === 'cuffed' || P.st === 'bound' || P.st === 'free2') return;
       const p = clamp(0.5 + 0.15 * (P.yells - 1) + (stunned ? 0.35 : 0) + (dist < 4 ? 0.1 : 0), 0, 0.97);
       if (Math.random() < p) this.comply(P);
-      else { P.stubT = 1.5 + Math.random() * 2; if (P.st === 'idle' && Math.random() < 0.4) this.startFlee(P); else P.st = 'cower'; this.o.audio.scream?.(this.pan(d)); }
+      else { P.stubT = 1.5 + Math.random() * 2; if (P.st === 'idle' && Math.random() < 0.4) this.startFlee(P); else P.st = 'cower'; this.scream(P, d); }
       return;
     }
     if (P.st !== 'free') { if (P.st === 'comply') P.t = Math.max(P.t, 1.2); return; }   // 이미 항복: 무릎 꿇게
@@ -231,7 +232,7 @@ export class RaidPeople {
     const now = performance.now() / 1000, dist = Math.hypot(eye.x - me.x, eye.z - me.z);
     if (P.st === 'idle' && (now - P.heardT < 0.3 || (dist < 6 && Math.abs(eye.y - me.y - 1.5) < 1.5 && this.sees(d)))) {
       if (Math.random() < 0.35) this.startFlee(P); else P.st = 'cower';
-      this.o.audio.scream?.(this.pan(d));
+      this.scream(P, d);
     }
     if (P.st === 'flee') {
       P.fleeT -= dt;

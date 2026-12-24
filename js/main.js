@@ -25,7 +25,7 @@ import { CorpseField } from './enemies/corpseField.js';
 import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
-import { Soldiers, Soldier, seatedFigure } from './enemies/soldier.js';
+import { Soldiers, Soldier, seatedFigure, voiceHook } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
@@ -167,6 +167,7 @@ async function boot() {
     const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(5, SEED);
     await Promise.all(looks.map(lk => loadPerson(lk.person).then(per => { lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; lk.build = 'athletic'; })));
     civs = looks.map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
+    civs.forEach((d, i) => { d.woman = !!(looks[i].woman && looks[i].person); });   // 목소리
     dummies.addMore(civs); dummies.noDots = true;
   }
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
@@ -183,7 +184,7 @@ async function boot() {
   // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
   { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), growMaterial(bloodMaterial('entry0'))); w.visible = false; w.receiveShadow = true; scene.add(w); }
   for (const d of dummies.list) d.effects = effects;
-  const audio = new Audio();
+  const audio = new Audio(); if (RAID) audio.room(0.32);   // 급습: 실내 울림
   const grenades = new Grenades(scene, physics, effects, audio);
   const projectiles = new Projectiles(scene, physics, effects, audio);
   const aim = new Aim(physics);
@@ -260,6 +261,15 @@ async function boot() {
   ctx.onShot = (pos, quiet) => { if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); people?.heard(pos, quiet ? 5 : 22); };
   ctx.onImpact = (pos) => dummies.noise(pos, 4.5, 'quiet');
   hud.onAlarm = (full) => audio.detect(full);
+  // 사람이 맞거나 쓰러질 때: 신음 · 숨 끊어지는 소리 · 몸이 바닥에 닿는 소리 (soldier.js 가 부름)
+  audio.listen(camera);
+  voiceHook.fn = (d, k) => {
+    if (d.avatar) return;
+    const { dist, pan } = audio.at(d.root.position); d.voiceId ??= (Math.random() * 1000) | 0;
+    const t = performance.now(); if (k === 'hurt' && t - (d.voiceT || 0) < 700) return; d.voiceT = t;
+    if (d.woman) { if (k !== 'quiet') audio.scream(pan, true, dist + 2); } else if (k !== 'quiet') audio.pain(dist, pan, d.voiceId, k === 'dead');
+    if (k !== 'hurt') audio.fall(dist, pan, 0.45 + Math.random() * 0.2);
+  };
   if (CAMPUI || ZONE || RAID) dummies.setCampaign();   // 격리구역 · 급습(R1): 병사 없음
   // ───── 캠페인 임무 ─────
   const comms = new Comms(audio), objective = new ObjectiveHud(audio);

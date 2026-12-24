@@ -144,7 +144,7 @@ export class Weapons {
       return;
     }
     this.reloadDur = (s.mag === 0 ? w.reloadEmpty : w.reload) * (this.reloadMul || 1); this.reloadT = this.reloadDur;
-    this.ctx.audio.reload(this.reloadDur, WEAPONS[this.current].slot === 2 ? 'pistol' : 'rifle');
+    this.ctx.audio.reload(this.reloadDur, WEAPONS[this.current].slot === 2 ? 'pistol' : 'rifle', this.current, s.mag === 0);
     if (this.current === 'sniper' && s.mag === 0) { const B = this.models.sniper.anim.boltEvents, E3 = 0.5 * this.reloadDur + 0.25; this.ctx.audio.bolt?.(E3); }
   }
 
@@ -353,8 +353,8 @@ export class Weapons {
       const live = d.alive, killed = d.hit(w.damage * mul * fk, info);
       if (live) {
         hitAny = true;
-        if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', key); }
-        else audio.hit(zone === 'head');
+        if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head', dHit.distance); hud.kill(zone === 'head', key); }
+        else audio.hit(zone === 'head', dHit.distance);
         hud.hitmarker(killed, zone === 'head');
       }
       if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(dHit.point, dir.clone().negate(), 'flesh');
@@ -368,11 +368,11 @@ export class Weapons {
     if (veh && !veh.dead && left > 0) {
       const F = w.falloff, fk = F ? (wh.toi <= F[0] ? 1 : wh.toi >= F[1] ? F[2] : 1 - (1 - F[2]) * (wh.toi - F[0]) / (F[1] - F[0])) : 1;
       const r = this.ctx.vehicles.hit(veh, w.damage * fk, w.pen ?? 1, wh.point, dir);
-      if (r.mul > 0) { hitAny = true; hud.hitmarker(veh.dead, false); audio.hit(false); }
+      if (r.mul > 0) { hitAny = true; hud.hitmarker(veh.dead, false); audio.hitMetal(wh.toi) || audio.hit(false, wh.toi); }
       else this.ctx.vehicles.bounceNote(veh, w.pen ?? 1, r.armor);
     }
     if (wh) {
-      if (fx || !end) effects.impact(wh.point, wh.normal);
+      if (fx || !end) { effects.impact(wh.point, wh.normal); if (!veh) { const A = audio.at(wh.point); audio.wall(A.dist, A.pan); } }
       end = end || new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);
       if (!struck) struck = { point: new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z), dummy: null };
       if (w.quiet) this.ctx.onImpact?.(new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z));
@@ -408,7 +408,7 @@ export class Weapons {
     }
     effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, big ? (w.pellets || w.proj ? 0.6 : 0.38) : 0.2], opacity: big ? (w.pellets || w.proj ? 0.2 : 0.13) : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
     if (!w.cycle && !w.proj && !w.noShell && (!w.spin || Math.random() < 0.35)) this.shells.eject(m, w.shell || (w.slot === 2 ? 'pistol' : 'rifle'), this.ctx.camera);
-    audio.shot(w.sound);
+    audio.shot(w.sound, this.current);
     const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT) * (this.ctx.player.crouched ? this.op?.steady ?? 1 : 1);   // 베어 · 불워크: 앉거나 엎드리면 반동 30% 감소
     this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
@@ -482,7 +482,7 @@ export class Weapons {
     effects.blood(bp, fwd, null, 'body');
     audio.stab?.();
     if (killed) { stats.kills++; if (zone === 'head') stats.heads++; audio.kill(zone === 'head'); hud.kill(zone === 'head', 'knife'); }
-    else audio.hit(false);
+    else audio.hit(false, 1);
     hud.hitmarker(killed, false);
     this.kick = 0.6;
   }
