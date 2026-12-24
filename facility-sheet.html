@@ -6,7 +6,13 @@
 <script type="module">
 import * as THREE from 'three';
 const q = new URLSearchParams(location.search);
-const F = await import('./js/assets/facilities.js');
+const F = await import('./js/assets/facilities.js'), D = await import('./js/modes/dropPod.js'), SKN = await import('./js/assets/vehicleSkins.js').catch(() => null);
+await SKN?.loadFacSkins?.();
+// 투하 포드: ?t= 착지 뒤 지난 시간(초)
+const POSE = q.has('t') ? +q.get('t') : 3;
+const pod = (kind) => { const tur = kind.endsWith('sentry') ? F.turretModel(kind === 'rsentry', kind === 'gsentry') : null, P = new D.DropPod({ yaw: 0, sentry: tur?.g });
+  if (kind === 'supply') for (let i = 0; i < 4; i++) P.mount(i >> 1, i % 2 ? 0.5 : 1.16, D.supplyCase()); else if (!tur) { P.mount(0, 0.85, D.rackGun(kind)); if (kind === 'dhe') P.mount(1, 0.85, D.rackGun(kind)); }
+  P.land(new THREE.Vector3()); for (let t = 0; t < POSE; t += 0.02) P.update(0.02, {}); return { g: P.g }; };
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(innerWidth, innerHeight);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x4a3524); scene.fog = new THREE.Fog(0x4a3524, 60, 200);
@@ -16,7 +22,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshS
 const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 1000);
 const mk = {
   relay: [() => F.relayModel(), [24, 0.6, 0.3, [1, 6, 0]]], jammer: [() => F.jammerModel(), [8, 0.7, 0.3, [0, 1.6, 0]]], mortar: [() => F.mortarModel(), [7, 0.7, 0.55, [0, 0.6, 0]]],
-  nest: [() => F.nestModel(), [13, 0.7, 0.35, [0, 1.5, 0]]], pod: [() => ({ g: F.podModel() }), [6.5, 0.7, 0.25, [0, 1.5, 0]]], turret: [() => F.turretModel(false), [3.2, 2.4, 0.25, [0, 0.9, 0]]],
+  nest: [() => F.nestModel(), [13, 0.7, 0.35, [0, 1.5, 0]]], pod: [() => pod(q.get('gun') || 'mg'), [6.5, 0.7, 0.25, [0, 1.1, 0]]], podsup: [() => pod('supply'), [6.5, 0.7, 0.25, [0, 1.1, 0]]], podsen: [() => pod('sentry'), [6.5, 0.7, 0.35, [0, 1, 0]]], turret: [() => F.turretModel(false), [3.2, 2.4, 0.25, [0, 0.9, 0]]],
   rturret: [() => F.turretModel(true), [3.2, 2.4, 0.25, [0, 0.9, 0]]],
   bomb: [() => { const g = new THREE.Group(), a = F.bombModel(false), b = F.bombModel(true); a.position.set(-0.4, 1, 0); b.position.set(0.4, 1, 0); g.add(a, b); return { g }; }, [3.5, 0.9, 0.3, [0, 1, 0]]],
   beacon: [() => F.beaconModel(0x40c0ff), [4, 0.7, 0.3, [0, 0.6, 0]]],

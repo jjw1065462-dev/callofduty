@@ -204,6 +204,20 @@ export class Weapons {
     const p = this.ctx.player; if (p?.stimMax) p.stims = p.stimMax;   // 보급: 치료 주사기도 채움
   }
 
+  // 보급 상자 하나: 지금 든 무기마다 예비 탄 절반 · 수류탄 · 주사기 (최대치까지만). 받은 양을 돌려줌
+  restock({ nades = 2, stims = 2 } = {}) {
+    const p = this.ctx.player, out = { ammo: false, nades: 0, stims: 0 };
+    for (const k of SLOT_ORDER) {
+      const w = WEAPONS[k], s = this.state[k]; if (!s) continue;
+      if (w.kind === 'gun' && w.reserve) {
+        const max = w.reserve + (k === SLOT_ORDER[2] ? extraReserve(w, this.supBonus) : 0), add = w.perShell ? Math.ceil(max / 2) : Math.ceil(max / w.mag / 2) * w.mag;
+        if (s.reserve < max) { s.reserve = Math.min(max, s.reserve + add); out.ammo = true; }
+      } else if (w.kind === 'throw') { const m = w.max || w.count, n = Math.max(0, Math.min(k === 'flash' ? 1 : nades, m - s.count)); s.count += n; if (k !== 'flash') out.nades += n; }
+    }
+    if (p.stimMax) { out.stims = Math.max(0, Math.min(stims, p.stimMax - p.stims)); p.stims += out.stims; }
+    return out;
+  }
+
   update(dt, { fire, ads, sprinting, autoFire, crawling = false }) {
     const { player, input } = this.ctx;
     const w = this.def; let toss = false;

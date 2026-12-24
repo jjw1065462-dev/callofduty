@@ -72,7 +72,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.43.2';
+export const VERSION = '0.44.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1298,13 +1298,19 @@ async function boot() {
   }
 
   // ───── 상호작용 ─────
+  const niDir = new THREE.Vector3();
   function nearbyInteract() {
-    const p = player.position();
+    const p = player.position(), d = camera.getWorldDirection(niDir), c = camera.position; let best = null, bs = 1e9;
     for (const it of level.interactables) {
       if (it.enabled === false) continue;
-      if (Math.hypot(it.pos.x - p.x, it.pos.z - p.z) < 2.2 && Math.abs(it.pos.y - p.y) < 1.8) return it;
+      const x = it.pos.x - p.x, z = it.pos.z - p.z, h = Math.hypot(x, z);
+      if (h >= 2.2 || Math.abs(it.pos.y - p.y) >= 1.8) continue;
+      if (it.face && (x * it.face[0] + z * it.face[1]) > 0.55) continue;   // 포드에 달린 물건: 그 면 앞에서만
+      // 여럿이면 가까우면서 바라보는 쪽 (위아래로 달린 보급 상자는 시선으로 고름)
+      const ex = it.pos.x - (it.face?.[0] || 0) * 0.6 - c.x, ey = it.pos.y - c.y, ez = it.pos.z - (it.face?.[1] || 0) * 0.6 - c.z, l = Math.hypot(ex, ey, ez) || 1, s = h - 1.6 * (ex * d.x + ey * d.y + ez * d.z) / l;
+      if (s < bs) { bs = s; best = it; }
     }
-    return null;
+    return best;
   }
 
   // 전체 지도 열기·닫기 (PC: 마우스 잠금을 풀어 끌 수 있게, 닫으면 다시 잠금)

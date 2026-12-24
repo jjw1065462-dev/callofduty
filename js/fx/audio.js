@@ -624,6 +624,9 @@ export class Audio {
     this.tone({ f0: 90, f1: 40, dec: 0.2, peak: 0.5 });
     for (let i = 0; i < 6; i++) this.noiseHit({ f0: 2200, f1: 700, type: 'bandpass', q: 1.2, peak: 0.25 - i * 0.03, dec: 0.07, delay: 0.12 + i * 0.09 });
   }
+  // 포드: 땅에서 솟음(압축 공기 + 묵직한 쇠) · 벽이 넘어가 바닥을 침
+  podPop(dist = 5) { if (!this.ok) return; const k = 1 / (1 + dist / 9); this.noiseHit({ f0: 5200, f1: 900, type: 'bandpass', q: 0.8, peak: 0.5 * k, dec: 0.34 }); this.tone({ f0: 130, f1: 46, dec: 0.2, peak: 0.6 * k }); this.noiseHit({ f0: 1500, f1: 260, peak: 0.5 * k, dec: 0.12, delay: 0.3 }); }
+  podOpen(dist = 5) { if (!this.ok) return; const k = 1 / (1 + dist / 9); this.noiseHit({ f0: 2600, f1: 1100, type: 'bandpass', q: 3, peak: 0.25 * k, dec: 0.3 }); for (const [d, v] of [[0.33, 1], [0.37, 0.8], [0.5, 0.3]]) { this.noiseHit({ f0: 2100, f1: 240, peak: 0.6 * k * v, dec: 0.14, delay: d }); this.tone({ f0: 210, f1: 70, dec: 0.16, peak: 0.35 * k * v, type: 'triangle', delay: d }); } }
   whistle(dur = 1.3) { if (this.ok) { this.tone({ f0: 2100, f1: 520, dec: dur, peak: 0.07, type: 'sine' }); this.noiseHit({ f0: 2400, f1: 900, type: 'bandpass', q: 3, peak: 0.05, dec: dur }); } }
   // 전차 주포: 낮고 큰 쾅 + 터지는 고음 + 긴 울림
   tankGun(dist = 30) { if (!this.ok) return; if (this.one(dist < 60 ? 'fx/tank' : 'fx/tankF', Math.max(0.25, 1.15 - dist / 160), { delay: Math.min(0.5, dist / 343) })) return; const k = Math.max(0.15, 1 - dist / 150); this.tone({ f0: 72, f1: 26, dec: 0.7, peak: 0.95 * k }); this.noiseHit({ f0: 3000, f1: 160, peak: 1 * k, dec: 0.45 }); this.noiseHit({ f0: 520, f1: 70, peak: 0.6 * k, dec: 1.3, delay: 0.06 }); }

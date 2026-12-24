@@ -2,7 +2,7 @@
 //   한 판에 4개를 '출격 준비' 화면에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
 //   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑은 → 로, 보급 · 차량은 ↓ 로 시작
 export const STRATAGEMS = {
-  // ─ 지원 무기: 포드로 떨어지고, 가서 E 로 줍기 (지원 무기 칸은 하나) ─
+  // ─ 지원 무기: 포드로 떨어지고(부른 뒤 7초: dropPod.js POD_DELAY), 가서 E 로 꺼내기 (지원 무기 칸은 하나) ─
   sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: 150, color: 0x47a8ff, weapon: 'sniper' },
   launcher: { name: '유탄발사기', cat: 'weapon', code: 'LDRUU', cd: 150, color: 0x47a8ff, weapon: 'launcher' },
   flamer:   { name: '화염방사기', cat: 'weapon', code: 'LUUDL', cd: 150, color: 0x47a8ff, weapon: 'flamer' },
@@ -32,11 +32,11 @@ export const STRATAGEMS = {
   tav:      { name: '전술 공수 차량', cat: 'vehicle', code: 'DLDRL', cd: 360, delay: 3.5, color: 0xffc040, veh: 'tav' },
   ltank:    { pen: 3, name: '경량 공수 전차', cat: 'vehicle', code: 'DLURDD', cd: 540, delay: 3.5, color: 0xffc040, veh: 'ltank' },
   // ─ 포탑 ─
-  sentry:   { pen: 1, name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, delay: 3.5, color: 0x5dff8a },
-  gsentry:  { pen: 1, name: '개틀링 센트리', cat: 'sentry', code: 'RDLRD', cd: 170, delay: 3.5, color: 0x5dff8a },
-  rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, delay: 3.5, color: 0x5dff8a },
+  sentry:   { pen: 1, name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, color: 0x5dff8a },
+  gsentry:  { pen: 1, name: '개틀링 센트리', cat: 'sentry', code: 'RDLRD', cd: 170, color: 0x5dff8a },
+  rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, color: 0x5dff8a },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
-  supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, delay: 3.5, color: 0x47a8ff, fixed: true },
+  supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, color: 0x47a8ff, fixed: true },
 };
 // 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·공중 정밀 타격만, 나머지는 재화로 하나씩.
 //   테스트 버전이라 지금은 꺼 둠 (enabled: false → 전부 열림)
@@ -116,7 +116,7 @@ const DESC = {
   sentry: '스스로 적을 찾아 쏘는 기본형 기관총 포탑입니다. 등 뒤나 길목을 맡기기 좋지만, 탄이 넉넉하지 않고 단단한 적에게는 힘이 부족합니다.',
   gsentry: '미니건을 얹은 포탑입니다. 700발을 엄청난 속도로 쏟아부어 몰려드는 무리를 막아 내지만, 한 발의 위력이 약하고 쏘기 전에 총열이 도는 시간이 필요합니다.',
   rsentry: '크고 단단한 적을 로켓으로 노리는 포탑입니다. 중장갑도 뚫고 사거리가 길지만, 로켓이 열두 발뿐이고 가까이 있는 아군도 폭발에 휘말립니다.',
-  supply: '탄약과 장비를 다시 채워 주는 보급 포드를 떨어뜨립니다. 모든 대원에게 기본으로 지급되며 칸을 차지하지 않습니다.',
+  supply: '보급 상자 네 개를 실은 포드를 떨어뜨립니다. 상자 하나마다 탄약 절반, 수류탄과 주사기 두 개씩, 방탄판 일부를 채워 줍니다. 모든 대원에게 기본으로 지급되며 칸을 차지하지 않습니다.',
 };
 // 무기가 아닌 스트라타젬의 표시용 수치 [이름, 값] (실제 값: strike.js BLAST · SENTRY, playerVehicles.js PVEH)
 const veh = (hp, armor, kmh, seats) => [['차체', hp], ['장갑', armor], ['최고 속도', `${kmh}km/h`], ['탑승', `${seats}명`]];

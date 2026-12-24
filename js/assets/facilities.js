@@ -1,5 +1,5 @@
 // 강습 작전 목표 시설 · 지원 장비 모형
-//   통신 중계탑 / 전파 방해 트레일러 / 박격포 진지 / 감염원 둥지 / 보급 포드 / 자동 포탑 / 폭탄 · 네이팜 / 지원 표지
+//   통신 중계탑 / 전파 방해 트레일러 / 박격포 진지 / 감염원 둥지 / 자동 포탑 / 폭탄 · 네이팜 / 지원 표지
 //   움직이지 않는 부품은 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄임 (merge)
 import * as THREE from 'three';
 import { LITE } from '../settings.js';
@@ -308,35 +308,6 @@ export function bombModel(napalm = false) {
     for (const z of [-0.2, 0.25]) box(g, 0.04, 0.05, 0.06, dark, 0, 0.19, z);
   }
   return g;
-}
-
-// ═══ 보급 포드: 팔각 몸통 · 보강 띠 · 주황 줄 표시등 · 착지 다리 4개 · 꼭대기 낙하산 고정쇠 · 그을린 밑동 · 글씨 ═══
-export function podModel() {
-  if (SK.facReady()) return SK.podSkin();
-  seed = 505;
-  const t = ctex('pod', 512, 256, (c, W, H) => {
-    c.fillStyle = '#353b40'; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2000; i++) { c.fillStyle = `rgba(255,255,255,${rnd() * 0.04})`; c.fillRect(rnd() * W, rnd() * H, 2, 2); }
-    c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 3; for (let i = 1; i < 8; i++) { c.beginPath(); c.moveTo(i * W / 8, 0); c.lineTo(i * W / 8, H); c.stroke(); }
-    for (let x = 0; x < W; x += 20) { c.fillStyle = '#c8a020'; c.fillRect(x, H - 26, 10, 22); c.fillStyle = '#111'; c.fillRect(x + 10, H - 26, 10, 22); }
-    c.fillStyle = 'rgba(230,225,210,.85)'; c.font = '900 30px Arial'; c.fillText('TF-09', 20, 60); c.fillText('TF-09', 276, 60); c.font = '700 16px Arial'; c.fillText('RESUPPLY · HANDLE WITH CARE', 20, 90); c.fillText('RESUPPLY · HANDLE WITH CARE', 276, 90);
-    const gr = c.createLinearGradient(0, H, 0, H * 0.45); gr.addColorStop(0, 'rgba(10,8,6,.85)'); gr.addColorStop(1, 'rgba(10,8,6,0)'); c.fillStyle = gr; c.fillRect(0, H * 0.45, W, H * 0.55);
-    grime(c, W, H, 40, 0.18);
-  });
-  const g = new THREE.Group(), hull = mat(0xffffff, { map: t, metalness: 0.5, roughness: 0.5 }), dark = mat(0x1d1f20, { metalness: 0.5, roughness: 0.6 }), burnt = mat(0x151312, { roughness: 0.95 }), steel = mat(0x6a6e72, { metalness: 0.7, roughness: 0.35 });
-  cyl(g, 0.72, 0.85, 2.3, hull, 0, 1.25, 0, 0, 0, 0, 8);
-  cyl(g, 0.18, 0.72, 0.75, mat(0x2c3136, { metalness: 0.5, roughness: 0.5 }), 0, 2.77, 0, 0, 0, 0, 8);
-  cyl(g, 0.12, 0.12, 0.22, steel, 0, 3.25, 0, 0, 0, 0, 8); add(g, new THREE.TorusGeometry(0.1, 0.025, 6, 12), steel, 0, 3.42, 0, 0, 0, 0);
-  for (const y of [0.35, 1.25, 2.15]) cyl(g, 0.82 - (y - 0.35) * 0.07, 0.83 - (y - 0.35) * 0.07, 0.08, dark, 0, y, 0, 0, 0, 0, 8);
-  cyl(g, 0.9, 0.95, 0.3, burnt, 0, 0.15, 0, 0, 0, 0, 8);
-  for (let i = 0; i < 4; i++) {   // 착지 다리 (접혀 나온 버팀)
-    const a = i / 4 * Math.PI * 2 + Math.PI / 8, o = V(Math.cos(a), 0, Math.sin(a));
-    rod(g, o.clone().multiplyScalar(0.78).setY(0.9), o.clone().multiplyScalar(1.05).setY(0.06), 0.05, dark, 6);
-    box(g, 0.28, 0.05, 0.28, dark, o.x * 1.05, 0.03, o.z * 1.05, 0, -a, 0);
-  }
-  for (let i = 0; i < 2; i++) { const a = i * Math.PI; box(g, 0.1, 1.5, 0.04, glow(0xff9a30), Math.cos(a + Math.PI / 2) * 0.0 + Math.sin(a) * 0.0, 1.35, Math.cos(a) * 0.79, 0, a, 0); }
-  merge(g);
-  return shadows(g);
 }
 
 // ═══ 자동 포탑: 삼각대 (발판) · 회전부 · 방탄판 · 탄약통 + 탄띠 · 총열 덮개 · 소염기 · 감지기 ═══

@@ -61,14 +61,6 @@ export function turretSkin(rocket, gat = false) {
 }
 // 항공 폭탄 (앞 = -z). 네이팜은 밝은 회녹색 · 굵은 통
 export function bombSkin(napalm) { const g = new THREE.Group(); part(g, 'fac/bomb', 0, 0, 0, Math.PI, napalm ? [1.45, 1.45, 0.95] : 1, napalm ? C(1.7, 1.65, 1.4) : C(1)); return g; }
-// 보급 포드: 밀폐 수송통 · 착지 다리 · 표시등 줄
-export function podSkin() {
-  const g = new THREE.Group(), dark = std(0x1d1f20); part(g, 'fac/canister', 0, 0.12, 0, 0, [1.62, 1.55, 1.62], C(1.5));
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a), z = Math.sin(a), l = mesh(g, new THREE.CylinderGeometry(0.045, 0.05, 0.95, 6), dark, x * 0.95, 0.45, z * 0.95); l.quaternion.setFromUnitVectors(V(0, 1, 0), V(-x * 0.32, 0.85, -z * 0.32).normalize()); l.castShadow = true; mesh(g, new THREE.CylinderGeometry(0.17, 0.19, 0.05, 10), dark, x * 1.1, 0.03, z * 1.1); }
-  for (const s of [-1, 1]) mesh(g, new THREE.BoxGeometry(0.09, 1.3, 0.04), glow(0xff9a30), 0, 1.35, s * 0.78);
-  const ring = mesh(g, new THREE.TorusGeometry(0.16, 0.03, 6, 14), dark, 0, 2.9, 0); ring.castShadow = true; mesh(g, new THREE.CylinderGeometry(0.1, 0.3, 0.12, 10), dark, 0, 2.78, 0);
-  return g;
-}
 export function mineSkin() {
   const g = new THREE.Group(); part(g, 'fac/mine');
   mesh(g, new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2010, emissiveIntensity: 0 }), 0, 0.105, 0); return g;
