@@ -66,7 +66,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.38.1';
+export const VERSION = '0.39.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -542,7 +542,8 @@ async function boot() {
     if (awarded) return; awarded = true;
     const x = xpFor(kind, r);
     const rec = { ...runK, kills: r.kills | 0, heads: r.heads | 0, strat: strike.nCalls | 0 };
-    if (kind === 'pve') { rec.ops = 1; rec.obj = r.done | 0; rec.extract = r.ok ? 1 : 0; rec.hard = r.ok && r.diff >= 3 ? 1 : 0; if (strike.variant !== 'zombie') rec.soldier = r.kills | 0; }
+    if (kind === 'pve') { rec.ops = 1; rec.obj = r.done | 0; rec.extract = r.ok ? 1 : 0; rec.hard = r.ok && r.diff >= 3 ? 1 : 0; }
+    if (kind === 'raid' && r.ok) rec.raid = 1;
     const ec = eco.finish(kind, { ...r, diff: r.diff ?? getDiff() }, rec);
     const extra = (ec.credits || ec.coins || ec.tokens ? `<div class="xpCur">${ec.credits ? curChip('credits', ec.credits, true) : ''}${ec.coins ? curChip('coins', ec.coins, true) : ''}${ec.tokens ? curChip('tokens', ec.tokens, true) : ''}</div>` : '')
       + ec.done.map(m => `<div class="xpMis">매일 미션 완료 · 토큰 +${m.tok}</div>`).join('');
@@ -1028,7 +1029,7 @@ async function boot() {
   $('campLobby').classList.toggle('campHere', CAMPUI);
   $('clVer').textContent = `TASK FORCE 09 // v${VERSION} BETA`;
   // 로비는 1344×756 기준으로 그린 뒤 화면에 맞게 배율 (폰은 글씨가 너무 작아지지 않게 최소 0.7배)
-  const lzFit = () => { const t = $('title'), W = t.clientWidth || innerWidth, H = t.clientHeight || innerHeight; document.documentElement.style.setProperty('--lz', Math.max(0.7, Math.min(1.6, W / 1344, H / 756)).toFixed(4)); };
+  const lzFit = () => { const t = $('title'), W = t.clientWidth || innerWidth, H = t.clientHeight || innerHeight; document.documentElement.style.setProperty('--lz', Math.max(Math.min(0.7, W / 1160), Math.min(1.6, W / 1344, H / 756)).toFixed(4)); };
   lzFit(); addEventListener('resize', lzFit); addEventListener('orientationchange', () => setTimeout(lzFit, 300));
   let zoneRuns = 0;
   // 강습 작전 난이도 선택 (기억해 둠)
@@ -1063,7 +1064,7 @@ async function boot() {
     const panel0 = panel; panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
     // 로비 배경 그림: 좀비 작전을 고르고 있거나 격리구역 맵이면 좀비 그림, 아니면 캠페인 · 병사 그림. 대원 화면만 3D 대원을 보여줌
-    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr');
+    $('title').classList.toggle('bgZ', id === 'ops' ? opSel === 'pvez' : ZONE); $('title').classList.toggle('oprOn', id === 'opr'); $('title').classList.toggle('passOn', id === 'pass');
     $('oprScreen').hidden = id !== 'opr';
     if (id === 'opr') { if (panel0 && panel0 !== 'opr') oprBackTo = panel0; renderOpr(); opStage.start(); } else opStage.stop();
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass';
@@ -1162,6 +1163,7 @@ async function boot() {
       else if (/^Arrow(Down|Right)$/.test(e.code)) { e.preventDefault(); stepOp(1); }
       return;
     }
+    if (panel === 'pass' && ecoUI?.key(e.code)) { e.preventDefault(); return; }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });

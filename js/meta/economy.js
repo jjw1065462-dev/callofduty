@@ -55,7 +55,7 @@ export const MISSION_POOL = [
   { k: 'bruiser', t: n => `브루저 워커 ${n}마리 처치`, g: [[2, 1], [5, 2]], w: 2 },
   { k: 'charger', t: n => `차저 워커 ${n}마리 처치`, g: [[1, 2], [3, 3]], w: 1 },
   { k: 'giga', t: n => `기가 워커 ${n}마리 처치`, g: [[1, 3]], w: 0.6 },
-  { k: 'soldier', t: n => `강습 작전 ①에서 병사 ${n}명 처치`, g: [[25, 1], [60, 2]], w: 1.2 },
+  { k: 'raid', t: n => `급습 작전 ${n}회 성공`, g: [[1, 1], [3, 2]], w: 1.5 },
   { k: 'kills', t: n => `아무 적 ${n}명 처치`, g: [[150, 1], [300, 2]], w: 1.5 },
   { k: 'heads', t: n => `헤드샷 ${n}회`, g: [[25, 1], [60, 2]], w: 2 },
   { k: 'obj', t: n => `작전 목표 ${n}개 완료`, g: [[3, 1], [6, 2]], w: 2 },
@@ -67,8 +67,8 @@ export const MISSION_POOL = [
 export const DAILY_N = 5, DAILY_REFILLS = 2;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export function msToMidnight() { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); return m - d; }
-function rollMissions(n = DAILY_N) {
-  const pool = MISSION_POOL.slice(), out = [];
+function rollMissions(n = DAILY_N, skip = []) {
+  const pool = MISSION_POOL.filter(m => !skip.includes(m.k)), out = [];
   while (out.length < n && pool.length) {
     let r = Math.random() * pool.reduce((s, m) => s + m.w, 0), i = 0;
     while ((r -= pool[i].w) > 0 && i < pool.length - 1) i++;
@@ -142,6 +142,9 @@ export class Economy {
   daily() {
     const e = this.e, d = today();
     if (!e.daily || e.daily.day !== d) { e.daily = { day: d, refills: 0, list: rollMissions() }; this.save(); }
+    // 없어진 종류의 미션(깰 수 없음)은 새 것으로 바꿈
+    const L = e.daily.list, dead = L.filter(m => !m.done && !MISSION_POOL.some(x => x.k === m.k));
+    if (dead.length) { const fresh = rollMissions(dead.length, L.map(m => m.k)); for (const m of dead) L[L.indexOf(m)] = fresh.shift(); this.save(); }
     return e.daily;
   }
   // 판 기록 → 미션 진행 · 다 깼으면 새로 뽑기 (하루 2번) · 토큰 지급. 반환: 이번에 깬 미션들
