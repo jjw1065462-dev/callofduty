@@ -10,7 +10,7 @@ import { relayModel, jammerModel, mortarModel, nestModel, bombModel, podModel, t
 import * as SK from '../assets/facilitySkins.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
-import { STRATAGEMS, stratLoadout, arrows, iconOf, ARROW } from './stratagems.js';
+import { STRATAGEMS, stratLoadout, arrows, iconOf, colorOf, ARROW } from './stratagems.js';
 // 멀티 전용: 쓰러진 동료를 신호기 자리로 다시 떨어뜨림
 const REINF = { id: 'reinf', name: '증원', cat: 'reinf', code: 'UDRLU', cd: 12, delay: 2.5, color: 0xffd84a };
 import { WEAPONS } from '../weapons/config.js';
@@ -422,7 +422,7 @@ export class StrikeOps {
   // 이번 판 스트라타젬 목록 그리기
   renderCalls() {
     const C = this.ui.calls;
-    C.innerHTML = '<span class="pvHint"></span>' + this.calls.map((c, i) => `<div class="pvCall" data-call="${i}" style="--c:#${c.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(c.id)}</i><div><b>${c.name}</b><span class="code">${[...c.code].map(x => `<em>${ARROW[x]}</em>`).join('')}</span></div><span class="cdt"></span><s></s></div>`).join('');
+    C.innerHTML = '<span class="pvHint"></span>' + this.calls.map((c, i) => `<div class="pvCall" data-call="${i}" style="--c:${colorOf(c.id)}"><i class="ic">${iconOf(c.id)}</i><div><b>${c.name}</b><span class="code">${[...c.code].map(x => `<em>${ARROW[x]}</em>`).join('')}</span></div><span class="cdt"></span><s></s></div>`).join('');
     this.ui.cells = [...C.querySelectorAll('.pvCall')].map(el => ({ el, s: el.querySelector('s'), cd: el.querySelector('.cdt'), ems: [...el.querySelectorAll('em')] }));
     this.ui.hint = C.querySelector('.pvHint');
   }

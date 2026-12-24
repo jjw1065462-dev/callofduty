@@ -46,7 +46,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { StrikeOps, BLAST, OPS as OP_TYPES, MODS, makeOperations } from './modes/strike.js';
 import { Zombies } from './enemies/zombies.js';
-import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, CAT_NAME } from './modes/stratagems.js';
+import { STRATAGEMS, PICKABLE, stratLoadout, arrows, iconOf, colorOf, CAT_NAME } from './modes/stratagems.js';
 import { Mission, loadCampaign } from './campaign/mission.js';
 import { MISSIONS } from './campaign/missions.js';
 import { CampaignLobby, showResult } from './ui/campaignUI.js';
@@ -66,7 +66,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.39.1';
+export const VERSION = '0.39.2';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1136,7 +1136,7 @@ async function boot() {
   for (const c of document.querySelectorAll('.gearCard[data-gun]')) c.addEventListener('click', () => { audio.init(); if (!eco.ownsPrimary(c.dataset.gun)) { audio.hudBlip?.(0); gearMsg(`${WEAPONS[c.dataset.gun].name}: 잠김 — ${eco.where('primary', c.dataset.gun)}`); return; } weapons.setPrimary(c.dataset.gun); audio.swap?.(); setPanel('gear'); });
   // 스트라타젬 4개 고르기 (강습 작전)
   const drawSg = () => {
-    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:#${S.color.toString(16).padStart(6, '0')}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초 · 관통 ${ARMOR[S.pen ?? WEAPONS[S.weapon]?.pen ?? 0]}` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
+    $('sgGrid').innerHTML = PICKABLE.map(id => { const S = STRATAGEMS[id], own = eco.ownsStrat(id); return `<button class="sgCard${own && stratLoadout.list.includes(id) ? ' sel' : ''}${own ? '' : ' locked'}" data-sg="${id}" style="--c:${colorOf(id)}"><i class="ic">${iconOf(id)}</i><b>${S.name}</b><span>${arrows(S.code)}</span><small>${own ? `${CAT_NAME[S.cat]} · 대기 ${S.cd}초 · 관통 ${ARMOR[S.pen ?? WEAPONS[S.weapon]?.pen ?? 0]}` : '🔒 ' + eco.where('strat', id)}</small></button>`; }).join('');
     $('sgCount').textContent = `${stratLoadout.list.filter(k => eco.ownsStrat(k)).length} / 4`;
   };
   drawSg();

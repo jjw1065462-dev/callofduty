@@ -625,10 +625,10 @@ body.camp #topLeft #score { display: none; }
 #pvObjs li.wait { opacity: .45; }
 #pvObjs em { font-style: normal; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* 스트라타젬: 키보드는 왼쪽 세로 목록, 터치는 아래 가운데 줄. 열면(Z) 방향 코드가 보이고 입력한 만큼 밝아짐 */
-#pvCalls { position: absolute; left: calc(16px + var(--sal)); bottom: calc(112px + var(--sab)); display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
-#pvCalls .pvCall { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; min-width: 150px; padding: 3px 8px 3px 4px; border-left: 3px solid rgba(255,255,255,.25); background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.15)); font-size: 11px; color: var(--hud); transition: transform .12s, opacity .12s; }
-#pvCalls .pvCall .ic { width: 22px; height: 22px; flex: none; display: grid; place-items: center; background: rgba(255,255,255,.08); border-radius: 3px; color: var(--c, #47a8ff); }
-#pvCalls .pvCall .ic svg { width: 17px; height: 17px; fill: currentColor; }
+#pvCalls { position: absolute; left: calc(16px + var(--sal)); bottom: calc(124px + var(--sab)); display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+#pvCalls .pvCall { position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; min-width: 150px; padding: 1px 8px 1px 4px; border-left: 3px solid rgba(255,255,255,.25); background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.15)); font-size: 11px; color: var(--hud); transition: transform .12s, opacity .12s; }
+#pvCalls .pvCall .ic { box-sizing: border-box; width: 26px; height: 26px; flex: none; display: grid; place-items: center; background: rgba(0,0,0,.45); border: 1px solid var(--c, #47a8ff); color: var(--c, #47a8ff); }
+#pvCalls .pvCall .ic svg { width: 21px; height: 21px; fill: currentColor; }
 #pvCalls .pvCall b { display: block; font-weight: 700; white-space: nowrap; }
 #pvCalls .pvCall .code { display: none; letter-spacing: .08em; font-size: 14px; line-height: 1.05; color: rgba(255,255,255,.4); font-weight: 800; }
 #pvCalls .pvCall .code em { font-style: normal; }
@@ -665,9 +665,9 @@ body.touchUI.pvTyping #pvPad { display: grid; }
 .pvMk.sup i { border-color: #47a8ff; } .pvMk.sup b { color: #47a8ff; }
 body.pve body.pvMenu body.touchUI #pvCalls { bottom: calc(10px + var(--sab)); }
 body.touchUI #pvCalls { left: 50%; bottom: calc(10px + var(--sab)); transform: translateX(-50%); flex-direction: row; align-items: flex-end; }
-body.touchUI #pvCalls .pvCall { min-width: 0; flex-direction: column; gap: 2px; width: calc(72px * var(--bs)); padding: 5px 3px; text-align: center; border-left: 0; border-top: 3px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); }
+body.touchUI #pvCalls .pvCall { min-width: 0; flex-direction: column; gap: 2px; width: calc(72px * var(--bs)); padding: 3px 3px; text-align: center; border-left: 0; border-top: 3px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); }
 body.touchUI #pvCalls.open .pvCall { border-top-color: var(--c, #47a8ff); }
-body.touchUI #pvCalls .pvCall b { font-size: 10px; white-space: normal; line-height: 1.1; }
+body.touchUI #pvCalls .pvCall b { word-break: keep-all; font-size: 10px; white-space: normal; line-height: 1.1; }
 body.touchUI #pvCalls .pvCall .cdt { margin: 0; padding: 0; }
 body.touchUI #pvCalls .pvHint { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -6px); }
 body.touchUI #pveBox { top: calc(170px + var(--sat)); }
@@ -678,10 +678,10 @@ body.touchUI.pve #objective { display: none; }   /* 강습: 목표는 목록(pve
 /* 로비: 스트라타젬 고르기 */
 .sgKick { margin-top: 14px; } .sgKick span { color: #ffd040; margin-left: 6px; }
 .sgGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.sgCard { display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; align-items: center; text-align: left; padding: 6px 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #e8ecef; border-radius: 4px; cursor: pointer; font: inherit; }
-.sgCard .ic { grid-row: span 2; width: 26px; height: 26px; display: grid; place-items: center; color: var(--c, #47a8ff); background: rgba(255,255,255,.06); border-radius: 3px; }
-.sgCard .ic svg { width: 18px; height: 18px; fill: currentColor; }
-.sgCard b { font-size: 12px; } .sgCard span { font-size: 13px; letter-spacing: .06em; color: rgba(255,255,255,.55); font-weight: 800; }
+.sgCard { display: grid; grid-template-columns: 30px 1fr; gap: 2px 6px; align-items: center; text-align: left; padding: 6px 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #e8ecef; border-radius: 4px; cursor: pointer; font: inherit; }
+.sgCard .ic { grid-row: span 2; box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; color: var(--c, #47a8ff); background: rgba(0,0,0,.4); border: 1px solid var(--c, #47a8ff); }
+.sgCard .ic svg { width: 24px; height: 24px; fill: currentColor; }
+.sgCard b { font-size: 12px; white-space: nowrap; letter-spacing: -.03em; } .sgCard span { font-size: 13px; letter-spacing: .06em; color: rgba(255,255,255,.55); font-weight: 800; }
 .sgCard small { grid-column: 2; font-size: 10px; color: rgba(255,255,255,.45); }
 .sgCard.sel { border-color: #ffd040; background: rgba(255,208,64,.16); }
 .sgCard.sel span { color: #ffd040; }
@@ -722,7 +722,7 @@ body.phone #compass { top: calc(56px + var(--sat)); width: 220px; }
 body.phone #mTimer { top: calc(86px + var(--sat)); transform: translateX(-50%) scale(.6); transform-origin: top center; }
 body.phone #waveBanner { top: calc(130px + var(--sat)); }
 body.phone #radio { font-size: 12px; max-width: 46vw; }
-body.phone #pvCalls { left: calc(50% - 14px); } body.phone #pvCalls .pvCall { width: 52px; } body.phone #pvCalls .pvCall b { font-size: 9px; }
+body.phone #pvCalls { left: calc(50% - 14px); } body.phone #pvCalls .pvCall { width: 52px; } body.phone #pvCalls .pvCall b { font-size: 9px; letter-spacing: -.07em; }
 
 /* 강습 작전 난이도 1~5 */
 .diffBox { margin: 12px 0 4px; padding: 12px 14px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 6px; max-width: 640px; }
@@ -1031,7 +1031,7 @@ body.phone .oprSide { width: 210px; } body.phone .oprCard > span { display: none
 .dtBody { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 0 20px 10px; }
 .dtArt { height: 146px; margin: 0 -20px 12px; display: grid; place-items: center; background: radial-gradient(ellipse closest-side at 50% 50%, color-mix(in srgb, var(--pc) 40%, transparent), transparent); } .dtArt .art { width: 86%; height: 124px; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0,0,0,.7)); }
 /* 스트라타젬 아이콘 (공중 지원 · 포탑) */
-.sgi { display: grid; place-items: center; width: 104px; height: 104px; box-sizing: border-box; color: var(--c); border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 13%, #0b0e11); } .sgi svg { width: 68%; height: 68%; fill: currentColor; }
+.sgi { display: grid; place-items: center; width: 104px; height: 104px; box-sizing: border-box; color: var(--c); border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 13%, #0b0e11); } .sgi svg { width: 76%; height: 76%; fill: currentColor; }
 .tile .sgi { position: absolute; left: 50%; top: 46%; width: auto; height: 50%; aspect-ratio: 1; transform: translate(-50%, -50%); } .shut .tile .sgi { filter: brightness(.8) saturate(.8); }
 .shRow .sgi { width: 62px; height: 62px; justify-self: center; } .shRow.own .sgi { opacity: .85; }
 .bigB { display: flex; align-items: center; gap: 16px; } .bigB b { font: 700 58px/1 var(--lzF); } .bigB .bi { width: 66px; height: 66px; color: var(--pc); } .bigTok svg { width: 84px; height: 84px; }

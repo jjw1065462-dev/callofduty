@@ -1,7 +1,7 @@
 // 스토어 (패스 표지 · 스트라타젬 상점) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) · 지갑 · 장비 카드 잠금 표시
 //   무기 · 차량 그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 공중 지원 · 포탑은 스트라타젬 아이콘
 import { PASSES, SHOP, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
-import { STRATAGEMS, arrows, CAT_NAME, iconOf } from '../modes/stratagems.js';
+import { STRATAGEMS, arrows, CAT_NAME, iconOf, colorOf } from '../modes/stratagems.js';
 import { WEAPONS, ARMOR } from '../weapons/config.js';
 
 const $ = id => document.getElementById(id);
@@ -18,7 +18,7 @@ const IMG = 'assets/ui/pass/';
 const pic = (k, cls = 'art') => `<img class="${cls}" src="${IMG}${k}.webp" alt="" loading="lazy" decoding="async" draggable="false">`;
 // 공중 지원 · 포탑은 그림 대신 게임 속 호출 목록과 같은 스트라타젬 아이콘 (무기 · 차량은 모델 그림)
 const iconOnly = (k) => /^(air|sentry)$/.test(STRATAGEMS[k]?.cat);
-const art = (k) => iconOnly(k) ? `<span class="sgi" style="--c:#${STRATAGEMS[k].color.toString(16).padStart(6, '0')}">${iconOf(k)}</span>` : pic(k);
+const art = (k) => iconOnly(k) ? `<span class="sgi" style="--c:${colorOf(k)}">${iconOf(k)}</span>` : pic(k);
 const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0z"/></svg>';
 const CHEV = (d) => `<svg class="chev" viewBox="0 0 24 24"><path d="${d < 0 ? 'M15.5 4L7.5 12l8 8' : 'M8.5 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>`;
 const CHECK = '<svg class="ck" viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
