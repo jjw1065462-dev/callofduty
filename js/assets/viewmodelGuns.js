@@ -108,10 +108,12 @@ export function buildGuns({ M, A, L, gunWear }) {
     }
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);
     RGRIP(rh);
     const pc = (P.pz[0] + P.pz[1]) / 2 - 0.01;
+    rh.fit(kind + '.r');
     lh.grasp(V(0, P.tubeY, pc), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), Math.min(P.pw, P.ph) / 2 + 0.002, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.fit(kind + '.l');
     const lhRest = lh.snap();
     // 장전: 손바닥을 위로 하고 탄을 장전구에 밀어 넣는 자세
     const portC = V(0, -0.062 - (gl ? 0.018 : 0), 0.045);
@@ -250,16 +252,19 @@ export function buildGuns({ M, A, L, gunWear }) {
     scope(g, M, L, { y: SY, z0: -0.25, z1: 0.13, r: 0.0165, rb: 0.03, ro: 0.021, mountY: RY + 0.03 });
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);
     RGRIP(rh);
+    rh.fit('sniper.r');
     const rhGrip = rh.snap();
     // 노리쇠 손잡이를 엄지·검지로 집는 자세 (손등 바깥·위)
-    const kW = KNOB.clone().add(V(0, RY, 0));
-    const rhBolt = placeHand(rh, kW.clone().add(V(0.012, 0.006, 0.012)), V(0.7, 0.7, 0.1), V(-0.45, 0.2, -1), { curl: [[40, 54, 30], [62, 76, 44], [74, 86, 52], [80, 88, 54]], spread: 1, thumb: [30, 30, 20] });
+    const KB = V(0.043, -0.0645, 0.083), kW = KB.clone().add(V(0, RY, 0));   // KB: 실사 모델 노리쇠 손잡이 자리 (노리쇠 축 기준)
+    const rhBolt = placeHand(rh, kW, V(0.75, 0.62, 0.1), V(-0.45, 0.2, -1), { curl: [[48, 62, 34], [56, 70, 40], [66, 78, 46], [72, 82, 48]], spread: 1, thumb: [42, 22, 24] }, V(-0.022, -0.036, -0.062));
     rh.blend(rhGrip, rhGrip, 0);
     lh.grasp(V(0, 0.03, -0.36), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.031, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.fit('sniper.l');
     const lhRest = lh.snap();
     lh.grasp(V(0, -0.08, -0.025), V(0, 1, 0), V(-1, 0, 0), 0.034, { thumb: [20, 30, 20], spread: 1 });
+    lh.fit('sniper.mag');
     const lhMag = lh.snap();
     lh.blend(lhRest, lhRest, 0);
     for (const a of [rh, lh]) { a.update(); g.add(a.group); }
@@ -283,7 +288,7 @@ export function buildGuns({ M, A, L, gunWear }) {
       // 손은 손잡이를 따라감: 기본 자세 보간 + (현재 손잡이 위치 - 기본 손잡이 위치) × 쥔 정도
       const A_ = rSn[s.a.h], B_ = rSn[s.b.h]; rh.blend(A_, B_, s.e);
       const onKnob = (s.a.h === 'bolt' ? 1 - (s.b.h === 'grip' ? s.e : 0) : (s.b.h === 'bolt' ? s.e : 0));
-      _k.copy(KNOB).applyEuler(bolt.rotation).add(bolt.position).sub(V(0, RY, 0)).sub(KNOB);
+      _k.copy(KB).applyEuler(bolt.rotation).add(bolt.position).sub(V(0, RY, 0)).sub(KB);
       rh.hand.position.addScaledVector(_k, onKnob); rh.update();
       return { p: val(s, 'gp'), r: val(s, 'gr') };
     };

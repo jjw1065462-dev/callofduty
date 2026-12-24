@@ -166,7 +166,7 @@ function upperArmGeo(bare, C, mus = 0) {
         r += off;
       }
       pos.push(Math.sin(a) * r, t, Math.cos(a) * r);
-      const vv = cloth ? t * 0.3 : C.ZJ + C.CUFF + 0.25 * (0.96 - 0.5 * Math.max(0, t) / Math.max(0.01, bare));
+      const vv = cloth ? t * 0.3 : C.ZJ + C.CUFF + 0.29 * (0.96 - 0.5 * Math.max(0, t) / Math.max(0.01, bare));
       uv.push(j / RAD * (cloth ? 0.32 : 0.26), vv);
     }
   });

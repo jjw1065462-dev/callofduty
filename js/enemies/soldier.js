@@ -578,6 +578,27 @@ export class Soldier {
     const R = this.rifle, rq = R.getWorldQuaternion(new THREE.Quaternion());
     const W = (x, y, z) => R.localToWorld(V(x, y, z));
     const bodyPole = (x, y, z) => this.body.localToWorld(V(x, y, z));
+    const G = this.tpl.grip;
+    if (G) {   // 총 표면에 맞춰 둔 쥐는 자세를 그대로 (손목 위치 · 손 · 손가락)
+      twoBoneIK(this.b.RightArm, this.b.RightForeArm, this.b.RightHand, R.localToWorld(G.Right.p.clone()), bodyPole(0.55, 0.7, 0.25));
+      // 왼손: 어깨를 앞으로 내밀고, 그래도 안 닿으면 손을 총열덮개를 따라 몸 쪽으로 당겨 잡음 (팔이 떠서 손이 총에서 떨어지지 않게)
+      const lt = G.Left.p.clone(), cl = this.nodes?.LeftShoulder, sp = V(), ap = V();
+      if (cl) {
+        cl.getWorldPosition(sp); this.b.LeftArm.getWorldPosition(ap).sub(sp).normalize();
+        const to = R.localToWorld(lt.clone()).sub(sp).normalize(), an = ap.angleTo(to);
+        if (an > 0.01) rotateWorld(cl, _q.setFromAxisAngle(ap.cross(to).normalize(), Math.min(0.32, an)));
+      }
+      const S = this.b.LeftArm.getWorldPosition(V()), E = this.b.LeftForeArm.getWorldPosition(sp), L = (S.distanceTo(E) + E.distanceTo(this.b.LeftHand.getWorldPosition(ap))) * 0.985;
+      R.worldToLocal(S);
+      const zr = Math.sqrt(Math.max(0, L * L - (S.x - lt.x) ** 2 - (S.y - lt.y) ** 2)); lt.z = clamp(S.z - zr, lt.z, lt.z + 0.17);
+      twoBoneIK(this.b.LeftArm, this.b.LeftForeArm, this.b.LeftHand, R.localToWorld(lt.clone()), bodyPole(-0.45, 0.75, -0.25));
+      for (const s of ['Left', 'Right']) {
+        setWorldQuat(this.b[s + 'Hand'], rq.clone().multiply(G[s].q));
+        this.b[s + 'Fingers'].flat().concat(this.b[s + 'Thumb']).forEach((b, i) => b.quaternion.copy(G[s].f[i]));
+        this.b[s + 'Hand'].updateMatrixWorld(true);
+      }
+      return;
+    }
     const tr = W(0.022, -0.072, 0.175), tl = W(-0.012, -0.03, -0.3);
     twoBoneIK(this.b.RightArm, this.b.RightForeArm, this.b.RightHand, tr, bodyPole(0.55, 0.7, 0.25));
     twoBoneIK(this.b.LeftArm, this.b.LeftForeArm, this.b.LeftHand, tl, bodyPole(-0.45, 0.75, -0.25));

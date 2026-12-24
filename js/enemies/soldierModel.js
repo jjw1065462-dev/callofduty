@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox, extrude, rod } from '../assets/geo.js';
 import { flatMerged, avgColor, mergeByMaterial } from '../world/instancer.js';
-import { makeArms } from '../assets/arms.js';
+import { makeArms, gloveColors } from '../assets/arms.js';
+import { GRIPS } from '../assets/gripPoses.js';
 // HD: 목을 이만큼 늘림 (머리 회전점 · 머리 모양을 함께 올림)
 const NECK_X = 0.028;
 import { buildAnatomy } from './anatomy.js';
@@ -146,7 +147,7 @@ function fitHands(root, L) {
     const [b0, b1, b2] = ud.armBones; map.set(b0, s + 'Hand'); map.set(b1, s + 'ForeArm'); map.set(b2, s + 'ForeArm');
     // 장갑 면(재질 0번 묶음)만 떼어 옮김
     const skin = ud.skin, g = skin.geometry, idx = g.index.array;
-    const bones = skin.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, uv = g.attributes.uv, col = g.attributes.color, gp = g.attributes.position;
+    const bones = skin.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, uv = g.attributes.uv, gcol = gloveColors(), gp = g.attributes.position;
     const part = (mi, maxD = Infinity) => {
     const gr = g.groups.find(x => x.materialIndex === mi);
     const remap = new Map(), pos = [], uvs = [], cols = [], ws = [], tri = [];
@@ -157,7 +158,7 @@ function fitHands(root, L) {
       if (!remap.has(vi)) {
         remap.set(vi, pos.length / 3);
         const p = T(skin.getVertexPosition(vi, V()));
-        pos.push(p.x, p.y, p.z); uvs.push(uv.getX(vi), uv.getY(vi)); cols.push(col.getX(vi), col.getY(vi), col.getZ(vi));
+        pos.push(p.x, p.y, p.z); uvs.push(uv.getX(vi), uv.getY(vi)); cols.push(gcol[vi * 3], gcol[vi * 3 + 1], gcol[vi * 3 + 2]);
         const w = [];
         for (let c = 0; c < 4; c++) { const ww = sw.getComponent(vi, c); if (ww > 1e-4) w.push([map.get(bones[si.getComponent(vi, c)]) || s + 'Hand', ww]); }
         ws.push(w);
@@ -173,6 +174,15 @@ function fitHands(root, L) {
     return { geo, w: ws };
     };
     out[s] = { glove: part(0) };
+    // 소총을 쥔 자세: 1인칭에서 총 표면에 맞춘 손 (gripPoses.js 'rifle.r' / 'rifle.l') 을 병사 손뼈 회전으로 옮김
+    //   p = 소총 기준 손목 위치, q = 소총 기준 손 회전, f = 손가락 뼈 회전 (검지 → 새끼, 엄지, 부모 기준)
+    const G = GRIPS[-ts > 0 ? 'rifle.r' : 'rifle.l'], qh = new THREE.Quaternion().fromArray(G.q).normalize(), Ri = new THREE.Quaternion().setFromRotationMatrix(R).invert();
+    const pj = [...ud.fingers.flatMap(f => f.joints), ...ud.thumb.joints], wq = (o) => o.getWorldQuaternion(new THREE.Quaternion());
+    const q0 = pj.map(wq); arm.setPose(G); arm.group.updateMatrixWorld(true);
+    const bones2 = [...FN, 'Thumb'].flatMap(f => [1, 2, 3].map(n => nodes[s + 'Hand' + f + n]));
+    const gh = qh.clone().multiply(Ri).multiply(wq(nodes[s + 'Hand'])), gj = pj.map((o, i) => qh.clone().multiply(wq(o)).multiply(q0[i].invert()).multiply(Ri).multiply(wq(bones2[i])));
+    const C = V(0, -0.02, -0.045);
+    (out.grip ??= {})[s] = { p: C.clone().add(wrist.clone().sub(C).multiplyScalar(k)).applyQuaternion(qh).add(V(...G.p)), q: gh, f: gj.map((g, i) => (i % 3 ? gj[i - 1] : gh).clone().invert().multiply(g)) };
   }
   root.updateMatrixWorld(true);
   return out;
@@ -495,6 +505,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     // 장갑: 1인칭 손 모델과 같은 장갑 (HD) / 이전: 손목 커프 + 손바닥 + 손가락 + 너클 보호대
     if (HD) {
       const H = hands[s], put = (P_, c) => batches.get('flat').add(P_.geo, (p, i) => P_.w[i].map(([n, w]) => [B(n), w]), c);
+      if (CIV) H.glove.geo.deleteAttribute('color');
       if (CIV) batches.get('flat').add(H.glove.geo, (p, i) => H.glove.w[i].map(([n, w]) => [B(n), w]), _white, 1, 0, 1);   // 민간인: 맨손 (피부색)
       else put(H.glove, new THREE.Color(0.78, 0.78, 0.74));
       continue;
@@ -784,8 +795,8 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   const layerCtx = anat ? { P, K, B, anat, zc, kw, kd, hc: hc0, skeleton, root, bindMatrix: body.children[0].bindMatrix.clone() } : null;
   const ck = HD ? 'hd' : 'legacy';
   const headOff = 0.1 + (HD ? NECK_X : 0) - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
-  if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx };
-  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx };
+  if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
+  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
   const vm = kit.viewmodel({ wear: HD }).rifle;   // 모양은 그대로, 재질은 1인칭 소총과 같은 마모 재질
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
@@ -810,5 +821,5 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
 
   rifleCache[ck] = rifle;
   const clips = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
-  return { scene: root, clips, rifle, P, materials: mat, build, anatomy: anat, headOff, layerCtx };
+  return { scene: root, clips, rifle, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
 }

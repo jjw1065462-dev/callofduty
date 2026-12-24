@@ -189,14 +189,14 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
 
     // 손: 오른손은 손잡이, 왼손은 총열덮개 아래
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.2, -0.3, 0.34); lh.elbow.set(-0.3, -0.32, -0.12);   // 팔꿈치: 손목이 이쪽을 향하도록 쥐는 각도를 자동 계산
-    rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [5, -5, 25] });
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.32, -0.12);   // 팔꿈치: 손목이 이쪽을 향하도록 쥐는 각도를 자동 계산
+    rh.grasp(V(0, -0.088, 0.1), V(0, -0.87, 0.5), V(1, 0, 0.1), 0.018, { curl: [[22, 34, 14]], thumb: [5, -5, 25] }); rh.fit(g.name + '.r');
     // 왼손: 총열덮개를 아래-오른쪽에서 받치고, 엄지는 왼쪽 면을 따라 앞-위로 뻗음
     // 받침 파지: 손을 덮개에 30° 비스듬히 감아 손바닥이 플레이어 쪽을 보게 + 손바닥을 젖혀 열고, 엄지는 덮개 왼쪽 면을 따라 앞으로
-    lh.grasp(V(0, 0.04, -0.37), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.034, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.grasp(V(0, 0.04, -0.37), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.034, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 }); lh.fit(g.name + '.l');
     // 재장전용 왼손 자세: 탄창 옆면을 감싸 쥠
     const lhRest = lh.snap();
-    lh.grasp(V(0, -0.17, -0.06), V(0, 0.985, -0.17), V(-1, 0, 0), 0.03, { thumb: [20, 30, 20], spread: 1 });
+    lh.grasp(V(0, -0.17, -0.06), V(0, 0.985, -0.17), V(-1, 0, 0), 0.03, { thumb: [20, 30, 20], spread: 1 }); lh.fit(g.name + '.mag');
     const lhMag = lh.snap();
     // 노리쇠 멈치(왼쪽 -0.031, -0.01, -0.07)를 손바닥으로 치는 자세: 손등은 바깥(-x), 손가락은 앞·위
     const lhSlap = placeHand(lh, V(-0.036, -0.012, -0.07), V(-1, 0.1, 0), V(0, 0.5, -1), { curl: [[12, 14, 8], [10, 12, 8], [12, 14, 8], [16, 16, 10]], spread: 4, thumb: [44, 6, 8] });
@@ -207,11 +207,12 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     lh.blend(lhRest, lhRest, 0);
     const snaps = { rest: lhRest, mag: lhMag, slap: lhSlap, wrist: lhWrist };
     // 손목 단말기 (왼쪽 손목 위 작은 화면): 평소엔 어둡게, 확인할 때 켜짐
-    const wdev = new THREE.Group(); wdev.position.set(0, 0.03, 0.095); lh.hand.add(wdev);
-    add(wdev, roundBox(0.042, 0.012, 0.05, 0.004), L.flat(0x15181b, 0.6, 0.2), 0, 0, 0);
+    const wdev = new THREE.Group(), wb = lh.hand.userData.skin.skeleton, wi = wb.bones.indexOf(lh.hand.userData.armBones[0]);
+    lh.hand.userData.wear = (bare) => { wb.boneInverses[wi].clone().multiply(new THREE.Matrix4().makeTranslation(0.002, bare ? 0.0265 : 0.041, 0.074)).decompose(wdev.position, wdev.quaternion, wdev.scale); };   // 맨팔은 손목이 가늘어 더 낮게
+    lh.hand.userData.wear(A.look() && A.look().sleeve !== 'long'); wb.bones[wi].add(wdev);   // 장갑 손목 위에 얹어 손목과 같이 움직이게
+    add(wdev, roundBox(0.036, 0.009, 0.034, 0.003), L.flat(0x15181b, 0.6, 0.2), 0, 0, 0);
     const wScrM = new THREE.MeshBasicMaterial({ color: 0x0b1a12 });
-    add(wdev, new THREE.PlaneGeometry(0.032, 0.038), wScrM, 0, 0.0065, 0, -Math.PI / 2, 0, 0, false);
-    for (const s of [-1, 1]) add(wdev, roundBox(0.012, 0.008, 0.07, 0.003), L.flat(0x222528, 0.9), s * 0.026, -0.006, 0);
+    add(wdev, new THREE.PlaneGeometry(0.029, 0.026), wScrM, 0, 0.005, 0, -Math.PI / 2, 0, 0, false);
     const E0 = lh.elbow.clone(), EW = [-0.44, -0.16, 0.24];
     const wristHand = track([
       { t: 0, h: 'rest', eb: [E0.x, E0.y, E0.z] },
@@ -409,14 +410,15 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     add(mag, new THREE.CylinderGeometry(0.0045, 0.0045, 0.018, 10), M.brass, 0, -0.008, 0.044, Math.PI / 2 + MA);
     add(mag, new THREE.SphereGeometry(0.0045, 10, 8), L.flat(0xa87a46, 0.35, 0.9), 0, -0.008, 0.034);
     const rh = A.arm(1), lh = A.arm(-1);
-    rh.elbow.set(0.14, -0.3, 0.38); lh.elbow.set(-0.16, -0.32, 0.36);
-    rh.grasp(V(0, -0.072, 0.058), V(0, -0.96, 0.27), V(1, 0, 0.1), 0.019, { curl: [[20, 30, 12]], thumb: [12, 0, 25] });
-    lh.grasp(V(0, -0.082, 0.056), V(0, 0.96, -0.27), V(-1, 0, 0.25), 0.039, { thumb: [20, 0, 15] });
+    const GN = kind === 'inc' ? 'dualinc' : g.name;
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.16, -0.32, 0.36);
+    rh.grasp(V(0, -0.072, 0.058), V(0, -0.96, 0.27), V(1, 0, 0.1), 0.019, { curl: [[20, 30, 12]], thumb: [12, 0, 25] }); rh.fit(GN + '.r');
+    lh.grasp(V(0, -0.082, 0.056), V(0, 0.96, -0.27), V(-1, 0, 0.25), 0.039, { thumb: [20, 0, 15] }); lh.fit(GN + '.l');
     const lhRest = lh.snap();
     // 새 탄창을 쥔 왼손 (탄창이 0.07 빠진 상태 기준)
     const AXd = [0, -Math.cos(MA), -Math.sin(MA)], OUT = 0.07;
     const magOut = new THREE.Matrix4().makeTranslation(AXd[0] * OUT, AXd[1] * OUT, AXd[2] * OUT);
-    lh.grasp(V(0, -0.168, 0.081), V(0, Math.cos(MA), Math.sin(MA)), V(-1, 0, 0.3), 0.014, { thumb: [28, 30, 20] });
+    lh.grasp(V(0, -0.168, 0.081), V(0, Math.cos(MA), Math.sin(MA)), V(-1, 0, 0.3), 0.014, { thumb: [28, 30, 20] }); lh.fit(GN + '.mag');
     const lhMag = lh.snap();
     // 슬라이드 뒤쪽을 위에서 덮어 잡는 왼손 (당겼다 놓기)
     lh.grasp(V(0, 0.033, 0.058), V(0, 0, -1), V(-0.4, 1, 0), 0.016, { thumb: [24, 24, 14] });
@@ -595,7 +597,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     const RING = V(-0.026, top + 0.008, 0.008);
 
     const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.3);
-    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), round ? 0.03 : kind === 'impact' ? 0.027 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] });
+    rh.grasp(V(0, -0.004, 0), V(0, -1, 0.15), V(1, 0, 0.35), round ? 0.03 : kind === 'impact' ? 0.027 : stick ? 0.014 : 0.022, { thumb: [10, 0, 30] }); rh.fit(kind + '.r');
     rh.update(); rig.add(rh.group);
     const grip = rh.pose;
     // 왼손: 화면 밖 / 고리에 검지 걸기 / 앞으로 뻗어 겨눔
@@ -691,7 +693,7 @@ export function makeViewmodel(L, { hd = false, wear = hd } = {}) {
     const A_ = V(0, -0.55, 0.83).normalize();
     item.quaternion.setFromUnitVectors(V(0, 1, 0), A_.clone().negate());
     const rh = A.arm(1); rh.elbow.set(0.14, -0.32, 0.32);
-    rh.grasp(V(0, 0, 0), A_, V(1, 0, 0.1), 0.0135, { thumb: [16, 8, 30] });
+    rh.grasp(V(0, 0, 0), A_, V(1, 0, 0.1), 0.0135, { thumb: [16, 8, 30] }); rh.fit('knife.r');
     rh.update(); g.add(rh.group);
     const stabTrack = track([
       { t: 0, gp: [0, 0, 0], gr: [0, 0, 0] },

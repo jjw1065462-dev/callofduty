@@ -7,6 +7,7 @@ import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
 import { loadSkins } from './assets/skins.js';
 import { setupGunSkins } from './weapons/gunSkins.js';
+import { setupGloves } from './assets/arms.js';
 import { buildLevel, makeFarCull } from './world/level.js';
 import { batchStatic } from './world/batch.js';
 import { setupLighting } from './world/lighting.js';
@@ -64,7 +65,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -118,7 +119,7 @@ async function boot() {
   await loadStep(0.5, '텍스처 만드는 중…');
   const M = createMaterials(renderer, settings.quality);
   const pbr = new PBRLibrary(renderer, { quality: settings.quality, slim: RAID });
-  setupGunSkins({ touch: !!pbr.maxSize, anisotropy: pbr.aniso });
+  setupGunSkins({ touch: !!pbr.maxSize, anisotropy: pbr.aniso }); setupGloves({ touch: !!pbr.maxSize });
   const kit = createAssetKit(renderer, { textureSize: settings.quality === 'low' ? 256 : 512, pbr });
   if (!RAID) await loadSkins(kit, pbr);   // 맵 소품 실사 모델 (급습 실내는 자기 가구 세트를 씀)
   await loadStep(0.7, '도시 짓는 중…');

@@ -1,28 +1,26 @@
-// 1인칭 팔 모델: 실제 사람 팔 — 전술 장갑(가죽 손바닥·원단 손등·너클 패드·벨크로) + 걷어 올린 멀티캠 소매 아래 맨 팔뚝(뼈 돌기·근육·핏줄)
+// 1인칭 팔 모델: 실사 전술 장갑 + 전투복 소매 (gloveData.js, 질감 assets/arms) + 걷은 소매 아래 맨 팔뚝(뼈 돌기·근육·핏줄)
 // 손가락 3마디 + 엄지 관절 + 손목 관절 → 포즈(열린 손, 주먹, 집기, 포인트, 엄지, 흔들기, 총 파지)를 섞어서 애니메이션 가능.
 //
 // 손 로컬 좌표: 손바닥이 -y, 손가락이 -z, 손목이 +z, 손등이 +y. side=1 오른손(엄지가 -x), -1 왼손.
 import * as THREE from 'three';
+import { GLOVE, GLOVE_BIN, GLOVE_COL } from './gloveData.js';
+import { GRIPS } from './gripPoses.js';
 
 const DEG = Math.PI / 180;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// [3마디 길이], 반지름, 뿌리 z 보정
-export const FINGERS = [
-// 길이: 중지 > 약지 > 검지 > 새끼 (엄지는 따로)
-  { lens: [0.0375, 0.0228, 0.0182], r: 0.0091, dz: 0.002 },   // 검지
-  { lens: [0.041, 0.0255, 0.019], r: 0.0096, dz: 0 },         // 중지
-  { lens: [0.039, 0.0242, 0.0185], r: 0.0092, dz: 0.003 },    // 약지
-  { lens: [0.0305, 0.0192, 0.0162], r: 0.0083, dz: 0.008 },   // 새끼
-];
-// 손바닥 길이 배율: 손목(z=0.05)을 기준으로 손바닥을 줄임. 설계값(FBASE0 등)은 원래 크기 기준
-export const PALM_K = 0.9;
-const ZJ0 = 0.05, pk = (z) => ZJ0 + (z - ZJ0) * PALM_K;
-const FBASE0 = 0.047;
-export const FBASE = -pk(-FBASE0), FAXIS_Y = -0.003;
-const THUMB = [[0.026, 0.0138], [0.024, 0.0127], [0.02, 0.0117]];   // 짧고 굵은 엄지
+// 손가락 관절 위치 (장갑 모델에서 잰 값, 오른손 기준) → [3마디 길이], 반지름, 쉬는 자세의 벌림·굽힘(rad)
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const restChain = (P) => {
+  const yaw = Math.atan2(P[0][0] - P[3][0], P[0][2] - P[3][2]), c = [];
+  for (let k = 0; k < 3; k++) { const d = P[k + 1].map((v, i) => v - P[k][i]); c.push(Math.atan2(-d[1], Math.hypot(d[0], d[2]))); }
+  return { yaw, curl: [c[0], c[1] - c[0], c[2] - c[1]] };
+};
+export const FINGERS = GLOVE.fingers.map((P, i) => ({ P, lens: [0, 1, 2].map(k => dist(P[k], P[k + 1])), r: [0.0112, 0.0118, 0.0112, 0.0105][i], ...restChain(P) }));   // 검지 · 중지 · 약지 · 새끼
+const THUMB = GLOVE.thumb, TLEN = [0, 1, 2].map(k => dist(THUMB[k], THUMB[k + 1])), TROLL = 45;
+export const FBASE = -FINGERS[1].P[0][2], FAXIS_Y = FINGERS[1].P[0][1];   // 손가락 뿌리(중지) 위치
 
-// 포즈: curl[손가락][마디] (도), spread (손가락 사이 벌림, 도), thumb [벌림, 굽힘(손바닥 쪽), 마디 굽힘]
+// 포즈: curl[손가락][마디] (도), spread (손가락 사이 벌림, 도), thumb [벌림, 굽힘(손바닥 쪽), 마디 굽힘, (끝마디만 따로)], yaw (선택) 손가락별 좌우 (도)
 export const HAND_POSES = {
   relaxed:  { curl: [[16, 22, 12], [20, 26, 14], [24, 28, 16], [28, 30, 18]], spread: 2, thumb: [32, 14, 12] },
   open:     { curl: [[3, 4, 2], [2, 3, 2], [3, 4, 2], [5, 5, 3]], spread: 6, thumb: [40, -2, 6] },
@@ -42,9 +40,52 @@ export function gripPose(R, over = {}) {
   const curl = FINGERS.map((f, i) => (over.curl && over.curl[i]) || wrapCurl(f.lens, R + f.r * 1.1 + 0.0015));
   return { curl, spread: (over.spread ?? 1) + 1.5, thumb: over.thumb || [20, 40, 20] };   // +1.5°: 손가락 사이가 아주 살짝 떨어지게
 }
+const NOYAW = [0, 0, 0, 0], tip3 = (t) => t[3] ?? t[2] * 1.1;
 export function lerpPose(a, b, t) {
-  const l = (x, y) => x + (y - x) * t;
-  return { curl: a.curl.map((f, i) => f.map((c, k) => l(c, b.curl[i][k]))), spread: l(a.spread, b.spread), thumb: a.thumb.map((c, k) => l(c, b.thumb[k])) };
+  const l = (x, y) => x + (y - x) * t, ya = a.yaw || NOYAW, yb = b.yaw || NOYAW;
+  return { curl: a.curl.map((f, i) => f.map((c, k) => l(c, b.curl[i][k]))), spread: l(a.spread, b.spread), yaw: ya.map((y, i) => l(y, yb[i])), thumb: [0, 1, 2].map(k => l(a.thumb[k], b.thumb[k])).concat(l(tip3(a.thumb), tip3(b.thumb))) };
+}
+
+// ── 장갑 · 소매 모델 풀기 (양손이 같은 도형을 나눠 씀) ──
+const GEO = {};
+function gloveGeometry(side) {
+  if (GEO[side]) return GEO[side];
+  const b = Uint8Array.from(atob(GLOVE_BIN), c => c.charCodeAt(0)).buffer, n = GLOVE.nv, m = GLOVE.nf;
+  let o = 0; const take = (T, c) => { const a = new T(b, o, c); o += a.byteLength; return a; };
+  const q = take(Uint16Array, n * 3), uq = take(Uint16Array, n * 2), f = take(Uint16Array, m * 3), nq = take(Int8Array, n * 3), si = take(Uint8Array, n * 4), sw = take(Uint8Array, n * 4);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint16Array(m * 3);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) { const s = k === 0 ? side : 1; pos[i * 3 + k] = s * (GLOVE.lo[k] + q[i * 3 + k] / 65535 * (GLOVE.hi[k] - GLOVE.lo[k])); nor[i * 3 + k] = s * nq[i * 3 + k] / 127; }
+    uv[i * 2] = uq[i * 2] / 65535; uv[i * 2 + 1] = uq[i * 2 + 1] / 65535;
+  }
+  for (let i = 0; i < m * 3; i += 3) { idx[i] = f[i]; idx[i + 1] = f[i + (side > 0 ? 1 : 2)]; idx[i + 2] = f[i + (side > 0 ? 2 : 1)]; }   // 왼손은 뒤집힘 → 면 방향도 뒤집음
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(sw).map(v => v / 255), 4));
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.addGroup(0, GLOVE.gloveFaces * 3, 0); g.addGroup(GLOVE.gloveFaces * 3, (m - GLOVE.gloveFaces) * 3, 1);
+  return GEO[side] = g;
+}
+// 정점 색 (선형): 텍스처를 쓰지 않는 병사 손용
+export function gloveColors() {
+  const b = Uint8Array.from(atob(GLOVE_COL), c => c.charCodeAt(0)), c = new THREE.Color(), out = new Float32Array(b.length);
+  for (let i = 0; i < b.length; i += 3) { c.setRGB(b[i] / 255, b[i + 1] / 255, b[i + 2] / 255, THREE.SRGBColorSpace); out[i] = c.r; out[i + 1] = c.g; out[i + 2] = c.b; }
+  return out;
+}
+let GTEX = null, HALF = false;
+export function setupGloves({ touch = false } = {}) { HALF = touch; }   // 터치 기기: 장갑 질감을 절반 크기로 올림
+function gloveTextures() {
+  if (GTEX) return GTEX;
+  const L = new THREE.TextureLoader(), t = (n, srgb) => { const x = L.load(new URL(`../../assets/arms/glove_${n}.jpg`, import.meta.url).href, (o) => { if (!HALF) return; const im = o.image, c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); o.image = c; o.needsUpdate = true; }); x.flipY = false; x.anisotropy = 4; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+  return GTEX = { d: t('d', true), n: t('n'), r: t('r') };
+}
+let GMAT = null;
+export function gloveMaterials() {
+  if (GMAT) return GMAT;
+  const T = gloveTextures(), base = { normalMap: T.n, roughnessMap: T.r, aoMap: T.r, roughness: 1, metalness: 0 };
+  const glove = new THREE.MeshStandardMaterial({ map: T.d, ...base });
+  const camo = new THREE.MeshStandardMaterial({ map: T.d, ...base });
+  const cl = clothMaterial(), green = new THREE.MeshPhysicalMaterial({ map: cl.map, ...base, sheen: 0.55, sheenRoughness: 0.85, sheenColor: cl.sheenColor });   // 레이스: 레인저 그린 긴 소매 (주름은 모델 그대로)
+  return GMAT = { glove, camo, green };
 }
 
 // 전투복 원단 (립스탑): 실 올이 보이는 바탕 + 5mm 격자로 굵은 실을 박은 짜임 + 색 얼룩 · 바랜 자국
@@ -99,12 +140,8 @@ export function makeArms(L, { player = false } = {}) {
     sheen: 0.1, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xb98a72),
   });
   skinMat.normalScale.set(0.7, 0.7);
-  const gt = L.textures('gloveFabric');
-  const gloveMat = new THREE.MeshStandardMaterial({
-    map: rep(gt.map, 34), normalMap: rep(gt.normal, 34), roughnessMap: rep(gt.rough, 34), roughness: 1, vertexColors: true,
-  });
   const shirt = clothMaterial();   // 대원 전투복: 레인저 그린 립스탑 원단 (올 · 격자 짜임 · 천의 부드러운 광택)
-  const M = { glove: gloveMat, skin: skinMat, sleeve: L.get('multicam', { repeat: [5, 5] }), shirt };
+  const GM = gloveMaterials(), M = { glove: GM.glove, skin: skinMat, sleeve: GM.camo, longSleeve: GM.green, shirt };
 
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
   const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -118,19 +155,9 @@ export function makeArms(L, { player = false } = {}) {
     back: C('#a27a64'), palm: C('#bd927f'), knuckle: C('#a3644f'), pad: C('#d08d78'), crease: C('#965f4e'),
     nail: C('#e0b6a6'), nailTip: C('#eee0d4'), lunula: C('#ead0c4'), foreOut: C('#8c705f'), foreIn: C('#a48879'), vein: C('#8b7380'),
   };
-  // 전술 장갑: 손바닥·손끝은 코요테 합성 가죽, 손등은 레인저 그린 신축 원단, 너클·손가락 마디는 검은 보호 패드
-  const GLOVE = { back: C('#4b4d3f'), palm: C('#7a6a55'), pad: C('#4a4840'), seam: C('#2e2c27'), strap: C('#34352d'), tip: C('#6e604d') };
   const mixC = (a, b, t) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
-  // 장갑 색: sn(+손등/-손바닥) 경계에 박음질 선
-  const gloveCol = (sn, armor = 0) => {
-    let c = mixC(GLOVE.back, GLOVE.palm, smooth((-sn + 0.15) / 0.3));
-    c = mixC(c, GLOVE.seam, 0.55 * G(sn + 0.08, 0.05));
-    return mixC(c, GLOVE.pad, armor);
-  };
-  const palmSide = (sn) => smooth((-sn + 0.25) / 0.5); // 0: 손등 쪽, 1: 손바닥 쪽
-
   // ── 매끄러운 스킨 메시 ──
-  // 팔뚝 → 손목 → 손바닥은 한 개의 관, 손가락·엄지는 관절 뼈를 따라 굵기가 변하는 관.
+  // 맨 팔뚝과 걷은 소매 (장갑과 긴 소매는 gloveData.js 모델)
   // 모든 정점이 뼈에 가중치로 묶여 있어서 손목·관절을 굽히면 표면이 끊기지 않고 같이 휨.
   class SkinBuilder {
     constructor() { this.pos = []; this.uv = []; this.col = []; this.si = []; this.sw = []; this.idx = []; this.groups = []; this.seams = []; }
@@ -178,58 +205,6 @@ export function makeArms(L, { player = false } = {}) {
     }
   }
 
-  // 손가락 모양의 관: chain = 관절 뼈 3개(쉬는 자세), lens, 굵기 함수 r(s), 뼈 번호(palm, j0, j1, j2)
-  function fingerTube(B, chain, lens, rAt, ids, { s0 = -0.022, rootBlend = 0.008, radial = 24, pads = [0.16, 0.13, 0.22], wide = 1.05, knobK = 1, armorSeg = [0, 1] } = {}) {
-    const S = [0, lens[0], lens[0] + lens[1]], L = S[2] + lens[2];
-    const seg = (s) => (s < S[1] ? 0 : s < S[2] ? 1 : 2);
-    const rTip = rAt(L);
-    const capLen = rTip * 1.1;
-    const samples = [];
-    for (let s = s0; s < L - capLen; s += 0.0022) samples.push(s);
-    for (let k = 0; k <= 8; k++) samples.push(L - capLen + capLen * Math.sin(k / 8 * Math.PI / 2));
-    const rings = samples.map((s) => {
-      const k = seg(Math.max(0, s)), m = chain[k].matrixWorld, sl = s - S[k];
-      const ct = s > L - capLen ? (s - (L - capLen)) / capLen : 0;
-      const cap = Math.sqrt(Math.max(0, 1 - ct * ct));
-      const r = rAt(s) * (0.35 + 0.65 * smooth((s - s0) / 0.012));   // 시작 부분은 가늘게 → 손바닥 안에 묻힘
-      const u = Math.min(1, Math.max(0, (s - S[k]) / lens[k]));
-      // 바닥 쪽: 마디마다 볼록한 살, 손끝은 둥근 패드
-      const pad = s < 0 ? 0 : pads[k] * G(u - (k === 2 ? 0.58 : 0.5), k === 2 ? 0.26 : 0.3);
-      // 바닥 쪽 관절 주름 (오목)
-      const crease = 0.12 * G(s - S[1], r * 0.3) + 0.1 * G(s - S[2], r * 0.28) + 0.06 * G(s - 0.003, r * 0.35);
-      // 등 쪽: 관절 뼈마디가 볼록 (마디 바로 뒤), 마디 사이는 살짝 가늘어짐
-      const knob = knobK * (0.05 * G(s + r * 0.1, r * 0.6) + 0.1 * G(s - S[1] + r * 0.15, r * 0.5) + 0.08 * G(s - S[2] + r * 0.15, r * 0.45));
-      // 손톱 자리: 손끝 등쪽이 평평
-      const nail = k === 2 ? 0.17 * smooth((u - 0.2) / 0.35) : 0;
-      const nailU = k === 2 ? smooth((u - 0.34) / 0.06) : 0;
-      // 옆면: 관절에서 조금 넓고 마디 가운데는 조금 좁음
-      const side = 0.05 * (G(s - S[1], r * 0.5) + G(s - S[2], r * 0.45)) - 0.03 * (s > 0 ? Math.sin(Math.PI * u) : 0);
-      const pts = [], cols = [];
-      for (let j = 0; j < radial; j++) {
-        const a = j / radial * TAU, c = Math.cos(a), sn = Math.sin(a);
-        const pal = Math.max(0, -sn), dor = Math.max(0, sn);
-        // 장갑 손가락 마디 보호 패드 (첫째·둘째 마디 손등 쪽, 살짝 도드라짐)
-        const armor = s < 0 || !armorSeg.includes(k) ? 0 : smooth((dor - 0.45) / 0.15) * smooth((u - 0.12) / 0.08) * (1 - smooth((u - 0.82) / 0.08));
-        const rad = r * cap * (0.95 + (pad - crease) * pal ** 1.4 + (knob - nail * 0.5 * dor) * dor ** 1.4 + side * Math.abs(c) ** 2 + 0.07 * armor);
-        const yk = ct > 0 ? 1 - 0.12 * ct : 1;   // 손끝은 위아래로 조금 납작
-        pts.push(new THREE.Vector3(c * rad * wide, sn * rad * yk, -sl).applyMatrix4(m));
-        // 손끝은 손바닥 가죽이 손톱 쪽까지 감싸 올라옴
-        let col = k === 2 && u > 0.45 ? mixC(gloveCol(sn), GLOVE.tip, smooth((u - 0.45) / 0.1) * smooth((0.85 - sn) / 0.3)) : gloveCol(sn, 0.45 * armor);
-        col = mixC(col, GLOVE.seam, crease * pal * 2.5);
-        cols.push(col);
-      }
-      // 가중치: 손바닥 → j0 → j1 → j2 (관절마다 부드럽게 넘어감)
-      const t0 = smooth((s + rootBlend) / (rootBlend * 1.6)), t1 = smooth((s - S[1] + r * 0.55) / (r * 1.1)), t2 = smooth((s - S[2] + r * 0.5) / r);
-      const w = [[ids[0], 1 - t0], [ids[1], t0 * (1 - t1)], [ids[2], t1 * (1 - t2)], [ids[3], t2]];
-      return { pts, cols, v: s, circ: 2 * Math.PI * r, w: () => w };
-    });
-    B.grid(rings, true, true);
-  }
-
-  // ── 손바닥 단면 (손목 z=ZJ → 너클 z-) ──
-  // 둥근 상자 단면. 엄지 두덩·새끼 두덩, 가운데 오목, 손금 3줄, 손등 너클·힘줄 볼록
-  // 손바닥은 정면에서 보면 거의 직사각형: 손목 바로 위(손바닥 뿌리)부터 너클까지 너비가 비슷함. 손목에서만 좁아짐
-const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [0.0, 0.0408], [-0.03, 0.0415], [-0.044, 0.0412]];
   const lerpT = (T, z, k, desc) => {
     for (let i = 0; i < T.length - 1; i++) {
       const a = T[i][0], b = T[i + 1][0];
@@ -238,48 +213,6 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     return desc ? (z > T[0][0] ? T[0][k] : T[T.length - 1][k]) : (z < T[0][0] ? T[0][k] : T[T.length - 1][k]);
   };
   const RADIAL = 64, ZJ = 0.05, YC = -0.002;
-  function palmRing(z, ts, endK = 1) {
-    const n = 2.15, fx = [0.03, 0.01, -0.01, -0.03].map(x => ts * x);
-    const w = lerpT(PALM_W, z, 1, true) * endK;
-    const pts = [], cols = [];
-    for (let j = 0; j < RADIAL; j++) {
-      const a = j / RADIAL * TAU, c = Math.cos(a), sn = Math.sin(a);
-      const x = w * sp(c, 2 / n), yk = sp(sn, 2 / n);
-      let t, col;
-      if (sn > 0) { // 손등: 가운데가 살짝 높고 힘줄·너클이 볼록
-        const tendon = smooth((z + 0.036) / 0.01) * (1 - smooth((z - 0.03) / 0.02)) * fx.reduce((acc, X) => acc + G(x - X * (0.85 - z * 4), 0.0028), 0);
-        const kn = G(z + 0.039, 0.006) * fx.reduce((acc, X) => acc + G(x - X, 0.0065), 0);
-        const knArmor = smooth((z + 0.05) / 0.006) * (1 - smooth((z + 0.022) / 0.006)) * smooth((Math.abs(x) - 0.0) / 0.001) * (1 - smooth((Math.abs(x) - 0.036) / 0.004)) * smooth((sn - 0.35) / 0.2);
-        t = 0.0132 + 0.0016 * G(x, 0.02) + 0.0007 * tendon + 0.0022 * kn
-          - 0.0038 * smooth((-0.03 - z) / 0.016)   // 너클 쪽 끝은 손가락 높이로 낮아짐
-          + 0.0032 * knArmor;                       // 장갑 너클 보호대
-        col = gloveCol(sn, knArmor);
-      } else { // 손바닥 쪽
-        const thenar = G(x - ts * 0.024, 0.012) * G(z - 0.022, 0.019);
-        const roots = G(z + 0.034, 0.0065) * fx.reduce((acc, X) => acc + G(x - X, 0.0075), 0);
-        // 손금: 생명선(엄지 두덩을 감쌈), 두뇌선(엄지 쪽 → 새끼 쪽 대각선), 감정선(새끼 쪽 → 검지·중지 사이)
-        const life = G(Math.hypot(x - ts * 0.036, (z - 0.03) * 0.75) - 0.027, 0.0016) * (ts * (x - ts * 0.036) < 0 ? 1 : 0) * smooth((0.05 - z) / 0.01) * smooth((z + 0.014) / 0.006);
-        const head = G(z - (-0.005 - ts * x * 0.33), 0.0015) * smooth((ts * x + 0.03) / 0.006) * smooth((0.034 - ts * x) / 0.006);
-        const heart = G(z - (-0.025 - 0.006 * smooth(ts * x / 0.02)), 0.0015) * smooth((0.016 - ts * x) / 0.005) * smooth((ts * x + 0.04) / 0.004);
-        const lines = Math.min(1, life + head + heart);
-        t = 0.0146 + 0.0125 * thenar                                            // 엄지 두덩 (가장 두툼)
-          + 0.0072 * G(x + ts * 0.028, 0.0085) * G(z - 0.016, 0.026)            // 새끼 두덩 (새끼 쪽 가장자리)
-          + 0.0042 * roots                                                      // 손가락 뿌리 아래 살
-          - 0.0045 * G(x - ts * 0.002, 0.011) * G(z - 0.004, 0.014)            // 손바닥 가운데 오목
-          + 0.0015 * G(z - 0.045, 0.008)                                       // 손목 쪽 손바닥 아래
-          - 0.0025 * smooth((-0.036 - z) / 0.012)
-          - 0.0003 * lines;
-        // 손바닥 덧댐 가죽 (엄지 두덩 쪽) 테두리 박음질
-        const patch = G(Math.hypot((x - ts * 0.016) / 1.2, z - 0.016) - 0.024, 0.0012);
-        col = mixC(gloveCol(sn), GLOVE.seam, 0.5 * patch + 0.25 * lines);
-      }
-      // 손바닥 굴곡: 가로로 오목하게(가장자리가 손바닥 쪽으로 휨) + 너클 쪽이 살짝 아래로 굽음
-      const cup = 4.2 * x * x + 1.6 * Math.max(0, -z - 0.008) ** 2;
-      pts.push(new THREE.Vector3(x, -0.0015 + yk * t * endK - cup, pk(z)));
-      cols.push(col);
-    }
-    return { pts, cols };
-  }
 
   // ── 팔뚝 단면 (손목에서 d 만큼 팔꿈치 쪽) ──
   // 손목은 납작한 둥근 사각형, 팔꿈치 쪽으로 갈수록 굵고 둥글어짐. 뼈 돌기·힘줄·근육·핏줄을 얹음
@@ -324,53 +257,42 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   const D_MAX = 0.3, ROLL0 = 0.105, SLEEVE_END = 0.63;   // 소매는 팔뚝 중간까지 걷음
   const SHORT_ROLL = 0.268;   // 팔꿈치 위로 걷은 소매 (팔뚝 전체가 드러남)
 
-  // 팔뚝 → 손목 → 손바닥을 한 관으로
-  // 장갑은 손목에서 CUFF 까지 덮고(벨크로 띠 + 끝단), 그 위로는 맨 팔뚝. 두 관이 끝단 아래에서 겹침
-  const CUFF = 0.056;
-  function foreBlend(d, ts, join) {
-    const f = foreRing(d, ts), k = smooth(d / 0.032);   // 손목에서는 손바닥 단면과 같은 모양에서 시작
-    return { pts: f.pts.map((p, j) => join.pts[j].clone().lerp(p, k)), cols: f.cols };
-  }
+  // 장갑은 손목에서 CUFF 까지 덮고 그 위로는 맨 팔뚝. 팔뚝 끝은 장갑 안에 들어감
+  const CUFF = 0.013;
   function skinForearm(B, ts, ids) {
-    const [b0, b1] = ids, rings = [], join = palmRing(ZJ, ts);
-    for (let d = D_MAX; d > CUFF - 0.012; d -= d > 0.07 ? 0.008 : 0.004) {
-      const r = foreBlend(d, ts, join), t1 = smooth(d / 0.026), w = [[b1, t1], [b0, 1 - t1]];
+    const [b0, b1] = ids, rings = [];
+    for (let d = D_MAX; d > -0.004; d -= d > 0.07 ? 0.008 : 0.004) {
+      const r = foreRing(d, ts), t1 = smooth((d + 0.004) / 0.034), w = [[b1, t1], [b0, 1 - t1]];
       rings.push({ ...r, v: ZJ + d, circ: 0.26, w: () => w });
     }
     B.grid(rings, true, true);
   }
-  function armSurface(B, ts, ids) {
-    const [palmId, b0, b1, cupId] = ids;
-    const rings = [];
-    const join = palmRing(ZJ, ts);
-    const ds = [CUFF + 0.0015];
-    for (let d = CUFF; d > 0.0005; d -= 0.0025) ds.push(d);
-    for (const d of ds) {
-      const r = foreBlend(d, ts, join);
-      const center = new THREE.Vector3(0, YC, ZJ + d);
-      // 장갑 두께 + 벨크로 띠(볼록) + 끝단 말림, 맨 끝 링은 피부 안쪽으로 접어 넣음
-      const strap = smooth((d - 0.016) / 0.003) * (1 - smooth((d - 0.044) / 0.003));
-      const off = d > CUFF ? -0.0015 : 0.0012 + 0.0024 * strap + 0.0014 * G(d - CUFF + 0.002, 0.0018);
-      const pts = r.pts.map((p) => { const q = p.clone().sub(center); q.z = 0; const l = q.length(); return p.clone().addScaledVector(q, off / l); });
-      const cols = r.pts.map((p, j) => { const sn = Math.sin(j / RADIAL * TAU); return mixC(gloveCol(sn), GLOVE.strap, strap * 0.85); });
-      const t1 = smooth(d / 0.026), w = [[b1, t1], [b0, 1 - t1]];   // 손목은 손바닥 바로 뒤에서 꺾임
-      rings.push({ pts, cols, v: ZJ + d, circ: 0.2, w: () => w });
+
+  // 맨팔 대원의 장갑: 소매 속에 넣으려고 벌어져 있는 장갑 목을 팔뚝 단면에 맞춰 조이고, 팔뚝과 똑같이 꺾이게 함
+  const BAREG = {};
+  function snugGlove(side) {
+    if (BAREG[side]) return BAREG[side];
+    const g0 = gloveGeometry(side), g = g0.clone(), P = g.attributes.position, N = g.attributes.normal, I = g.attributes.skinIndex, W = g.attributes.skinWeight, idx = g.index.array, HEM = 0.034, sum = new Map(), key = (i) => `${Math.round(P.getX(i) * 2e4)},${Math.round(P.getY(i) * 2e4)},${Math.round(P.getZ(i) * 2e4)}`;
+    const keys = Array.from({ length: P.count }, (_, i) => key(i)), cuff = [];
+    for (let i = 0, seen = new Set(idx.subarray(0, GLOVE.gloveFaces * 3)); i < P.count; i++) {
+      const d = P.getZ(i) - ZJ; if (d < -0.006 || !seen.has(i)) continue;
+      const x = P.getX(i), y = P.getY(i) - YC, r = Math.hypot(x, y) || 1, dd = Math.min(d, HEM), w = lerpT(FORE, Math.max(0, dd), 1), h = lerpT(FORE, Math.max(0, dd), 2);
+      const el = Math.pow(Math.pow(Math.abs(x / r / w), 2.4) + Math.pow(Math.abs(y / r / h), 2.4), -1 / 2.4) + (d > HEM ? -0.001 : 0.0034), k = smooth((d + 0.006) / 0.024), nr = r + (el - r) * k;
+      P.setXYZ(i, x / r * nr, YC + y / r * nr, ZJ + (d > HEM ? HEM - Math.min(0.004, d - HEM) : d));
+      const t = smooth((dd + 0.004) / 0.034); I.setXYZW(i, 18, 17, 0, 0); W.setXYZW(i, t, 1 - t, 0, 0); cuff.push(i);
     }
-    const z1 = -0.05, endR = 0.014, NZ = 54;
-    for (let i = 0; i <= NZ; i++) {
-      const z = ZJ + (z1 - ZJ) * i / NZ;
-      const endK = z < z1 + endR ? Math.sqrt(Math.max(0.02, 1 - ((z1 + endR - z) / endR) ** 2)) : 1;
-      const r = palmRing(z, ts, endK);
-      // 새끼 쪽 절반은 cup 뼈로 점점 넘어감 (가운데에서 부드럽게, 손목 쪽은 고정)
-      const ts_ = ts;
-      rings.push({ ...r, v: z, circ: 0.2, w: (j, p) => { const u = smooth((-ts_ * p.x + 0.004) / 0.03) * smooth((0.042 - p.z) / 0.03); return [[palmId, 1 - u], [cupId, u]]; } });
+    const a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
+    for (let i = 0; i < GLOVE.gloveFaces * 3; i += 3) {
+      a.fromBufferAttribute(P, idx[i]); b.fromBufferAttribute(P, idx[i + 1]).sub(a); c.fromBufferAttribute(P, idx[i + 2]).sub(a); b.cross(c);
+      for (let k = 0; k < 3; k++) { const q = keys[idx[i + k]], v = sum.get(q); if (v) v.add(b); else sum.set(q, b.clone()); }
     }
-    B.grid(rings, true, true);
+    for (const i of cuff) { const n = sum.get(keys[i]).normalize(); N.setXYZ(i, n.x, n.y, n.z); }
+    return BAREG[side] = g;
   }
 
   // 걷어 올린 소매: 두 겹으로 말린 단 + 위쪽은 헐렁한 주름
-  // roll0: 소매 끝 위치 (손목에서 팔꿈치 쪽 거리). long: 걷지 않은 긴 소매 (장갑 끝단을 살짝 덮는 소맷부리)
-  function sleeveSurface(B, ts, ids, roll0 = ROLL0, long = false) {
+  // roll0: 소매 끝 위치 (손목에서 팔꿈치 쪽 거리)
+  function sleeveSurface(B, ts, ids, roll0 = ROLL0) {
     const [b1, b2] = ids, radial = 48, rings = [], sh = roll0 - ROLL0;
     const tB2 = JOINT + FORE_LEN;
     for (let d = roll0; d <= SLEEVE_END + 1e-6; d += d < roll0 + 0.075 ? 0.0025 : 0.008) {
@@ -378,14 +300,6 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
       const center = new THREE.Vector3(0, YC, ZJ + d);
       const pts = f.pts.map((p, j) => {
         const a = j / radial * TAU;
-        if (long) {
-          const cuff = smooth((d - roll0) / 0.004) * (0.0042 + 0.0014 * G(d - roll0 - 0.011, 0.005));
-          const body = 0.0062 + 0.0045 * smooth((d - 0.12) / 0.15)
-            + smooth((d - roll0 - 0.03) / 0.02) * (0.0018 * Math.sin(d * 85 + 1.4 * Math.sin(a * 2 + d * 8)) + 0.0012 * Math.sin(a * 5 - d * 20));
-          const off = cuff + (body - cuff) * smooth((d - roll0 - 0.018) / 0.016);
-          const q = new THREE.Vector3(p.x, p.y, 0).sub(new THREE.Vector3(0, YC, 0)), l = q.length();
-          return center.clone().addScaledVector(q, (l + off) / l);
-        }
         const e = d - sh;   // 걷은 위치만큼 옮긴 거리
         const roll = (0.0105 * G(e - 0.12, 0.0072) + 0.0098 * G(e - 0.14, 0.0072)) * (1 + 0.22 * Math.sin(a * 3 + e * 40) + 0.1 * Math.sin(a * 7));
         const rolled = 0.0012 + smooth((e - ROLL0) / 0.006) * (0.0055 + roll);
@@ -421,85 +335,60 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
     const bone = (parent, x = 0, y = 0, z = 0) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
     const palm = bone(root);
     // 손바닥 새끼 쪽 절반(약지·새끼 손허리뼈): 쥘 때 손바닥 쪽으로 오므라들고 너클 줄이 휨 → 손바닥이 통짜가 아니라 유연하게 접힘
-    const CUP = [-ts * 0.004, 0, pk(0.034)];
+    const CUP = [side * 0.004, 0, 0.034];
     const cup = bone(palm, ...CUP);
-    // 손가락 뼈: base(벌림) → 마디 3개(굽힘)
+    // 손가락 뼈: base(벌림) → 마디 3개(굽힘). 관절 위치는 장갑 모델에서
     const fingers = [];
     FINGERS.forEach((f, i) => {
-      const bx = ts * (0.03 - i * 0.02);
-      const par = i >= 2 ? cup : palm, o = i >= 2 ? CUP : [0, 0, 0];
-      const base = bone(par, bx - o[0], FAXIS_Y - 2.6 * bx * bx + [0, 0.0012, 0.0005, -0.001][i] - o[1], -FBASE + f.dz * PALM_K - o[2]);   // 손가락 뿌리도 손바닥 곡선을 따라 아치
+      const o = i >= 2 ? CUP : [0, 0, 0], [x, y, z] = f.P[0];
+      const base = bone(i >= 2 ? cup : palm, side * x - o[0], y - o[1], z - o[2]);
       let parent = base; const joints = [];
       f.lens.forEach((len) => { const j = bone(parent); joints.push(j); parent = bone(j, 0, 0, -len); });
       fingers.push({ base, joints });
     });
-    // 엄지 뼈: 손바닥 안쪽에서 시작, 손바닥 쪽 대각선으로 굽음
-    const tBase = bone(palm, ts * 0.03, -0.014, pk(0.022));
-    const tRoll = bone(tBase); tRoll.rotation.z = -ts * 45 * DEG;
+    // 엄지 뼈: 손목 바로 위(엄지 두덩 안)에서 시작, 손바닥 쪽 대각선으로 굽음
+    const tBase = bone(palm, side * THUMB[0][0], THUMB[0][1], THUMB[0][2]);
+    const tRoll = bone(tBase); tRoll.rotation.z = side * TROLL * DEG;
     let tp = tRoll; const tj = [];
-    THUMB.forEach(([len]) => { const j = bone(tp); tj.push(j); tp = bone(j, 0, 0, -len); });
+    TLEN.forEach((len) => { const j = bone(tp); tj.push(j); tp = bone(j, 0, 0, -len); });
     // 팔 뼈 (쉬는 자세: 손목에서 +z 로 뻗음. 뼈 로컬 y = 팔 방향, z = 손바닥 쪽). arm() 에서 팔 그룹으로 옮김
     const b0 = bone(root, 0, 0, ZJ); b0.rotation.x = Math.PI / 2;
     const b1 = bone(b0, 0, JOINT, 0), b2 = bone(b1, 0, FORE_LEN, 0);
+    // 장갑 모델이 만들어진 자세(손가락이 살짝 굽고 벌어진 모양)로 뼈를 맞춘 뒤 묶음
+    fingers.forEach((f, i) => { f.base.rotation.y = side * FINGERS[i].yaw; f.joints.forEach((j, k) => { j.rotation.x = -FINGERS[i].curl[k]; }); });
+    const td = [0, 1, 2].map(k => THUMB[2][k] - THUMB[0][k]);
+    tBase.rotation.set(-Math.atan2(-td[1], Math.hypot(td[0], td[2])), side * Math.atan2(-td[0], -td[2]), 0, 'YXZ');
     root.updateMatrixWorld(true);
 
-    // 표면 만들기 (쉬는 자세 기준)
-    const id = (b) => bones.indexOf(b);
-    const surf = () => {
-    const B = new SkinBuilder();
-    B.material(0);
-    armSurface(B, ts, [id(palm), id(b0), id(b1), id(cup)]);
-    FINGERS.forEach((f, i) => {
-      const r0 = f.r * 1.1;   // 굵은 손가락
-      fingerTube(B, fingers[i].joints, f.lens, (s) => {
-        const L = f.lens[0] + f.lens[1] + f.lens[2];
-        return r0 * (1.04 - 0.2 * Math.max(0, Math.min(1, s / L))) * (s < 0 ? 1 + 0.1 * Math.min(1, -s / 0.012) : 1 + 0.04 * G(s, 0.006));
-      }, [id(i >= 2 ? cup : palm), ...fingers[i].joints.map(id)]);
-    });
-    fingerTube(B, tj, THUMB.map(t => t[0]), (s) => {
-      // 엄지 뿌리(손바닥에 붙은 부분)는 두툼하게 손바닥으로 이어지고, 마디는 매끈하게 가늘어짐 (소시지처럼 마디마다 불룩하지 않게)
-      if (s < 0.022) return 0.0127 + 0.0045 * smooth((0.022 - s) / 0.03);
-      // 실제 엄지처럼: 가운데 마디(첫마디뼈)는 잘록하게 가늘고, 마디 관절과 손끝 패드는 그대로 (손끝은 넓적)
-      const waist = s > 0.026 && s < 0.05 ? 0.0024 * Math.sin(Math.PI * (s - 0.026) / 0.024) ** 1.3 : 0;
-      return s < 0.05 ? 0.0127 - 0.0007 * (s - 0.022) / 0.028 - waist : 0.012 - 0.0011 * Math.min(1, (s - 0.05) / 0.022);
-    }, [id(palm), ...tj.map(id)], { s0: -0.021, rootBlend: 0.018, pads: [0.05, 0.09, 0.17], wide: 1.06, knobK: 0.45, armorSeg: [1] });
-    B.material(1);
-    skinForearm(B, ts, [id(b0), id(b1)]);
-    B.material(2);
-    sleeveSurface(B, ts, [id(b1), id(b2)]);
-    return B.geometry();
-    };
-    const geo = withMuscle(surf);
-    const skin = new THREE.SkinnedMesh(geo, [M.glove, M.skin, M.sleeve]);
-    skin.frustumCulled = false; skin.castShadow = skin.receiveShadow = true;
-    root.add(skin); skin.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+    const bound = [palm, cup, ...fingers.flatMap(f => f.joints), ...tj, b0, b1, b2];   // gloveData 의 뼈 번호 순서
+    const skin = new THREE.SkinnedMesh(gloveGeometry(side), [M.glove, M.sleeve]);
+    const setup = (m) => { m.frustumCulled = false; m.castShadow = m.receiveShadow = skin.castShadow; root.add(m); return m; };
+    skin.castShadow = true; setup(skin); skin.bind(new THREE.Skeleton(bound), new THREE.Matrix4());
+    const id = (b) => bound.indexOf(b);
 
     const wrist = new THREE.Object3D(); wrist.position.set(0, 0, ZJ); root.add(wrist);
     root.userData = { side, fingers, cup, thumb: { base: tBase, joints: tj }, wrist, R: null, skin, armBones: [b0, b1, b2] };
-    // 대원별 소매 (setLook 에서 처음 쓸 때 만듦): 같은 뼈대에 묶은 따로 된 스킨 메시
-    root.userData.makeSleeve = (kind) => {
-      const geo = withMuscle(() => { const S = new SkinBuilder(); S.material(0); sleeveSurface(S, ts, [id(b1), id(b2)], kind === 'long' ? CUFF - 0.004 : SHORT_ROLL, kind === 'long'); return S.geometry(); });
-      const m = new THREE.SkinnedMesh(geo, M.shirt);
-      m.frustumCulled = false; m.castShadow = m.receiveShadow = skin.castShadow;
-      root.add(m); m.bind(skin.skeleton, skin.bindMatrix);
-      return m;
-    };
+    // 소매를 걷은 대원 (setLook 에서 처음 쓸 때 만듦): 맨 팔뚝 + 팔꿈치 위로 걷은 소매, 같은 뼈대에 묶음
+    root.userData.makeBare = () => [[M.skin, (S) => skinForearm(S, ts, [id(b0), id(b1)])], [M.shirt, (S) => sleeveSurface(S, ts, [id(b1), id(b2)], SHORT_ROLL)]].map(([mat, make]) => {
+      const m = setup(new THREE.SkinnedMesh(withMuscle(() => { const S = new SkinBuilder(); S.material(0); make(S); return S.geometry(); }), mat));
+      m.bind(skin.skeleton, skin.bindMatrix); return m;
+    });
     return root;
   }
 
   function applyPose(hand, p) {
-    const ts = -hand.userData.side;
+    const side = hand.userData.side;
     hand.userData.fingers.forEach((f, i) => {
-      f.base.rotation.y = -ts * (p.spread || 0) * (1.5 - i) * DEG;
+f.base.rotation.y = side * ((p.spread || 0) * (1.5 - i) + (p.yaw ? p.yaw[i] : 0)) * DEG;
       f.joints.forEach((j, k) => { j.rotation.x = -p.curl[i][k] * DEG; });
     });
     // 손바닥 오므림: 약지·새끼를 많이 굽힐수록 새끼 쪽 손바닥이 접히고 너클 줄이 휨
     const curlRP = (p.curl[2][0] + p.curl[3][0] + 0.5 * (p.curl[2][1] + p.curl[3][1])) / 3;
     const cupA = Math.max(0, Math.min(1, curlRP / 80)) * 13 * DEG;
-    hand.userData.cup.rotation.set(-cupA * 0.45, 0, ts * cupA);
+    hand.userData.cup.rotation.set(-cupA * 0.45, 0, -side * cupA);
     const [ab, fl, bend] = p.thumb, t = hand.userData.thumb;
-    t.base.rotation.set(-fl * DEG, -ts * ab * DEG, 0, 'YXZ');
-    t.joints[0].rotation.x = -bend * 0.35 * DEG; t.joints[1].rotation.x = -bend * DEG; t.joints[2].rotation.x = -bend * 1.1 * DEG;
+    t.base.rotation.set(-fl * DEG, side * ab * DEG, 0, 'YXZ');
+    t.joints[0].rotation.x = -bend * 0.35 * DEG; t.joints[1].rotation.x = -bend * DEG; t.joints[2].rotation.x = -tip3(p.thumb) * DEG;
   }
 
   // 팔 하나: hand 를 원하는 곳에 두고 elbow(같은 좌표계)를 정하면 update() 가 팔뚝·소매를 이어 줌
@@ -544,6 +433,12 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
         }
         hand.userData.R = R;
         return api.setPose(pose);
+      },
+      // 총마다 미리 맞춰 둔 손 자세 (gripPoses.js). 표에 없는 무기는 grasp 로 계산한 자세를 그대로 씀
+      fit(key) {
+        const g = GRIPS[key]; if (!g) return api;
+        hand.position.fromArray(g.p); hand.quaternion.fromArray(g.q).normalize();
+        return api.setPose(g);
       },
       // 손 자세 저장 / 두 자세 사이 보간 (애니메이션용). dy: 추가 세로 이동
       snap() { return { p: hand.position.clone(), q: hand.quaternion.clone(), pose: api.pose }; },
@@ -594,7 +489,7 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
           {
             float s = fract(vTat.x / 0.26 + 0.25), q = s * 2.0 - 0.5;
             float tx = q < 0.0 ? -q : (q > 1.0 ? 2.0 - q : q);
-            float tv = (vTat.y - ${(ZJ + CUFF).toFixed(4)}) / ${(0.25).toFixed(3)};
+            float tv = (vTat.y - ${(ZJ + CUFF).toFixed(4)}) / ${(0.29).toFixed(3)};
             vec3 tc = pow(texture2D(tat, vec2(tx, clamp(tv, 0.0, 1.0))).rgb, vec3(2.4));
             float k = smoothstep(-0.03, 0.02, tv) * (1.0 - smoothstep(0.96, 1.04, tv));
             diffuseColor.rgb *= mix(vec3(1.0), tc, k);
@@ -610,14 +505,13 @@ const PALM_W = [[0.056, 0.03], [0.05, 0.0312], [0.04, 0.0372], [0.03, 0.0396], [
   function applyLook(hand) {
     const u = hand.userData, th = LOOK?.thick || 1;
     u.armBones[1].scale.set(th, 1, th);   // 대원 체격: 팔뚝 굵기 (베어 · 불워크는 굵게)
-    u.sleeves ||= {};
-    if (!LOOK) { u.skin.material = [M.glove, M.skin, M.sleeve]; for (const m of Object.values(u.sleeves)) m.visible = false; if (u.skin.morphTargetInfluences) u.skin.morphTargetInfluences[0] = 0; return; }
-    const kind = LOOK.sleeve === 'long' ? 'long' : 'short';
-    if (!u.sleeves[kind]) u.sleeves[kind] = u.makeSleeve(kind);
-    for (const [k, m] of Object.entries(u.sleeves)) m.visible = k === kind;
-    u.skin.material = [M.glove, kind === 'long' ? HIDE : lookSkin(LOOK), HIDE];
-    const mu = LOOK.muscle || 0;   // 근육 모프 (팔뚝 · 소매가 같이)
-    for (const m of [u.skin, ...Object.values(u.sleeves)]) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = mu;
+    const bare = LOOK && LOOK.sleeve !== 'long';
+    if (bare) u.bare ||= u.makeBare();
+    u.skin.material = [M.glove, bare ? HIDE : LOOK ? M.longSleeve : M.sleeve];
+    for (const m of u.bare || []) { m.visible = bare; if (m.morphTargetInfluences) m.morphTargetInfluences[0] = LOOK?.muscle || 0; }   // 근육 모프 (팔뚝 · 소매가 같이)
+    u.skin.geometry = bare ? snugGlove(u.side) : gloveGeometry(u.side);
+    u.wear?.(bare);   // 손목 단말기
+    if (bare) u.bare[0].material = lookSkin(LOOK);
   }
   function setLook(lk) { LOOK = lk; made.forEach(applyLook); }
   const arm0 = arm;
