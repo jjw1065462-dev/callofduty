@@ -57,6 +57,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
   const sunDir = (Z ? new THREE.Vector3(-0.62, 0.42, 0.66) : new THREE.Vector3(-0.42, 0.78, 0.46)).normalize();
   const SUN = Z ? MOON * 2.2 : MOON, SKY = Z ? HEMI * 1.25 : HEMI;
 
+  const makeEnv = async () => {
   const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(HDR);   // 반정밀도: iOS 는 32비트 실수 텍스처를 부드럽게 거르지 못함(검게 나옴)
   window.__diag?.add('단계', '도시: 하늘 HDR 받음');
   const d = hdr.image.data, h2f = THREE.DataUtils.toHalfFloat, f2h = THREE.DataUtils.fromHalfFloat;
@@ -66,6 +67,9 @@ export async function setupLighting(scene, quality, renderer, map = null) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromEquirectangular(hdr).texture;
   pmrem.dispose(); hdr.dispose();
+  return env;
+  };
+  let env = await makeEnv();
   window.__diag?.add('단계', '도시: 환경광 완료');
   scene.environment = env;
 
@@ -122,5 +126,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
     sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld();
     sun.position.copy(sunDir).multiplyScalar(80).add(sun.target.position);
   };
-  return { sun, hemi, sky, apply, sunDir, env, flash, follow };
+  // 그래픽 문맥을 잃었다 되찾으면 환경광 그림은 사라져 있음 → 다시 만듦
+  const L = { sun, hemi, sky, apply, sunDir, env, flash, follow, rebuildEnv: async () => { env = L.env = scene.environment = await makeEnv(); } };
+  return L;
 }

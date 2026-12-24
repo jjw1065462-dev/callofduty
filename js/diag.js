@@ -69,10 +69,13 @@
   console.warn = function () { var m = Array.prototype.join.call(arguments, ' '); if (/WebGL|Shader|THREE/i.test(m) && !/no image data/.test(m)) add('경고', m); return cw.apply(console, arguments); };
   window.__diag = {
     add: add, show: show,
-    // 그래픽 문맥 손실(대개 GPU 메모리 부족): 처음 한 번은 낮은 화질로 자동 재시작, 또 잃으면 진단 화면
-    lost: function () {
+    // 그래픽 문맥 손실(대개 GPU 메모리 부족): 게임 중(live)이면 main.js 가 저장 · 멈춤 · 되살리기를 맡고 여기서는 기록만.
+    //   로딩 중이면 처음 한 번은 낮은 화질로 다시 시작, 또 잃으면 진단 화면
+    lost: function (live) {
       add('그래픽 문맥 손실', '로드 후 ' + ((Date.now() - t0) / 1000).toFixed(0) + '초');
       var n = 0; try { n = +sessionStorage.getItem(LKEY) || 0; sessionStorage.setItem(LKEY, n + 1); } catch (e) {}
+      if (n > 0 || LITE) { try { sessionStorage.setItem('cityfront.forceLow', '1'); } catch (e) {} }
+      if (live) { why = '그래픽 문맥 손실'; return; }
       if (n === 0 && document.visibilityState === 'visible') {
         try { sessionStorage.setItem('cityfront.forceLow', '1'); } catch (e) {}
         why = '그래픽 문맥 손실 → 낮은 화질로 자동 재시작';
@@ -97,7 +100,10 @@
     var prev = JSON.parse(localStorage.getItem(RKEY) || 'null');
     if (prev && !prev.clean && Date.now() - prev.at < 30 * 60000) {
       add('지난 실행이 갑자기 끝남', 'v' + prev.v + ' · 접속 ' + prev.up + '초 뒤 · 상태 ' + prev.st + ' · ' + prev.fps + 'fps · 해상도 ' + prev.sc + ' · 화질 ' + prev.q + (prev.heap ? ' · JS ' + prev.heap + 'MB' : '') + ' (브라우저가 탭을 닫음 → 대개 메모리 부족)');
-      show();
+      // 10분 안에 두 번째면 이번 접속만 낮은 화질로 (불러오다 또 꺼지는 것을 막음)
+      var K = 'cityfront.kills', kl = JSON.parse(localStorage.getItem(K) || '[]').filter(function (t) { return Date.now() - t < 600000; }); kl.push(Date.now()); localStorage.setItem(K, JSON.stringify(kl));
+      if (kl.length > 1) sessionStorage.setItem('cityfront.forceLow', '1');
+      if (!Object.keys(localStorage).some(function (k) { return k.indexOf('cityfront.resume.v1') === 0; })) show();   // 하던 게임이 있으면 이어하기 화면이 알려 주므로 빨간 배지는 띄우지 않음
     } else if (prev && prev.why) add('지난 실행', prev.why + ' · 접속 ' + prev.up + '초 뒤 · 상태 ' + prev.st);
   } catch (e) {}
   setInterval(function () { snap(false); }, 2000);

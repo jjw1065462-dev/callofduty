@@ -49,7 +49,8 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
 
   let net = null, inGame = false, busy = false;
   const err = (m) => { const e = $('coopErr'); e.hidden = !m; e.textContent = m || ''; };
-  const me = () => ({ name: nameIn.value.trim().slice(0, 16) || 'GUEST', op: opById(settings.operator).id, ver });
+  const DID = Math.random().toString(36).slice(2, 12); let was = null;   // 이 접속의 표식 · 꺼지기 전 접속의 표식 (다시 들어올 때 옛 자리를 치우려고)
+  const me = () => ({ name: nameIn.value.trim().slice(0, 16) || 'GUEST', op: opById(settings.operator).id, ver, did: DID, was });
 
   const drawModes = () => {
     const host = !net?.active || net.role === 'host', cur = net?.active && net.role === 'guest' ? (net.op?.mode || 'patrol') : mode;
@@ -174,6 +175,8 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
     get inGame() { return inGame; },
     get pt() { return pt; },
     open, close,
+    get did() { return DID; },
+    rejoin(code, old = null) { was = old; $('coopCode').value = cleanCode(code); open(); join(code); },   // 꺼졌다 다시 열렸을 때 있던 방으로
     isOpen: () => !root.hidden,
     setDist(fn) { distFn = fn; },
     // 내가 로비로 나감 (방장: 모두 작전 끝)

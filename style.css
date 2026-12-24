@@ -188,6 +188,8 @@ body.touchUI #killfeed { top: calc(130px + var(--sat)); }
 #settings .scrollBody { overscroll-behavior: contain; }
 .panel.wide { width: min(760px, 100%); }
 .panel h2 { margin: 0 0 14px; font-size: 22px; }
+.pnote { margin: -4px 0 14px; font-size: 14px; line-height: 1.55; opacity: .85; word-break: keep-all; }
+#gfxLost, #resumeAsk { z-index: 60; }
 .panel h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent); }
 .titlePanel { width: min(560px, 100%); background: rgba(14, 16, 18, .78); }
 .titlePanel .sub { color: var(--hud-dim); margin: 8px 0 18px; }
@@ -1235,3 +1237,10 @@ body.phone.pve #comms { bottom: calc(66px + var(--sab)); width: min(300px, calc(
 body.phone.raidOn #comms { bottom: calc(28px + var(--sab)); width: min(300px, calc(100vw - 420px)); }
 body.touchUI #squadHud { top: calc(400px + var(--sat)); }
 body.phone #squadHud { left: calc(160px + var(--sal)); top: calc(96px + var(--sat)); transform: scale(.72); transform-origin: top left; }
+/* 낮은 화면(휴대폰): 일시정지 단추를 두 줄로 → 상자 밖으로 넘치지 않게 */
+@media (max-height: 520px) {
+  #pause .col.gap { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #pause #btnResume, #pause #btnRaidOut[hidden] + #btnQuit { grid-column: 1 / -1; }
+  #pause #btnRaidOut { grid-column: span 2; }
+  #pause .panel h2 { margin-bottom: 8px; } .pnote { margin: 0 0 10px; font-size: 13px; line-height: 1.45; }
+}

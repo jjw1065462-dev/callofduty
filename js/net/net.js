@@ -83,9 +83,10 @@ export class Net {
     const id = c.peer;
     let P = [...this.peers.values()].find(x => x.pid === id);
     if (!P) {
+      if (this.peers.size >= 3) { const old = [...this.peers.values()].find(x => performance.now() - x.seen > 8000); if (old) this._drop(old); }   // 꽉 찼는데 8초 넘게 소식 없는 사람(꺼진 화면)이 있으면 그 자리를 비움
       const used = new Set([...this.peers.keys()]), slot = [1, 2, 3].find(s => !used.has(s));
       if (slot == null) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
-      P = { pid: id, slot, name: '…', op: 'base', ping: 0, st: null, ev: null, ready: false };
+      P = { pid: id, seen: performance.now(), slot, name: '…', op: 'base', ping: 0, st: null, ev: null, ready: false };
       this.peers.set(slot, P);
     }
     if (c.label === 'state') { P.st = c; c.on('data', (m) => this._hostState(P, m)); }
@@ -101,8 +102,11 @@ export class Net {
   }
   _hostEvt(P, m) {
     if (!m || typeof m !== 'object') return;
+    P.seen = performance.now();
     if (m.t === 'hello') {
       if (m.ver !== this.me.ver) { P.ev.send({ t: 'reject', why: `게임 버전이 다릅니다 (방장 v${this.me.ver} · 내 기기 v${m.ver}). 새로고침해 주세요.` }); setTimeout(() => this._drop(P), 500); return; }
+      P.did = m.did || null;
+      if (m.was) for (const Q of [...this.peers.values()]) if (Q !== P && Q.did === m.was) this._drop(Q);   // 화면이 꺼졌다 다시 들어온 사람: 옛 자리를 치움
       P.name = String(m.name || '대원').slice(0, 16); P.op = m.op || 'base'; P.ready = true;
       P.ev.send({ t: 'welcome', slot: P.slot, code: this.code, op: this.op, playing: !!this.playing });
       this._roster();
@@ -117,7 +121,7 @@ export class Net {
   }
   _hostState(P, m) {
     if (!m || m.t !== 's') return;
-    m.slot = P.slot;
+    P.seen = performance.now(); m.slot = P.slot;
     this._store(P.slot, m);
     for (const [s, Q] of this.peers) if (s !== P.slot && Q.st?.open) Q.st.send(m);   // 다른 참가자에게 중계
   }
@@ -153,7 +157,7 @@ export class Net {
       const st = this.peer.connect(hid, { label: 'state', reliable: false, serialization: 'json' });
       this.host = { ev, st };
       st.on('data', (m) => { if (!m) return; if (m.t === 's') this._store(m.slot, m); else if (m.t === 'z') this.emit('zs', m); });
-      ev.on('open', () => ev.send({ t: 'hello', name: this.me.name, op: this.me.op, ver: this.me.ver }));
+      ev.on('open', () => ev.send({ t: 'hello', name: this.me.name, op: this.me.op, ver: this.me.ver, did: this.me.did, was: this.me.was }));
       ev.on('data', (m) => {
         if (!m) return;
         if (m.t === 'welcome') { clearTimeout(t); this.slot = m.slot; this.op = m.op; this.setStatus('연결됨'); ok(m); }

@@ -165,7 +165,10 @@ export class Doors {
   // 멀티 · 저장용 상태
   state(d) { return [d.id, Math.round(d.a * 100), d.locked ? 1 : 0, d.broken ? 1 : 0]; }
   apply([id, a100, lk, br]) { const d = this.list[id]; if (!d) return; d.locked = !!lk; if (br && !d.broken) this.breakOpen(d); this.go(d, a100 / 100, 6); }
-  reset() { for (const d of this.list) { d.a = d.target = 0; d.ramHits = 0; this.pose(d); } this.moving.clear(); }
+  // 이어하기: 문마다 열린 각도 · 잠김 · 부서짐 (바로 그 모습으로)
+  saveRun() { return this.list.filter(d => d.a || d.target || d.broken || d.ramHits || d.locked !== d.locked0).map(d => [...this.state(d), d.ramHits | 0]); }
+  loadRun(L) { const f = this.onBreak; this.onBreak = null; for (const s of L || []) { const d = this.list[s[0]]; if (!d) continue; this.apply(s); d.a = d.target; d.ramHits = s[4]; this.pose(d); } this.moving.clear(); this.onBreak = f; }
+  reset() { for (const d of this.list) { d.locked0 ??= d.locked; d.a = d.target = 0; d.ramHits = 0; this.pose(d); } this.moving.clear(); }
 }
 
 // ───── 질감 한 장 안의 자리 (assets/props/door_*.jpg · 2048×1024 · 위쪽이 v 0) ─────

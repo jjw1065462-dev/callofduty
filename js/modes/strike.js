@@ -328,6 +328,46 @@ export class StrikeOps {
       poi: (this.pois || []).filter(P => P.opened).map(P => P.id), smp: this.items.filter(it => it.pve?.kind === 'sample' && it.pve.got).map(it => it.id), samples: this.samples, lives: this.lives, exfilT: this.exfilT,
       valves: this.sites.flatMap(s => (s.valves || []).map((v, i) => v.done ? [s.id, i] : null).filter(Boolean)), cells: this.sites.flatMap(s => (s.cells || []).map((c, i) => c.got ? [s.id, i] : null).filter(Boolean)) };
   }
+  // ───── 이어하기 (혼자 하는 좀비 작전): 같은 seed 로 start() 한 뒤 되돌림 ─────
+  saveRun() {
+    const n = (v) => Math.round(v * 100) / 100, all = this.sites;
+    return { sync: this.syncState(), t: this.t, left: this.c.comms.timer?.left ?? null, cool: this.calls.map((c, i) => [c.id, Math.ceil(this.cool[i])]), nCalls: this.nCalls | 0,
+      zt: this.zt, calm: { ...this.calm }, patrolT: this.patrolT, flareCd: this.flareCd, surge: this.surge ? 1 : 0, counter: this.counter ? 1 : 0, gigaLeft: this.gigaLeft, gigaT: this.gigaT || 0, gigaSaid: this.gigaSaid, livesMax: this.livesMax,
+      drop: this.drop ? [n(this.drop.at.x), n(this.drop.at.z), this.drop.first ? 1 : 0] : null,
+      known: all.map(s => (s.known ? 1 : 0) + (s.seen ? 2 : 0)), outs: (this.outposts || []).map(o => o.known ? 1 : 0), pois: (this.pois || []).map(P => P.known ? 1 : 0),
+      st: all.filter(s => !s.done && (s.round || s.hold || s.boom != null)).map(s => ({ id: s.id, r: s.round | 0, h: s.hold ? n(s.hold.t) : null, b: s.boom != null ? 1 : 0 })),
+      cell: all.flatMap(s => (s.cells || []).map((c, i) => { if (c.got || !(c.dropped || this.carrying === c)) return null; const p = this.carrying === c ? this.c.player.position().setY(this.c.player.feetY()) : c.item; return [s.id, i, n(p.x), n(p.y), n(p.z)]; }).filter(Boolean)),
+      zs: this.c.zombies.list.filter(z => z.alive).map(z => { const p = z.root.position; return [z.kind, n(p.x), n(p.y), n(p.z), n(z.yaw), Math.round(z.hp), z.dormant ? 1 : 0, z.variant || 0]; }),
+      veh: !!this.c.pveh?.list.some(v => !v.dead) };
+  }
+  loadRun(m) {
+    const { comms, hud, zombies: Zs } = this.c, toast = hud.toast; hud.toast = () => {};
+    const say = comms.triggerRadioComms; comms.triggerRadioComms = () => {};
+    try {
+      const at = m.drop || this.insert; this.beginOps(at[0], at[1]);
+      if (!m.drop) { this.drop = null; this.ins.cancel(); hud.waveBanner(null); }
+      this.applySync(m.sync);
+      this.events = [];   // 이미 부순 것들의 폭발을 다시 터뜨리지 않음
+      for (const T of this.sites.concat(this.outposts || []).flatMap(s => s.targets)) if (T.dead) T.burn = Math.min(T.burn || 0, 4);
+      this.sites.forEach((s, i) => { const k = m.known?.[i] | 0; s.known = s.known || !!(k & 1); s.seen = s.seen || !!(k & 2); });
+      (this.outposts || []).forEach((o, i) => { o.known = o.known || !!m.outs?.[i]; }); (this.pois || []).forEach((P, i) => { P.known = P.known || !!m.pois?.[i]; });
+      for (const q of m.st || []) {
+        const s = this.siteOf(q.id); if (!s || s.done) continue;
+        if (s.codes) s.round = Math.min(q.r, s.codes.length - (q.h != null ? 0 : 1));
+        if (q.h != null) { s.hold = { t: q.h, spawnT: 5 }; s.prog = ''; if (s.it) s.it.enabled = false; const up = s.upload && this.c.level.interactables.find(x => x.id === s.upload); if (up) up.enabled = false; }
+        if (q.b) { s.boom = 12; s.beep = 12; if (s.it) s.it.enabled = false; }   // 기폭 장치: 12초부터 다시 셈
+      }
+      for (const [id, i, x, y, z] of m.cell || []) { const c = this.siteOf(id)?.cells?.[i]; if (!c || c.got) continue; const p = V(x, y, z); c.item = p.clone(); c.can.position.copy(p); c.it.pos.copy(p).setY(y + 0.6); c.it.label = `${c.label} 다시 들기`; c.dropped = true; }
+      Zs.clear(); Zs.on = true; this.nested = true; this.giga = null;
+      for (const [k, x, y, z, yaw, hp, dm, vr] of m.zs || []) { const q = Zs.spawn(k, V(x, y, z), yaw, { variant: vr || null }); if (!q) continue; q.hp = hp; q.dormant = !!dm; if (k === 'giga') this.giga = q; }
+      this.t = m.t; this.nCalls = m.nCalls; if (m.zt) this.zt = m.zt; this.calm = m.calm; this.patrolT = m.patrolT; this.flareCd = m.flareCd; this.surge = !!m.surge; this.counter = !!m.counter;
+      this.gigaLeft = m.gigaLeft; this.gigaT = m.gigaT; this.gigaSaid = m.gigaSaid || {}; this.lives = m.sync.lives; this.livesMax = m.livesMax;
+      if (this.exfilT != null) this.exfilT = Math.max(this.exfilT, 12);   // 헬기: 다시 내려앉는 장면부터
+      this.calls.forEach((c, i) => { const s = (m.cool || []).find(q => q[0] === c.id); this.cool[i] = m.veh && c.cat === 'vehicle' ? 0 : s ? s[1] : 0; });   // 불러 둔 차량은 없어지므로 바로 다시 부를 수 있게
+      if (comms.timer && m.left != null) { comms.timer.left = m.left; comms.timer.beep = Math.ceil(m.left); }
+      this.drawObjs(); this.renderCalls();
+    } finally { hud.toast = toast; comms.triggerRadioComms = say; }
+  }
   applySync(m) {
     const say = this.c.comms.triggerRadioComms; this.c.comms.triggerRadioComms = () => {};
     this.rx = true;
@@ -482,7 +522,7 @@ export class StrikeOps {
     const scout = this.sites.find(st => st.targets.some(t => t.kind === 'relay' || t.kind === 'jammer')) || this.sites[Math.floor(rand01() * this.sites.length)];
     if (scout) scout.scout = true;
     this.carrying = null; this.term = null; this.turning = null;
-    this.surge = false;
+    this.surge = false; this.counter = false; this.gigaT = 0;
     for (const m of this.makeMain(opts.op)) this.sites.push(m);   // 주 목표: 작전 하나 (선행 단계 + 최종 단계)
     for (const st of this.sites) if (!st.side) st.seen = !this.fog;   // 연무: 가까이 가야 지도에 정확히
     this.samples = 0;

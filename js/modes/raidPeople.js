@@ -136,6 +136,50 @@ export class RaidPeople {
     }
     return out;
   }
+  // ───── 이어하기: 사람마다 지금 상태를 적고, 같은 배치(seed)로 다시 만든 뒤 되돌림 ─────
+  saveRun() {
+    const n = (v) => Math.round(v * 100) / 100, v3 = (v) => v ? [n(v.x), n(v.y), n(v.z)] : null;
+    return { cuffs: this.cuffs, time: this.time, vest: this.saidVest ? 1 : 0, stress: this.tac?.stress || 0, ev: this.events.map(e => ({ t: e.t, label: e.label, pts: e.pts, dead: e.dead ? 1 : 0, i: this.list.indexOf(e.P) })),
+      p: this.list.map(P => {
+        const d = P.d, up = d.alive, busy = P.st === 'run' || P.st === 'free' && d.brain?.state === 'combat';
+        return { k: P.kind, st: P.st, up: up ? 1 : 0, at: v3(up ? d.root.position : P.deadAt || d.root.position), y: n(d.root.rotation.y), hp: Math.round(d.hp), dn: d.down ? d.downSide : 0, dis: d.disarmed ? 1 : 0, m: n(P.morale ?? 0), busy: busy ? 1 : 0,
+          wp: P.weapon ? (P.weapon.collected ? 2 : 1) : 0, wat: d.rifleBody ? v3(d.rifleBody.translation()) : null, hold: P.hold ? { ...P.hold } : null, arm: v3(P.armAt),
+          f: ['reported', 'cuffed', 'secured', 'incap', 'fake', 'faked', 'refused', 'warned', 'killBad'].filter(k => P[k]), ph: P.plateHit | 0, yl: P.yells | 0 };
+      }) };
+  }
+  loadRun(m) {
+    if (!m?.p || m.p.length !== this.list.length || m.p.some((s, i) => s.k !== this.list[i].kind)) return false;   // 배치가 다르면(판올림 등) 처음 상태로
+    const { hud, audio } = this.o, toast = hud.toast; hud.toast = () => {}; void audio;
+    try {
+      m.p.forEach((s, i) => {
+        const P = this.list[i], d = P.d;
+        for (const k of s.f) P[k] = true;
+        P.morale = s.m; P.plateHit = s.ph; P.yells = s.yl;
+        if (P.hold && s.hold) Object.assign(P.hold, s.hold);
+        d.root.position.set(...s.at); d.base.copy(d.root.position); d.root.rotation.y = d.yaw0 = s.y;
+        if (s.wat || s.wp === 2 || s.dis && P.kind === 'sus') {   // 놓친 총: 바닥에 있던 자리로 · 회수했으면 없음
+          if (!d.disarmed) { d.dropRifle(V(0, 0, 1), 0); d.disarmed = true; }
+          const b = d.rifleBody;
+          if (b && s.wat) { b.setTranslation({ x: s.wat[0], y: s.wat[1] + 0.05, z: s.wat[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+          if (s.wp === 2 || !s.wat) { if (b) { d.physics.world.removeRigidBody(b); d.rifleBody = null; } d.rifle.visible = false; }
+          P.weapon = s.wp ? { collected: s.wp === 2 } : null;
+        }
+        if (P.hold?.dropped && s.arm) { P.armAt = V(...s.arm); P.hold.out = false; }
+        if (!s.up) {   // 쓰러진 사람: 그 자리에서 다시 힘이 풀려 누움
+          const by = s.at[1]; d.root.position.y = this.floorAt(s.at[0], s.at[2], by + 0.3) ?? by; d.hp = 0; d.alive = false; d.deathT = 0.01; d.ring.visible = false; d.pooled = true;
+          d.die({ dir: V(Math.sin(s.y), 0, Math.cos(s.y)), force: 0.4 }); P.st = 'dead'; P.deadAt = V(...s.at); return;
+        }
+        d.hp = s.hp; if (s.dn) d.collapse(s.dn);
+        if (P.kind !== 'sus') { P.st = s.st === 'flee' ? 'cower' : s.st; if (P.st === 'comply') { d.pose = 'up'; d.poseK = 1; } else if (P.st === 'cuffed') { d.pose = 'back'; d.poseK = 1; P.kneel = KNEEL; } return; }
+        if (s.st === 'cuffed' || s.st === 'comply' || s.st === 'incap') { this.take(P, s.st); P.calmT = now(); if (s.st === 'incap') P.fakeT = 6; else { d.pose = s.st === 'cuffed' ? 'back' : 'up'; d.poseK = 1; P.kneel = KNEEL; if (s.st === 'comply') P.fakeT = 6; } }
+        else if (s.st === 'draw' || s.st === 'armed' || s.st === 'reach') { this.take(P, 'comply'); P.calmT = now(); P.fakeT = 4; P.fake = true; if (P.hold) P.hold.out = false; d.pose = 'up'; d.poseK = 1; }   // 덤비던 순간: 숨 돌릴 틈을 주고 다시
+        else if (s.busy) d.brain?.suspect(this.o.camera.position, 0.7);   // 싸우던 사람은 이쪽을 경계하며 찾음
+      });
+      this.cuffs = m.cuffs; this.time = m.time; this.saidVest = !!m.vest; if (this.tac) this.tac.stress = m.stress || 0;
+      this.events = (m.ev || []).map(e => ({ t: e.t, label: e.label, pts: e.pts, dead: !!e.dead, P: this.list[e.i] }));
+    } finally { hud.toast = toast; }
+    return true;
+  }
   stop() {
     this.on = false; this.act = null;
     for (const P of this.list) { P.arm?.removeFromParent(); P.d.sideArm = null; if (P.d.handgun) P.d.setHandgun(false); P.d.soak = null; if (P.d.brain) { P.d.brain.gun = null; P.d.brain.tac = null; } P.d.ctl = null; P.d.pose = null; P.d.noAim = false; }

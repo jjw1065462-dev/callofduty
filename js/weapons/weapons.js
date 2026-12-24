@@ -161,6 +161,14 @@ export class Weapons {
     if (this.current === 'sniper' && s.mag === 0) { const B = this.models.sniper.anim.boltEvents, E3 = 0.5 * this.reloadDur + 0.25; this.ctx.audio.bolt?.(E3); }
   }
 
+  // 이어하기: 남은 탄 · 든 무기 · 지원 무기를 적고 되돌림
+  saveRun() { const s = {}; for (const k of SLOT_ORDER) if (this.state[k]) s[k] = { ...this.state[k] }; return { order: SLOT_ORDER.slice(), s, cur: this.switchTo || this.current, sup: WEAPONS[SLOT_ORDER[2]].kind === 'none' ? null : SLOT_ORDER[2] }; }
+  loadRun(m) {
+    if (m.sup && WEAPONS[m.sup]) this.giveSupport(m.sup, m.s[m.sup]);
+    for (const k in m.s) if (this.state[k] && SLOT_ORDER.includes(k)) Object.assign(this.state[k], m.s[k]);
+    if (SLOT_ORDER.includes(m.cur) && !this.banned.has(m.cur) && m.cur !== this.current) this.select(m.cur);
+    this.ctx.hud.buildSlots?.();
+  }
   refill() {
     for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k];
