@@ -201,6 +201,7 @@ export class Soldier {
   // 추가 info: zone/part(대거처럼 판정 메시 없이 부위를 알 때), k(폭발에 가까운 정도 0~1), melee
   hit(dmg, info = {}) {
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
+    if (this.soak) dmg = this.soak(dmg, info.zone || info.proxy?.userData.zone, info);   // 급습: 방탄조끼
     this.onHurt?.(this, dmg, info);   // 급습: 맞기 직전 상태로 교전 규칙 판정
     const hp0 = this.hp;
     const zone = info.zone || info.proxy?.userData.zone;

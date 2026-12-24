@@ -363,7 +363,7 @@ export class Weapons {
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
       const F = w.falloff, fk = F ? (dHit.distance <= F[0] ? 1 : dHit.distance >= F[1] ? F[2] : 1 - (1 - F[2]) * (dHit.distance - F[0]) / (F[1] - F[0])) : 1;
       const force = (w.force || (key === 'rifle' ? 2.2 : 1.6)) * (zone === 'head' ? 0.8 : 1) * (w.pellets ? 0.45 : 1);
-      const info = { point: dHit.point, dir, proxy: dHit.object, force, stagger: w.stagger ?? 1 };
+      const info = { point: dHit.point, dir, proxy: dHit.object, force, stagger: w.stagger ?? 1, gun: w.pen ?? 1 };
       const live = d.alive, killed = d.hit(w.damage * mul * fk, info);
       if (live) {
         hitAny = true;

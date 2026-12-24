@@ -1,12 +1,12 @@
 // 급습 맵 ② 해안가 낡은 아파트: 지상 3층 · 북쪽에 긴 복도, 남쪽에 층마다 4세대 — 방 약 40개
 //   세대: 거실+주방 · 안방 · 욕실 (좌우가 번갈아 뒤집힘) · 가운데 꺾인 계단실
-//   진입구 3곳: 북쪽 현관(유리 양문 → 1층 복도 가운데) · 서쪽 복도 끝 비상문 · 남쪽 102호 베란다 유리문
+//   진입구 4곳: 동쪽 바깥 비상계단(2층 복도) · 북쪽 현관(유리 양문 → 1층 복도 가운데) · 서쪽 복도 끝 비상문 · 남쪽 102호 베란다 유리문
 const x0 = -17, x1 = 17, z0 = -5.2, zc = -3.2, z1 = 5.2, FH = 3.0, PI = Math.PI;
 const S = { x0: -2.2, x1: 2.2, door: zc, run: -1.0, land: 2.0, back: z1 };
 const U = [[-17, 1], [-9.6, -1], [2.2, 1], [9.6, -1]], UW = 7.4, LW = 4.3, BZ = -1.0;   // 세대 왼쪽 x · 방향(1 = 거실이 왼쪽) / 너비 / 거실 너비 / 욕실 안쪽 벽
 
 export default {
-  cfg: { x0, x1, z0, z1, FH, floors: [0, 3, 6], roof: 9, g: 0, bound: 46, fl: ['1층', '2층', '3층'], stairs: [S], inner: [[x0, x1, z0, z1]], yardLabel: '주차장', planPad: [7, 3, 6.8, 6.6] },
+  cfg: { x0, x1, z0, z1, FH, floors: [0, 3, 6], roof: 9, g: 0, bound: 46, fl: ['1층', '2층', '3층'], stairs: [S], inner: [[x0, x1, z0, z1]], yardLabel: '주차장', people: { sus: [6, 10], civ: [3, 5] }, planPad: [7, 12.5, 6.8, 6.6] },
   //   넓히기: 34 x 10m → 46 x 13.5m (세대마다 방이 따로 떨어지게 · 계단은 그대로)
   stretch: { x: [[-17, -23.4], [-12.7, -17.2], [-9.6, -12.7], [-6.5, -8.3], [-2.2, -2.2], [2.2, 2.2], [6.5, 8.3], [9.6, 12.7], [12.7, 17.2], [17, 23.4]], z: [[-5.2, -5.8], [-3.2, -3.2], [-1, -0.2], [2, 2.8], [5.2, 7.9]] },
   fill: (r) => /거실/.test(r.name) ? [[['home/table', 0, 0], ['home/wchair', 0, -0.85], ['home/wchair', 0, 0.85, Math.PI]], [['home/sofa2', 0, 0]], [['home/bookshelf', 0, 0], ['home/bookshelf', 0, -0.4, Math.PI]]] : null,
@@ -33,7 +33,7 @@ export default {
       s.push(Win(16.2, 1.6, { sill: f ? 1.0 : 1.9, head: f ? 2.2 : 2.6 }));
       wall(x0, z1, x1, z1, y, FH, 0.26, [MT.paper, MT.outW], s, { gN: g, gP: 'out', gm: 'out' });
       wall(x0, z0, x0, z1, y, FH, 0.26, [MT.outW, MT.hallW], f ? [Win(0.5, 1.0)] : [[0.5, 1.45, 'door', { mat: 'metal', tint: 'steelG', ext: true }]], { gN: 'out', gP: g, gm: 'out' });
-      wall(x1, z0, x1, z1, y, FH, 0.26, [MT.hallW, MT.outW], [Win(0.5, 1.0)], { gN: g, gP: 'out', gm: 'out' });
+      wall(x1, z0, x1, z1, y, FH, 0.26, [MT.hallW, MT.outW], f === 1 ? [[0.55, 1.5, 'door', { mat: 'metal', tint: 'steelG', ext: true, lock: 0.45 }]] : [Win(0.5, 1.0)], { gN: g, gP: 'out', gm: 'out' });
       // 복도 ↔ 세대: 현관 철문 (호실 번호)
       const dw = [], sw = []; U.forEach(([u, k], i) => { const L = k > 0 ? u : u + UW - LW; dw.push([L + (k > 0 ? 1.35 : 2.0) - x0, L + (k > 0 ? 2.3 : 2.95) - x0, 'door', { mat: 'metal', style: 'plain', no: `${f + 1}0${i + 1}호`, lock: 0.3 }]); });
       const W = (a, b, ops) => wall(a, zc, b, zc, y, WH, IT, [MT.hallW, MT.paper], ops, { dado: [MT.dado, null, 1.0] });
@@ -41,7 +41,8 @@ export default {
       wall(S.x0, zc, S.x1, zc, y, WH, IT, [MT.hallW, MT.conc2], [[0.5, 1.45, 'door', { mat: 'metal', tint: 'steel', style: 'window', lock: 0.1 }]], { gN: g, gP: 'st', gm: 'st', dado: [MT.dado, null, 1.0] });
       wall(S.x0, zc, S.x0, z1, y, WH, IT, [MT.paper, MT.conc2], [], { gN: g, gP: 'st' }); wall(S.x1, zc, S.x1, z1, y, WH, IT, [MT.conc2, MT.paper], [], { gN: 'st', gP: g });
       // 세대 안
-      wall(U[1][0], zc, U[1][0], z1, y, WH, IT, MT.paper); wall(U[3][0], zc, U[3][0], z1, y, WH, IT, MT.paper);
+      const thru = [[3.95, 4.85, 'door', { style: 'flush', lock: 0.3, tint: 'oak' }]];   // 조직원들이 옆 세대로 벽을 터서 낸 문 (층마다 한 곳)
+      wall(U[1][0], zc, U[1][0], z1, y, WH, IT, MT.paper, f === 2 ? thru : []); wall(U[3][0], zc, U[3][0], z1, y, WH, IT, MT.paper, f < 2 ? thru : []);
       U.forEach(([u, k], i) => {
         const no = `${f + 1}0${i + 1}`, L0 = k > 0 ? u : u + UW - LW, L1 = L0 + LW, R0 = k > 0 ? L1 : u, R1 = R0 + UW - LW, xm = k > 0 ? L1 : L0;
         // 욕실 문은 벽(xm)의 북쪽, 안방 문은 가운데
@@ -94,9 +95,10 @@ export default {
     lamp(0, 2.62, z0 - 1.0, { h: 2.6, power: 0.5, dist: 9, ty: 0 }); lamp(x0 - 0.6, 2.7, -4.2, { h: 2.7, power: 0.35, dist: 7, ty: 0, color: 0xffd9a8 }); box(x0 - 0.35, 2.75, -4.2, 0.4, 0.1, 0.3, MT.rail, false);
     B.footprints.push({ x: 0, z: 0, w: x1 - x0, d: z1 - z0, rot: 0, c: '#5f656b' });
     const vx = (U[1][0] + UW - LW) + 1.7;
-    return { host: (r) => r.f > 0 && /안방/.test(r.name), entries: [
+    const fe = B.escape({ f: 1, zd: z0 + 1.025, desc: '바깥 철계단 → 2층 복도 동쪽 끝. 세대 문 네 개가 한 줄로 보임' });
+    return { host: (r) => r.f > 0 && /안방/.test(r.name), marks: [fe.mark], entries: [
       { id: 'front', name: '현관', x: 0, z: z0 - 5, yaw: PI, dx: 0, dz: z0, desc: '유리 양문 → 1층 복도 가운데. 계단실 문이 바로 앞' },
       { id: 'west', name: '비상문', x: x0 - 4, z: -4.2, yaw: -PI / 2, dx: x0, dz: -4.2, desc: '철문 → 1층 복도 서쪽 끝. 복도 전체가 긴 사선' },
-      { id: 'veranda', name: '102호 베란다', x: vx, z: z1 + 4.5, yaw: 0, dx: vx, dz: z1, desc: '유리문 → 102호 거실로 바로. 세대 하나를 먼저 확보' } ] };
+      { id: 'veranda', name: '102호 베란다', x: vx, z: z1 + 4.5, yaw: 0, dx: vx, dz: z1, desc: '유리문 → 102호 거실로 바로. 세대 하나를 먼저 확보' }, fe.entry ] };
   },
 };

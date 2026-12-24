@@ -1092,7 +1092,9 @@ body.phone .opCard { padding: 4px 6px; } body.phone .opCard span { font-size: 10
 #vehHud .vh-bar i.low { background: linear-gradient(90deg, #e04a2a, #f0a040); }
 #vehHud .vh-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 #vehHud .vh-help { margin-top: 4px; opacity: .6; font-size: 11px; }
-body.touch #vehHud .vh-help { display: none; }
+body.touchUI #vehHud .vh-help { display: none; }
+body.phone #vehHud { width: 210px; padding: 5px 9px 6px; font-size: 11px; } body.phone #vehHud .vh-top b { font-size: 11.5px; }
+body.phone.riding #prompt { display: none; }   /* 내리기 · 좌석은 버튼에 있음 */
 
 /* ───── 멀티 M1: 같이 하기 방 화면 · 게임 중 분대 목록 ───── */
 #coop { z-index: 40; }
@@ -1192,6 +1194,7 @@ body.phone .rpTabs button { padding: 4px 6px; font-size: 12px; } body.phone .rpL
 body.phone .rpSide section { padding: 6px 8px; } body.phone .rpSide p { font-size: 11.5px; }
 body.phone .rpFoot { padding-top: 6px; } body.phone .rpFoot .btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; } body.phone .rpHint { display: none; }
 @media (max-width: 760px) { .rpBody { grid-template-columns: 1fr; overflow: auto; } .rpCvBox { min-height: 240px; } }
+body.phone .rpBody { overflow: hidden; } body.phone .rpCvBox { min-height: 0; }   /* 가로로 눕힌 작은 폰: 지도 아래가 안 잘리게 */
 /* 급습 결과: 캠페인 결과 화면 틀 + 등급 글자 */
 .rrGrade { font-size: 96px; font-weight: 900; line-height: 1; text-align: center; text-shadow: 0 8px 24px rgba(0,0,0,.6); }
 #result.play .rrGrade { animation: medalIn .8s .2s cubic-bezier(.2,1.4,.4,1) both; }

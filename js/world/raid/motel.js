@@ -3,7 +3,7 @@
 const x0 = -18, x1 = 6, z0 = -3.4, z1 = 3.8, zw = 5.7, FH = 3.0, PI = Math.PI, W = 4, BZ = -1.1;   // zw: 바깥 복도 끝 · W: 객실 너비 · BZ: 욕실 앞벽
 
 export default {
-  cfg: { x0, x1, z0, z1, FH, floors: [0, 3], roof: 6, g: 0, bound: 46, fl: ['1층', '2층'], stairs: [], inner: [[x0, x1, z0, z1]], dry: [[x0, x1, z0, zw]], yardLabel: '주차장', planPad: [9.5, 9.5, 5.5, 10.5] },
+  cfg: { x0, x1, z0, z1, FH, floors: [0, 3], roof: 6, g: 0, bound: 46, fl: ['1층', '2층'], stairs: [], inner: [[x0, x1, z0, z1]], dry: [[x0, x1, z0, zw]], yardLabel: '주차장', people: { sus: [5, 8], civ: [2, 4] }, planPad: [9.5, 9.5, 5.5, 10.5] },
   //   넓히기: 24 x 9.1m → 38.4 x 12m
   stretch: { x: [0, 1, 2, 3, 4, 5, 6].map(i => [x0 + i * W, -20 + i * 6.4]), z: [[z0, -4.6], [BZ, -1.7], [z1, 5.2], [zw, 7.2]] },
   fill: (r) => /0\d호$/.test(r.name) ? [[['home/table', 0, 0], ['home/chair', 0, -0.8], ['home/chair', 0, 0.8, Math.PI]], [['home/sofa2', 0, 0]]] : null,
@@ -37,7 +37,7 @@ export default {
       wall(x0, z0, x0, z1, y, FH, 0.26, [MT.outW, MT.inW], [], { gN: 'out', gP: g }); wall(x1, z0, x1, z1, y, FH, 0.26, [MT.inW, MT.outW], f ? [] : [[4.2, 5.8, 'win']], { gN: g, gP: 'out', gm: 'out' });
       bays[f].forEach((t, i) => {
         const a = x0 + i * W, b = a + W, k = 0, da = { dado: [MT.woodP, MT.woodP, 0.85] };
-        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, f && (i === 2 || i === 4) ? [[4.9, 5.75, 'door', { style: 'flush', lock: 0.35, tint: 'white' }]] : [], da); }   // 2층: 옆방으로 통하는 문 2곳
+        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, (f ? i === 2 || i === 4 : i === 1 || i === 3) ? [[4.9, 5.75, 'door', { style: 'flush', lock: 0.35, tint: 'white' }]] : [], da); }   // 층마다 옆방으로 통하는 문 2곳
         if (t !== 'r') return;
         // 욕실: 뒤쪽 2.1m · 옆에 옷 거는 칸
         const c0 = k ? a : a + 1.7, c1 = k ? a + 2.3 : b, xd = k ? c1 : c0;

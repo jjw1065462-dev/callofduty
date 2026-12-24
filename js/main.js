@@ -65,7 +65,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, raidBest, saveRaidBest, betterRaid, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.35.0';
+export const VERSION = '0.36.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -164,7 +164,7 @@ async function boot() {
   if (RAID) {
     mark('민간인 모델');
     // 실사 사람 모델 (사진 질감 그물을 병사 뼈대에 맞춰 굳힘) — 못 불러오면 예전 만든 몸으로
-    const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(5, SEED);
+    const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(1 + (level.raid.cfg.people?.civ[1] || 4), SEED);
     await Promise.all(looks.map(lk => loadPerson(lk.person).then(per => { lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; lk.build = 'athletic'; })));
     civs = looks.map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
     civs.forEach((d, i) => { d.woman = !!(looks[i].woman && looks[i].person); });   // 목소리
@@ -976,7 +976,7 @@ async function boot() {
   const OPINFO = {
     range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
     pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', diff: true },
-    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 작전 지도에서 진입구 · 방패 · 방탄을 고르고 들어갑니다. 무기는 소음기 돌격소총과 소음 권총. 용의자 8명 · 민간인 4명 · 인질 1명 — 먼저 한 번 외치세요. 따르면 수갑, 안 따르고 총을 들면 사살해도 됩니다. 체력과 주사기가 적어 몇 발이면 쓰러집니다. 모두 제압 · 확보하면 건물 확보 → 등급 S~F · 경험치 · 코인. 쓰러지거나 철수하면 실패.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '혼자']] },
+    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 BLACK TIDE 거점 건물을 급습합니다. 작전 지도에서 진입구 · 방패 · 방탄을 고르고 들어갑니다. 무기는 소음기 돌격소총과 소음 권총. 용의자와 민간인 수는 판마다 다르고(용의자 5~11명), 몇 명은 방을 옮겨 다니며 숨어서 기다립니다. 인질 1명 — 먼저 한 번 외치세요. 따르면 수갑, 안 따르고 총을 들면 사살해도 됩니다. 체력과 주사기가 적어 몇 발이면 쓰러집니다. 모두 제압 · 확보하면 건물 확보 → 등급 S~F · 경험치 · 코인. 쓰러지거나 철수하면 실패.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '혼자']] },
     pvez: { sub: '격리구역 7지구 // PVE', bdg: 'NEW', desc: '새롭게 봉쇄된 넓은 폐허 들판, 밀려 드는 수백 마리의 좀비 감염원 둥지 제압 및 탈출 작전.', diff: true },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
@@ -1441,7 +1441,7 @@ async function boot() {
     { const t = raid.on ? '램' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
-      const c = people.counts(), t = `용의자 ${c.susDone}/${c.sus} · 민간인 ${c.civDone}/${c.civ} · 보고 ${c.rep}/${c.all} · 무기 ${c.wep.got}/${c.wep.all} · ${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초' : '수갑 ' + c.cuffs + ' · ' + fmtT(people.time)}`;
+      const c = people.counts(), t = `용의자 ${c.susDone} · 민간인 ${c.civDone}${c.left && c.left <= 2 ? ` · 남은 ${c.leftS ? '용의자 ' + c.leftS : ''}${c.leftS && c.left > c.leftS ? ' · ' : ''}${c.left > c.leftS ? '민간인 ' + (c.left - c.leftS) : ''}` : ''} · 보고 ${c.rep}/${Math.max(c.met, c.rep)} · 무기 ${c.wep.got}/${c.wep.seen} · ${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초' : '수갑 ' + c.cuffs + ' · ' + fmtT(people.time)}`;
       if ($('score').textContent !== t) $('score').textContent = t;
     }
 

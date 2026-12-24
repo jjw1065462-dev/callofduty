@@ -46,7 +46,7 @@ export class Brain {
     this.home = false; this.searchT = 0; this.target = null;
     this.hot = false; this.lookT = 0; this.vis = 1;
     this.fetchT = 0; this.pickT = 0;
-    this.flee = null; this.nadeT = Math.random() * 0.15;
+    this.flee = null; this.nadeT = Math.random() * 0.15; this.aimWant = this.crouchWant = 0;
   }
   // 알아채는 속도 (초당 aware 증가량): 가까울수록, 눈에 잘 띌수록 빠름
   gain(dist, D) { return (dist < 5 ? 2.0 : 16 / Math.max(8, dist)) * this.vis / (0.5 + D.react); }
@@ -93,7 +93,8 @@ export class Brain {
     this.lastKnown = pos.clone(); this.aware = 1; this.hot = true;
     if (this.state === 'patrol' || this.state === 'search' || this.state === 'return') {
       this.state = 'combat'; this.cover = null; this.mode = 'pick';
-      if (react) this.reactT = diff().react * rand(0.8, 1.3);
+      if (this.tac) this.lostT = 0;   // 급습: 방금 들은 자리부터 다시 셈 (안 하면 곧바로 '오래 못 봄' → 수색)
+      if (react) this.reactT = diff().react * rand(0.8, 1.3) * (this.tac?.slow() ?? 1);
       if (spread) this.w.shout?.(this.s, pos);   // 근처 동료에게 소리침
     }
   }
@@ -264,6 +265,7 @@ export class Brain {
         } else if (this.aware > 0.5) { this.suspect(this.lastKnown || eye, this.aware); break; }   // 보다가 놓침 → 확인하러 감
         else this.aware = Math.max(0, this.aware - dt * 0.25);
         if (this.state === 'patrol' && this.aware < 0.3) {
+          if (this.tac?.patrol(this, dt)) { wantAim = 0; break; }   // 급습: 방 사이를 돌아다님
           if (s.patrol) {
             s.phase += dt;
             const [ax, az, range] = s.patrol;
@@ -290,6 +292,8 @@ export class Brain {
           } else { wantCrouch = 1; this.faceYaw = yawToP; }
           break;
         }
+        // 급습: 놓치면 매복 · 옆문으로 돌아가기 · 물러나기 (raidTactics.js)
+        if (this.tac) { if (this.seen) this.tac.seen(); else if (this.lostT > (this.cover && /hide|peek|run/.test(this.mode) ? 4.5 : 1.3) && this.reactT <= 0) { this.aimWant = this.crouchWant = 0; if (this.tac.lost(this, dt, eye)) { wantAim = this.aimWant; wantCrouch = this.crouchWant; this.mode = 'pick'; break; } } }
         // 오래 못 보면 수색
         if (this.lostT > 7 && this.lastKnown && !this.hunt) { this.state = 'search'; this.searchT = 0; this.cover = null; break; }
         if (this.hunt && this.lostT > 5 && (this.mode === 'hide' || this.mode === 'open')) { this.mode = 'advance'; this.target = null; }
@@ -357,6 +361,7 @@ export class Brain {
           this.faceYaw = Math.atan2(-(this.lastKnown.x - me.x), -(this.lastKnown.z - me.z));
           break;
         }
+        if (this.tac?.search(this, dt, eye)) break;
         const t = this.lastKnown.clone(), b = s.base;
         const off = V(t.x - b.x, 0, t.z - b.z); if (off.length() > this.leash()) { off.setLength(this.leash()); t.set(b.x + off.x, me.y, b.z + off.z); }
         t.y = me.y;

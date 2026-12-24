@@ -88,7 +88,9 @@ export class RaidPlan {
   side() {
     const I = this.info.intel, K = this.kit;
     const chip = (k, v, label, sub = '') => `<button class="rpChip${K[k] === v ? ' on' : ''}" data-k="${k}" data-v="${v}"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
-    const tr = I.traits, tn = Math.max(1, tr.coward + tr.normal + tr.fanatic), pc = (n) => Math.round(n / tn * 100);
+    const tr = I.traits, tn = Math.max(1, tr.coward + tr.normal + tr.fanatic), ps = { c: Math.floor(tr.coward / tn * 10) * 10, n: Math.floor(tr.normal / tn * 10) * 10, f: Math.floor(tr.fanatic / tn * 10) * 10 };
+    // 10% 단위로 어림하되 합이 100이 되게 (나머지가 큰 쪽부터 올림)
+    for (const [k] of [['c', tr.coward], ['n', tr.normal], ['f', tr.fanatic]].map(([k, n]) => [k, n / tn * 100 - ps[k]]).sort((a, b) => b[1] - a[1])) if (tr.coward + tr.normal + tr.fanatic && ps.c + ps.n + ps.f < 100) ps[k] += 10;
     const ent = this.R.entries.map(E => {
       const lk = I.locks[E.id];
       return `<button class="rpEnt${K.entry === E.id ? ' on' : ''}" data-k="entry" data-v="${E.id}"><b>${E.name}</b><em class="${lk ? 'lk' : 'op'}">${E.open ? '문 없음' : lk ? '잠김 · 램으로 부숨' : '잠기지 않음'}</em><small>${E.desc}</small></button>`;
@@ -96,8 +98,8 @@ export class RaidPlan {
     $('rpSide').innerHTML = `
       <section><h4>상황</h4><p>${this.R.info.story} 인질은 ${I.hos}명입니다. 먼저 외치고, 따르지 않으면 제압하세요.</p></section>
       <section><h4>목표</h4><ul class="rpObj">
-        <li><b>용의자 ${I.sus}명</b> 제압 <i>체포 ${PTS.arrest}점 · 정당한 사살 ${PTS.down}점</i></li>
-        <li><b>민간인 ${I.civ}명</b> 수갑으로 안전 확보</li>
+        <li><b>용의자 ${I.n.sus.join('~')}명</b>쯤 제압 <i>체포 ${PTS.arrest}점 · 정당한 사살 ${PTS.down}점</i></li>
+        <li><b>민간인 ${I.n.civ.join('~')}명</b>쯤 수갑으로 안전 확보</li>
         <li><b>인질 ${I.hos}명</b> 풀어 주기 <i>${this.fl[I.hosF]}으로 추정 · 죽으면 작전 실패</i></li>
         <li>모든 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>하나에 5점 · 다 확보하면 45초 여유</i></li></ul></section>
       <section><h4>교전 규칙</h4><ul class="rpObj">
@@ -105,10 +107,10 @@ export class RaidPlan {
         <li><b>쏴도 됨</b>: 경고에 불응 · 총을 쏨 · 총을 집으러 감 · 숨긴 무기를 꺼냄</li>
         <li><b>쏘면 감점</b>: 경고 전 · 항복 · 비무장 · 중상 · 수갑 · 민간인 <i>다시 공격하면 감점 취소</i></li>
         <li><b>S 등급</b>: 부당 사격이 없어야 함</li></ul></section>
-      <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${pc(tr.coward)}%"></span><span class="n" style="width:${pc(tr.normal)}%"></span><span class="f" style="width:${pc(tr.fanatic)}%"></span></div>
-        <div class="rpBarL"><span class="c">겁쟁이 ${tr.coward}</span><span class="n">보통 ${tr.normal}</span><span class="f">광신 ${tr.fanatic}</span></div>
-        <p class="rpNote">겁쟁이는 대개 한 번에 따르고 광신은 거의 안 따름. 섬광탄 · 문 부수기 직후에 외치면 더 잘 따름. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 2명은 복도를 순찰합니다.</p></section>
-      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 배터링 램으로 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li><li>용의자 절반쯤은 권총(방패로 막힘), 나머지는 소총(방패를 뚫음)</li><li>체력 ${RAID_HP} · 치료 주사기 ${this.info.stims}개 — 몇 발이면 쓰러짐</li></ul></section>
+      <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${tr.coward / tn * 100}%"></span><span class="n" style="width:${tr.normal / tn * 100}%"></span><span class="f" style="width:${tr.fanatic / tn * 100}%"></span></div>
+        <div class="rpBarL"><span class="c">겁쟁이 약 ${ps.c}%</span><span class="n">보통 약 ${ps.n}%</span><span class="f">광신 약 ${ps.f}%</span></div>
+        <p class="rpNote">겁쟁이는 대개 한 번에 따르고 광신은 거의 안 따름. 섬광탄 · 문 부수기 직후에 외치면 더 잘 따름. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 몇 명은 방을 옮겨 다니고, 소리를 들으면 확인하러 오거나 숨어서 문을 겨눕니다. 놓친 용의자는 다른 문으로 돌아오기도 합니다.</p></section>
+      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 배터링 램으로 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li><li>용의자 절반쯤은 권총(방패로 막힘), 나머지는 소총(방패를 뚫음)</li><li>조끼를 입은 용의자는 몸통이 방탄 — 권총탄은 절반만 듦. 머리나 팔다리를 노릴 것</li><li>체력 ${RAID_HP} · 치료 주사기 ${this.info.stims}개 — 몇 발이면 쓰러짐</li></ul></section>
       <section><h4>진입구</h4><div class="rpEnts">${ent}</div></section>
       <section><h4>장비</h4>
         <div class="rpRow"><span>무기</span>${Object.entries(SHIELD_KIT).map(([k, a]) => chip('shield', k, a.name, a.desc)).join('')}</div>
@@ -164,7 +166,7 @@ export class RaidPlan {
     for (const M of this.R.marks) {
       const a = P(M.x0, M.z0), b = P(M.x1, M.z1); c.fillStyle = 'rgba(70,90,105,.35)'; c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); c.strokeStyle = 'rgba(190,210,225,.4)'; c.lineWidth = 1;
       for (let x = M.x0; x <= M.x1 + 0.01; x += 0.4) { const p = P(x, M.z0), q = P(x, M.z1); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); }
-      c.fillStyle = 'rgba(220,230,240,.7)'; c.font = `700 ${Math.max(9, s * 0.5)}px system-ui, sans-serif`; c.textAlign = 'center'; c.fillText(M.up > 0 ? '2층 →' : '← 2층', (a[0] + b[0]) / 2, a[1] - 6);
+      c.fillStyle = 'rgba(220,230,240,.7)'; c.font = `700 ${Math.max(9, s * 0.5)}px system-ui, sans-serif`; c.textAlign = 'center'; if (!M.raw || s > 9) c.fillText(M.up > 0 ? '2층 →' : '← 2층', (a[0] + b[0]) / 2, M.raw ? b[1] + Math.max(9, s * 0.5) + 2 : a[1] - 6);
     }
     // 벽: 문 · 통로는 비우고 창은 얇은 파란 선
     for (const w of this.R.plan) {
@@ -202,7 +204,7 @@ export class RaidPlan {
     }
     // 진입구 (지상층)
     if (f === g) for (const E of this.R.entries) {
-      const on = E.id === this.kit.entry, p = P(E.x, E.z), q = P(E.dx, E.dz);
+      const on = E.id === this.kit.entry, p = P(E.x, E.z), q = P(E.dx, E.dz); p[1] = Math.max(15, Math.min(H - 15, p[1]));   // 작은 화면: 동그라미가 지도 밖으로 안 잘리게
       c.strokeStyle = on ? '#f0b429' : 'rgba(240,180,41,.45)'; c.lineWidth = on ? 2.5 : 1.5; c.setLineDash([5, 4]);
       c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); c.setLineDash([]);
       const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), ah = 8;
@@ -212,8 +214,9 @@ export class RaidPlan {
       c.lineWidth = 2; c.strokeStyle = '#f0b429'; c.stroke();
       c.fillStyle = on ? '#14110a' : '#f0b429'; c.font = `900 ${on ? 12 : 10}px system-ui, sans-serif`; c.fillText(String(this.R.entries.indexOf(E) + 1), p[0], p[1] + 0.5);
       c.font = `800 12px system-ui, sans-serif`; c.fillStyle = on ? '#f0b429' : 'rgba(240,200,120,.8)';
-      if (E.dz < C.z0 + 0.1 && Math.abs(E.dx - E.x) < 1) { c.textAlign = 'left'; c.fillText(E.name, p[0] + 16, p[1]); c.textAlign = 'center'; }   // 하역장: 동그라미 오른쪽
-      else c.fillText(E.name, p[0], E.dz > C.z1 - 0.1 ? p[1] + 22 : p[1] - 20);
+      const hw = c.measureText(E.name).width / 2 + 4;   // 이름이 지도 옆으로 안 잘리게
+      if ((E.dz < C.z0 + 0.1 || p[1] + 28 > H) && Math.abs(E.dx - E.x) < 1) { c.textAlign = 'left'; c.fillText(E.name, p[0] + 16, p[1]); c.textAlign = 'center'; }   // 하역장: 동그라미 오른쪽 (아래 자리가 없을 때도)
+      else c.fillText(E.name, Math.max(hw, Math.min(W - hw, p[0])), E.up || E.dz > C.z1 - 0.1 ? p[1] + 22 : p[1] - 20);   // 비상계단: 바로 위 옆문 이름과 안 겹치게 아래에
     }
     // 나침반 · 층 이름
     c.textAlign = 'left'; c.fillStyle = 'rgba(220,230,240,.8)'; c.font = '800 13px system-ui, sans-serif';

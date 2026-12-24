@@ -16,6 +16,11 @@ export const M = { yell: 17, yellMore: 10, near: 5, brave: 0.45, flash: 45, brea
 export const obeyP = (q) => q.stunned ? (q.trait === 'fanatic' ? 0.55 : 0.92) : Math.max(0.03, Math.min(0.95, (TRAITS[q.trait].obey + (q.cold ? 0.1 : 0) + (q.breach ? 0.12 : 0) + (q.morale < 40 ? 0.2 : 0)) * (q.hot ? 0.35 : 1)));
 export const RAID_HP = 65, RAID_ARMOR = 0.7, RAID_STIMS = 1;   // 급습 대원: 체력 · 방탄 배율 · 주사기 (주사기를 더 갖고 다니는 대원은 +1)
 export const PISTOL_P = 0.55;    // 권총을 든 용의자 비율 (나머지는 소총)
+// 용의자가 대원을 놓쳤을 때: flank 옆문으로 돌아올 확률 · back 다른 방으로 물러날 확률 (나머지는 매복). check: 소리를 확인하러 오는 사람 수
+export const PLAN = { coward: { flank: 0.05, back: 0.55 }, normal: { flank: 0.25, back: 0.2 }, fanatic: { flank: 0.5, back: 0.05 }, check: 2 };
+export const ROAM_P = 0.45;      // 방을 옮겨 다니는 용의자 비율
+// 방탄 (조끼를 입은 용의자만, 몸통에 맞을 때만): soft 권총탄 절반 / plate 처음 세 발은 모든 탄 30%, 깨진 뒤엔 85%
+export const SOAK = { soft: { pistol: 0.5, rifle: 1 }, plate: { hits: 3, k: 0.3, after: 0.85 } }, PLATE_P = { coward: 0.15, normal: 0.3, fanatic: 0.55 };
 export const THREAT_T = 2;       // 공격 행동 뒤 이만큼은 무력 사용 정당
 export const GRACE_T = 0.4;      // 막 항복 · 쓰러진 순간에 이미 날아간 총알은 봐줌
 export const INCAP_P = 0.3;      // 몸에 맞아 죽을 만큼 다쳤을 때 숨이 붙어 쓰러질 확률

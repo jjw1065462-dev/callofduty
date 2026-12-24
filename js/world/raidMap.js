@@ -132,7 +132,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
           P(tm, yF + 0.004, 0, w, 0.008, th + 0.06, MT.sill);
           // 문짝: 경첩은 t0 쪽 (양문이면 양쪽 끝)
           const atT = (tt) => alongX ? [ax + tt, az] : [ax, az + tt], dir = alongX ? [1, 0] : [0, 1], neg = [-dir[0], -dir[1]];
-          const locked = rand() < (opt.lock ?? (opt.ext ? 0.35 : 0.22)), D = { h: top - 0.03, y: yF, mat: opt.mat || 'wood', tint: opt.tint, style: opt.style, locked, ext: opt.ext, no: opt.no, parent: grp(G).g };
+          const locked = rand() < (opt.lock ?? (opt.ext ? 0.35 : 0.27)), D = { h: top - 0.03, y: yF, mat: opt.mat || 'wood', tint: opt.tint, style: opt.style, locked, ext: opt.ext, no: opt.no, parent: grp(G).g };
           if (opt.dbl) {
             const lw = (w - 0.04) / 2, a = doors.add({ hinge: atT(o0 + 0.02), dir, w: lw, ...D }), b = doors.add({ hinge: atT(o1 - 0.02), dir: neg, w: lw, ...D });
             a.pair = b; b.pair = a;
@@ -197,11 +197,22 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     return x + dir * len;
   };
 
+  // 바깥 비상계단: 동쪽 벽의 위층 문 → 철제 발판 → 동쪽으로 내려가는 곧은 계단. zd: 문 가운데(배치표 좌표) · dz: 계단이 문에서 비켜난 거리 → 진입구 · 평면도 표시
+  const escape = ({ f, zd, dz = 2.7, w = 1.4, id = 'fire', name = '비상계단', desc }) => {
+    const X = cfg.x1 + 0.13, Zd = mz(zd), Zs = Zd + dz, y = cfg.floors[f], s = Math.sign(dz), a = Zd - s * 0.85, b = Zs + s * w / 2, D = 1.6, run = 0.3, n = Math.round(y / 0.172); at('out');
+    slab2(X, X + D, Math.min(a, b), Math.max(a, b), y - 0.14, y, MT.step, true);
+    for (const z of [a + s * 0.1, b - s * 0.1]) { box(X + D - 0.1, (y - 0.14) / 2, z, 0.1, y - 0.14, 0.1, MT.rail); box(X + 0.1, (y - 0.14) / 2, z, 0.1, y - 0.14, 0.1, MT.rail, false); }
+    railing(X, y, a, X + D, y, a, { every: 0.5 }); railing(X, y, b, X + D, y, b, { every: 0.5 }); railing(X + D, y, a, X + D, y, Zs - s * w / 2, { every: 0.5 });
+    straight({ x: X + D + n * run, z: Zs, w, dir: -1, y1: y, run }); lamp(X + 0.6, y + 2.5, Zd, { power: 0.32, dist: 6.5, ty: y, color: 0xffd9a8 }); box(X + 0.15, y + 2.55, Zd, 0.3, 0.1, 0.24, MT.rail, false);
+    const foot = X + D + n * run;
+    return { entry: { raw: true, id, name, x: foot + 1.3, z: Zs, yaw: Math.PI / 2, dx: X + D, dz: Zs, door: [cfg.x1, Zd, y], up: f, desc }, mark: { raw: true, f: -1, x0: X, x1: foot, z0: Zs - w / 2, z1: Zs + w / 2, up: -1 } };
+  };
+
   // ───── 방 · 천장등: 방마다 1~3개 · 판마다 일부 방은 꺼져 있음 ─────
   //   o: { n 등 수, dark 꺼질 확률, color, power, dist, y 등 높이, style 'panel'|'round'|'bulb'|'bay' }
   const room = (name, f, a, b, c, d, o = {}) => {
     const src = [a, b, c, d], area0 = (b - a) * (d - c); [a, b, c, d] = mR(src); const area = (b - a) * (d - c);
-    const r = { name, f, x0: a, x1: b, z0: c, z1: d, dark: rand() < (o.dark ?? 0.35), src }; rooms.push(r);
+    const r = { name, f, x0: a, x1: b, z0: c, z1: d, dark: rand() < Math.min(0.75, (o.dark ?? 0.35) * (/복도|로비/.test(name) ? 1 : 1.3)), src }; rooms.push(r);
     if (o.n) o = { ...o, n: Math.min(5, Math.round(o.n * Math.sqrt(area / area0) + 0.15)), dist: (o.dist ?? 5.2) * Math.min(1.25, (area / area0) ** 0.25) };
     const yF = cfg.floors[f], cy = yF + (o.y ?? cfg.FH - SLAB) - 0.03, longX = b - a >= d - c, st = o.style || layout.lamp || 'panel';
     const cnt = o.n ?? Math.max(1, Math.min(3, Math.round((b - a) * (d - c) / 30)));
@@ -306,7 +317,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       }
     }
   };
-  const B = { THREE, cfg: c0, MT, OP, X, props, physics, rand, lamps, signs, footprints, interactables, SLAB, WH: cfg.FH - SLAB, rooms,
+  const B = { THREE, escape, cfg: c0, MT, OP, X, props, physics, rand, lamps, signs, footprints, interactables, SLAB, WH: cfg.FH - SLAB, rooms,
     at, box: boxM, slab2: slab2M, wall: wallM, slab: (y, rects, holes, ...r) => slab(y, rects.map(mR), holes?.map(mR), ...r),
     railing: (ax, ay, az, bx, by, bz, o) => railing(mx(ax), ay, mz(az), mx(bx), by, mz(bz), o), stairs: (S, ...r) => stairs(mS(S), ...r), straight: (o) => straight({ ...o, x: mx(o.x), z: mz(o.z) }),
     room, lamp: (x, y, z, o) => lamp(mx(x), y, mz(z), o), F: Fq, desk, boxes, yard: (o) => yard({ ...o, holes: o.holes.map(mR), pave: (o.pave || []).map(mR) }),
@@ -315,8 +326,8 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   flushF();
   for (const s of signs) { s.x = mx(s.x); s.z = mz(s.z); }
   for (const p of footprints) { const [a, b, c, d] = mR([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2]); Object.assign(p, { x: (a + b) / 2, z: (c + d) / 2, w: b - a, d: d - c }); }
-  for (const e of out.entries) Object.assign(e, { x: mx(e.x), z: mz(e.z), dx: mx(e.dx), dz: mz(e.dz) });
-  for (const m of out.marks || []) Object.assign(m, { x0: mx(m.x0), x1: mx(m.x1), z0: mz(m.z0), z1: mz(m.z1) });
+  for (const e of out.entries) if (!e.raw) Object.assign(e, { x: mx(e.x), z: mz(e.z), dx: mx(e.dx), dz: mz(e.dz) });
+  for (const m of out.marks || []) if (!m.raw) Object.assign(m, { x0: mx(m.x0), x1: mx(m.x1), z0: mz(m.z0), z1: mz(m.z1) });
 
   // ───── 합치기 (묶음 · 재질마다 하나) ─────
   for (const { g, buckets, inst } of groups.values()) {
@@ -348,6 +359,6 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     raid: { id: info.id, info, cfg, rooms, doors, inside, floorOf, plan: planW, entries: out.entries, cull, shown, host: out.host || null, marks: out.marks || [] },
     indoor: dry,
     // 적 병사 보관 자리 (배치 전: 담 안 구석)
-    dummySpots: Array.from({ length: 8 }, (_, i) => ({ p: [-cfg.bound + 3 + (i % 4) * 1.5, 0, -cfg.bound + 3 + Math.floor(i / 4) * 1.5], yaw: 0 })),
+    dummySpots: Array.from({ length: cfg.people?.sus[1] || 9 }, (_, i) => ({ p: [-cfg.bound + 3 + (i % 4) * 1.5, 0, -cfg.bound + 3 + Math.floor(i / 4) * 1.5], yaw: 0 })),
   };
 }

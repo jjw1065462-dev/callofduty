@@ -1,11 +1,12 @@
 // 급습 맵 ① 항만 물류 사무동: 3층 건물 (지하 1층 · 1층 · 2층) — 방 약 25개, 문 40여 개
-//   진입구 3곳: 남쪽 정문(유리 양문) · 동쪽 옆문(복도 끝) · 북쪽 하역장 양문(철문)
+//   진입구 4곳: 남쪽 정문(유리 양문) · 동쪽 옆문(복도 끝) · 북쪽 하역장 양문(철문) · 동쪽 바깥 비상계단(2층 복도)
+//   방끼리 통하는 문이 있어 복도를 거치지 않고 돌아갈 수 있음
 //   건물 x -16 ~ 16, z -11 ~ 11 (북쪽이 -z) · 층 높이 3.4m · 복도는 z 1.6 ~ 4
 const x0 = -16, x1 = 16, z0 = -11, z1 = 11, FH = 3.4, PI = Math.PI;
 const S = { x0: 4, x1: 8.4, door: 1.6, run: -0.2, land: -3.6, back: -5 };
 
 export default {
-  cfg: { x0, x1, z0, z1, FH, floors: [-3.4, 0, 3.4], roof: 6.8, g: 1, bound: 46, fl: ['지하 1층', '1층', '2층'], stairs: [S], inner: [[x0, x1, z0, z1]], yardLabel: '주차장' },
+  cfg: { x0, x1, z0, z1, FH, floors: [-3.4, 0, 3.4], roof: 6.8, g: 1, bound: 46, fl: ['지하 1층', '1층', '2층'], stairs: [S], inner: [[x0, x1, z0, z1]], yardLabel: '주차장', people: { sus: [7, 11], civ: [2, 5] }, planPad: [3, 13, 6.8, 6.6] },
   //   넓히기: 32 x 22m → 47 x 28m (계단실은 그대로)
   stretch: { x: [[-16, -27], [-8, -14.4], [-6, -11.6], [-5, -10], [-4, -8.6], [-2, -5.4], [4, 4], [8.4, 8.4], [10, 11], [11, 12.4], [16, 20]], z: [[-11, -14], [-5, -5], [1.6, 1.6], [4, 4.5], [11, 14.2]] },
   fill: (r) => r.f === 0 ? [[['store/crate', 0, 0], ['store/crate2', 0.95, 0.1, 0.2]], [['x:pallet', 0, 0]], [['x:palletS', 0, 0], ['store/barrel', 1.0, 0.3]]]
@@ -39,7 +40,7 @@ export default {
       n: [W2(3), W2(9), W2(15), [27, 29.4, 'door', { dbl: true, mat: 'metal', ext: true, tall: true }]],
       w: [W2(3), W2(8), W2(13.2), W2(18.5)], e: [W2(3.5), [13.6, 14.6, 'door', { mat: 'metal', ext: true }], W2(17.5)],
     });
-    ext(2, F2, MT.wall2, { s: [2.5, 6.5, 11, 15.2, 20.5, 23.5, 27.5].map(W2), n: [3, 9, 15, 21, 27].map(W2), w: [3, 8, 13.2, 18.5].map(W2), e: [3.5, 8, 13, 17.5].map(W2) });
+    ext(2, F2, MT.wall2, { s: [2.5, 6.5, 11, 15.2, 20.5, 23.5, 27.5].map(W2), n: [3, 9, 15, 21, 27].map(W2), w: [3, 8, 13.2, 18.5].map(W2), e: [W2(3.5), W2(8), [13.6, 14.6, 'door', { mat: 'metal', ext: true, lock: 0.5 }], W2(17.5)] });
     at('out'); B.band(x0 - 0.15, x1 + 0.15, z0 - 0.15, z1 + 0.15, 0, 0.7, 0.04, MT.conc);
     for (const y of [F2 - 0.21, 6.59]) B.band(x0 - 0.15, x1 + 0.15, z0 - 0.15, z1 + 0.15, y, 0.22, 0.1, MT.sill);
 
@@ -53,14 +54,14 @@ export default {
     };
     at(0); { const w = inner(B1, MT.concW);
       w(x0, 4, x1, 4, [M(9.2), M(15.2, { lock: 0.6 }), M(24.2)]); w(x0, 1.6, S.x0, 1.6, [M(7.2), M(15.2)]); w(S.x1, 1.6, x1, 1.6, [M(3)]);
-      w(-4, 4, -4, z1); w(4, 4, 4, z1); w(-4, z0, -4, 1.6); w(S.x0, z0, S.x0, S.back, [M(2.6)]); w(S.x1, z0, S.x1, S.back); stairWalls(0, B1, MT.concW); }
+      w(-4, 4, -4, z1); w(4, 4, 4, z1, [M(5.5, { lock: 0.5 })]); w(-4, z0, -4, 1.6, [M(7.6, { lock: 0.3 })]); w(S.x0, z0, S.x0, S.back, [M(2.6)]); w(S.x1, z0, S.x1, S.back); stairWalls(0, B1, MT.concW); }
     at(1); { const w = inner(F1, MT.wall1), da = { dado: [MT.dado, MT.dado, 0.9] };
       w(x0, 4, x1, 4, [D(7.6), [14, 18, 'gap'], D(22.6), D(28.4)], { dado: [MT.dado, null, 0.9] }); w(x0, 1.6, S.x0, 1.6, [D(4.2), D(13.2), D(17.6, { hinge: 1 })], { dado: [null, MT.dado, 0.9] });
       w(S.x1, 1.6, x1, 1.6, [[2.4, 4.4, 'door', { dbl: true, mat: 'metal' }]], { dado: [null, MT.dado, 0.9] });
-      w(-5, 4, -5, z1); w(5, 4, 5, z1); w(11, 4, 11, z1); w(-8, z0, -8, 1.6, [D(5.4)]); w(S.x0, z0, S.x0, S.back, [D(2.6)]); w(S.x1, z0, S.x1, S.back); stairWalls(1, F1, MT.wall1); }
+      w(-5, 4, -5, z1, [D(1.7)]); w(5, 4, 5, z1); w(11, 4, 11, z1, [D(3)]); w(-8, z0, -8, 1.6, [D(5.4)]); w(S.x0, z0, S.x0, S.back, [D(2.6)]); w(S.x1, z0, S.x1, S.back, [M(4.6, { lock: 0.4 })]); stairWalls(1, F1, MT.wall1); }
     at(2); { const w = inner(F2, MT.wall2);
       w(x0, 4, x1, 4, [D(6.6), D(15.4), D(22.2), D(28.2)]); w(x0, 1.6, S.x0, 1.6, [M(5.2, { lock: 0.5 }), D(10.6), D(17.6)]); w(S.x1, 1.6, x1, 1.6, [D(3)]);
-      w(-6, 4, -6, z1); w(4, 4, 4, z1); w(10, 4, 10, z1); w(-8, z0, -8, 1.6); w(-2, z0, -2, 1.6, [D(5.6)]); w(S.x0, z0, S.x0, S.back); w(S.x1, z0, S.x1, S.back, [D(2.6, { lock: 0.6 })]); stairWalls(2, F2, MT.wall2); }
+      w(-6, 4, -6, z1, [D(5.5)]); w(4, 4, 4, z1); w(10, 4, 10, z1, [D(2.6)]); w(-8, z0, -8, 1.6, [M(7, { lock: 0.4 })]); w(-2, z0, -2, 1.6, [D(5.6)]); w(S.x0, z0, S.x0, S.back); w(S.x1, z0, S.x1, S.back, [D(2.6, { lock: 0.6 })]); stairWalls(2, F2, MT.wall2); }
     at('st'); B.railing(S.x0 + 0.08, F2, S.run, 6.08, F2, S.run);
     box(6.2, (B1 + 6.8) / 2, (S.land + S.run) / 2, 0.2, 6.8 - B1, S.run - S.land, MT.concW);   // 계단 가운데 칸막이 벽
     for (const y of [B1, F1]) B.stairs(S, y, FH);
@@ -90,7 +91,7 @@ export default {
     for (const dx of [-5.6, -2, 1.6]) for (const dz of [-8.6, -5.4, -2]) { desk(dx, dz, PI); F('o:partitionT', dx, dz + 0.5); }
     F('o:printerT', 3.3, 0.9, PI); F('office/plant', -7.5, 1.0); F('x:bin', -3.7, -5.4); F('office/drawers', -4.9, -10.55); F('office/clock', -2, -10.83, 0, { y: 2.35, ...N });
     F('store/shelf', 15.4, -9.2, -PI / 2); F('store/shelf', 15.4, -5.6, -PI / 2); F('x:pallet', 9.6, -9.6, 0.05); F('x:palletS', 9.6, -8, 0); F('store/crate', 14.9, -1.9, 0.1); F('store/crate2', 14.9, -0.9, 0.2); F('store/htruck', 9, -1.2, PI / 2); boxes(9.2, -3.4, 3, PI / 2); boxes(9.3, -4.3, 2, 0.2); F('store/tote', 14.7, -3.2, 0.3); F('store/cart', 12.6, -4.4, 0.2);
-    desk(6.2, -9.7, 0); F('o:tvT', 6.2, -10.8, 0, { y: 0.6, args: ['cctv'], ...N }); F('office/power', 8.25, -7, -PI / 2, { y: 1.3, ...N });
+    desk(6.2, -9.7, 0); F('o:tvT', 6.2, -10.8, 0, { y: 0.6, args: ['cctv'], ...N }); F('office/power', 8.25, -8.4, -PI / 2, { y: 1.3, ...N });
 
     // ───── 2층 ─────
     at(2);
@@ -121,9 +122,10 @@ export default {
     for (let i = 0; i < 6; i++) F('x:parkstop', -13.5 + i * 2.7, z1 + 5.4 + (i > 1 && i < 5 ? 0 : 0), 0, N);
     at('out'); lamp(0, 3.0, z1 + 0.9, { h: 3, power: 0.5, dist: 9, ty: 0 }); lamp(12.2, 3.4, z0 - 0.9, { h: 3.4, power: 0.5, dist: 9, ty: 0 }); box(0, 3.05, z1 + 0.6, 2.6, 0.1, 1.2, MT.rail, false); box(12.2, 3.45, z0 - 0.6, 3, 0.1, 0.9, MT.rail, false);
     B.footprints.push({ x: 0, z: 0, w: x1 - x0, d: z1 - z0, rot: 0, c: '#5f656b' });
-    return { entries: [
+    const fe = B.escape({ f: 2, zd: 3.1, desc: '바깥 철계단 → 2층 복도 동쪽 끝. 위에서 아래로 훑음' });
+    return { marks: [fe.mark], entries: [
       { id: 'front', name: '정문', x: 0, z: z1 + 4, yaw: 0, dx: 0, dz: z1, desc: '유리 양문 → 로비. 넓고 밝지만 안에서도 훤히 보임' },
       { id: 'side', name: '옆문', x: x1 + 4, z: 3.1, yaw: PI / 2, dx: x1, dz: 3.1, desc: '철문 하나 → 1층 복도 동쪽 끝. 조용히 들어가기 좋음' },
-      { id: 'dock', name: '하역장', x: 12.2, z: z0 - 6, yaw: PI, dx: 12.2, dz: z0, desc: '높은 철 양문 → 1층 창고. 계단실과 가까움' } ] };
+      { id: 'dock', name: '하역장', x: 12.2, z: z0 - 6, yaw: PI, dx: 12.2, dz: z0, desc: '높은 철 양문 → 1층 창고. 계단실과 가까움' }, fe.entry ] };
   },
 };
