@@ -202,6 +202,7 @@ export class Net {
     else if (this.host?.st?.open) this.host.st.send(m);
   }
   // 게임 사건 (신뢰 채널): 방장 → 모두 (to 를 주면 그 사람만) · 참가자 → 방장 (방장이 다른 참가자에게 중계, to: 0 이면 방장만)
+  // 게임 사건 보내기. t · from · to 는 봉투가 쓰는 이름이라 내용에 넣으면 덮어써짐 (시간 값은 h 등 다른 이름으로)
   send(m, to) {
     if (!this.role) return;
     m.t = 'g'; m.from = this.slot; if (to != null) m.to = to;

@@ -298,7 +298,7 @@ export const capText = (w) => w.packOnly ? `배낭 ${PACKS[w.pack].max}발 · �
 //   unit: 담긴 것 · yaw · h: 등에 멨을 때 모델 방향과 높이 (바깥쪽이 +z)
 export const PACKS = {
   fuelpack: { name: '연료통 배낭', short: '연료통', unit: '연료', feeds: 'cremator', max: 600, yaw: -Math.PI / 2, h: 0.56 },
-  ammopack: { name: '탄약 배낭', short: '탄약', unit: '탄약', feeds: 'maxigun', max: 1000, yaw: 0, h: 0.56 },
+  ammopack: { name: '탄약 배낭', short: '탄약', unit: '탄약', feeds: 'maxigun', max: 3000, yaw: 0, h: 0.56 },
 };
 // 예비 탄창(또는 예비 탄) 수
 export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve / w.mag);

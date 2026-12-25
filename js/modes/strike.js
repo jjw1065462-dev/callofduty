@@ -297,12 +297,13 @@ export class StrikeOps {
         case 'des': { const T = s?.targets[m.i]; if (T) this.destroy(T); break; }
         case 'done': if (s) this.siteDone(s); break;
         case 'hold': if (s && !s.done && !s.hold) { s.hold = { t: 0, spawnT: 3 }; if (s.it) s.it.enabled = false; if (this.term === s) this.closeTerm(); comms.triggerRadioComms('TF-09 HQ', `${s.holdLabel || '방어'} 시작 — ${s.holdSec}초 동안 지켜라.`, 3.5); } break;
-        case 'hp': if (s?.hold && !s.done) s.hold.t = m.t; break;
+        case 'hp': if (s?.hold && !s.done && m.h >= 0) s.hold.t = m.h; break;
         case 'pick': { const c = s?.cells?.[m.c]; if (c && !c.got) { c.it.enabled = false; c.can.visible = false; c.by = m.from; } break; }
         case 'drop': { const c = s?.cells?.[m.c]; if (c && !c.got) { const p = V(m.p[0], m.p[1], m.p[2]); c.by = null; c.item = p.clone(); c.can.position.copy(p); c.can.visible = true; c.it.pos.copy(p).setY(p.y + 0.6); c.it.enabled = true; c.it.label = `${c.label} 다시 들기`; c.dropped = true; } break; }
         case 'dlv': { const c = s?.cells?.[m.c]; if (c && !c.got) this.deliver(c, true); break; }
         case 'valve': { const v = s?.valves?.[m.v]; if (v && !v.done) this.valveDone(v, true); break; }
         case 'det': if (s && !s.done && s.boom == null) { s.boom = 12; s.beep = 12; if (s.it) s.it.enabled = false; comms.triggerRadioComms('TF-09 HQ', '동료가 기폭 장치를 설치했다. 12초! 분기점에서 떨어져!', 3); } break;
+        case 'al': this.airHeld(m.from | 0, Math.min(AIR_AFTER, +m.h || 0)); break;
         case 'poi': { const P = (this.pois || []).find(q => q.id === m.id); if (P && !P.opened) this.poiFx(P); break; }
         case 'smp': { const it = this.items.find(q => q.id === m.id); if (it?.pve && !it.pve.got) { it.pve.got = true; it.enabled = false; it.pve.mesh.visible = false; this.samples += it.pve.n; hud.toast(`동료가 샘플 +${it.pve.n} (지금 ${this.samples})`, 2); } break; }
         case 'psmp': this.samples += m.n | 0; break;
@@ -323,7 +324,7 @@ export class StrikeOps {
   syncState() {
     const all = this.sites.concat(this.outposts || []);
     return { k: 'sync', go: this.planning ? null : this.cs?.go || this.insert, done: this.sites.filter(s => s.done).map(s => s.id), dead: all.flatMap(s => s.targets.map((T, i) => T.dead ? [s.id, i] : null).filter(Boolean)),
-      poi: (this.pois || []).filter(P => P.opened).map(P => P.id), smp: this.items.filter(it => it.pve?.kind === 'sample' && it.pve.got).map(it => it.id), samples: this.samples, lives: this.lives, exfilT: this.exfilT,
+      poi: (this.pois || []).filter(P => P.opened).map(P => P.id), smp: this.items.filter(it => it.pve?.kind === 'sample' && it.pve.got).map(it => it.id), samples: this.samples, lives: this.lives, exfilT: this.exfilT, air: Math.ceil(Math.max(0, this.airT || 0)),
       valves: this.sites.flatMap(s => (s.valves || []).map((v, i) => v.done ? [s.id, i] : null).filter(Boolean)), cells: this.sites.flatMap(s => (s.cells || []).map((c, i) => c.got ? [s.id, i] : null).filter(Boolean)) };
   }
   // ───── 이어하기 (혼자 하는 좀비 작전): 같은 seed 로 start() 한 뒤 되돌림 ─────
@@ -376,7 +377,7 @@ export class StrikeOps {
       for (const id of m.done || []) { const s = this.siteOf(id); if (s) this.siteDone(s); }
       for (const id of m.poi || []) { const P = this.pois.find(q => q.id === id); if (P && !P.opened) this.poiFx(P); }
       for (const id of m.smp || []) { const it = this.items.find(q => q.id === id); if (it?.pve) { it.pve.got = true; it.enabled = false; it.pve.mesh.visible = false; } }
-      this.samples = m.samples | 0; this.lives = m.lives ?? this.lives;
+      this.samples = m.samples | 0; this.lives = m.lives ?? this.lives; this.airT = Math.max(this.airT || 0, m.air | 0);
       if (m.exfilT != null && this.phase === 'exfil') this.exfilT = m.exfilT;
     } finally { this.rx = false; this.c.comms.triggerRadioComms = say; }
   }
@@ -502,7 +503,7 @@ export class StrikeOps {
     this.modCd = MD('cd') ? 1.5 : 1; this.patrolMul = MD('patrol') ? 1.5 : 1; this.fog = MD('fog'); this.timeMul = MD('time') ? 0.75 : 1;
     this.mission = opts.mission || null;
     this.lives = (D.lives - (MD('lives') ? 1 : 0)) * nP; this.livesMax = this.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null;
-    this.flareCd = 25; this.patrolT = 45; this.calm = { on: false, t: rnd(85, 110) }; this.events = []; this.airT = 0; this.flyers = []; this.pods = []; this.falling = []; this.taken = new Set(); this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = [];
+    this.flareCd = 25; this.patrolT = 45; this.calm = { on: false, t: rnd(85, 110) }; this.events = []; this.airT = 0; this.airHold = {}; this.airMine = true; this.flyers = []; this.pods = []; this.falling = []; this.taken = new Set(); this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = [];
     this.nCalls = 0; this.setCalls();
     this.c.weapons.clearGear(); this.c.weapons.fire.clear();
     this.markEls = new Map(); this.ui.marks.replaceChildren();
@@ -1237,7 +1238,7 @@ export class StrikeOps {
     if (done == null) return;
     const C = this.calls[done];
     const wait = this.airWait(C);
-    if (wait && !(this.cool[done] > wait)) { this.c.hud.toast(`공중 지원이 이미 진행 중 · ${Math.ceil(wait)}초 뒤에 다시`, 1.6); this.c.audio.empty?.(); this.seq = ''; return; }
+    if (wait && !(this.cool[done] > wait)) { this.airBusy(wait); this.seq = ''; return; }
     if (this.cool[done] > 0) { this.c.hud.toast(`${C.name} 재사용 대기 ${Math.ceil(this.cool[done])}초`, 1.4); this.c.audio.empty?.(); this.seq = ''; return; }
     if (C.id === 'reinf' && !(this.tut ? this.tut.dead() : this.cs?.anyDead())) { this.c.hud.toast('쓰러진 동료가 없습니다', 1.4); this.c.audio.empty?.(); this.seq = ''; this.menu = false; document.body.classList.remove('pvTyping', 'pvMenu'); return; }
     this.menu = false; this.seq = ''; this.aimCall = done; this.block = true;
@@ -1266,15 +1267,37 @@ export class StrikeOps {
   }
   // 재사용 대기 시간: 기본 × 증강 × 작전 수정자 × 격납고 강화
   cdOf(C) { return C.cd * (this.cdMul || 1) * (this.modCd || 1) * (C.cat === 'air' ? this.airMul || 1 : 1) * (C.cat === 'vehicle' ? this.vcdMul || 1 : 1) * (C.id === 'reinf' ? 1 : cdMulOf(this.up, C.cat)); }
-  // 공중 지원 공용 잠금: 하나가 진행되는 동안(신호기를 던진 때 ~ 마지막 폭탄)과 끝난 뒤 AIR_AFTER 초는 다른 공중 지원을 못 부름 → 남은 초 (부를 수 있으면 0)
+  // 공중 지원 공용 잠금 (분대 전체): 누구든 하나를 부르면 진행되는 동안(신호기를 던진 때 ~ 마지막 폭탄)과 끝난 뒤 AIR_AFTER 초는
+  //   모두가 다른 공중 지원을 못 부름 → 남은 초 (부를 수 있으면 0). airHold: 동료 신호기가 날아가는 중 {자리: 남은 초} — 떨어지면('ci') airT 로 넘어감
   airWait(C) {
     if (C.cat !== 'air') return 0;
-    return Math.max(this.airT || 0, this.thrown.some(T => this.calls[T.i].cat === 'air') ? AIR_AFTER : 0);
+    return Math.max(this.airT || 0, this.thrown.some(T => this.calls[T.i].cat === 'air') ? AIR_AFTER : 0, ...Object.values(this.airHold));
+  }
+  airBusy(wait) { this.c.hud.toast(`${this.airMine && !Object.keys(this.airHold).length ? '' : '동료의 '}공중 지원이 이미 진행 중 · ${Math.ceil(wait)}초 뒤에 다시`, 1.8); this.c.audio.empty?.(); }
+  // 던지기 직전 확인: 그 사이 동료가 먼저 불렀으면 취소 (쿨타임은 안 씀)
+  airDenied(i) {
+    const w = this.airWait(this.calls[i]); if (!w) return false;
+    this.airBusy(w); this.aimCall = -1; this.block = true; document.body.classList.remove('pvMenu'); return true;
+  }
+  // 동료가 공중 지원을 부름: 고르고 있던 것 · 날아가던 내 신호기는 취소하고 쿨타임을 돌려줌
+  airYield() {
+    let n = 0;
+    if (this.aimCall >= 0 && this.calls[this.aimCall].cat === 'air') { this.aimCall = -1; this.block = true; document.body.classList.remove('pvMenu'); n++; }
+    for (let k = this.thrown.length - 1; k >= 0; k--) { const T = this.thrown[k]; if (this.calls[T.i].cat !== 'air') continue; this.root.remove(T.m); this.thrown.splice(k, 1); this.cool[T.i] = 0; n++; }
+    if (n) { this.c.hud.toast('동료가 먼저 공중 지원을 불러 내 요청은 취소됨 · 쿨타임은 돌지 않음', 2.6); this.c.audio.empty?.(); }
+  }
+  // 동료의 신호기 소식 (sec 0 = 땅에 못 닿아 무효). 거의 동시에 던졌으면 앞 번호 사람 것만 살림 — 양쪽 기기가 같은 답을 냄
+  airHeld(from, sec) {
+    if (!sec) { delete this.airHold[from]; return; }
+    this.airHold[from] = sec;
+    if (from < (this.cs?.slot | 0) || !this.thrown.some(T => this.calls[T.i].cat === 'air')) this.airYield();
   }
   // 부른 뒤 마지막 폭탄이 떨어질 때까지 (초)
   airSpan(C) { return C.delay + (C.gatling ? C.burst : C.strafe ? C.bombs * C.gap / 95 : (C.bombs - 1) * C.gap / 150 + ((C.jets || 1) - 1) * 0.35) + (C.cluster ? 0.8 : 0); }
   throwBeacon(i, origin, vel) {
+    if (this.airDenied(i)) return;
     const C = this.calls[i];
+    if (C.cat === 'air') this.tx({ k: 'al', h: AIR_AFTER });   // 떨어지기 전부터 분대 전체 잠금
     const m = new THREE.Group();
     cyl(m, 0.035, 0.035, 0.22, mat(0x2a2d30), 0, 0, 0);
     cyl(m, 0.02, 0.02, 0.05, glow(beamColor(C.cat)), 0, 0.13, 0);
@@ -1300,13 +1323,13 @@ export class StrikeOps {
       if (T.t > 6) {   // 어딘가 끼었으면 그 아래 바닥에
         const g = physics.ray({ x: T.p.x, y: T.p.y + 0.5, z: T.p.z }, { x: 0, y: -1, z: 0 }, 60);
         this.root.remove(T.m); this.thrown.splice(k, 1);
-        if (g) this.callIn(T.i, V(g.point.x, g.point.y, g.point.z)); else this.cool[T.i] = 0;
+        if (g) this.callIn(T.i, V(g.point.x, g.point.y, g.point.z)); else { this.cool[T.i] = 0; if (this.calls[T.i].cat === 'air') this.tx({ k: 'al', h: 0 }); }
       }
     }
   }
   // P: 발밑에 바로 호출
   callHere() {
-    if (this.aimCall < 0 || this.c.player.dead) return;
+    if (this.aimCall < 0 || this.c.player.dead || this.airDenied(this.aimCall)) return;
     const p = this.c.player.position(); p.y = this.c.player.feetY();
     this.c.weapons.ctx.grenades.hidePreview(); this.preview = false;
     this.callIn(this.aimCall, p);
@@ -1314,7 +1337,7 @@ export class StrikeOps {
   callIn(i, pos) {
     const C = this.calls[i], { audio, comms } = this.c;
     this.cool[i] = this.cdOf(C); this.nCalls = (this.nCalls || 0) + 1; this.lastCall = C.id; this.aimCall = -1; document.body.classList.remove('pvMenu');
-    if (C.cat === 'air') this.airT = this.airSpan(C) + AIR_AFTER;
+    if (C.cat === 'air') { this.airT = Math.max(this.airT, this.airSpan(C) + AIR_AFTER); this.airMine = true; }
     const { B, delay } = this.beacon(C, pos);
     // 멀티: 동료 화면에도 같은 신호기 · 전투기 · 폭탄 줄 · 포드 (같은 seed → 같은 폭탄 자리)
     const seed = (Math.random() * 2147483647) | 0, cam = this.c.camera.position;
@@ -1352,6 +1375,7 @@ export class StrikeOps {
   remoteCall(m) {
     const S = STRATAGEMS[m.id]; if (!S || !m.p) return;
     const u = unpackUp(m.u), C = tuneCall({ id: m.id, ...S }, u), pos = V(m.p[0], m.p[1], m.p[2]);
+    if (C.cat === 'air') { delete this.airHold[m.from]; this.airT = Math.max(this.airT, this.airSpan(C) + AIR_AFTER); this.airMine = false; this.airYield(); }   // 분대 공용 잠금
     const { B, delay } = this.beacon(C, pos);
     if (C.cat === 'vehicle') { B.arrive = delay + 11; B.life = delay + 12; }
     if (C.danger && pos.distanceTo(this.c.camera.position) < C.danger + 25) this.c.hud.toast(`⚠ 동료의 ${C.name} — 위험 반경 ${C.danger}m`, 2.6);
@@ -1856,6 +1880,7 @@ export class StrikeOps {
     if (!this.over) this.t += dt;
     for (let i = 0; i < this.cool.length; i++) this.cool[i] = Math.max(0, this.cool[i] - dt);
     if (this.airT > 0) this.airT -= dt;
+    for (const k in this.airHold) if ((this.airHold[k] -= dt) <= 0) delete this.airHold[k];   // 부른 사람이 나가도 저절로 풀림
     // 예약된 일
     for (const e of this.events) e.t -= dt;
     const due = this.events.filter(e => e.t <= 0); this.events = this.events.filter(e => e.t > 0);
@@ -1917,7 +1942,7 @@ export class StrikeOps {
         hud.waveBanner(on || (this.coopOn && this.anyNear(tp, R)) ? `${s.holdLabel || '자료 업로드'} ${s.prog}${me || !this.coopOn ? '' : ' · 동료가 지키는 중'}` : `${s.holdLabel || '업로드'} 멈춤 — ${s.kind === 'zone' ? '파란 원 안으로' : s.kind === 'fuel' ? '발전기 곁으로' : '단말기 곁으로'}`);
         if (!this.calm.on) H.spawnT -= dt;
         if (H.spawnT <= 0) { H.spawnT = rnd(4, 7); this.hunters(3, V(tp.x, this.gy(tp.x, tp.z), tp.z), { minD: 20, maxD: 60 }); }
-        if (this.cs?.host && (this.hpT -= dt) <= 0) { this.hpT = 0.5; this.tx({ k: 'hp', s: s.id, t: Math.round(H.t * 10) / 10 }); }
+        if (this.cs?.host && (this.hpT -= dt) <= 0) { this.hpT = 0.5; this.tx({ k: 'hp', s: s.id, h: Math.round(H.t * 10) / 10 }); }
         if (H.t >= s.holdSec && !this.guest) { hud.waveBanner(null); this.siteDone(s); }
       }
     }
