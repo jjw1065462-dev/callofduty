@@ -80,7 +80,7 @@ export class Soldier {
     this.model = skClone(tpl.scene); this.body.add(this.model);
     // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
     this.look = opts.look || null;
-    if (this.look?.person) { wearPerson(this.model, this.look.person); this.body.scale.setScalar(this.look.h); }   // 실사 민간인 (people.js)
+    if (this.look?.person) { wearPerson(this.model, this.look.person, this.look.dye); this.body.scale.setScalar(this.look.h); }   // 실사 민간인 (people.js)
     else if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
     // 사진 장비: 드러난 피부(얼굴 틈·손목·목)를 이 병사 피부색으로 (구운 정점 색의 평균에 대한 비율로 곱함 → 명암은 그대로)
     if (tpl.uniform && this.dress) {
@@ -1009,7 +1009,8 @@ export class Soldiers {
     this.frame = (this.frame || 0) + 1;
     for (const d of this.list) {
       if (d.alive && d.root.visible && playerPos && !d.held) {
-        const q = d.root.position, dd = Math.hypot(q.x - playerPos.x, q.z - playerPos.z), k = dd > 45 ? 4 : dd > 24 ? 2 : 1;
+        const q = d.root.position, dd = Math.hypot(q.x - playerPos.x, q.z - playerPos.z); let k = dd > 45 ? 4 : dd > 24 ? 2 : 1;
+        if (this.unseen && dd > 6 && this.unseen(q)) k = Math.max(k, dt > 0.028 ? 2 : 3);   // 급습 큰 맵: 벽 너머라 안 그리는 사람
         d.acc = (d.acc || 0) + dt;
         if (k > 1 && (this.frame + d.idx) % k) continue;
         const a = Math.min(d.acc, 0.1); d.acc = 0; d.update(a, playerPos, alpha); continue;

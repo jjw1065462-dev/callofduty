@@ -78,7 +78,7 @@ export class RaidTactics {
   search(T, b, dt, eye) {
     this.shut(T, dt); if (T.plan && !/check|look|hold/.test(T.plan.k)) { T.plan = null; T.way = null; }
     if (!T.plan) {
-      const go = this.o.list().filter(q => q !== T.P && q.tac?.plan?.k === 'check' && q.d.alive && q.st === 'free').length < PLAN.check && T.P.trait !== 'coward' && Math.random() < 0.7;
+      const go = this.o.list().filter(q => q !== T.P && q.tac?.plan?.k === 'check' && q.d.alive && q.st === 'free').length < (this.o.level.raid.cfg.foe?.check ?? PLAN.check) && T.P.trait !== 'coward' && Math.random() < 0.7;
       T.plan = { k: go ? 'check' : 'hold', t: rand(7, 14) };
       if (go) { const r = this.route(T, b, b.lastKnown); if (r === false) { T.plan = null; return true; } if (r === null) T.plan.k = 'hold'; }
     }

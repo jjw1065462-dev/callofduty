@@ -99,10 +99,12 @@ export function fitPerson(per, tpl) {
 }
 
 // 복제한 병사 모델의 몸을 사람으로 바꿔 입힘 (같은 뼈대에 묶음)
-export function wearPerson(model, fit) {
+export function wearPerson(model, fit, dye = null) {
   const body = model.getObjectByName('soldierBody');
   const old = body.children.find(o => o.isSkinnedMesh);
-  const m = new THREE.SkinnedMesh(fit.geo, fit.mats);
+  // dye: 같은 모델을 두 번 쓸 때 옷(몸) 재질만 다른 색으로
+  const dyed = (q) => { const c = q.clone(); c.color.set(dye); return c; };
+  const m = new THREE.SkinnedMesh(fit.geo, dye == null ? fit.mats : fit.mats.map(q => /head|opacity/i.test(q.name) ? q : dyed(q)));
   m.name = 'person'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
   for (const o of [...body.children]) body.remove(o);
   body.add(m); m.bind(old.skeleton, old.bindMatrix);

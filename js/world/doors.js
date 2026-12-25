@@ -42,7 +42,7 @@ export class Doors {
     const m = new THREE.Mesh(d.geoSet.ok.body, this.mat); m.castShadow = m.receiveShadow = true; leaf.add(m); d.leafMesh = m;
     if (d.geoSet.ok.glass) leaf.add(new THREE.Mesh(d.geoSet.ok.glass, this.glassM));
     // 호실 번호판 (양면 · 번호 그림도 한 장에 모음)
-    no ??= mat !== 'glass' && !ext && h < 2.3 && this.theme.numbers !== false ? `${y < -1 ? 'B1' : y < 1 ? '1' : '2'}${String(d.id % 40 + 1).padStart(2, '0')}` : '';
+    no ??= mat !== 'glass' && !ext && h < 2.3 && this.theme.numbers !== false ? `${y < -1 ? 'B1' : Math.round(y / 3.3) + 1}${String(d.id % 40 + 1).padStart(2, '0')}` : '';
     if (no) { const pl = new THREE.Mesh(this.plates.geo(no, w / 2, 1.55, T / 2 + 0.004), this.plates.mat); leaf.add(pl); }
     g.userData.dyn = true;   // 정적 배치 합치기에서 빼기 (움직이는 문짝)
     (parent || this.scene).add(g); d.g = g;

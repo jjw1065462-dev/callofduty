@@ -89,7 +89,7 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
     const O = $('coopOp'), rd = (host ? mode : net.op?.mode) === 'raid'; O.hidden = !pvez && !rd; O.classList.toggle('raid', rd);
     if (rd) {   // 급습: 건물 (방장은 여기서 바꿈 → 다 같이 옮겨 감)
       const id = net.op?.rm || raid.pick(), R = raid.maps.find(x => x.id === id) || raid.maps[0];
-      O.innerHTML = `<div><b>${esc(R.name)}</b><span>${esc(R.size)} · 난이도 ${esc(R.level)}</span>${host && used && !net.playing ? '<em>한 판 끝난 건물 — 출격하면 새 배치</em>' : ''}</div>` + (host && !net.playing ? `<div class="coopRm">${raid.maps.map(x => `<button data-rm="${x.id}" class="${x.id === id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>` : '');
+      O.innerHTML = `<div><b>${esc(R.name)}</b><span>${esc(R.size)} · 난이도 ${esc(R.level)}${R.co ? ' · 협동 권장' : ''}</span>${host && used && !net.playing ? '<em>한 판 끝난 건물 — 출격하면 새 배치</em>' : ''}</div>` + (host && !net.playing ? `<div class="coopRm">${raid.maps.map(x => `<button data-rm="${x.id}" class="${x.id === id ? 'on' : ''}${x.co ? ' co' : ''}">${esc(x.name)}</button>`).join('')}</div>` : '');
     }
     if (pvez) O.innerHTML = `<div>${M ? `<b>${esc(M.place)}</b><span>${esc(M.op)} ${M.i + 1}/${M.n} · ${esc(M.name)} · 난이도 ${M.diff} ${esc(M.dname)}</span>${next ? '<em>성공한 임무</em>' : ''}` : '<b>임무를 고르세요</b>'}</div>${host && !net.playing ? '<button class="btn small" data-pick>작전 바꾸기</button>' : ''}`;
     go.hidden = !host && !net.playing; go.textContent = host ? (net.playing ? '작전 중 · 합류' : next ? '다음 임무 고르기' : rd && used ? '새 배치로 출격 준비' : '출격') : '작전 중 · 합류'; go.next = next; go.fresh = host && rd && used && !net.playing;

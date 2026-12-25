@@ -218,6 +218,6 @@ export class Avatars {
   }
   // HUD 용: 화면에 그릴 동료 목록 (거리)
   // 급습: 지금 안 그리는 층의 동료 몸은 그리는 동안만 감춤 (이름표는 그대로)
-  hideFar(R) { const out = []; for (const a of this.list.values()) { const r = a.s.root; if (r.visible && !R.shown[R.floorOf(r.position.y + 0.2)]) { r.visible = false; out.push(r); } } return out; }
+  hideFar(R) { const out = []; for (const a of this.list.values()) { const r = a.s.root; if (r.visible && !R.visAt(r.position)) { r.visible = false; out.push(r); } } return out; }
   dist(slot, camera) { const a = this.list.get(slot); return a?.s.root.visible ? camera.position.distanceTo(a.s.root.position) : null; }
 }

@@ -10,7 +10,7 @@ import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 import { RaidTactics } from './raidTactics.js';
-import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, REVIVE_T, obeyP, judge, scoreOf } from './raidRules.js';
+import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, FOE0, SOAK, PLATE_P, REVIVE_T, obeyP, judge, scoreOf } from './raidRules.js';
 
 const now = () => performance.now() / 1000;
 const ACTIVE = new Set(['free', 'run', 'armed', 'reach', 'draw']);   // 아직 제압하지 못한 용의자
@@ -51,10 +51,13 @@ export function civLooks(n, seed = 7) {
 }
 
 // 사복 용의자의 겉모습: 민간인과 같은 실사 사람들 가운데 민간인으로 안 쓴 사람 → 차림만 보고는 누가 용의자인지 모름 (무기 · 행동으로 판단)
-export function susLooks(n, seed, civ) {
+const DYES = [0x8c9ab0, 0xb08f7a, 0x7f8f80, 0x9a8a9c, 0xa8a08a];
+export function susLooks(n, seed, civ, uniq = 99) {
   const r = mulberry(seed * 733 + 41), used = new Set(civ.map(l => l.person));
   const ids = Object.keys(PEOPLE).filter(id => !used.has(id)).map(id => [id, r() + (PEOPLE[id] === 'f' ? 0.45 : 0)]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 남자가 많지만 여자도 섞임
-  return ids.slice(0, n).map(person => ({ sus: true, woman: PEOPLE[person] === 'f', build: 'athletic', eth: 'white', face: 'open', h: (PEOPLE[person] === 'f' ? 0.94 : 0.98) + r() * 0.07, person }));
+  // 큰 맵은 사람 모델보다 용의자가 많음: 같은 모델을 다시 쓰되 옷 색을 다르게 (uniq: 새로 불러올 모델 수 — 메모리)
+  const pool = ids.slice(0, Math.min(n, uniq));
+  return Array.from({ length: n }, (_, i) => { const person = pool[i % pool.length], k = Math.floor(i / pool.length); return { sus: true, woman: PEOPLE[person] === 'f', build: 'athletic', eth: 'white', face: 'open', h: (PEOPLE[person] === 'f' ? 0.94 : 0.98) + r() * 0.07, person, dye: k ? DYES[(k - 1 + i) % DYES.length] : null }; });
 }
 
 export class RaidPeople {
@@ -92,7 +95,8 @@ export class RaidPeople {
       }
       return null;
     };
-    const pickRoom = (pool, max = 2) => { for (let k = 0; k < 30; k++) { const r = pool[Math.floor(rnd() * pool.length)]; if ((used.get(r) || 0) < max) { used.set(r, (used.get(r) || 0) + 1); return r; } } return pool[0]; };
+    const E = { ...FOE0, ...(R.cfg.foe || {}) }, cap = (r) => R.cfg.zones ? Math.max(1, Math.min(4, Math.round((r.x1 - r.x0) * (r.z1 - r.z0) / 45) + 1)) : 2;   // 큰 맵: 넓은 방일수록 여럿
+    const pickRoom = (pool, max = 0) => { for (let k = 0; k < 30; k++) { const r = pool[Math.floor(rnd() * pool.length)]; if ((used.get(r) || 0) < (max || cap(r))) { used.set(r, (used.get(r) || 0) + 1); return r; } } return pool[0]; };
     const faceTo = (p, r) => Math.atan2(-((r.x0 + r.x1) / 2 - p.x), -((r.z0 + r.z1) / 2 - p.z)) + (rnd() - 0.5) * 1.2;
     // 인질 방: 맵이 정한 방들(없으면 들어가는 층이 아닌 방) 중 하나 (지키는 용의자 1명)
     const hr = rooms.filter(R.host || (r => r.f !== g)), hostRoom = pickRoom(hr.length ? hr : rooms, 1);
@@ -105,19 +109,19 @@ export class RaidPeople {
     this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list, bodies: () => this.mp?.host ? this.mp.bodies() : null }); this.tac.reset(); this.saidVest = this.saidFoe = false;
     // 용의자
     sus.forEach((d, i) => {
-      const hall = i >= sus.length - 2;                  // 두 명은 복도에서 시작
+      const hall = halls.length && i >= sus.length - E.hall;   // 몇 명은 복도에서 시작
       const r = i === 0 ? hostRoom : hall ? halls[Math.floor(rnd() * halls.length)] : pickRoom(rooms);
       const p = spotIn(r); if (!p) { dummies.hide(d); return; }
       dummies.spawnGuard(d, { p, yaw: faceTo(p, r), patrol: null, hp: HP0 });
-      const plain = !!d.look?.sus, hg = rnd() < PISTOL_P + (plain ? 0.2 : -0.25);   // 사복은 권총이 많고, 무장 조직원은 소총이 많음
+      const plain = !!d.look?.sus, hg = rnd() < E.pistol + (plain ? 0.2 : -0.25);   // 사복은 권총이 많고, 무장 조직원은 소총이 많음
       d.rifle.visible = true; d.relaxed = false;
       d.setHandgun(hg, null); d.brain.gun = hg ? null : RIFLE; d.brain.boost = 1.3;
-      const tr = rnd(), trait = tr < 0.35 ? 'coward' : tr < 0.8 ? 'normal' : 'fanatic';
+      const tr = rnd(), trait = tr < E.mix[0] ? 'coward' : tr < E.mix[0] + E.mix[1] ? 'normal' : 'fanatic';
       const T = TRAITS[trait], m0 = T.m[0] + rnd() * (T.m[1] - T.m[0]);
       this.add({ d, kind: 'sus', trait, st: 'free', room: r, m0, morale: m0, hg, hold: rnd() < T.hold ? { kind: rnd() < 0.55 ? 'pistol' : 'knife', out: false, collected: false } : null });
       const P = this.byD.get(d), pl = rnd();
-      P.vest = d.outfit?.vest === false || d.look?.sus ? null : pl < PLATE_P[trait] ? 'plate' : 'soft'; P.plateHit = 0; P.conceal = plain && hg && rnd() < HIDE_P ? 1 : 0; if (P.vest) d.soak = (dmg, zone, info) => this.soak(P, dmg, zone, info);
-      this.tac.attach(P, i > 0 && (hall || rnd() < ROAM_P));
+      P.vest = d.outfit?.vest === false || d.look?.sus ? null : pl < PLATE_P[trait] * E.plate ? 'plate' : 'soft'; P.plateHit = 0; P.conceal = plain && hg && rnd() < E.hide ? 1 : 0; if (P.vest) d.soak = (dmg, zone, info) => this.soak(P, dmg, zone, info);
+      this.tac.attach(P, i > 0 && (hall || rnd() < E.roam));
     });
     // 민간인 (첫 번째는 인질)
     civs.forEach((d, i) => {
@@ -129,7 +133,7 @@ export class RaidPeople {
       this.add({ d, kind: hos ? 'hos' : 'civ', trait: 'civ', st: hos ? 'bound' : rnd() < 0.55 ? 'cower' : 'idle', room: r });
     });
     this.loadArms();
-    this.cuffs = 16;   // 모두 체포 · 확보할 수 있게 (전엔 6개 → 사람이 더 많아 끝낼 수 없었음)
+    this.cuffs = Math.max(16, this.list.length + 2);   // 모두 체포 · 확보할 수 있게 (전엔 6개 → 사람이 더 많아 끝낼 수 없었음)
   }
   // 권총 · 칼 겉모습은 필요한 사람 것만 받아 옴
   loadArms() {
@@ -250,7 +254,7 @@ export class RaidPeople {
     for (const P of this.list) {
       const r = P.d.root; if (!r.visible) continue;
       S.center.copy(r.position); S.center.y += 1; S.radius = P.d.alive === false ? 6 : 2.6;
-      if (!R.shown[R.floorOf(r.position.y + 0.2)] || !F.intersectsSphere(S)) { r.visible = false; out.push(r); }
+      if (!R.visAt(r.position) || !F.intersectsSphere(S)) { r.visible = false; out.push(r); }
     }
     return out;
   }
@@ -742,7 +746,7 @@ export class RaidPeople {
     if (!this.cleared()) { this.clearLeft = null; return; }
     // 모두 확보: 남은 보고 · 무기 회수를 마칠 시간을 준 뒤 끝 (다 마치면 바로)
     const L = this.left();
-    if (this.clearLeft === null) { this.clearLeft = CLEAR_T; if (L.rep + L.wep) this.toast(`건물 확보 · 남은 보고 ${L.rep} · 무기 ${L.wep}`, 3); }
+    if (this.clearLeft === null) { this.clearLeft = this.o.level.raid.cfg.clearT || CLEAR_T; if (L.rep + L.wep) this.toast(`건물 확보 · 남은 보고 ${L.rep} · 무기 ${L.wep}`, 3); }
     else this.clearLeft -= 0.5;
     if (L.rep + L.wep === 0 || this.clearLeft <= 0) this.finishRaid();
   }

@@ -32,8 +32,14 @@ export class RaidNav {
         }
       });
     });
-    F.forEach((y, f) => { for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) if (this.doorAt(f, x0 + i * C, z0 + k * C)) this.grid[f][i + k * nx] = 1; });
+    // 칸마다 어느 문 자리인지 (0 = 문 아님): 길 계산에서 문마다 거리를 재지 않게
+    this.dg = F.map(() => new Uint8Array(nx * nz));
+    F.forEach((y, f) => this.doors[f].forEach((D, n) => {
+      const i0 = Math.max(0, Math.floor((D.x - 2 - x0) / C)), i1 = Math.min(nx - 1, Math.ceil((D.x + 2 - x0) / C)), k0 = Math.max(0, Math.floor((D.z - 2 - z0) / C)), k1 = Math.min(nz - 1, Math.ceil((D.z + 2 - z0) / C));
+      for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (!this.dg[f][i + k * nx] && this.doorAt(f, x0 + i * C, z0 + k * C) === D) { this.dg[f][i + k * nx] = n + 1; this.grid[f][i + k * nx] = 1; }
+    }));
   }
+  doorC(f, i, k) { const n = this.dg[f][i + k * this.nx]; return n ? this.doors[f][n - 1] : null; }
   // 문 자리: 문 옆 1m 안이고 문 폭 가운데 줄이면 그 문
   doorAt(f, x, z) {
     for (const D of this.doors[f]) { const dx = x - D.x, dz = z - D.z; if (Math.abs(dx * D.nx + dz * D.nz) < 0.58 && Math.abs(dx * D.ux + dz * D.uz) < D.w / 2 - 0.1) return D; }
@@ -49,28 +55,31 @@ export class RaidNav {
   // 길: [{ x, z } | { x, z, door }] (door: 이 자리에서 문을 열고 지나감). 못 가면 null. avoid: 피하고 싶은 문 (돌아서 가기)
   path(f, from, to, { avoid = null, max = 16000 } = {}) {
     const A = this.near(f, from), B = this.near(f, to); if (!A || !B) return null;
-    const nx = this.nx, key = (i, k) => i + k * nx, goal = key(...B), g = new Map([[key(...A), 0]]), prev = new Map(), done = new Set();
+    const nx = this.nx, key = (i, k) => i + k * nx, goal = key(...B), sz = nx * this.nz;
+    // 칸마다 값은 배열 하나를 돌려 씀 (번호표 tk 가 다르면 빈 칸) — 긴 복도에서도 빠르게
+    if (!this.gv || this.gv.length !== sz) { this.gv = new Float32Array(sz); this.pv = new Int32Array(sz); this.gt = new Uint32Array(sz); this.dt = new Uint32Array(sz); this.tk = 0; }
+    const { gv, pv, gt, dt } = this, tk = ++this.tk, a0 = key(...A); gv[a0] = 0; gt[a0] = tk; pv[a0] = -1;
     const heap = [[0, key(...A)]];
     const push = (c, n) => { let i = heap.push([c, n]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { const a = i * 2 + 1, b = a + 1; let m = i; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
     let found = false, cnt = 0;
     while (heap.length && cnt++ < max) {
-      const n = pop()[1]; if (done.has(n)) continue; done.add(n); if (n === goal) { found = true; break; }
-      const i = n % nx, k = (n - i) / nx, gn = g.get(n);
+      const n = pop()[1]; if (dt[n] === tk) continue; dt[n] = tk; if (n === goal) { found = true; break; }
+      const i = n % nx, k = (n - i) / nx, gn = gv[n];
       for (const [a, b, w] of DIR) {
-        const ii = i + a, kk = k + b, m = key(ii, kk); if (done.has(m) || !this.free(f, ii, kk)) continue;
+        const ii = i + a, kk = k + b, m = key(ii, kk); if (!this.free(f, ii, kk) || dt[m] === tk) continue;
         if (a && b && (!this.free(f, i + a, k) || !this.free(f, i, k + b))) continue;
-        const D = this.doorAt(f, this.x0 + ii * C, this.z0 + kk * C); let c = gn + w;
+        const D = this.doorC(f, ii, kk); let c = gn + w;
         if (D) { if (!this.passable(D.d)) continue; if (a && b) continue; c += (avoid === D.d || (avoid && avoid.pair === D.d) ? 30 : 0) + (Math.abs(D.d.a) < 0.8 ? 1.2 : 0.2); }
-        if (c < (g.get(m) ?? Infinity)) { g.set(m, c); prev.set(m, n); push(c + Math.hypot(ii - B[0], kk - B[1]), m); }
+        if (gt[m] !== tk || c < gv[m]) { gv[m] = c; gt[m] = tk; pv[m] = n; push(c + Math.hypot(ii - B[0], kk - B[1]), m); }
       }
     }
     if (!found) return null;
-    const cells = []; for (let n = goal; n !== undefined; n = prev.get(n)) cells.push(n); cells.reverse();
+    const cells = []; for (let n = goal; n >= 0; n = pv[n]) cells.push(n); cells.reverse();
     // 문을 지나는 칸들은 '문 앞 → 문 뒤' 두 점으로 (문 폭 한가운데로 지나가게)
     const out = []; let last = null, px = from.x, pz = from.z;
     for (const n of cells) {
-      const i = n % nx, x = this.x0 + i * C, z = this.z0 + (n - i) / nx * C, D = this.doorAt(f, x, z);
+      const i = n % nx, x = this.x0 + i * C, z = this.z0 + (n - i) / nx * C, D = this.doorC(f, i, (n - i) / nx);
       if (D) { if (D !== last) { const s = Math.sign((px - D.x) * D.nx + (pz - D.z) * D.nz) || 1; while (out.length && !out[out.length - 1].door && !out[out.length - 1].pass && Math.hypot(out[out.length - 1].x - D.x, out[out.length - 1].z - D.z) < 0.85) out.pop(); out.push({ x: D.x + D.nx * s * 0.72, z: D.z + D.nz * s * 0.72, door: D.d }, { x: D.x - D.nx * s * 0.72, z: D.z - D.nz * s * 0.72, pass: D.d }); last = D; } }
       else { if (last && Math.hypot(x - last.x, z - last.z) < 0.85) { px = x; pz = z; continue; } last = null; out.push({ x, z }); }
       px = x; pz = z;

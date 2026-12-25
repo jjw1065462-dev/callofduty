@@ -28,7 +28,9 @@ export const FOE_R = 11;         // 적이 먼저 쏘면 이 거리 안(같은 �
 export const THREAT_T = 2;       // 공격 행동 뒤 이만큼은 무력 사용 정당
 export const GRACE_T = 0.4;      // 막 항복 · 쓰러진 순간에 이미 날아간 총알은 봐줌
 export const INCAP_P = 0.3;      // 몸에 맞아 죽을 만큼 다쳤을 때 숨이 붙어 쓰러질 확률
-export const CLEAR_T = 45;       // 모두 확보한 뒤 보고 · 무기 회수를 마칠 시간
+export const CLEAR_T = 45;       // 모두 확보한 뒤 보고 · 무기 회수를 마칠 시간 (큰 맵은 cfg.clearT)
+// 맵마다 다르게 (level.raid.cfg.foe): mix 성향 비율 [겁쟁이, 보통, 광신] · pistol 권총 비율 · hide 무기를 숨길 확률 · roam 돌아다니는 비율 · hall 복도에서 시작하는 수 · check 소리를 확인하러 오는 수 · plate 방탄판 확률 배율
+export const FOE0 = { mix: [0.35, 0.45, 0.2], pistol: PISTOL_P, hide: HIDE_P, roam: ROAM_P, hall: 2, check: PLAN.check, plate: 1 };
 
 // 교전 규칙. q: 맞기 직전 상태 { kind, st, armed, going, hot, warned, foe(이미 먼저 쏜 용의자 · 그 총격전 근처에 있던 용의자), threat(마지막 공격 행동 뒤 초), calm(항복 · 쓰러진 뒤 초) }
 //   정당하면 null, 부당하면 [이름, 다쳤을 때 감점, 죽었을 때 감점]

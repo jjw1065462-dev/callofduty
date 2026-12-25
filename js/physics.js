@@ -14,6 +14,7 @@ export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER
 export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 // 적이 설 자리 검사: 지형·소품만 (플레이어·래그돌·총알 제외)
 export const STAND_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
+const STAND_HALF = { x: 0.28, y: 0.65, z: 0.28 }, NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 // 떨어진 총: 지형·소품과만 (손에 쥔 채 시작하므로 몸과 부딪히면 튕겨 나감)
 export const LOOSE_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 
@@ -66,7 +67,14 @@ export class Physics {
   // 사람이 설 자리가 비었는지: 발 위 0.45m(계단 한두 칸·연석은 괜찮게) ~ 머리 1.75m 를 반지름 0.28m 캡슐로 검사. 플레이어·래그돌·총알은 무시
   standClear(x, y, z) {
     const cap = this._cap || (this._cap = new R.Capsule(0.37, 0.28));
-    return !this.world.intersectionWithShape({ x, y: y + 1.1, z }, { x: 0, y: 0, z: 0, w: 1 }, cap, undefined, STAND_QUERY);
+    // intersectionWithShape 는 물체를 모두 훑어서 큰 맵에서 1ms 넘게 걸림 → 가까운 물체만 찾아 하나씩 검사 (결과는 같음, 100배쯤 빠름)
+    const at = { x, y: y + 1.1, z }; let hit = false;
+    this.world.collidersWithAabbIntersectingAabb(at, STAND_HALF, (c) => {
+      if (!c) return true;
+      const g = c.collisionGroups(); if (!((STAND_QUERY >>> 16) & g & 0xffff) || !((g >>> 16) & STAND_QUERY & 0xffff)) return true;
+      return !(hit = c.intersectsShape(cap, at, NO_ROT));
+    });
+    return !hit;
   }
   // 벽·상자 안에 겹친 자리면 같은 층(높이 ±0.4m)의 가장 가까운 빈 바닥으로 옮김 (maxR 안). 원래 자리가 비었거나 못 찾으면 그대로
   freeSpot(p, maxR = 4) {
