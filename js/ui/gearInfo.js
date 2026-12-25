@@ -49,14 +49,16 @@ export const nameOf = (k) => k === 'reinf' ? '증원' : STRATAGEMS[k]?.name || W
 export const typeName = (k) => k === 'reinf' || k === 'supply' ? '공통 지급' : STRATAGEMS[k] ? CAT_NAME[STRATAGEMS[k].cat] : PRIMARIES.includes(k) ? '주무기' : SECONDARIES.includes(k) ? '보조무기' : MELEES.includes(k) ? '근접 무기' : '투척';
 export const stratsOf = (cat) => PICKABLE.filter(k => STRATAGEMS[k].cat === cat);
 
+const penRow = (n) => ['장갑 관통', `<span class="pen p${n}">${ARMOR[n]}</span>`];
 // 수치 표 [이름, 값, 한 줄 전체?]
 export function specRows(k) {
   const rows = [], S = STRATAGEMS[k], W = WEAPONS[S ? S.weapon : k];
   if (k === 'reinf') return [['호출 코드', `<span class="arr">${arrows('UDRLU')}</span>`, 1], ['대기 시간', '12초']];
   if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
   if (W) {
-    if (W.kind === 'melee') { rows.push(['피해', String(W.damage)], ['사거리', `${W.reach}m`], ['휘두르는 간격', `${W.rate}초`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배'], ['장갑 관통', `<span class="pen p${W.pen}">${ARMOR[W.pen]}</span>`]); return rows; }
+    if (W.kind === 'melee') { rows.push(['피해', String(W.damage)], penRow(W.pen), ['사거리', `${W.reach}m`], ['휘두르는 간격', `${W.rate}초`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배']); return rows; }
     rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
+    if (W.pen != null) rows.push(penRow(W.pen));   // 관통은 피해 바로 옆에 (긴 설명 아래로 밀리지 않게)
     if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
     else if (W.kind === 'gun') {
       if (W.disposable) rows.push(['탄약', '일회용 2개']);
@@ -68,7 +70,7 @@ export function specRows(k) {
     if (W.wp) rows.push(['백린', `${W.wp}초${W.wpR ? ` · ${W.wpR}m` : ''}`]); if (W.ignite) rows.push(['불붙임', `한 발 ${W.ignite.add}초 · 최대 ${W.ignite.max}초`, 1]); if (W.floor) rows.push(['불바다', `${W.floor.life}초`]);
     if (W.kind === 'gun' && !W.disposable && !W.perShell && !W.noReload) rows.push(['재장전', `${W.reload}초`]);
   } else if (S) for (const f of factsOf(k)) rows.push(f);
-  const pen = W ? W.pen : S?.pen; if (pen != null) rows.push(['장갑 관통', `<span class="pen p${pen}">${ARMOR[pen]}</span>`]);
+  if (!W && S?.pen != null) rows.splice(2, 0, penRow(S.pen));
   return rows;
 }
 export const specHtml = (rows) => '<dl>' + rows.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';
