@@ -201,6 +201,7 @@ export class Soldier {
   // info: { point, dir(총알 방향), proxy(맞은 판정 메시), force(충격 크기), blast(폭발 중심) }
   // 추가 info: zone/part(대거처럼 판정 메시 없이 부위를 알 때), k(폭발에 가까운 정도 0~1), melee
   hit(dmg, info = {}) {
+    if (this.shield) { this.shield(info); return false; }   // 어린이: 맞지 않음 (피해 · 움찔 · 피 없음)
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
     if (this.netHit) return this.netHit(dmg, info);   // 멀티 급습 참가자: 판정은 방장이
     if (this.soak) dmg = this.soak(dmg, info.zone || info.proxy?.userData.zone, info);   // 급습: 방탄조끼
@@ -654,6 +655,24 @@ export class Soldier {
     }
   }
 
+  // 바닥에 앉아 무릎을 세우고 끌어안음 (어린이). 누가 가까이 오면 고개를 듦
+  hugPose(k, eye, dt) {
+    const n = this.nodes, h = this.body.scale.x, yaw = this.root.rotation.y, fwd = V(-Math.sin(yaw), 0, -Math.cos(yaw)), right = V(Math.cos(yaw), 0, -Math.sin(yaw));
+    this.root.updateMatrixWorld(true);
+    const at = (o) => o.getWorldPosition(V()), y0 = this.root.position.y, hy = at(n.Hips).y - y0;
+    const feet = ['Left', 'Right'].map(sd => ({ sd, sx: sd === 'Right' ? 1 : -1, p: at(n[sd + 'Foot']), q: n[sd + 'Foot'].getWorldQuaternion(new THREE.Quaternion()) }));
+    this.body.position.y = -Math.max(0, hy - 0.13 * h) * k; this.body.updateMatrixWorld(true);
+    const near = eye && Math.hypot(eye.x - this.root.position.x, eye.z - this.root.position.z) < 4.5 ? 1 : 0; this.lookK = (this.lookK || 0) + (near - (this.lookK || 0)) * Math.min(1, dt * 2.5);
+    this.b.Spine.rotateX(0.26 * k); this.b.Spine1.rotateX(0.14 * k); this.b.Neck.rotateX((0.22 - 0.34 * this.lookK) * k); this.b.Head.rotateX((0.2 - 0.42 * this.lookK) * k);
+    this.b.Spine.updateMatrixWorld(true);
+    const hip = at(n.Hips);
+    for (const f of feet) {
+      const t = V(hip.x, y0, hip.z).addScaledVector(fwd, 0.45 * h).addScaledVector(right, f.sx * 0.1 * h); t.y = f.p.y;
+      twoBoneIK(n[f.sd + 'UpLeg'], n[f.sd + 'Leg'], n[f.sd + 'Foot'], f.p.lerp(t, k), hip.clone().addScaledVector(fwd, 0.5 * h).addScaledVector(right, f.sx * 0.14 * h).setY(hip.y + 1.2));
+      setWorldQuat(n[f.sd + 'Foot'], f.q);
+    }
+  }
+
   update(dt, playerPos, alpha = null) {
     if (this.lodN > 1 && playerPos) {   // 사진 장비: 거리별 면 수 단계 (가까이 원래 · n1~ 30% · n2~ 8%, 그래픽 품질별), 경계에서 깜빡이지 않게 1.5m 여유
       const d = Math.hypot(this.root.position.x - playerPos.x, this.root.position.z - playerPos.z), cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
@@ -766,7 +785,8 @@ export class Soldier {
       this.downK = Math.min(1, this.downK + dt * 2.4);
       this.sitPose(1 - (1 - this.downK) ** 3);
       if (!this.downPool && this.downK >= 1 && this.effects) { this.downPool = true; this.effects.bloodPool(this.root.position.clone().add(V(0, 0.2, 0))); }
-    } else if (crouch > 0.02) this.crouchPose(crouch);
+    } else if (this.pose === 'hug' && this.poseK > 0.01) this.hugPose(this.poseK, playerPos, dt);
+    else if (crouch > 0.02) this.crouchPose(crouch);
     // 맞았을 때 움찔
     //   0.06초에 확 젖혀졌다가 0.3초(휘청은 0.5초)에 걸쳐 돌아옴. 앞에서 맞으면 뒤로, 옆에서 맞으면 옆으로, 고개도 같이
     if (this.flinchT < 0.6) {
@@ -823,8 +843,12 @@ export class Soldier {
       } else if (kind === 'back') {
         t = this.b.Hips.getWorldPosition(V()).addScaledVector(up, 0.06).addScaledVector(fwd, -0.19).addScaledVector(right, sx * 0.045);
         pole = sp.clone().addScaledVector(right, sx * 0.35).addScaledVector(fwd, -0.45).addScaledVector(up, -0.25);
+      } else if (kind === 'hug') {   // 두 손을 정강이 앞에서 맞잡음
+        const h = this.body.scale.x; t = V(); for (const s of ['Left', 'Right']) t.add(this.nodes[s + 'Leg'].getWorldPosition(V())).add(this.nodes[s + 'Foot'].getWorldPosition(V())); t.multiplyScalar(0.25);
+        t.addScaledVector(up, 0.09 * h).addScaledVector(fwd, 0.075 * h).addScaledVector(right, sx * 0.05 * h);
+        pole = sp.clone().addScaledVector(right, sx * 0.6).addScaledVector(up, -0.35);
       } else {
-        t = sp.clone().addScaledVector(up, -0.5).addScaledVector(right, sx * 0.07).addScaledVector(fwd, 0.04);
+        t = sp.clone().addScaledVector(up, -0.5 * (this.look?.kid ? this.body.scale.x : 1)).addScaledVector(right, sx * 0.07).addScaledVector(fwd, 0.04);
         pole = sp.clone().addScaledVector(up, -0.25).addScaledVector(fwd, -0.5).addScaledVector(right, sx * 0.1);
       }
       twoBoneIK(this.b[sd + 'Arm'], this.b[sd + 'ForeArm'], this.b[sd + 'Hand'], cur.lerp(t, k), pole);

@@ -112,6 +112,7 @@ export class RaidPlan {
       <section><h4>목표</h4><ul class="rpObj">
         <li><b>용의자 ${I.n.sus.join('~')}명</b>쯤 제압 <i>체포 ${PTS.arrest}점 · 정당한 사살 ${PTS.down}점</i></li>
         <li><b>민간인 ${I.n.civ.join('~')}명</b>쯤 수갑으로 안전 확보</li>
+        ${I.kid ? `<li><b>어린이 ${I.n.kids.join('~')}명</b> 일으켜 세워 구조 <i>앉아 있는 어린이를 보고 길게 누른 뒤 보고 · 수갑은 채우지 않음</i></li>` : ''}
         <li><b>인질 ${I.hos}명</b> 풀어 주기 <i>${this.fl[I.hosF]}으로 추정 · 죽으면 작전 실패</i></li>
         <li>모든 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>하나에 5점 · 다 확보하면 ${this.R.cfg.clearT || CLEAR_T}초 여유</i></li></ul></section>
       <section><h4>교전 규칙</h4><ul class="rpObj">
@@ -119,6 +120,7 @@ export class RaidPlan {
         <li><b>적이 먼저 쏘면</b> 경고 없이 사살해도 됨 <i>쏜 뒤 숨거나 달아나도 · 곁에 있던 용의자도</i></li>
         <li><b>쏴도 됨</b>: 경고에 불응 · 총을 집으러 감 · 숨긴 무기를 꺼냄</li>
         <li><b>쏘면 감점</b>: 경고 전 · 항복 · 비무장 · 중상 · 수갑 · 민간인 <i>다시 공격하면 감점 취소</i></li>
+        ${I.kid ? '<li><b>어린이 사격 금지</b>: 다치지는 않지만 연달아 쏘면 <b>작전 실격</b></li>' : ''}
         <li><b>S 등급</b>: 부당 사격이 없어야 함</li></ul></section>
       <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${tr.coward / tn * 100}%"></span><span class="n" style="width:${tr.normal / tn * 100}%"></span><span class="f" style="width:${tr.fanatic / tn * 100}%"></span></div>
         <div class="rpBarL"><span class="c">겁쟁이 약 ${ps.c}%</span><span class="n">보통 약 ${ps.n}%</span><span class="f">광신 약 ${ps.f}%</span></div>
@@ -252,10 +254,10 @@ export class RaidPlan {
 export function showRaidResult(r) {
   const s = r.s;
   $('resKicker').textContent = `급습 작전 ${r.name} · 결과 보고`;
-  $('resTitle').textContent = r.ok ? '건물 확보' : `작전 실패 — ${r.why}`;
-  const st = document.querySelector('#result .dbStamp'); st.textContent = r.ok ? '작전 성공' : '작전 실패'; st.classList.toggle('fail', !r.ok);
+  $('resTitle').textContent = r.ok ? '건물 확보' : `${r.dq ? '실격' : '작전 실패'} — ${r.why}`;
+  const st = document.querySelector('#result .dbStamp'); st.textContent = r.ok ? '작전 성공' : r.dq ? '실격' : '작전 실패'; st.classList.toggle('fail', !r.ok);
   $('resMedal').innerHTML = `<div class="rrGrade g${s.grade}">${s.grade}</div>`;
-  $('resMedalName').innerHTML = `<b>${s.total}점</b><span>${r.ok ? GRADE_NAME[s.grade] : '실패하면 점수와 관계없이 F'}</span>`;
+  $('resMedalName').innerHTML = `<b>${r.dq ? '실격' : s.total + '점'}</b><span>${r.ok ? GRADE_NAME[s.grade] : r.dq ? '어린이를 쏘는 것은 금지됩니다' : '실패하면 점수와 관계없이 F'}</span>`;
   const evs = s.events.length ? s.events.map(e => `<li class="no"><i></i><span>${e.label} · ${fmtT(e.t)}</span><em class="bad">${e.pts}</em></li>`).join('') : '<li class="ok"><i></i><span>부당한 무력 사용 없음</span><em class="gold">0</em></li>';
   $('resCrit').innerHTML = s.lines.map(([l, v]) => `<li class="${v > 0 ? 'ok' : 'no'}"><i></i><span>${l}</span><em class="silver">+${v}</em></li>`).join('') + evs
     + `<li class="sum"><i></i><span>임무 점수 ${s.base} (${s.earned}/${s.max}) · 감점 ${s.pen}${s.noS ? ' · ' + s.noS : ''}</span><em class="gold">${s.total}</em></li>`;
@@ -263,7 +265,7 @@ export function showRaidResult(r) {
     ['걸린 시간', r.time, v => fmtT(v), r.best ? `최고 ${r.best.grade} · ${fmtT(r.best.time)}` : ''],
     ['체포', r.arrested, v => Math.round(v), `용의자 ${r.susN}명 중`],
     ['사살 · 제압', r.killed, v => Math.round(v), r.killed ? (r.killedBad ? `부당한 사살 ${r.killedBad}명` : '모두 정당한 사살') : r.incap ? `중상 체포 ${r.incap}명` : '모두 살려서 확보'],
-    ['민간인 · 인질', r.safe, v => Math.round(v) + '/' + r.civN, r.safe === r.civN ? '모두 안전 확보' : '확보하지 못한 사람 있음'],
+    [r.kidN ? '민간인 · 인질 · 어린이' : '민간인 · 인질', r.safe, v => Math.round(v) + '/' + r.civN, (r.kidN ? `어린이 ${r.kidSafe}/${r.kidN}명 구조 · ` : '') + (r.safe === r.civN ? '모두 안전 확보' : '확보하지 못한 사람 있음')],
     ['명중률', r.acc, v => Math.round(v) + '%', `${r.hits ?? 0} / ${r.shots ?? 0}발`],
     ['부당 사격', r.bad, v => Math.round(v) + '회', r.bad ? '교전 규칙 위반' : '규칙 준수'],
   ];

@@ -451,6 +451,7 @@ export class Weapons {
       if (dHit.distance >= wDist || left <= 0) break;
       const d = dHit.object.userData.dummy;
       if (seen.has(d)) continue; seen.add(d);
+      if (d.shield) { d.hit(0, { dir }); return { end: dHit.point, hit: hitAny, struck }; }   // 어린이: 총알이 그 자리에서 사라짐 (피 · 자국 · 명중 표시 없음)
       const zone = dHit.object.userData.zone;
       const mul = zone === 'head' ? w.headMul : zone === 'limb' ? w.limbMul : 1;
       const F = w.falloff, fk = F ? (dHit.distance <= F[0] ? 1 : dHit.distance >= F[1] ? F[2] : 1 - (1 - F[2]) * (dHit.distance - F[0]) / (F[1] - F[0])) : 1;

@@ -1,16 +1,17 @@
 // 급습 작전 (R2 · R4): 건물 안 사람 — BLACK TIDE 용의자 · 민간인 · 인질
 //   외치기(F, 겨눈 것이 없을 때) → 처음 외쳤을 때 따르거나(항복) 불응(교전 · 도주). 상태: 교전(free) · 도주(run) · 항복(comply) · 총 집기(reach) · 숨긴 무기 꺼내기(draw → armed) · 중상(incap) · 수갑(cuffed)
 //   F 길게: 수갑(+ 몸수색) · 무기 회수 · 인질 풀기 / F 톡: 보고(수갑 찬 사람 · 쓰러진 사람)
+//   어린이(학교 맵, kind 'kid'): 무릎을 안고 앉아 있음(bound) → F 길게 일으켜 세움(free2) → F 톡 보고. 총 · 폭발 · 섬광이 통하지 않고(Soldier.shield), 연달아 쏘면 실격(onBan)
 //   규칙의 숫자 · 교전 규칙 · 점수: raidRules.js / 결과 화면: ui/raidPlan.js
 //   같이 하기(this.mp = net/coopRaid.js): 방장 기기가 판단하고, 사람마다 상대하는 대원(P.view)이 다름. 참가자 기기의 사람은 방장이 보낸 대로만 움직임
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
-import { PEOPLE } from '../enemies/people.js';
+import { PEOPLE, KIDS } from '../enemies/people.js';
 import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 import { RaidTactics } from './raidTactics.js';
-import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, FOE0, SOAK, PLATE_P, REVIVE_T, obeyP, judge, scoreOf } from './raidRules.js';
+import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, FOE0, SOAK, PLATE_P, REVIVE_T, KID, KID_MSG, obeyP, judge, scoreOf } from './raidRules.js';
 
 const now = () => performance.now() / 1000;
 const ACTIVE = new Set(['free', 'run', 'armed', 'reach', 'draw']);   // 아직 제압하지 못한 용의자
@@ -50,6 +51,12 @@ export function civLooks(n, seed = 7) {
   });
 }
 
+// 어린이 겉모습 (모델 넷, 넘치면 옷 색만 다르게). 키는 main.js 가 모델의 실제 키로
+export function kidLooks(n, seed) {
+  const r = mulberry(seed * 389 + 5), ids = Object.keys(KIDS).map(id => [id, r()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);
+  return Array.from({ length: n }, (_, i) => ({ civ: true, kid: true, woman: KIDS[ids[i % ids.length]] === 'f', build: 'athletic', eth: 'white', face: 'open', h: 0.78, hk: 0.92 + r() * 0.08, person: ids[i % ids.length], dye: i >= ids.length ? DYES[i % DYES.length] : null }));
+}
+
 // 사복 용의자의 겉모습: 민간인과 같은 실사 사람들 가운데 민간인으로 안 쓴 사람 → 차림만 보고는 누가 용의자인지 모름 (무기 · 행동으로 판단)
 const DYES = [0x8c9ab0, 0xb08f7a, 0x7f8f80, 0x9a8a9c, 0xa8a08a];
 export function susLooks(n, seed, civ, uniq = 99) {
@@ -81,7 +88,7 @@ export class RaidPeople {
   // ───── 배치 (seed 마다 같은 자리) ─────
   setup(seed) {
     this.o.physics.world.step();   // 방금 만든 벽·가구를 충돌 검사에 반영 (안 하면 빈자리 검사가 모두 통과해 가구 위에 섬)
-    const { level, dummies, civs, physics } = this.o, R = level.raid, rnd = mulberry((seed | 0) ^ 0x5eed);
+    const { level, dummies, civs, kids = [], physics } = this.o, R = level.raid, rnd = mulberry((seed | 0) ^ 0x5eed); this.kidK = new Map();
     this.o.audio.loadVoice?.(this.op); this.o.audio.loadDoors?.();
     this.on = true; this.done = false; this.cuffs = 6; this.events = []; this.evN++; this.act = null; for (const P of this.list) P.arm?.removeFromParent(); this.list = []; this.byD.clear(); this.time = 0; this.clearLeft = null;
     const rooms = R.rooms.filter(r => !/복도|욕실/.test(r.name) && r.name !== '로비'), g = R.cfg.g;
@@ -103,7 +110,7 @@ export class RaidPeople {
     this.hostRoom = hostRoom;
     // 인원: 맵마다 정한 범위에서 판마다 다름 (작전 지도에는 범위만 나옴)
     const N = R.cfg.people || { sus: [6, 9], civ: [2, 4] }, pick = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
-    const pool = dummies.list.filter(d => !civs.includes(d)).map(d => [d, rnd()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 무장 조직원 차림과 사복을 섞음
+    const pool = dummies.list.filter(d => !civs.includes(d) && !d.look?.kid).map(d => [d, rnd()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 무장 조직원 차림과 사복을 섞음
     const sus = pool.slice(0, Math.min(pool.length, pick(N.sus))), nCiv = 1 + pick(N.civ);
     for (const d of pool) { d.soak = null; if (d.brain) d.brain.tac = null; if (!sus.includes(d)) dummies.hide(d); }
     this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list, bodies: () => this.mp?.host ? this.mp.bodies() : null }); this.tac.reset(); this.saidVest = this.saidFoe = false;
@@ -132,8 +139,27 @@ export class RaidPeople {
       d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false;
       this.add({ d, kind: hos ? 'hos' : 'civ', trait: 'civ', st: hos ? 'bound' : rnd() < 0.55 ? 'cower' : 'idle', room: r });
     });
+    // 어린이: 맵이 정한 방(교실 …)에 한 방에 많아야 둘. 용의자 바로 곁은 피함
+    const nKid = N.kids ? pick(N.kids) : 0, kr = rooms.filter(r => R.cfg.kidRooms?.test(r.name)), kn = new Map(), at = this.list.filter(P => P.kind === 'sus').map(P => P.d.base);
+    kids.forEach((d, i) => {
+      if (i >= nKid) { dummies.hide(d); return; }
+      let p = null, r = null;
+      for (let k = 0; k < 40 && !p; k++) { r = kr[Math.floor(rnd() * kr.length)]; if ((kn.get(r) || 0) >= (k > 24 ? 3 : 2)) continue; p = spotIn(r, 0.75); if (p && k < 30 && at.some(q => Math.abs(q.y - p.y) < 1 && q.distanceTo(p) < 3)) p = null; }
+      if (!p) { dummies.hide(d); return; }
+      kn.set(r, (kn.get(r) || 0) + 1); this.putKid(d, p, faceTo(p, r)); this.add({ d, kind: 'kid', trait: 'civ', st: 'bound', room: r });
+    });
     this.loadArms();
     this.cuffs = Math.max(16, this.list.length + 2);   // 모두 체포 · 확보할 수 있게 (전엔 6개 → 사람이 더 많아 끝낼 수 없었음)
+  }
+  putKid(d, p, yaw) { d.base.copy(p); d.patrol = null; d.yaw0 = yaw; d.reset(); d.rise = 1; d.hp = 40; d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false; }
+  // 어린이를 쏨: 아무 일도 일어나지 않고 경고만. 연달아 쏘면 실격 (판정은 방장 · 혼자)
+  kidShot(by = this.mp ? this.mp.slot : 0) {
+    if (!this.on || this.done) return;
+    const t = now(), k = this.kidK.get(by) || { n: 0, t: -99 }; if (t - k.t < KID.gap) return;
+    k.n = t - k.t > KID.win ? 1 : k.n + 1; k.t = t; this.kidK.set(by, k);
+    this.o.hud.toast(KID_MSG + (k.n === KID.max - 1 ? ' 계속 쏘면 실격 처리됩니다.' : ''), 2.4, true); this.o.audio.detect?.(true);
+    if (k.n < KID.max) return;
+    if (this.guest) this.mp.send({ k: 'rkid' }, 0); else this.o.onBan?.(by);
   }
   // 권총 · 칼 겉모습은 필요한 사람 것만 받아 옴
   loadArms() {
@@ -146,7 +172,7 @@ export class RaidPeople {
     return { lay: this.list.map(P => [L.indexOf(P.d), P.kind, P.trait, P.hg ? 1 : 0, P.hold?.kind || 0, P.vest || 0, P.conceal | 0, R.indexOf(P.room)]), rec: this.list.map(P => this.pack(P)), run: this.saveRun(), host: R.indexOf(this.hostRoom) };
   }
   setupNet(m) {
-    const { dummies, civs, audio, level } = this.o, R = level.raid.rooms;
+    const { dummies, civs, audio, level } = this.o, R = level.raid.rooms; this.kidK = new Map();
     this.o.physics.world.step(); audio.loadVoice?.(this.op); audio.loadDoors?.();
     this.on = true; this.done = false; this.act = null; for (const P of this.list) P.arm?.removeFromParent(); this.list = []; this.byD.clear(); this.clearLeft = null; this.saidVest = this.saidFoe = false; this.hostRoom = R[m.host] || null;
     dummies.ai = false;   // 판단은 방장 기기에서
@@ -155,7 +181,7 @@ export class RaidPeople {
       const d = dummies.list[di], s = m.run.p[i], sus = kind === 'sus'; if (!d) return;
       d.base.set(...s.at); d.patrol = null; d.yaw0 = s.y; d.reset(false); d.rise = 1; d.relaxed = false; d.ring.visible = false; d.hp = sus ? HP0 : 40;
       if (sus) { d.rifle.visible = true; d.setHandgun(!!hg, null); d.brain.gun = hg ? null : RIFLE; } else { d.rifle.visible = false; d.noRifle = true; d.disarmed = true; }
-      this.add({ d, kind, trait, st: sus ? 'free' : 'idle', room: R[ri], m0: 50, morale: 50, hg: !!hg, hold: hk ? { kind: hk, out: false, collected: false } : null });
+      this.add({ d, kind, trait, st: sus ? 'free' : kind === 'kid' ? 'bound' : 'idle', room: R[ri], m0: 50, morale: 50, hg: !!hg, hold: hk ? { kind: hk, out: false, collected: false } : null });
       const P = this.byD.get(d); P.vest = vest || null; P.conceal = conceal; P.plateHit = 0; P.i = i;
       if (s.up) { if (sus && s.wat) this.putGun(P, s); if (s.arm) P.armAt = V(...s.arm); if (s.wp === 2) this.takeGun(P); } else this.putDead(P, s);
       if (d.alive) d.root.position.set(...s.at);
@@ -243,7 +269,7 @@ export class RaidPeople {
     Object.assign(P, { t: 0, yells: 0, reported: false, cuffed: false, secured: false, hurtT: -9, fake: false, fakeT: 0, weapon: null, deadAt: null, flashT: -9, kneel: 0, poseK: 0, heardT: -9, fleeT: 0, flee: null, stubT: 0, threatT: -9, calmT: -9, hot: false, warned: false, foe: false, unseenT: 0, supp: 0, incap: false, armAt: null });
     P.d.sideArm = null;
     const d = P.d; d.ctl = P.kind === 'sus' ? null : (dt) => this.civCtl(P, dt); d.noAim = P.kind !== 'sus';
-    d.pose = P.kind === 'sus' ? null : 'side'; d.poseK = 0;
+    d.pose = P.kind === 'sus' ? null : P.kind === 'kid' ? 'hug' : 'side'; d.poseK = P.kind === 'kid' ? 1 : 0; d.shield = P.kind === 'kid' ? () => this.kidShot() : null;
     this.list.push(P); this.byD.set(d, P);
   }
   // 숨긴 층(맵 cull)이나 화면 밖에 있는 사람의 몸을 잠깐 감춤 → 감춘 목록 (그린 뒤 되돌림)
@@ -302,7 +328,7 @@ export class RaidPeople {
   }
   stop() {
     this.on = false; this.act = null;
-    for (const P of this.list) { P.arm?.removeFromParent(); P.d.netHit = null; P.view = null; P.d.sideArm = null; if (P.d.handgun) P.d.setHandgun(false); P.d.soak = null; if (P.d.brain) { P.d.brain.gun = null; P.d.brain.tac = null; } P.d.ctl = null; P.d.pose = null; P.d.noAim = false; }
+    for (const P of this.list) { P.arm?.removeFromParent(); P.d.netHit = null; P.view = null; P.d.sideArm = null; P.d.shield = null; if (P.d.handgun) P.d.setHandgun(false); P.d.soak = null; if (P.d.brain) { P.d.brain.gun = null; P.d.brain.tac = null; } P.d.ctl = null; P.d.pose = null; P.d.noAim = false; }
   }
 
   // 대원 목소리 (고른 대원마다 한 목소리)
@@ -525,6 +551,11 @@ export class RaidPeople {
     const face = Math.atan2(-(eye.x - me.x), -(eye.z - me.z));
     P.t += dt;
     const ease = (want, rate = 3) => { d.poseK += ((want ? 1 : 0) - d.poseK) * Math.min(1, dt * rate); };
+    if (P.kind === 'kid') {   // 앉아 있다가, 일으켜 주면 일어나 대원을 봄
+      if (P.st === 'bound') { d.pose = 'hug'; ease(true); return {}; }
+      if (d.pose === 'hug') { ease(false, 3.4); if (d.poseK < 0.03) { d.pose = 'side'; d.poseK = 0; } return { face }; }
+      ease(true); return { face };
+    }
     if (P.st === 'bound' || P.st === 'cuffed') { P.kneel += (KNEEL - P.kneel) * Math.min(1, dt * 3); d.pose = 'back'; ease(true); return { crouch: P.kneel }; }
     if (P.st === 'free2') { d.pose = 'side'; ease(true); P.kneel *= Math.max(0, 1 - dt * 3); return { crouch: P.kneel, face }; }   // 풀려난 인질: 그 자리에 서 있음
     if (P.st === 'comply') { d.pose = 'up'; ease(true, 4); P.kneel += (KNEEL - P.kneel) * Math.min(1, dt * 2.5); return { crouch: P.kneel, face }; }
@@ -640,10 +671,10 @@ export class RaidPeople {
   label(t, touch) {
     if (!t) return null;
     if (t.kind === 'revive') return touch === 'btn' ? '일으키기' : `${t.P.name} 일으키기 · ${touch ? '버튼' : 'F'} 길게`;
-    const who = t.P.kind === 'sus' ? '용의자' : t.P.kind === 'hos' ? '인질' : '민간인';
-    if (touch === 'btn') return { cuff: '수갑', free: '풀기', report: '보고', collect: '회수', arm: '회수' }[t.kind];
+    const kid = t.P.kind === 'kid', who = kid ? '어린이' : t.P.kind === 'sus' ? '용의자' : t.P.kind === 'hos' ? '인질' : '민간인';
+    if (touch === 'btn') return kid && t.kind === 'free' ? '일으키기' : { cuff: '수갑', free: '풀기', report: '보고', collect: '회수', arm: '회수' }[t.kind];
     const k = touch ? '버튼' : 'F';
-    return { cuff: `${who} 수갑 채우기 · ${k} 길게 (남은 수갑 ${this.cuffs})`, free: `인질 풀어 주기 · ${k} 길게`, report: `${who} ${t.P.d.alive ? '' : '쓰러짐 '}보고 · ${k}`, collect: `무기 회수 · ${k} 길게`, arm: `숨긴 무기 회수 · ${k} 길게` }[t.kind];
+    return { cuff: `${who} 수갑 채우기 · ${k} 길게 (남은 수갑 ${this.cuffs})`, free: kid ? `어린이 일으켜 세우기 · ${k} 길게` : `인질 풀어 주기 · ${k} 길게`, report: `${who} ${t.P.d.alive ? '' : '쓰러짐 '}보고 · ${k}`, collect: `무기 회수 · ${k} 길게`, arm: `숨긴 무기 회수 · ${k} 길게` }[t.kind];
   }
   // 누르기 시작 / 누르는 중 / 뗌. 반환: 진행률(0~1) 또는 null
   press(t) {
@@ -651,7 +682,7 @@ export class RaidPeople {
     if (t.kind === 'report') { this.report(t.P); return null; }
     if (t.kind === 'cuff' && this.cuffs <= 0) { this.o.hud.toast('수갑이 없습니다', 1); return null; }
     this.act = { ...t, k: 0, need: t.kind === 'collect' || t.kind === 'arm' ? COLLECT_T : t.kind === 'free' ? FREE_T : t.kind === 'revive' ? REVIVE_T : CUFF_T };
-    if (t.kind === 'revive') this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.6); else if (t.kind === 'cuff') this.o.audio.cuff?.(0); else if (t.kind === 'free') this.o.audio.click?.(0, 1500);
+    if (t.kind === 'revive') this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.6); else if (t.kind === 'cuff') this.o.audio.cuff?.(0); else if (t.kind === 'free') { if (t.P.kind === 'kid') this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.6); else this.o.audio.click?.(0, 1500); }
     return 0;
   }
   // 누르는 동안: 조준이 조금 흔들려도 끊기지 않게 대상 상태 · 거리만 확인
@@ -698,10 +729,10 @@ export class RaidPeople {
     if (kind === 'cuff') {
       if (near) audio.cuff?.(1); if (x && near) audio.one?.(['act/cloth1'], 0.6, { delay: 0.25 });
       hud.toast(`${pre}${P.kind === 'sus' ? (P.incap ? '중상 용의자 체포' : '용의자 체포') : '민간인 안전 확보'}${x ? ` · 몸수색: ${HOLD_N[x]}` : ''} · 남은 수갑 ${this.cuffs}`, 1.5); line('c2', { delay: 0.1 });
-    } else if (kind === 'free') { if (near) audio.click?.(0, 2200); hud.toast(pre + '인질 확보', 1.3); }
+    } else if (kind === 'free') { const kid = P.kind === 'kid'; if (near) { if (kid) audio.one?.(['act/cloth1', 'act/cloth2'], 0.5); else audio.click?.(0, 2200); } hud.toast(pre + (kid ? '어린이를 일으켜 세움' : '인질 확보'), 1.3); }
     else if (kind === 'arm' || kind === 'collect') { if (near) audio.pickup?.(); hud.toast(pre + (kind === 'arm' ? '숨긴 무기 회수' : '무기 회수'), 0.9); line('w1', { delay: 0.15 }); }
     else if (kind === 'report') {
-      const up = P.d.alive, what = !up ? (P.kind === 'sus' ? '용의자 사망' : P.kind === 'hos' ? '인질 사망' : '민간인 사망') : P.kind === 'sus' ? '용의자 체포' : P.kind === 'hos' ? '인질 확보' : '민간인 확보';
+      const up = P.d.alive, what = !up ? (P.kind === 'sus' ? '용의자 사망' : P.kind === 'hos' ? '인질 사망' : '민간인 사망') : P.kind === 'sus' ? '용의자 체포' : P.kind === 'hos' ? '인질 확보' : P.kind === 'kid' ? '어린이 구조' : '민간인 확보';
       audio.radio?.(); hud.toast(`${pre}본부, ${what} 보고`, 1.3);
       line(!up ? (P.kind === 'sus' ? 'rd' : 'rx') : P.kind === 'sus' ? 'rs' : P.kind === 'hos' ? 'rh' : 'rc', { delay: 0.25 });
     }
@@ -765,7 +796,7 @@ export class RaidPeople {
   intel() {
     const S = this.list.filter(P => P.kind === 'sus'), tr = { coward: 0, normal: 0, fanatic: 0 };
     for (const P of S) tr[P.trait]++;
-    return { n: this.o.level.raid.cfg.people, sus: S.length, civ: this.list.filter(P => P.kind === 'civ').length, hos: this.list.filter(P => P.kind === 'hos').length, hosF: this.hostRoom?.f ?? 0, traits: tr, cuffs: this.cuffs,
+    return { n: this.o.level.raid.cfg.people, sus: S.length, civ: this.list.filter(P => P.kind === 'civ').length, kid: this.list.filter(P => P.kind === 'kid').length, hos: this.list.filter(P => P.kind === 'hos').length, hosF: this.hostRoom?.f ?? 0, traits: tr, cuffs: this.cuffs,
       dark: this.o.level.raid.rooms.filter(r => r.dark).length, locks: this.entryLocks() };
   }
   // 진입구마다 바깥문이 잠겼는지 (진입구 문 자리에서 가장 가까운 바깥문)
@@ -783,17 +814,17 @@ export class RaidPeople {
   // 결과 화면용 수
   tally() {
     const S = this.list.filter(P => P.kind === 'sus'), C = this.list.filter(P => P.kind !== 'sus');
-    return { susN: S.length, arrested: S.filter(P => P.cuffed && !P.incap).length, incap: S.filter(P => P.cuffed && P.incap && P.d.alive).length, killed: S.filter(P => P.st === 'dead').length, killedBad: S.filter(P => P.st === 'dead' && P.killBad).length, civN: C.length, safe: C.filter(P => P.secured && P.d.alive).length,
+    return { susN: S.length, arrested: S.filter(P => P.cuffed && !P.incap).length, incap: S.filter(P => P.cuffed && P.incap && P.d.alive).length, killed: S.filter(P => P.st === 'dead').length, killedBad: S.filter(P => P.st === 'dead' && P.killBad).length, civN: C.length, safe: C.filter(P => P.secured && P.d.alive).length, kidN: C.filter(P => P.kind === 'kid').length, kidSafe: C.filter(P => P.kind === 'kid' && P.secured).length,
       hosDead: this.list.some(P => P.kind === 'hos' && !P.d.alive), bad: this.events.length };
   }
   counts() {
     const S = this.list.filter(P => P.kind === 'sus'), C = this.list.filter(P => P.kind !== 'sus');
     const open = this.list.filter(P => P.st !== 'dead' && !P.cuffed && !P.secured);
-    return { left: open.length, leftS: open.filter(P => P.kind === 'sus').length, met: this.list.length - open.length, sus: S.length, susDone: S.filter(P => P.st === 'dead' || P.cuffed).length, civ: C.length, civDone: C.filter(P => P.secured || P.st === 'dead').length, cuffs: this.cuffs, rep: this.list.filter(P => P.reported).length, all: this.list.length, clear: this.clearLeft, wep: this.weapons() };
+    return { left: open.length, leftS: open.filter(P => P.kind === 'sus').length, kid: C.filter(P => P.kind === 'kid').length, leftK: open.filter(P => P.kind === 'kid').length, met: this.list.length - open.length, sus: S.length, susDone: S.filter(P => P.st === 'dead' || P.cuffed).length, civ: C.length, civDone: C.filter(P => P.secured || P.st === 'dead').length, cuffs: this.cuffs, rep: this.list.filter(P => P.reported).length, all: this.list.length, clear: this.clearLeft, wep: this.weapons() };
   }
   score() {
     const T = this.tally(), w = this.weapons();
-    const c = { sus: T.susN, arrested: this.list.filter(P => P.kind === 'sus' && P.cuffed && !P.incap && P.d.alive).length, incap: T.incap, killed: T.killed, killedBad: T.killedBad, civ: T.civN, safe: T.safe, rep: this.list.filter(P => P.reported).length, all: this.list.length, wep: w.got, wepAll: w.all, events: this.events };
+    const c = { sus: T.susN, arrested: this.list.filter(P => P.kind === 'sus' && P.cuffed && !P.incap && P.d.alive).length, incap: T.incap, killed: T.killed, killedBad: T.killedBad, civ: T.civN - T.kidN, safe: T.safe - T.kidSafe, kid: T.kidN, kidSafe: T.kidSafe, rep: this.list.filter(P => P.reported).length, all: this.list.length, wep: w.got, wepAll: w.all, events: this.events };
     return { ...scoreOf(c), events: this.events.map(({ t, label, pts }) => ({ t, label, pts })) };
   }
   finishRaid() {

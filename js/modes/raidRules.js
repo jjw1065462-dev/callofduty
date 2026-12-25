@@ -45,12 +45,15 @@ export function judge(q) {
   return null;
 }
 
-export const PTS = { arrest: 35, down: 30, civ: 35, report: 5, weapon: 5 };
+// 어린이(학교 맵): 쏴도 다치지 않고 감점도 없지만, 연달아 쏘면 작전 실격. gap: 이 안의 총알은 한 번으로 셈(한 번의 연사 · 산탄) · win: 이만큼 안 쏘면 처음부터 · max: 몇 번째에 실격
+export const KID = { gap: 0.45, win: 10, max: 3 }, KID_MSG = '어린이를 쏘는 것은 금지됩니다.';
+export const PTS = { arrest: 35, down: 30, civ: 35, kid: 35, report: 5, weapon: 5 };
 export const gradeOf = (n) => n >= 95 ? 'S' : n >= 85 ? 'A' : n >= 72 ? 'B' : n >= 60 ? 'C' : n >= 45 ? 'D' : 'F';
 // c: { sus, arrested, incap, killed, civ, safe, rep, all, wep, wepAll, events: [{pts}] }
 export function scoreOf(c) {
-  const max = c.sus * PTS.arrest + c.civ * PTS.civ + c.all * PTS.report + c.wepAll * PTS.weapon, badK = c.killedBad || 0;
+  const max = c.sus * PTS.arrest + c.civ * PTS.civ + (c.kid || 0) * PTS.kid + c.all * PTS.report + c.wepAll * PTS.weapon, badK = c.killedBad || 0;
   const lines = [[`용의자 체포 ${c.arrested}/${c.sus}`, c.arrested * PTS.arrest], [`정당한 사살 ${c.killed - badK} · 중상 체포 ${c.incap}`, (c.killed - badK) * PTS.down + c.incap * PTS.arrest], [`민간인 · 인질 확보 ${c.safe}/${c.civ}`, c.safe * PTS.civ],
+    ...(c.kid ? [[`어린이 구조 ${c.kidSafe}/${c.kid}`, c.kidSafe * PTS.kid]] : []),
     [`보고 ${c.rep}/${c.all}`, c.rep * PTS.report], [`무기 회수 ${c.wep}/${c.wepAll}`, c.wep * PTS.weapon]];
   const earned = lines.reduce((a, l) => a + l[1], 0), base = max ? Math.round(100 * earned / max) : 0, pen = c.events.reduce((a, e) => a + e.pts, 0);
   const total = Math.max(0, Math.min(100, base + pen)); let grade = gradeOf(total);

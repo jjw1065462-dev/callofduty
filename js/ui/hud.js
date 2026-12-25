@@ -100,7 +100,7 @@ export class Hud {
     this.set('wave', text || '', v => { b.hidden = !v; b.textContent = v; });
     if (big) { b.classList.remove('big'); void b.offsetWidth; b.classList.add('big'); }
   }
-  toast(text, sec = 1.4) { this.el.toast.textContent = text; this.el.toast.classList.add('on'); this.toastT = sec; }
+  toast(text, sec = 1.4, bad = false) { this.el.toast.textContent = text; this.el.toast.classList.add('on'); this.el.toast.classList.toggle('bad', bad); this.toastT = sec; }
   flashbang(intensity) { this.flash = Math.max(this.flash, intensity); this.flashDur = 1 + 2.5 * intensity; }
 
   update(dt, { player, weapons, stats, prompt, aim, fps, yaw, dummies, eye, camera }) {

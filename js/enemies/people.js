@@ -11,6 +11,7 @@ export const PEOPLE = {   // id: 성별 (키 범위)
   m02: 'm', m08: 'm', m09: 'm', m11: 'm', m13: 'm', m14: 'm', m16: 'm', m20: 'm',
   f01: 'f', f02: 'f', f04: 'f', f07: 'f', f08: 'f', f13: 'f', f14: 'f', f17: 'f',
 };
+export const KIDS = { k01: 'f', k02: 'f', k03: 'm', k04: 'm' };   // 어린이 (학교 맵) — 어른을 고를 때 섞이지 않게 따로
 const FING = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 // 구간 끝 관절 (없으면 방향만: 'up' = 위, '=X' = X 구간과 같은 방향)
 const CHILD = { Hips: 'Spine', Spine: 'Spine1', Spine1: 'Spine2', Spine2: 'Neck', Neck: 'Head', Head: 'up' };

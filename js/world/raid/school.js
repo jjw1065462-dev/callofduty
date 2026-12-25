@@ -1,5 +1,5 @@
 // 급습 맵 ⑤ 애시그로브 중학교 (미국 오하이오주 · 가상의 학교): 2층 본관 · 서관 + 카페테리아동(위층 도서관) + 두 층 높이 체육관 (약 92 x 52m, 방 50여 개)
-//   학생은 이미 모두 대피했고, 빠져나오지 못한 교직원만 남아 있음
+//   대부분 대피했지만 교직원과 어린이 몇 명이 빠져나오지 못함 (어린이: 교실 · 도서관 …에 앉아 있음 — modes/raidPeople.js)
 //   남쪽 본관(긴 복도) — 서관(복도 하나 더) — 가운데 안뜰 — 북동 카페테리아동 — 동쪽 체육관이 ㅁ 자로 이어져 어느 쪽에서든 돌아 들어올 수 있음
 import { cellsOf, cfgOf, build } from './plan.js';
 import { bigExtras } from './bigProps.js';
@@ -59,7 +59,7 @@ const doors = [
 ];
 
 export default {
-  cfg: cfgOf(cells, stairs, { floors: [0, 3.4], g: 0, bound: 70, gate: 7, fl: ['1층', '2층'], yardLabel: '운동장', people: { sus: [20, 26], civ: [5, 8] }, plain: 5, clearT: 90, planPad: [9, 4, 5, 6],
+  cfg: cfgOf(cells, stairs, { floors: [0, 3.4], g: 0, bound: 70, gate: 7, fl: ['1층', '2층'], yardLabel: '운동장', people: { sus: [20, 26], civ: [5, 8], kids: [4, 6] }, kidRooms: /교실|과학실|생물실|도서관|음악실|컴퓨터실|카페테리아|체육관$/, plain: 5, clearT: 90, planPad: [9, 4, 5, 6],
     foe: { mix: [0.2, 0.42, 0.38], pistol: 0.3, hide: 0.5, roam: 0.45, hall: 5, check: 3, plate: 1.3 } }),
   sets: ['school', 'store', 'office', 'street', 'cars'], extra: bigExtras, outGlow: 0x1c1a18, lamp: 'panel', doors: { wood: ['oak', 'white'] },
   mats: ({ PB, FL }) => ({

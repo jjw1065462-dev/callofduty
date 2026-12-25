@@ -11,7 +11,7 @@ import { DOWN_T, REVIVE_HP } from '../modes/raidRules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const LAG = 150, GONE = 3000, FAIL_T = 2;
-const POSES = ['', 'up', 'head', 'back', 'side', 'waist', 'point', 'stab'], ACTS = ['', 'cuff', 'free', 'collect', 'arm', 'report', 'revive'];
+const POSES = ['', 'up', 'head', 'back', 'side', 'waist', 'point', 'stab', 'hug'], ACTS = ['', 'cuff', 'free', 'collect', 'arm', 'report', 'revive'];
 const I = Math.round, r2 = (x) => Math.round(x * 100) / 100, A3 = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const EYE = [1.57, 0.98, 0.42];
@@ -354,6 +354,7 @@ export class CoopRaid {
       case 'rhit': if (run) this.onHits(m); return true;
       case 'rq': if (run && P) people.apply(m.a, P, m.from); return true;
       case 'rbr': if (run) people.breach(V(...m.p)); return true;
+      case 'rkid': if (run) people.o.onBan?.(m.from); return true;   // 참가자가 어린이를 연달아 쏨
       case 'rn': if (run) this.o.noise(V(...m.p), m.q); return true;
     } else switch (m.k) {
       case 'rl': if (this.ready) return true; this.ready = true; this.late = !!m.x; this.quiet = true; this.o.raid.doors.loadRun(m.d); this.quiet = false; for (const [id, a] of m.d) this.doorA.set(id, a / 100); people.setupNet(m.p); if (m.run) this.phase = 'run'; this.o.onLayout(!!m.run); return true;

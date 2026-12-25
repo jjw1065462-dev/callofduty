@@ -18,7 +18,7 @@ import { setupBioLighting, Day } from './world/zone/sky.js';
 import { buildRaidLevel } from './world/raidMap.js';
 import { RAID_MAPS, raidMapById, getRaidMap, setRaidMap } from './world/raidMaps.js';
 import { Raid } from './modes/raid.js';
-import { RaidPeople, civLooks, susLooks } from './modes/raidPeople.js';
+import { RaidPeople, civLooks, susLooks, kidLooks } from './modes/raidPeople.js';
 import { RAID_HP, RAID_ARMOR, RAID_STIMS, RAID_STIMS_MP } from './modes/raidRules.js';
 import { Injuries } from './modes/raidInjury.js';
 import { InjuryHud } from './ui/injuryHud.js';
@@ -82,7 +82,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.54.0';
+export const VERSION = '0.55.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -192,7 +192,7 @@ async function boot() {
   const dummies = new Soldiers(scene, soldierSet, ZONE ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
   if (RAID && level.raid.zones) dummies.unseen = (p) => !level.raid.visAt(p);   // 큰 급습 맵: 안 보이는 사람은 덜 자주 계산
   // 급습: 민간인 · 인질 (헬멧 · 장비 없는 맨얼굴 모델, 체형 2가지)
-  let civs = [];
+  let civs = [], kids = [];
   if (RAID) {
     mark('민간인 모델');
     // 실사 사람 모델 (사진 질감 그물을 병사 뼈대에 맞춰 굳힘) — 못 불러오면 예전 만든 몸으로
@@ -200,10 +200,14 @@ async function boot() {
     await Promise.all([...looks, ...sLooks].map(lk => loadPerson(lk.person).then(per => { lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; lk.build = 'athletic'; })));
     civs = looks.map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
     civs.forEach((d, i) => { d.woman = !!(looks[i].woman && looks[i].person); });   // 목소리
+    // 어린이 (학교): 키는 모델의 실제 키 그대로 (병사 뼈대에 맞춰 키운 만큼 되돌림). 모델을 못 받으면 두지 않음
+    const kl = kidLooks(level.raid.cfg.people?.kids?.[1] ?? 0, SEED);
+    await Promise.all(kl.map(lk => loadPerson(lk.person).then(per => { lk.h = per.J.Neck.y / civTpl.P.Neck.y * lk.hk; lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; })));
+    kids = kl.filter(lk => lk.person).map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 60 + i, { physics, effects: null, look: lk }));
     // 사복 용의자: 민간인과 같은 사람 모델에 총만 듦
     const plain = sLooks.map((lk, i) => new Soldier(scene, civTpl, level.dummySpots[i], 40 + i, { physics, effects: null, look: lk }));
     plain.forEach((d, i) => { d.woman = !!(sLooks[i].woman && sLooks[i].person); });
-    dummies.addMore(plain); dummies.addMore(civs); dummies.noDots = true;
+    dummies.addMore(plain); dummies.addMore(civs); dummies.addMore(kids); dummies.noDots = true;
   }
   // 피격 파손 셰이더를 미리 만들어 둠 (첫 피격 때 멈칫하지 않게)
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
@@ -284,7 +288,7 @@ async function boot() {
     physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
     onPlayerHit: (dmg, from, kind, round) => playerHit(dmg, from, kind, round),
   });
-  for (const c of civs) c.brain = null;   // 민간인: AI 두뇌 없음 (raidPeople 이 조종)
+  for (const c of [...civs, ...kids]) c.brain = null;   // 민간인: AI 두뇌 없음 (raidPeople 이 조종)
   function playerHit(dmg, from, kind, round) {   // round: 용의자가 쓴 무기 (급습 방패가 막는지)
     if (player.dead || player.downed || (state !== 'playing' && !(cr.on && state === 'paused')) || strike.boarded) return;   // 같이 하는 급습은 멈춰 있어도 다침
     if (round && raid.on) { dmg *= raid.guard(from, round); if (dmg <= 0) return; dmg = injuries.hit(from, dmg, round); }
@@ -323,7 +327,7 @@ async function boot() {
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res) });
   // ───── 급습 작전 (실내 근접 전술 · 이 맵에서만 문이 있음) ─────
-  const people = RAID ? new RaidPeople({ level, physics, player, camera, hud, audio, dummies, civs, effects, onFinish: () => raidFinish() }) : null;
+  const people = RAID ? new RaidPeople({ level, physics, player, camera, hud, audio, dummies, civs, kids, effects, onFinish: () => raidFinish(), onBan: (by) => raidEnd('kid', by) }) : null;
   const raidPlan = RAID ? new RaidPlan({ level, audio }) : null;
   const raid = new Raid({ level, player, camera, physics, hud, audio, weapons, effects, scene, lite: LITE, people, onNoise: (p, r) => { dummies.noise(p, r, 'loud'); people?.heard(p, r); }, onLight: (on) => $('tLight').classList.toggle('lit', on) });
   // 급습: 맞은 부위에 부상 (팔 = 재장전 · 반동 / 다리 = 이동 · 점프), 주사기로 나음
@@ -1084,17 +1088,17 @@ async function boot() {
     if (document.pointerLockElement) document.exitPointerLock();
     state = 'dead'; deadT = 0; input.active = false; input.releaseTouches(); menu.show('dead'); grenades.hidePreview(); $('clickHint').hidden = true;
   };
-  const raidEnd = (why) => {
+  const raidEnd = (why, by = 0) => {
     if (rtut || gameMode !== 'raid' || !people || state === 'result' || cr.guest) return;   // 참가자: 방장이 보낸 결과로 (raidShow)
     raidWhy = null;
     const T = people.tally(), ok = why === 'ok' && !T.hosDead;
     const s = people.score(); people.done = true;
     if (!ok) s.grade = 'F';
-    const why2 = { dead: '대원 사망', down: '분대 전원 쓰러짐', abort: '철수 — 건물을 확보하지 못함', ok: '인질 사망' }[why] || why, m = { ok, w: why2, s, T, tm: people.time };
+    const why2 = { dead: '대원 사망', down: '분대 전원 쓰러짐', abort: '철수 — 건물을 확보하지 못함', ok: '인질 사망', kid: (cr.on ? `${cr.nameOf(by)} · ` : '') + '어린이를 연달아 쏨' }[why] || why, m = { ok, w: why2, s, T, tm: people.time, dq: why === 'kid' ? by + 1 : 0 };   // dq: 실격시킨 대원 번호 + 1
     if (cr.on) { cr.finish(m); coop.finished(); }
     raidShow(m);
   };
-  const raidShow = ({ ok, w: why2, s, T, tm: time }) => {
+  const raidShow = ({ ok, w: why2, s, T, tm: time, dq = 0 }) => {
     const mp = cr.on; people.done = true; raidWhy = null; if (mp) { avatars.spec = -1; weapons.hidden = false; document.body.classList.remove('raidDowned', 'raidSpec'); $('raidDown').hidden = true; downKey = ''; }
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     const prev = account.raidBest(RMAP), rec = { grade: s.grade, total: s.total, time };
@@ -1102,7 +1106,8 @@ async function boot() {
     state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true;
     if (document.pointerLockElement) document.exitPointerLock();
     menu.show('result');
-    showRaidResult({ ok, why: why2, name: opName(SEED), s, time, kills: stats.kills, heads: stats.heads, shots: stats.shots, hits: stats.hits, acc, ...T, best: prev, isNew, mp });
+    showRaidResult({ ok, dq, why: why2, name: opName(SEED), s, time, kills: stats.kills, heads: stats.heads, shots: stats.shots, hits: stats.hits, acc, ...T, best: prev, isNew, mp });
+    if (dq && dq - 1 === (mp ? cr.slot : 0)) { resume.clear(); awarded = true; return; }   // 실격: 쏜 사람은 경험치 · 코인 없음
     grant('raid', { ok, total: s.total, grade: s.grade, kills: stats.kills, heads: stats.heads, arrested: T.arrested }, ok);
   };
   $('btnRaidOut').addEventListener('click', () => { if (state === 'paused' && gameMode === 'raid') raidEnd(people.clearLeft != null ? 'ok' : 'abort'); });   // 모두 확보한 뒤면 성공으로
@@ -1497,7 +1502,7 @@ async function boot() {
   // 섬광탄에 휘청 (같이 하는 급습: 동료가 던진 것은 방장 기기에서)
   function stunBy(pos) {
     const W = WEAPONS.flash, src = pos.clone(), tmp = new THREE.Vector3(); src.y += 0.25;
-    for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp)) d.stun = W.stun;
+    for (const d of dummies.targets) if (d.alive && d.root.visible && d.chest(tmp).distanceTo(pos) < W.radius && los(src, tmp) && !d.shield) d.stun = W.stun;
     people?.flashed();
   }
   // 대전차 고폭탄: 맞은 곳에서 날아온 방향 뒤쪽으로 원뿔 모양 산탄 폭발 + 충격파 (벽에 막힘)
@@ -1764,9 +1769,9 @@ async function boot() {
     { const t = raid.on ? '램' : WEAPONS[SLOT_ORDER[5]].short; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp && well ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
-      const c = people.counts(), leftC = c.left - c.leftS, t = `${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초 · ' : ''}보고 ${c.rep}/${Math.max(c.met, c.rep)} · 무기 ${c.wep.got}/${c.wep.seen} · 수갑 ${c.cuffs} · ${fmtT(people.time)}`;
+      const c = people.counts(), leftC = c.left - c.leftS - c.leftK, t = `${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초 · ' : ''}보고 ${c.rep}/${Math.max(c.met, c.rep)} · 무기 ${c.wep.got}/${c.wep.seen} · 수갑 ${c.cuffs} · ${fmtT(people.time)}`;
       if ($('score').textContent !== t) $('score').textContent = t;
-      const k = c.leftS + ',' + leftC; if (k !== leftKey) { leftKey = k; $('rlS').textContent = c.leftS; $('rlC').textContent = leftC; $('raidLeft').children[0].classList.toggle('zero', !c.leftS); $('raidLeft').children[1].classList.toggle('zero', !leftC); }
+      const k = c.leftS + ',' + leftC + ',' + c.leftK; if (k !== leftKey) { leftKey = k; $('rlS').textContent = c.leftS; $('rlC').textContent = leftC; $('raidLeft').children[0].classList.toggle('zero', !c.leftS); $('raidLeft').children[1].classList.toggle('zero', !leftC); const ek = $('raidLeft').children[2]; ek.hidden = !c.kid; $('rlK').textContent = c.leftK; ek.classList.toggle('zero', !c.leftK); }
       injuryHud.update();
     }
 
