@@ -32,9 +32,9 @@ function binLabelTexture() {
   x.fillStyle = '#ecebe4'; x.fillRect(0, 0, 256, 128);
   x.fillStyle = '#1f5a34'; x.fillRect(0, 0, 256, 34);
   x.fillStyle = '#fff'; x.font = '700 22px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.textAlign = 'center';
-  x.fillText('일반 쓰레기 전용', 128, 25);
+  x.fillText('TRASH ONLY', 128, 25);
   x.fillStyle = '#222'; x.font = '600 17px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
-  x.fillText('재활용품 · 대형폐기물 금지', 128, 62); x.fillText('무단투기 적발 시 과태료', 128, 88);
+  x.fillText('NO RECYCLING · NO FURNITURE', 128, 62, 240); x.fillText('ILLEGAL DUMPING: $500 FINE', 128, 88, 240);
   x.fillStyle = '#b8261d'; x.fillRect(0, 112, 256, 16);
   // 비바람에 바랜 얼룩·긁힘
   const r = rng(5);
@@ -79,8 +79,8 @@ function cabinSignTexture() {
   const [c, x] = canvas(384, 128);
   x.fillStyle = '#f1efe8'; x.fillRect(0, 0, 384, 128);
   x.fillStyle = '#17325f'; x.fillRect(0, 0, 384, 70);
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '800 44px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('현장사무실', 192, 52);
-  x.fillStyle = '#b8261d'; x.font = '700 26px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('관계자 외 출입금지', 192, 108);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '800 44px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('SITE OFFICE', 192, 52);
+  x.fillStyle = '#b8261d'; x.font = '700 26px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('AUTHORIZED PERSONNEL ONLY', 192, 108, 368);
   const r = rng(9);
   for (let i = 0; i < 200; i++) { x.fillStyle = `rgba(110,85,60,${r() * 0.16})`; x.fillRect(r() * 384, r() * 128, 1 + r() * 6, 1 + r() * 4); }
   for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(120,70,40,0.25)'; x.fillRect(20 + r() * 340, 70 + r() * 40, 2, 14 + r() * 30); } // 녹물 줄
@@ -96,7 +96,7 @@ function ammoStencilTexture() {
   x.font = '700 30px "Courier New",monospace'; x.fillText('CARTRIDGES 5.56MM', 20, 44);
   x.font = '700 24px "Courier New",monospace'; x.fillText('BALL M855 · 10 RD CLIPS', 20, 82); x.fillText('1680 ROUNDS   LOT 2311-07', 20, 116);
   x.fillRect(20, 132, 470, 10);
-  x.font = '700 22px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('탄약 · 취급주의', 20, 174);
+  x.font = '700 22px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'; x.fillText('AMMUNITION · HANDLE WITH CARE', 20, 174, 470);
   // 스텐실 끊김·벗겨짐
   const r = rng(13); x.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(0,0,0,${0.4 + r() * 0.6})`; x.fillRect(r() * 512, r() * 192, 2 + r() * 14, 1 + r() * 4); }

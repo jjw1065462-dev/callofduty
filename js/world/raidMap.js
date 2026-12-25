@@ -157,6 +157,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
           for (const s of [-1, 1]) P(tm + s * (w / 2 + 0.03), yF + top / 2, 0, 0.06, top, th + 0.05, MT.frame);
           P(tm, yF + top + 0.03, 0, w + 0.12, 0.06, th + 0.05, MT.frame);
           if (kind !== 'door') return;
+          exits.push({ x: alongX ? ax + tm : ax, z: alongX ? az : az + tm, y: yF, top, th, alongX, ext: !!opt.ext, glass: opt.mat === 'glass' && !opt.dbl });
           for (const f of [-1, 1]) {   // 문틀 테두리(양쪽 벽면) + 바닥 문지방
             const q = f * (th / 2 + 0.031);
             for (const s of [-1, 1]) P(tm + s * (w / 2 + 0.075), yF + (top + 0.1) / 2, q, 0.07, top + 0.1, 0.014, MT.frame);
@@ -254,7 +255,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const glowM = new Map(), glowFor = (c) => { if (!glowM.has(c)) glowM.set(c, { mat: new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(c).multiplyScalar(0.34), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), u: 1, v: 1 }); return glowM.get(c); };
   const room = (name, f, a, b, c, d, o = {}) => {
     const src = [a, b, c, d], area0 = (b - a) * (d - c); [a, b, c, d] = mR(src); const area = (b - a) * (d - c);
-    const r = { name, f, x0: a, x1: b, z0: c, z1: d, zone: ZN ? zoneAt(f, (a + b) / 2, (c + d) / 2) : -1, dark: o.lit ? false : rand() < Math.min(0.75, (o.dark ?? 0.35) * (/복도|로비/.test(name) ? 1 : 1.3)), src }; rooms.push(r);
+    const r = { name, f, x0: a, x1: b, z0: c, z1: d, zone: ZN ? zoneAt(f, (a + b) / 2, (c + d) / 2) : -1, dark: o.lit ? false : rand() < Math.min(0.75, (o.dark ?? 0.35) * (/복도|로비/.test(name) ? 1 : 1.3)), src }; if (o.nook) r.nook = mR(o.nook); rooms.push(r);   // nook: 방에 딸린 칸 (길 지도에만 넣음)
     if (o.n && !ZN) o = { ...o, n: Math.min(5, Math.round(o.n * Math.sqrt(area / area0) + 0.15)), dist: (o.dist ?? 5.2) * Math.min(1.25, (area / area0) ** 0.25) };
     const yF = cfg.floors[f], cy = yF + (o.y ?? cfg.FH - SLAB) - 0.03, longX = b - a >= d - c, st = o.style || layout.lamp || 'panel';
     const cnt = o.n ?? Math.max(1, Math.min(3, Math.round((b - a) * (d - c) / 30)));
@@ -365,6 +366,16 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     if (gone.size) { const keep = later.filter(p => !gone.has(p)); later.length = 0; later.push(...keep); }
     globalThis.__cut = [...gone].map(p => `${p.id}@${p.G} ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
   };
+  const exits = [];   // 지은 문 (바깥문 · 계단문 위에 빨간 EXIT 표지)
+  const exitSigns = () => {
+    const inR = (r, x, z) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1, st = (x, z) => (cfg.stairs || []).some(S => x > S.x0 && x < S.x1 && z > Math.min(S.door, S.back) && z < Math.max(S.door, S.back));
+    for (const e of exits) {
+      if (e.glass) continue; const f = cfg.floors.findIndex(y => Math.abs(y - e.y) < 0.1); if (f < 0) continue;
+      const at2 = (s) => [e.x + (e.alongX ? 0 : s * 0.5), e.z + (e.alongX ? s * 0.5 : 0)], room = (s) => rooms.some(r => r.f === f && inR(r, ...at2(s))), sA = st(...at2(-1)), sB = st(...at2(1));
+      const s = e.ext ? (room(1) && !room(-1) ? 1 : room(-1) && !room(1) ? -1 : 0) : sA !== sB ? (sA ? 1 : -1) : 0; if (!s || !room(s)) continue;
+      const q = s * (e.th / 2 + 0.03); G = 'f' + f; yG = e.y; F('x:exit', e.x + (e.alongX ? 0 : q), e.z + (e.alongX ? q : 0), e.alongX ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, { y: Math.min(e.top + 0.26, 3.0), c: false });
+    }
+  };
   const flushF = () => {
     const R0 = (p) => rooms.find(r => p.G === 'f' + r.f && p.x > r.src[0] - 0.1 && p.x < r.src[1] + 0.1 && p.z > r.src[2] - 0.1 && p.z < r.src[3] + 0.1), done = new Set();
     for (const p of later) p.r = R0(p);
@@ -389,7 +400,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       const want = ZN ? Math.min(7, Math.floor(w * d / 30)) : Math.min(4, Math.floor(w * d / 38));
       for (let k = 0; k < 60 && placed.length < want; k++) {
         const x = r.x0 + 1.5 + rand() * Math.max(0, w - 3), z = r.z0 + 1.5 + rand() * Math.max(0, d - 3), far = (list, m) => list.every(q => Math.hypot(q[0] - x, q[1] - z) > m);
-        if (w < 5 || d < 5 || !far(near.map(p => [p.x, p.z]), 2.1) || !far(op, 2.6) || !far(placed, 3.2)) continue;
+        if (w < 5 || d < 5 || !far(near.map(p => [p.x, p.z]), 2.1) || !far(op, 2.6) || !far(placed, 3.2) || layout.fillOk && !layout.fillOk(r, x, z)) continue;
         placed.push([x, z]); const g = set[Math.floor(rand() * set.length)], a = Math.floor(rand() * 4) * Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a);
         for (const [id, ox, oz, rot = 0, o] of g) put1({ id, x: x + ox * cs + oz * sn, z: z - ox * sn + oz * cs, rot: a + rot, o, G: 'f' + r.f, yG: y });
       }
@@ -401,7 +412,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     room, lamp: (x, y, z, o) => lamp(mx(x), y, mz(z), o), F: Fq, desk, boxes, yard: (o) => yard({ ...o, holes: o.holes.map(mR), pave: (o.pave || []).map(mR) }),
     band: (a, b, c, d, ...r) => band(...mR([a, b, c, d]), ...r), parapet: (a, b, c, d, ...r) => parapet(...mR([a, b, c, d]), ...r), get y() { return yG; }, boxRaw: box, coll, zoneAt, layout };
   const out = layout.build(B) || {};
-  flushF();
+  flushF(); if (layout.exits !== false) exitSigns();
   for (const s of signs) { s.x = mx(s.x); s.z = mz(s.z); }
   for (const p of footprints) { const [a, b, c, d] = mR([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2]); Object.assign(p, { x: (a + b) / 2, z: (c + d) / 2, w: b - a, d: d - c }); }
   for (const e of out.entries) if (!e.raw) Object.assign(e, { x: mx(e.x), z: mz(e.z), dx: mx(e.dx), dz: mz(e.dz) });

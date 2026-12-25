@@ -40,12 +40,14 @@ function body(points, w, { bevel = 0.05, steps = 10, seg = 3, crease = 0.55, noW
 }
 
 function plateTexture(text) {
-  const c = document.createElement('canvas'); c.width = 520; c.height = 110;
+  // 미국 번호판 (12 x 6인치): 위에 주 이름 · 가운데 번호 · 네 귀퉁이 볼트
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = '#f2f1ec'; x.fillRect(0, 0, 520, 110);
-  x.strokeStyle = '#1a1a1a'; x.lineWidth = 6; x.strokeRect(6, 6, 508, 98);
-  x.fillStyle = '#151515'; x.font = '700 72px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 260, 60);
+  x.fillStyle = '#eeece4'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#2a4a86'; x.fillRect(0, 0, 256, 32);
+  x.strokeStyle = '#55595c'; x.lineWidth = 4; x.strokeRect(3, 3, 250, 122);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#eeece4'; x.font = '700 20px Arial,sans-serif'; x.fillText('MARYLAND', 128, 19);
+  x.fillStyle = '#1c2c50'; x.font = '700 58px "Arial Narrow",Arial,sans-serif'; x.fillText(text, 128, 80, 230);
+  x.fillStyle = '#8d9194'; for (const [a, b] of [[20, 16], [236, 16], [20, 114], [236, 114]]) { x.beginPath(); x.arc(a, b, 5, 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -132,7 +134,7 @@ export function makeVehiclesHD(L) {
   }
   const ROOF = [[-1.06, 1.35], [0.42, 1.38], [0.44, 1.445], [-1.03, 1.42]];
 
-  function sedan(color, { burnt = false, plateText = '12가 3456' } = {}) {
+  function sedan(color, { burnt = false, plateText = ['7KB 4193', '2HD 8056', '5RM 3718'][(color >>> 3) % 3] } = {}) {
     const g = new THREE.Group();
     const paint = burnt ? once('burntPaint', burntPaint) : once('paint:' + color, () => carPaint(color));
     const lift = burnt ? -0.12 : 0;
@@ -217,8 +219,8 @@ export function makeVehiclesHD(L) {
       add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.01, 20), M.chrome, 0, 0.86, -2.215, Math.PI / 2 + 0.3, 0, 0, false);
       add(g, roundBox(1.1, 0.09, 0.06, 0.03), M.trim, 0, 0.4, 2.23);
       // 번호판
-      add(g, new THREE.PlaneGeometry(0.52, 0.11), plate(plateText), 0, 0.53, 2.275, -0.05, 0, 0, false);
-      add(g, new THREE.PlaneGeometry(0.52, 0.11), plate(plateText), 0, 0.6, -2.265, 0.08, Math.PI, 0, false);
+      add(g, new THREE.PlaneGeometry(0.32, 0.16), plate(plateText), 0, 0.53, 2.275, -0.05, 0, 0, false);
+      add(g, new THREE.PlaneGeometry(0.32, 0.16), plate(plateText), 0, 0.6, -2.265, 0.08, Math.PI, 0, false);
       // 머플러
       add(g, new THREE.CylinderGeometry(0.035, 0.035, 0.18, 12), M.exhaust, -0.55, 0.27, -2.2, Math.PI / 2, 0, 0);
       add(g, new THREE.CylinderGeometry(0.026, 0.026, 0.01, 12), M.liner, -0.55, 0.27, -2.29, Math.PI / 2, 0, 0, false);

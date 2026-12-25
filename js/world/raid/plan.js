@@ -109,7 +109,9 @@ export function build(B, T) {
     return k;
   };
   // 벽에 거는 것 (충돌 없음): t = 벽을 따라 0 ~ 1
-  const hang = (c, side, id, t = 0.5, y = 0, o = {}) => { const h = side === 'N' || side === 'S', a = h ? c.x0 : c.z0, b = h ? c.x1 : c.z1, wl = { N: c.z0, S: c.z1, W: c.x0, E: c.x1 }[side], w = o.off ?? 0.09, hw = o.hw ?? 0.6; let s = a + (b - a) * t;
+  const extW = (f, x, z) => !lvl(f).some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);   // 벽 너머가 바깥 = 두꺼운 바깥벽
+  const hang = (c, side, id, t = 0.5, y = 0, o = {}) => { const h = side === 'N' || side === 'S', a = h ? c.x0 : c.z0, b = h ? c.x1 : c.z1, wl = { N: c.z0, S: c.z1, W: c.x0, E: c.x1 }[side], hw = o.hw ?? 0.6; let s = a + (b - a) * t;
+    const q0 = wl + (side === 'N' || side === 'W' ? -0.4 : 0.4), w = (o.off ?? 0.09) + (extW(c.f, h ? s : q0, h ? q0 : s) ? (EXT - INT) / 2 : 0);
     if (y < 2.05) { const ok = (v) => v > a + hw && v < b - hw && ops.every(p => p.f !== c.f || (p.dir === 'x') !== h || Math.abs((h ? p.z : p.x) - wl) > 0.2 || Math.abs((h ? p.x : p.z) - v) > p.r - 0.4 + hw); for (let k = 0; k < 30 && !ok(s); k++) s = a + (b - a) * t + (k % 2 ? -1 : 1) * Math.ceil((k + 1) / 2) * 0.35; if (!ok(s)) return false; }   // 문을 가리지 않는 자리로 옮김
     return put(c.f, id, h ? s : side === 'W' ? c.x0 + w : c.x1 - w, h ? (side === 'N' ? c.z0 + w : c.z1 - w) : s, { N: 0, S: PI, W: PI / 2, E: -PI / 2 }[side], { y, c: false, wall: true, ...o }); };
   // 격자: 방 안쪽에 nx × nz 자리

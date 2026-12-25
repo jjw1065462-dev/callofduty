@@ -82,7 +82,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.53.0';
+export const VERSION = '0.54.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1278,8 +1278,8 @@ async function boot() {
   let panel = null, opSel = 'raid';
   // 작전 모드 상세 (로비 왼쪽 카드)
   const OPINFO = {
-    range: { sub: '포트 발틱 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 발틱'], ['표적', '고정'], ['시간', '제한 없음']] },
-    pve: { sub: '포트 발틱 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', foot: [] },
+    range: { sub: '포트 그레이헤이븐 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 그레이헤이븐'], ['표적', '고정'], ['시간', '제한 없음']] },
+    pve: { sub: '포트 그레이헤이븐 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', foot: [] },
     raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 무장 조직이 차지한 건물을 급습합니다. 먼저 한 번 외치고, 따르면 수갑. 안 따르거나 먼저 쏘면 사살해도 됩니다. 몇 발만 맞아도 쓰러지니 문과 모퉁이를 천천히 여세요. 용의자는 작은 건물에 5~11명, 협동 권장 건물에 20명 이상.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '1~4명 (멀티는 같이 하기)']] },
     pvez: { war: true, sub: '미국 50개 주 // PVE', bdg: 'NEW', desc: '작전 지도에서 주와 도시, 난이도, 임무를 고르고 낙하산으로 강하합니다. 몰려드는 감염체를 뚫고 목표를 끝낸 뒤 헬기로 탈출하세요. 한 작전의 임무를 이어서 깰수록 미션 토큰을 더 많이 줍니다.' },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
@@ -1289,7 +1289,7 @@ async function boot() {
     $('opdTitle').textContent = OPN[opSel]; $('opdSub').textContent = I.sub; $('opdDesc').textContent = I.desc;
     const bd = $('opdBdg'); bd.hidden = !I.bdg; bd.textContent = I.bdg || ''; bd.classList.toggle('line', !!I.line);
     $('raidMaps').hidden = !I.maps; $('opDetail').classList.toggle('maps', !!I.maps);
-    if (I.maps) { const m = raidMapById(getRaidMap()), b = account.raidBest(m.id); $('opdSub').textContent = `${m.name} // ${m.sub}`; for (const x of $('raidMaps').querySelectorAll('[data-rm]')) x.classList.toggle('sel', x.dataset.rm === m.id); $('raidMapInfo').innerHTML = `${m.size} · ${m.feel} · 난이도 <b>${m.level}</b>${m.co ? ' · <b>협동 권장</b>' : ''}${b ? ` · 최고 <b>${b.grade}</b> ${b.total}점` : ''}`; }
+    if (I.maps) { const m = raidMapById(getRaidMap()), b = account.raidBest(m.id); $('opdSub').textContent = `${m.name} // ${m.loc}`; for (const x of $('raidMaps').querySelectorAll('[data-rm]')) x.classList.toggle('sel', x.dataset.rm === m.id); $('raidMapInfo').innerHTML = `<span class="rs">${m.sub} · </span>${m.size} · ${m.feel} · 난이도 <b>${m.level}</b>${m.co ? ' · <b>협동 권장</b>' : ''}${b ? ` · 최고 <b>${b.grade}</b> ${b.total}점` : ''}`; }
     const d = getDiff(), foot = I.war ? [['난이도', `${d} ${DIFFS[d].name}`], ['끝낸 작전', Object.keys(eco.e.ops).reduce((n, k) => n + (eco.e.ops[k] >> 3), 0)], ['인원', '1~4명']] : I.foot;
     $('clStartT').textContent = I.war ? '작전 지도 [SPACE]' : opSel === 'coop' ? '같이 하기 [SPACE]' : 'DEPLOY [SPACE]'; $('clStartS').textContent = I.war ? '지역 · 난이도 · 임무 고르기' : opSel === 'coop' ? '방 만들기 · 코드로 참가' : `${OPN[opSel]} 시작`;
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');

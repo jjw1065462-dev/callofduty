@@ -32,7 +32,7 @@ export default {
     box(2.6, 0.62, -15, 2.6, 1.24, 0.12, MT.ply); box(2.6, 1.26, -15, 2.64, 0.05, 0.2, MT.dark); box(-3.2, 0.62, -17.4, 2.4, 1.24, 0.12, MT.ply); box(-3.2, 1.26, -17.4, 2.44, 0.05, 0.2, MT.dark); F('store/crate', 3.9, -20.9, 0); F('store/crate2', 3.0, -21, 0.3); F('store/barrel', -4, -21.2, 0);
     // 벽 안내판
     const sg = (x, y, z, ry, text, w = 2.2, hex = '#ffc24a') => B.signs.push({ x, y, z, ry, n: [Math.sin(ry), Math.cos(ry)], text, hex, w, h: w * 0.16 });
-    sg(0, 2.72, z1 + 0.16, 0, 'TF-09 훈련장', 2.6); sg(DOOR_X[1], 2.5, 12.12, 0, 'ROOM 2', 1.3); sg(DOOR_X[2], 2.5, 6.12, 0, 'ROOM 3 LOCKED', 2.1, '#ff6a4e'); sg(DOOR_X[3], 2.5, -1.88, 0, 'ROOM 4', 1.3); sg(DOOR_X[4], 2.5, -10.88, 0, 'ROOM 5', 1.3);
+    sg(0, 2.72, z1 + 0.16, 0, 'TF-09 TRAINING', 2.6); sg(DOOR_X[1], 2.5, 12.12, 0, 'ROOM 2', 1.3); sg(DOOR_X[2], 2.5, 6.12, 0, 'ROOM 3 LOCKED', 2.1, '#ff6a4e'); sg(DOOR_X[3], 2.5, -1.88, 0, 'ROOM 4', 1.3); sg(DOOR_X[4], 2.5, -10.88, 0, 'ROOM 5', 1.3);
     at('out'); lamp(0, 2.9, z1 + 0.8, { power: 0.7, dist: 9, ty: 0 }); box(0, 2.96, z1 + 0.3, 0.7, 0.06, 0.3, MT.lampOn, false);
     B.band(x0 - 0.12, x1 + 0.12, z0 - 0.12, z1 + 0.12, 0, 0.4, 0.04, MT.dark); B.parapet(x0, x1, z0, z1, FH, 0.3, MT.out);
     B.yard({ holes: [all[0]], pave: [[-3, 3, z1, z1 + 9]], paveH: 0.05 });

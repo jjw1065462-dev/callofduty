@@ -335,7 +335,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
     // 창고 간판
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
     x.fillStyle = '#e9e6de'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#1d3f6e'; x.fillRect(0, 76, 512, 20);
-    x.font = 'bold 50px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1d3f6e'; x.fillText('제3부두 물류창고', 256, 58);
+    x.font = 'bold 50px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1d3f6e'; x.fillText('PIER 3 WAREHOUSE', 256, 58, 490);
     const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace;
     add(g, new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }), 28.5, 8.2 - 0.1, z0 - 0.08, 0, Math.PI);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -404,7 +404,7 @@ export function buildLevel(scene, physics, M, kit, opts = {}) {
     {
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 84; const c2 = cv.getContext('2d');
       c2.fillStyle = '#f1efe9'; c2.fillRect(0, 0, 256, 84); c2.strokeStyle = '#1d3f6e'; c2.lineWidth = 6; c2.strokeRect(3, 3, 250, 78);
-      c2.font = 'bold 52px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; c2.textAlign = 'center'; c2.fillStyle = '#1d3f6e'; c2.fillText('경비실', 128, 61);
+      c2.font = 'bold 52px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; c2.textAlign = 'center'; c2.fillStyle = '#1d3f6e'; c2.fillText('SECURITY', 128, 61, 236);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
       add(fW, new THREE.BoxGeometry(0.92, 0.32, 0.03), alu, 0, 2.38, 0.015);
       add(fW, new THREE.PlaneGeometry(0.88, 0.29), new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }), 0, 2.38, 0.032);

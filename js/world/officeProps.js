@@ -156,7 +156,7 @@ export function officeProps(flat) {
     add(g, new THREE.BoxGeometry(0.2, 0.06, 0.18), dark, 0.2, 0.81, 0.15);
     add(g, new THREE.BoxGeometry(0.3, 0.012, 0.22), flat(0xf2f0ea, 0.85), -0.3, 0.786, 0.18, 0, 0.2, 0);
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const x = cv.getContext('2d');
-    x.fillStyle = '#2a2d30'; x.fillRect(0, 0, 256, 48); x.fillStyle = '#e8e2d2'; x.font = 'bold 24px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillText('안내  INFORMATION', 128, 33);
+    x.fillStyle = '#2a2d30'; x.fillRect(0, 0, 256, 48); x.fillStyle = '#e8e2d2'; x.font = 'bold 24px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillText('INFORMATION', 128, 33);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     add(g, new THREE.PlaneGeometry(1.2, 0.22), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), 0, 0.82, -0.362, 0, Math.PI, 0, false);
     g.userData.collider = [2.1, 0.58, 0.37]; return g;
@@ -224,7 +224,7 @@ export function officeProps(flat) {
     const [geo, m] = canvasPlane(1.76, 1.06, 352, 212, (x) => {
       x.fillStyle = '#f4f4f1'; x.fillRect(0, 0, 352, 212);
       x.strokeStyle = '#2350a8'; x.lineWidth = 2.5; x.font = 'bold 18px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillStyle = '#2350a8';
-      x.fillText('선적 일정', 16, 28);
+      x.fillText('LOADING SCHEDULE', 16, 28);
       for (let i = 0; i < 4; i++) { x.strokeRect(20 + i * 82, 60, 60, 34); x.beginPath(); x.moveTo(80 + i * 82, 77); x.lineTo(100 + i * 82, 77); x.stroke(); }
       x.strokeStyle = '#c0392b'; x.beginPath(); x.ellipse(214, 77, 40, 26, 0, 0, 7); x.stroke();
       x.strokeStyle = '#333'; x.lineWidth = 2; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(20, 130 + i * 15); x.lineTo(120 + Math.sin(i * 3) * 60 + 60, 130 + i * 15); x.stroke(); }
@@ -242,8 +242,8 @@ export function officeProps(flat) {
         x.fillStyle = '#0b2135'; x.fillRect(0, 0, 304, 172); x.fillStyle = '#123a5a'; x.fillRect(0, 120, 304, 52);
         const cols = ['#d9541f', '#2d7bd0', '#3aa05a', '#c9a227', '#9aa3ab'];
         for (let i = 0; i < 40; i++) { x.fillStyle = cols[i % 5]; x.fillRect(30 + (i % 10) * 24, 40 + Math.floor(i / 10) * 16, 20, 10); }
-        x.fillStyle = '#e8f0f7'; x.font = 'bold 14px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillText('제3부두 야적 현황', 10, 22);
-        x.fillStyle = '#3ddc84'; x.fillRect(240, 10, 54, 16); x.fillStyle = '#0b2135'; x.fillText('정상', 250, 23);
+        x.fillStyle = '#e8f0f7'; x.font = 'bold 14px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillText('PIER 3 · YARD STATUS', 10, 22);
+        x.fillStyle = '#3ddc84'; x.fillRect(240, 10, 54, 16); x.fillStyle = '#0b2135'; x.fillText('NORMAL', 243, 23, 48);
       } else {
         for (let i = 0; i < 4; i++) { const gx = (i % 2) * 152, gy = Math.floor(i / 2) * 86, gr = x.createLinearGradient(gx, gy, gx, gy + 86);
           gr.addColorStop(0, '#2a3036'); gr.addColorStop(1, '#0e1114'); x.fillStyle = gr; x.fillRect(gx + 2, gy + 2, 148, 82);
@@ -262,13 +262,13 @@ export function officeProps(flat) {
     return g;
   }
   // 회사 간판: 기본은 캠페인 항만운영사무소 (급습 맵은 다른 글자 · 색)
-  function logoT(title = '항만운영사무소', sub = 'PORT OPERATIONS · 제3부두', bg = '#1d3f6e', bar = '#f0b429') {
+  function logoT(title = 'PORT OPERATIONS', sub = 'GRAYHAVEN PORT AUTHORITY · PIER 3', bg = '#1d3f6e', bar = '#f0b429') {
     const g = new THREE.Group();
     add(g, new THREE.BoxGeometry(2.6, 0.78, 0.05), flat(new THREE.Color(bg).getHex(), 0.4, 0.3), 0, 2.15, 0.025);
     const [geo, m] = canvasPlane(2.5, 0.68, 500, 136, (x) => {
       x.fillStyle = bg; x.fillRect(0, 0, 500, 136); x.fillStyle = bar; x.fillRect(24, 30, 10, 76);
-      x.fillStyle = '#f1efe9'; x.font = 'bold 44px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillText(title, 52, 72);
-      x.font = '20px system-ui, sans-serif'; x.fillStyle = '#c8cfd6'; x.fillText(sub, 54, 104);
+      x.fillStyle = '#f1efe9'; x.font = 'bold 44px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillText(title, 52, 72, 430);
+      x.font = '20px system-ui, sans-serif'; x.fillStyle = '#c8cfd6'; x.fillText(sub, 54, 104, 430);
     }, 0.35);
     add(g, geo, m, 0, 2.15, 0.052, 0, 0, 0, false);
     return g;
@@ -280,14 +280,14 @@ export function officeProps(flat) {
     add(g, new THREE.BoxGeometry(0.05, 0.08, 0.05), blk, 0, 0.8, 0.11); add(g, new THREE.BoxGeometry(0.14, 0.02, 0.03), blk, 0.04, 0.84, 0.11);
     add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), blk, 0.08, 0.62, 0.11, 0, 0, 0.2);
     add(g, new THREE.BoxGeometry(0.12, 0.08, 0.1), flat(0x55595c, 0.5, 0.5), 0, 0.62, 0.05);
-    const [geo, m] = canvasPlane(0.26, 0.26, 64, 64, (x) => { x.fillStyle = '#c0261c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText('소화기', 32, 52); x.fillRect(26, 8, 12, 26); }, 0.25);
+    const [geo, m] = canvasPlane(0.26, 0.26, 64, 64, (x) => { x.fillStyle = '#c0261c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.font = 'bold 11px sans-serif'; x.textAlign = 'center'; x.fillText('FIRE', 32, 46); x.font = 'bold 8px sans-serif'; x.fillText('EXTINGUISHER', 32, 57, 60); x.fillRect(26, 8, 12, 26); }, 0.25);
     add(g, geo, m, 0, 1.15, 0.005, 0, 0, 0, false);
     return g;
   }
   function exitT() {
     const g = new THREE.Group();
     add(g, new THREE.BoxGeometry(0.42, 0.16, 0.06), flat(0xe8e8e2, 0.5), 0, 2.48, 0.03);
-    const [geo, m] = canvasPlane(0.38, 0.13, 152, 52, (x) => { x.fillStyle = '#119a4a'; x.fillRect(0, 0, 152, 52); x.fillStyle = '#fff'; x.font = 'bold 22px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.fillText('비상구', 46, 34); x.fillRect(12, 12, 10, 28); x.fillRect(26, 22, 12, 6); }, 1.6);
+    const [geo, m] = canvasPlane(0.38, 0.13, 152, 52, (x) => { x.fillStyle = '#16100e'; x.fillRect(0, 0, 152, 52); x.fillStyle = '#ff2b1c'; x.font = '800 42px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('EXIT', 76, 41, 136); }, 1.6);
     add(g, geo, m, 0, 2.48, 0.062, 0, 0, 0, false);
     return g;
   }

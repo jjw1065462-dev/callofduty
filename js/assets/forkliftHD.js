@@ -42,8 +42,8 @@ function stripeTexture() {
 function capacityTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const x = c.getContext('2d'); x.fillStyle = '#d9d7cf'; x.fillRect(0, 0, 256, 128);
-  x.fillStyle = '#1a1a1a'; x.font = '700 30px Arial,sans-serif'; x.fillText('MAX 2500 kg', 22, 48);
-  x.font = '500 18px Arial,sans-serif'; x.fillText('LOAD CENTER 500 mm', 22, 82); x.fillText('정격하중 2.5 t', 22, 110);
+  x.fillStyle = '#1a1a1a'; x.font = '700 30px Arial,sans-serif'; x.fillText('MAX 5,500 LB', 22, 48);
+  x.font = '500 18px Arial,sans-serif'; x.fillText('LOAD CENTER 20 IN', 22, 82); x.fillText('CAPACITY 5,500 LB', 22, 110);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 

@@ -81,7 +81,7 @@ export default {
     at(1); const N = { c: false };
     F('x:counter', 0, 6.4); F('x:pc', -1, 6.2, PI, { y: 0.78, c: false }); F('x:ochair', -1, 5.4, 0.3); F('x:ochair', 1.1, 5.4, -0.2);
     F('office/couch', -3.9, 8.7, PI / 2); F('office/couch', 3.9, 8.7, -PI / 2); F('office/ctable', -2.7, 8.7, 0); F('office/plant', -4.4, 10.3); F('office/plant', 4.4, 10.3, 1.3); F('office/plant', -4.5, 4.7, 2);
-    F('o:logoT', 0, 4.08, 0, { args: ['해성 물류', 'HAESEONG LOGISTICS · 북부두 지점', '#3a3f45', '#c0392b'], ...N });
+    F('o:logoT', 0, 4.08, 0, { args: ['HARLAN FREIGHT', 'NORTH WHARF OFFICE · GRAYHAVEN, MD', '#3a3f45', '#c0392b'], ...N });
     for (const dx of [-13, -9.5]) for (const dz of [6.4, 9]) desk(dx, dz, dz < 8 ? PI : 0);
     F('x:file', -15.5, 5.2, PI / 2); F('x:file', -15.5, 5.75, PI / 2); F('office/drawers', -5.4, 9.6, -PI / 2); F('o:whiteboardT', -11, 4.08, 0, N); F('office/clock', -15.83, 7.5, PI / 2, { y: 2.3, ...N }); F('x:bin', -11.3, 6.5);
     F('x:mtable', 8, 7.4, PI / 2, { s: 1 }); for (const s of [-1, 1]) for (const dz of [-0.9, 0.3]) F('office/schair', 8 + s * 0.98, 7.4 + dz, -s * PI / 2); F('o:coolerT', 10.5, 10.4, PI); F('office/couch', 6.4, 10.3, PI); F('x:vending', 10.5, 4.6, 0);

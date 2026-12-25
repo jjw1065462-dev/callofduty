@@ -106,6 +106,17 @@ export class RaidProps {
   }
 }
 
+// ───── 그림: EXIT 표지 · 성조기 ─────
+let exT = null, flM = null;
+const exitTex = () => { if (exT) return exT; const c = document.createElement('canvas'); c.width = 176; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#16100e'; x.fillRect(0, 0, 176, 96); x.fillStyle = '#ff2b1c'; x.font = '800 66px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', 88, 52, 156); exT = new THREE.CanvasTexture(c); exT.colorSpace = THREE.SRGBColorSpace; return exT; };
+const flagMat = () => {
+  if (flM) return flM; const c = document.createElement('canvas'), W = c.width = 494, H = c.height = 260, x = c.getContext('2d'), s = H / 13; for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#efece4' : '#a3202c'; x.fillRect(0, i * s, W, s + 1); }
+  const uw = W * 0.4, uh = s * 7; x.fillStyle = '#24305c'; x.fillRect(0, 0, uw, uh); x.fillStyle = '#f2f0ea';
+  for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) { const cx = uw * (r % 2 ? (k + 1) / 6 : (k + 0.5) / 6), cy = uh * (r + 1) / 10; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 2.6 : 6.6; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return flM = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.07 });
+};
+const flagGeo = (w, h, amp) => { const g = new THREE.PlaneGeometry(w, h, 14, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getX(i) / w + 0.5; p.setZ(i, Math.sin(t * 8.4 + p.getY(i) * 0.9) * amp * Math.min(1, t * 2.5)); p.setY(i, p.getY(i) - t * t * h * 0.09); } g.computeVertexNormals(); return g; };
+
 // ───── 만들어 쓰는 물건 (앞 = +z) ─────
 export function raidExtras(flat, PR, MT) {
   const C = new Map(), F = (c, r = 0.5, m = 0) => { const k = c + ':' + r + ':' + m; if (!C.has(k)) C.set(k, flat(c, r, m)); return C.get(k); };
@@ -206,6 +217,12 @@ export function raidExtras(flat, PR, MT) {
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); add(g, q, MT.curtain?.mat || F(0x8a7a66, 0.85)); }),
     desklamp: G(null, (g) => { const m = F(0x2f3236, 0.3, 0.6); add(g, cyl(0.075, 0.085, 0.02, 16), m, 0, 0.01, 0); add(g, cyl(0.009, 0.009, 0.32, 8), m, 0, 0.17, 0); add(g, new THREE.ConeGeometry(0.12, 0.15, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xd8cbb0, emissive: 0xffdfa8, emissiveIntensity: 0.55, roughness: 0.9, side: THREE.DoubleSide }), 0, 0.37, 0); }),
     rug: G(null, (g) => { add(g, rbox(2.2, 0.014, 1.5, 0.005), F(0x6e4338, 0.85), 0, 0.007, 0); add(g, rbox(1.95, 0.004, 1.25, 0.001), F(0x8b6a52, 0.85), 0, 0.016, 0); add(g, rbox(1.6, 0.004, 0.92, 0.001), F(0x6e4338, 0.85), 0, 0.019, 0); }),
+    // 미국 건물 · 거리: 빨간 EXIT 표지 · 성조기(벽 · 깃대) · 소화전 · 파란 우체통
+    exit: G(null, (g) => { add(g, rbox(0.36, 0.21, 0.05, 0.008), F(0xe4e2dc, 0.4), 0, 0, 0.025); const p = add(g, new THREE.PlaneGeometry(0.33, 0.18), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, emissive: 0xffffff, emissiveMap: exitTex(), emissiveIntensity: 1.5, roughness: 0.4 }), 0, 0, 0.0512); p.castShadow = false; }),
+    flag: G(null, (g) => { const w = F(0x7a5a34, 0.4), b = F(0xc09a3e, 0.3, 0.6); add(g, rbox(0.05, 0.09, 0.03, 0.006), b, 0, 0, 0.015); add(g, cyl(0.009, 0.009, 1.15, 8), w, 0, 0.4, 0.4, 0.785); add(g, new THREE.SphereGeometry(0.02, 8, 6), b, 0, 0.81, 0.81); const m = flagMat(), q = add(g, flagGeo(0.62, 0.95, 0.035), m, 0, 0.44, 0.44); q.rotation.set(0, -Math.PI / 2, 0); }),
+    flagpole: G([0.3, 0.35, 0.3], (g) => { const m = F(0xc4c8cb, 0.3, 0.6); add(g, cyl(0.42, 0.46, 0.3, 20), F(0x9a968e, 0.9), 0, 0.15, 0); add(g, cyl(0.045, 0.075, 8.4, 12), m, 0, 4.4, 0); add(g, new THREE.SphereGeometry(0.1, 12, 8), F(0xc09a3e, 0.3, 0.6), 0, 8.66, 0); const q = add(g, flagGeo(2.3, 1.22, 0.13), flagMat(), 1.2, 7.8, 0); q.rotation.set(0, 0.06, -0.05); }),
+    hydrant: G([0.17, 0.38, 0.17], (g) => { const r = F(0xb02a20, 0.45, 0.2), y = F(0xd8b030, 0.45, 0.2); add(g, cyl(0.16, 0.17, 0.05, 14), r, 0, 0.025, 0); add(g, cyl(0.1, 0.115, 0.5, 14), r, 0, 0.29, 0); add(g, cyl(0.135, 0.135, 0.04, 14), r, 0, 0.53, 0); add(g, new THREE.SphereGeometry(0.12, 14, 8, 0, 6.3, 0, Math.PI / 2), y, 0, 0.55, 0); add(g, cyl(0.03, 0.03, 0.06, 5), y, 0, 0.69, 0); add(g, cyl(0.062, 0.062, 0.32, 10), y, 0, 0.42, 0, 0, 0, Math.PI / 2); add(g, cyl(0.075, 0.075, 0.12, 10), y, 0, 0.4, 0.12, Math.PI / 2); }),
+    postbox: G([0.3, 0.62, 0.28], (g) => { const b = F(0x24437e, 0.45, 0.2), k = f(DARK); for (const x of [-0.22, 0.22]) for (const z of [-0.2, 0.2]) add(g, rbox(0.06, 0.2, 0.06, 0.008), b, x, 0.1, z); add(g, rbox(0.56, 0.78, 0.52, 0.02), b, 0, 0.57, 0); const t = add(g, cyl(0.26, 0.26, 0.56, 20), b, 0, 0.96, 0, 0, 0, Math.PI / 2); t.scale.set(1, 1, 1); add(g, rbox(0.42, 0.16, 0.02, 0.008), F(0x2d5298, 0.4, 0.2), 0, 1.04, 0.245, -0.32); add(g, rbox(0.18, 0.02, 0.04, 0.006), f(CHR), 0, 1.0, 0.275); add(g, rbox(0.34, 0.14, 0.006, 0.002), F(0xe4e2dc, 0.6), 0, 0.72, 0.262); add(g, rbox(0.3, 0.02, 0.008, 0.002), k, 0, 0.74, 0.264); add(g, rbox(0.22, 0.015, 0.008, 0.002), k, 0, 0.7, 0.264); }),
     parkstop: G(null, (g) => { add(g, rbox(1.7, 0.11, 0.15, 0.03), F(0xb8b2a4, 0.85), 0, 0.055, 0); for (const x of [-0.55, 0, 0.55]) add(g, rbox(0.22, 0.112, 0.152, 0.03), F(0xc7a02c, 0.85), x, 0.0555, 0); }),
   };
   function palletTo(g, y) { const m = F(0x9b7c52, 0.85); for (const z of [-0.44, 0, 0.44]) add(g, new THREE.BoxGeometry(1.2, 0.09, 0.1), m, 0, y + 0.05, z); for (let i = 0; i < 6; i++) add(g, rbox(0.13, 0.022, 1.0, 0.004), m, -0.53 + i * 0.212, y + 0.115, 0); }

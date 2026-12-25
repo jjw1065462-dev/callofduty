@@ -7,6 +7,7 @@ export default {
   //   넓히기: 24 x 9.1m → 38.4 x 12m
   stretch: { x: [0, 1, 2, 3, 4, 5, 6].map(i => [x0 + i * W, -20 + i * 6.4]), z: [[z0, -4.6], [BZ, -1.7], [z1, 5.2], [zw, 7.2]] },
   fill: (r) => /0\d호$/.test(r.name) ? [[['home/table', 0, 0], ['home/chair', 0, -0.8], ['home/chair', 0, 0.8, Math.PI]], [['home/sofa2', 0, 0]]] : null,
+  fillOk: (r, x, z) => z > r.z0 + 4.3,   // 침대와 TV 사이는 비워 둠 (욕실 · 옷 거는 칸으로 가는 길)
   sets: ['home'],
   lamp: 'round', lampColor: 0xffdcae,
   doors: { wood: ['teal'], metal: ['steelG', 'steel'], numbers: false },
@@ -43,7 +44,7 @@ export default {
         const c0 = k ? a : a + 1.7, c1 = k ? a + 2.3 : b, xd = k ? c1 : c0;
         wall(c0, BZ, c1, BZ, y, WH, IT, [MT.tileW, MT.inW], [], { dado: [null, MT.woodP, 0.85] }); wall(xd, z0, xd, BZ, y, WH, IT, k ? [MT.tileW, MT.inW] : [MT.inW, MT.tileW], [[0.72, 1.6, 'door', { tint: 'white', style: 'flush', lock: 0.12 }]]);
         slab2(c0 + 0.07, c1 - 0.07, z0 + 0.13, BZ - 0.07, y, y + 0.012, MT.bathF);
-        const no = `${f + 1}0${f ? i + 1 : i}`; room(`${no}호`, f, a, b, BZ, z1, { n: 1, dark: 0.4 }); room(`${no}호 욕실`, f, c0, c1, z0, BZ, { n: 1, dark: 0.3, power: 0.3, color: 0xeef2f6 }); guest.push([f, i, k, a, b, c0, c1]);
+        const no = `${f + 1}0${f ? i + 1 : i}`; room(`${no}호`, f, a, b, BZ, z1, { n: 1, dark: 0.4, nook: k ? [c1, b, z0, BZ] : [a, c0, z0, BZ] }); room(`${no}호 욕실`, f, c0, c1, z0, BZ, { n: 1, dark: 0.3, power: 0.3, color: 0xeef2f6 }); guest.push([f, i, k, a, b, c0, c1]);
       });
     }
     at(0); const ax = x0, ox = x0 + 4 * W; slab2(ax + 0.13, ax + W - 0.07, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF); slab2(ox + 0.07, x1 - 0.13, z0 + 0.13, z1 - 0.11, 0, 0.012, MT.offF);
@@ -76,8 +77,8 @@ export default {
     B.yard({ holes: [all[0]], pave: [[x0 - 1, x1 + 1, z1, zw + 0.3], [x0 - 1, x1 + 1, z0 - 1.6, z0]], paveH: 0.06, far: [[-30, -60, 40, 18, 9], [20, -62, 36, 20, 12], [-62, -10, 18, 50, 8], [62, 0, 20, 60, 13], [-40, 62, 30, 16, 7], [34, 64, 34, 18, 10]] });
     for (let i = 0; i < 10; i++) F('x:parkstop', -15.6 + i * 3.1, zw + 1.6, 0, N); F('home/car', -14, zw + 4.9, 0.02); F('home/car', -4.8, zw + 5, PI); F('home/car', 7.6, zw + 4.8, 0.03); F('x:dumpster', -21, -7, PI / 2); F('home/bag', -19.6, -6.4); F('home/can', -15, z0 - 1.0);
     // 길가 간판
-    for (const s of [-1, 1]) box(19 + s * 1.2, 3.2, 24, 0.2, 6.4, 0.2, MT.rail); box(19, 5.6, 24, 6, 1.7, 0.3, MT.base, false); for (const s of [1, -1]) B.signs.push({ x: 19, y: 5.6, z: 24 + s * 0.18, ry: s > 0 ? 0 : PI, n: [0, s], text: '부두 모텔 MOTEL', hex: '#ff5a6e', w: 5.6, h: 1.1 });
-    B.signs.push({ x: ox + 2.8, y: 2.72, z: zw + 0.06, ry: 0, n: [0, 1], text: '사무실 OFFICE', hex: '#6fe0ff', w: 2.6, h: 0.3 });
+    for (const s of [-1, 1]) box(19 + s * 1.2, 3.2, 24, 0.2, 6.4, 0.2, MT.rail); box(19, 5.6, 24, 6, 1.7, 0.3, MT.base, false); for (const s of [1, -1]) B.signs.push({ x: 19, y: 5.6, z: 24 + s * 0.18, ry: s > 0 ? 0 : PI, n: [0, s], text: 'PIERSIDE MOTEL', hex: '#ff5a6e', w: 5.6, h: 1.1 });
+    B.signs.push({ x: ox + 2.8, y: 2.72, z: zw + 0.06, ry: 0, n: [0, 1], text: 'OFFICE', hex: '#6fe0ff', w: 2.6, h: 0.3 });
     B.footprints.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, rot: 0, c: '#5f656b' });
     const wx = x0 - n * run, ex = x1 + n * run;
     return { host: (r) => /^\d0\d호$/.test(r.name), marks: [{ f: -1, x0: wx, x1: x0, z0: zw - 1.7, z1: zw - 0.2, up: 1 }, { f: -1, x0: x1, x1: ex, z0: zw - 1.7, z1: zw - 0.2, up: -1 }], entries: [

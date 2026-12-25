@@ -63,14 +63,14 @@ export function buildCampaignZones(api) {
   // 배경 건물 1층 (상점 띠)
   const BAND = PB('painted_plaster_wall', 0.5, 0x8f8a82), BAND_BACK = PB('concrete_wall_008', 0.5, 0x9a958c), CORNICE = { mat: flat(0x5d6064, 0.7, 0.2), u: 1, v: 1 };
   const SHUTTER = L.pbr ? { mat: L.pbr.get('painted_metal_shutter', { repeat: [0.5, 0.5], tint: 0x9aa3a8 }), u: 1, v: 1 }.mat : flat(0x7d868b, 0.5, 0.5);
-  // 간판: [상호, 바탕, 글자색, 아랫줄(영문·업종·전화)] — 실제 동네 간판처럼 상호 + 작은 안내 줄 (가상의 상호)
+  // 간판: [상호, 바탕, 글자색, 아랫줄(업종 · 전화)] — 미국 항구 도시의 동네 가게 (가상의 상호, 전화는 지어낸 이야기용 555-01xx)
   const SHOPS = [
-    ['해든마트 24', '#ffffff', '#1d6e3f', 'HAEDEUN MART · 24H OPEN'], ['항구약국', '#1d6e3f', '#ffffff', 'PHARMACY  ☎ 051-462-1187'],
-    ['바다분식', '#e2b22a', '#5a1d0e', '김밥 · 라면 · 떡볶이 · 포장'], ['크린세탁', '#2350a8', '#ffffff', 'LAUNDRY · 수선 · 드라이클리닝'],
-    ['대성철물', '#5a1d0e', '#ffe9b0', 'HARDWARE · 공구 · 열쇠'], ['플로라 꽃집', '#f3d6e0', '#8a1d4a', 'FLORA FLOWER & GIFT'],
-    ['NEXUS PC', '#121418', '#4fd0ff', 'PC방 · 24시간 · 고사양'], ['항만공인중개사', '#f1efe9', '#b8321f', '부동산 · 상가 · 원룸  ☎ 462-0090'],
+    ['HARBOR MART 24', '#ffffff', '#1d6e3f', 'GROCERY · DELI · OPEN 24 HRS'], ['PIER PHARMACY', '#1d6e3f', '#ffffff', 'PRESCRIPTIONS  ☎ 555-0187'],
+    ['THE SALTY SPOON', '#e2b22a', '#5a1d0e', 'DINER · BURGERS · CHOWDER · TO GO'], ['BRIGHT WASH', '#2350a8', '#ffffff', 'COIN LAUNDRY · DRY CLEANING'],
+    ['ANVIL HARDWARE', '#5a1d0e', '#ffe9b0', 'TOOLS · PAINT · KEYS CUT'], ['FLORA & FERN', '#f3d6e0', '#8a1d4a', 'FLOWERS · GIFTS'],
+    ['NEXUS ARCADE', '#121418', '#4fd0ff', 'GAMES · PIZZA · OPEN LATE'], ['GRAYHAVEN REALTY', '#f1efe9', '#b8321f', 'HOMES · RENTALS  ☎ 555-0142'],
   ];
-  const SIGN_ROWS = [...SHOPS, ['한결수학학원', '#f1efe9', '#1d3f6e', '3F · 초 · 중 · 고 내신'], ['미소치과', '#f1efe9', '#1d6e6a', '2F · DENTAL CLINIC 09:30-19:00'], ['임대 문의', '#f1efe9', '#b8321f', 'FOR LEASE  ☎ 010-4417-2290']];
+  const SIGN_ROWS = [...SHOPS, ['SUMMIT MATH TUTORS', '#f1efe9', '#1d3f6e', '3RD FLOOR · GRADES 6 – 12'], ['GRAYHAVEN DENTAL', '#f1efe9', '#1d6e6a', '2ND FLOOR · 9 AM – 6 PM'], ['FOR LEASE', '#f1efe9', '#b8321f', 'OFFICE · RETAIL  ☎ 555-0119']];
   let signMat = null, shopMat = null;
 
   // ═════ 경계: 북쪽 울타리(정문 양옆으로 끝까지), 동서 끝, 시가지 둘레 ═════
@@ -103,7 +103,7 @@ export function buildCampaignZones(api) {
   // 시가지 울타리 바깥(동서)·북쪽 너머 배경 블록: 빈 땅 가리기
   for (const s of [-1, 1]) {
     const X = (a, b) => s < 0 ? [a, b] : [-b, -a];
-    facadeBlock(...X(-150, -122), 52, 70, 3, 'facadeConcrete', false, false); shed(...X(-120, -98), 52, 68, 8, 'S', s < 0 ? '한빛물류' : '동방해운');
+    facadeBlock(...X(-150, -122), 52, 70, 3, 'facadeConcrete', false, false); shed(...X(-120, -98), 52, 68, 8, 'S', s < 0 ? 'HARLAN FREIGHT' : 'EASTPOINT SHIPPING');
     facadeBlock(...X(-150, -95), 74, 102, 6, 'facadeBrick', false, false); facadeBlock(...X(-150, -78), 104, 126, 8, 'facadeConcrete', false, false);
     facadeBlock(...X(-76, -44), 128, 146, 6, s < 0 ? 'facadeConcrete' : 'facadeBrick', false, false);
   }
@@ -166,7 +166,7 @@ export function buildCampaignZones(api) {
   streetLight(-64.6, 6.5, Math.PI, false, 0, 0.85); streetLight(-97.4, 6.5, 0, false, 0, 0.85);   // 좁게 비춤 (사무소 안으로 새지 않게)
   ammo(-62.8, 0, 22, -Math.PI / 2);
   // 서쪽 창고 (사무소 서쪽)
-  shed(-146, -112, 14, 44, 9, 'E', '서부 화물창고');
+  shed(-146, -112, 14, 44, 9, 'E', 'WEST CARGO WAREHOUSE');
   pp('palletStack', () => Port.palletStack(7), -108, 22, 0.2); pp('palletStack5', () => Port.palletStack(5), -108.2, 24.2, -0.1);
   pp('fork:0', () => Port.forklift(false), -104, 30, -1.2, '#d9a521');
   // 컨테이너 미로: 두 줄씩 짝지은 열 2개, 세로 통로가 군데군데
@@ -194,8 +194,8 @@ export function buildCampaignZones(api) {
   // (안벽 서쪽 끝 사다리 + 고무보트는 blackTide.js — 인트로에서 움직임)
 
   // ═════ 동쪽: 창고 2동 · 유류 탱크 · 컨테이너 블록 ═════
-  shed(56, 96, 18, 44, 10, 'S', '제4부두 창고');
-  shed(104, 144, 18, 44, 10, 'S', '벌크 화물창고');
+  shed(56, 96, 18, 44, 10, 'S', 'PIER 4 WAREHOUSE');
+  shed(104, 144, 18, 44, 10, 'S', 'BULK CARGO WAREHOUSE');
   tankFarm();
   maze(56, 100, [-16, -13.4, -7.4, -4.8], 2);
   for (let z = -27; z < 14; z += 6.3) stack(146.5, z, Math.PI / 2, 2 + Math.floor(rnd() * 2));
@@ -249,8 +249,8 @@ export function buildCampaignZones(api) {
     add(g, new THREE.BoxGeometry(len - 2, 0.7, 0.05), lit, fx + nx * 0.03, H - 1.4, fz + nz * 0.03, 0, ry);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
     x.fillStyle = '#e9e6de'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#1d3f6e'; x.fillRect(0, 76, 512, 20);
-    x.font = 'bold 50px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1d3f6e'; x.fillText(label, 256, 58);
-    x.font = 'bold 15px system-ui, sans-serif'; x.fillStyle = '#e9e6de'; x.fillText({ 한빛물류: 'HANBIT LOGISTICS CO., LTD.', 동방해운: 'DONGBANG SHIPPING · BONDED AREA' }[label] || '', 256, 91);
+    x.font = 'bold 50px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#1d3f6e'; x.fillText(label, 256, 58, 490);
+    x.font = 'bold 15px system-ui, sans-serif'; x.fillStyle = '#e9e6de'; x.fillText({ 'HARLAN FREIGHT': 'WAREHOUSING · DISTRIBUTION', 'EASTPOINT SHIPPING': 'BONDED AREA · AUTHORIZED PERSONNEL ONLY' }[label] || '', 256, 91);
     const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace;
     add(g, new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }), fx + nx * 0.08, H - 0.9, fz + nz * 0.08, 0, ry);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -456,7 +456,7 @@ export function buildCampaignZones(api) {
     const steel = PB('steel_paint', 0.3, 0xdedad2), conc = WM.concrete;
     const g = new THREE.Group();
     const ringM = flat(0x8d9396, 0.45, 0.6), pipeM = { mat: flat(0x6d7a5c, 0.5, 0.5) }, flM = flat(0x4f5a42, 0.5, 0.5), yel = flat(0xd8a51e, 0.55), conM = flat(0x9a968e, 0.9);
-    const tanks = [[116, -4, 'T-101', '경유', 1], [134, -4, 'T-102', '벙커C유', -1]];
+    const tanks = [[116, -4, 'T-101', 'DIESEL', 1], [134, -4, 'T-102', 'FUEL OIL NO. 6', -1]];
     for (const [x, z, id, what, dir] of tanks) {
       const r = 6.5, h = 11;
       const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true), steel.mat);
@@ -487,7 +487,7 @@ export function buildCampaignZones(api) {
       // 탱크 번호·내용물 표기 (남쪽 면)
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const cx2 = cv.getContext('2d');
       cx2.clearRect(0, 0, 512, 160); cx2.fillStyle = '#1d3f6e'; cx2.font = 'bold 92px system-ui, sans-serif'; cx2.textAlign = 'center'; cx2.fillText(id, 256, 92);
-      cx2.font = 'bold 44px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; cx2.fillStyle = '#b8321f'; cx2.fillText(what + ' · 화기엄금', 256, 148);
+      cx2.font = 'bold 44px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; cx2.fillStyle = '#b8321f'; cx2.fillText(what + ' · NO SMOKING', 256, 148, 490);
       const lt = new THREE.CanvasTexture(cv); lt.colorSpace = THREE.SRGBColorSpace;
       add(g, new THREE.CylinderGeometry(r + 0.02, r + 0.02, 2.2, 24, 1, true, Math.PI - 0.55, 1.1), new THREE.MeshStandardMaterial({ map: lt, transparent: true, alphaTest: 0.3, roughness: 0.6 }), x, 6.2, z, 0, 0, 0, false);
       physics.world.createCollider(R.ColliderDesc.cylinder(h / 2 + 0.7, r + 0.9).setTranslation(x, h / 2 + 0.7, z));
@@ -638,7 +638,7 @@ export function buildCampaignZones(api) {
     {
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
       x.fillStyle = '#1d3f6e'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#f0b429'; x.fillRect(0, 86, 512, 10);
-      x.font = 'bold 46px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#f1efe9'; x.fillText('항만운영사무소', 256, 60);
+      x.font = 'bold 46px "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillStyle = '#f1efe9'; x.fillText('PORT OPERATIONS', 256, 60, 490);
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
       add(g, new THREE.PlaneGeometry(4.4, 0.78), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 }), 0, 3.03, z0 - cz - 0.17, 0, Math.PI);
       part(cx, 3.03, z0 - 0.08, 4.5, 0.86, 0.16, M_(flat(0x2a2d30, 0.5, 0.4)));

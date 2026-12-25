@@ -19,7 +19,7 @@ export class RaidNav {
   build() {
     const F = this.R.cfg.floors, { nx, nz, x0, z0 } = this;
     this.grid = F.map(() => new Uint8Array(nx * nz));
-    for (const r of this.R.rooms) { const g = this.grid[r.f]; for (let k = Math.ceil((r.z0 - z0) / C - 1e-6); k <= (r.z1 - z0) / C + 1e-6; k++) for (let i = Math.ceil((r.x0 - x0) / C - 1e-6); i <= (r.x1 - x0) / C + 1e-6; i++) g[i + k * nx] = 1; }
+    for (const r of this.R.rooms) for (const [a, b, c, d] of [[r.x0, r.x1, r.z0, r.z1], r.nook].filter(Boolean)) { const g = this.grid[r.f]; for (let k = Math.ceil((c - z0) / C - 1e-6); k <= (d - z0) / C + 1e-6; k++) for (let i = Math.ceil((a - x0) / C - 1e-6); i <= (b - x0) / C + 1e-6; i++) g[i + k * nx] = 1; }
     this.ph.world.forEachCollider(c => {
       if (c.parent() || c.shapeType() !== R.ShapeType.Cuboid) return;
       const h = c.halfExtents(), p = c.translation(), q = c.rotation(), yaw = 2 * Math.atan2(q.y, q.w), cs = Math.cos(yaw), sn = Math.sin(yaw), ex = Math.abs(cs) * h.x + Math.abs(sn) * h.z + BODY, ez = Math.abs(sn) * h.x + Math.abs(cs) * h.z + BODY;

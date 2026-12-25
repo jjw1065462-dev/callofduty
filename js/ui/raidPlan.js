@@ -33,7 +33,7 @@ export class RaidPlan {
     this.kit = { entry: 'front', armor: 'mid', shield: 'off', ...(this.kit || {}) };
     const el = document.createElement('div'); el.id = 'raidPlan'; el.className = 'screen'; el.hidden = true;
     el.innerHTML = `<div class="rpWrap">
-      <header class="rpHead"><div><div class="rpKick">TF-09 · 급습 작전 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">${this.R.info.name} · ${this.R.info.sub} · ${this.R.info.size}</div></div><div class="rpBest" id="rpBest"></div></header>
+      <header class="rpHead"><div><div class="rpKick">TF-09 · 급습 작전 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">${this.R.info.name} · ${this.R.info.loc} · ${this.R.info.sub} · ${this.R.info.size}</div></div><div class="rpBest" id="rpBest"></div></header>
       <div class="rpMaps" id="rpMaps">${RAID_MAPS.map((m, i) => `<button data-m="${m.id}"${m.id === this.R.id ? ' class="on"' : ''}><b>${i + 1} ${m.name}</b><small>${m.co ? '<i>협동 권장</i>' : m.level}</small></button>`).join('')}</div>
       <div class="rpBody">
         <div class="rpMap"><div class="rpTabs" id="rpTabs"></div><div class="rpCvBox"><canvas id="rpCv"></canvas></div>

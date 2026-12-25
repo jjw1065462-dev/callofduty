@@ -51,6 +51,7 @@ const doors = [
 ];
 
 export default {
+  exits: false,   // 중동의 건물: 미국식 빨간 EXIT 표지 없음
   cfg: cfgOf(cells, stairs, { floors: [-3.4, 0, 3.4, 6.8], g: 1, bound: 58, gate: 6, fl: ['지하 땅굴', '1층', '2층', '3층'], yardLabel: '시장 거리', people: { sus: [20, 26], civ: [5, 8] }, plain: 6, clearT: 90, planPad: [4, 9, 5, 6],
     foe: { mix: [0.15, 0.4, 0.45], pistol: 0.22, hide: 0.45, roam: 0.45, hall: 6, check: 3, plate: 1.2 } }),
   sets: ['bazaar', 'store', 'home', 'street', 'cars'], extra: bigExtras, outGlow: 0x1e160c, lamp: 'bulb', doors: { wood: ['walnut', 'oak'] },

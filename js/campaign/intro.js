@@ -30,7 +30,7 @@ export const INTRO = {
   boot: 25.4,                   // HUD 부팅 시작
   wrist: 32.1,                  // 손목 단말기
   lines: [
-    [12, OV, '레이스, 이곳은 오버로드. 포트 발틱 외곽 접안 확인했다. 전파 방해 때문에 위성 시야가 제한적이다.'],
+    [12, OV, '레이스, 이곳은 오버로드. 포트 그레이헤이븐 외곽 접안 확인했다. 전파 방해 때문에 위성 시야가 제한적이다.'],
     [27, OV, '제1 관제탑에 침투해 재밍 장치를 무력화해라. 교전은 최소화한다.'],
   ],
   // 엄폐물 옆에서 보는 곳 (보초 둘 → 관제탑)
@@ -151,7 +151,7 @@ export class BlackTideIntro {
     audio.engine?.(t < 9 ? 1 : t < INTRO.arrive ? lerp(1, 0.18, sm((t - 9) / (INTRO.arrive - 9))) : t < INTRO.arrive + 0.8 ? 0.12 : 0);
 
     // 사건
-    once('cap', 0.9, () => { this.cap.querySelector('small').textContent = 'PORT BALTIC · NORTH SEA · 02:40'; this.cap.querySelector('span').textContent = '태스크포스 09 · 단독 침투 — WRAITH'; this.cap.classList.add('on'); });
+    once('cap', 0.9, () => { this.cap.querySelector('small').textContent = 'PORT GRAYHAVEN · MARYLAND, USA · 02:40'; this.cap.querySelector('span').textContent = '태스크포스 09 · 단독 침투 — WRAITH'; this.cap.classList.add('on'); });
     once('capOff', 4.6, () => this.cap.classList.remove('on'));
     once('act', 1.8, () => comms.showAct(1, '침묵의 상륙', 'SILENT LANDFALL'));
     once('bolt', 7.0, () => { audio.boltRack?.(); this.bolt = t; });

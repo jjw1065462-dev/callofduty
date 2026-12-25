@@ -1,4 +1,4 @@
-// OPERATION BLACK TIDE — 포트 발틱(캠페인 맵) 세트: 침투 고무보트(움직임) · 제1 관제탑(재밍 장치) · 서치라이트 · 경보등 ·
+// OPERATION BLACK TIDE — 포트 그레이헤이븐(캠페인 맵 · 미국 메릴랜드주) 세트: 침투 고무보트(움직임) · 제1 관제탑(재밍 장치) · 서치라이트 · 경보등 ·
 //   벙커 출입구(화물 승강기) · 지하 미사일 사일로 단지 · 탈출용 고속 침투정
 // 좌표는 캠페인 맵 기준 (x 동쪽, z 북쪽, 안벽 z = -36, 바다 높이 -1.6). 나중에 모델·좌표만 바꾸면 되도록 BT 상수에 모음
 import * as THREE from 'three';
@@ -121,7 +121,7 @@ export function buildBlackTide(api) {
     for (const [dx, dz, a] of [[2.4, -2.4, 0.6], [-2.4, 2.2, 2.6]]) { const d = add(g, new THREE.SphereGeometry(0.9, 16, 8, 0, Math.PI * 2, 0, 0.9), flat(0xe8e8e2, 0.5), T.x + dx, cab + 4.4, T.z + dz, -1.1, a, 0); d.material.side = THREE.DoubleSide; }
     // 표지판
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128; const sx = sc.getContext('2d');
-    sx.fillStyle = '#1a1c1e'; sx.fillRect(0, 0, 512, 128); sx.fillStyle = '#ffd23a'; sx.font = 'bold 54px system-ui, sans-serif'; sx.fillText('SECTOR 01', 22, 62); sx.font = 'bold 30px system-ui, sans-serif'; sx.fillStyle = '#e8e8e2'; sx.fillText('CONTROL TOWER · 제1 관제탑', 22, 106);
+    sx.fillStyle = '#1a1c1e'; sx.fillRect(0, 0, 512, 128); sx.fillStyle = '#ffd23a'; sx.font = 'bold 54px system-ui, sans-serif'; sx.fillText('SECTOR 01', 22, 62); sx.font = 'bold 30px system-ui, sans-serif'; sx.fillStyle = '#e8e8e2'; sx.fillText('CONTROL TOWER 1', 22, 106);
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
     add(g, new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.35 }), T.x, 6, T.z - 2.27, 0, Math.PI, 0, false);
     g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
@@ -182,7 +182,7 @@ export function buildBlackTide(api) {
     // 표지판
     const sc = document.createElement('canvas'); sc.width = 512; sc.height = 160; const sx = sc.getContext('2d');
     sx.fillStyle = '#2a2d30'; sx.fillRect(0, 0, 512, 160); sx.fillStyle = '#e0b021'; sx.fillRect(0, 0, 18, 160);
-    sx.fillStyle = '#f1efe9'; sx.font = 'bold 56px system-ui, sans-serif'; sx.fillText('BUNKER B-2', 40, 70); sx.font = 'bold 30px system-ui, sans-serif'; sx.fillStyle = '#ff8a7a'; sx.fillText('출입 통제 · RESTRICTED', 40, 124);
+    sx.fillStyle = '#f1efe9'; sx.font = 'bold 56px system-ui, sans-serif'; sx.fillText('BUNKER B-2', 40, 70); sx.font = 'bold 30px system-ui, sans-serif'; sx.fillStyle = '#ff8a7a'; sx.fillText('RESTRICTED AREA', 40, 124);
     const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
     add(scene, new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.25 }), 79.2, 2.6, B.z0 - 0.03, 0, Math.PI, 0, false);
     lamps.push({ head: new THREE.Vector3(82, 4.2, B.z0 - 0.8), power: 0.8, h: 4.2, angle: 1.2, color: 0xffe2b0 });

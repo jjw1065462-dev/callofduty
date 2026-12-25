@@ -131,8 +131,8 @@ export function shopGlassMat() {
 
 // ───── 네온 간판 ─────
 const SIGNS = [
-  ['부두식당 24시', '#ffd84a'], ['해든마트 24', '#36ff9a'], ['동해해운 대리점', '#38c8ff'], ['남항수산 직판장', '#ff3a4c'],
-  ['치킨 & 호프', '#ffae1c'], ['코인노래방', '#ff4ed6'], ['SHIP CHANDLER 선용품', '#7cd8ff'], ['HOTEL 마리나', '#ff5a7a'],
+  ['PIER DINER 24 HR', '#ffd84a'], ['HARBOR MART 24', '#36ff9a'], ['HARLAN FREIGHT', '#38c8ff'], ['FRESH CATCH SEAFOOD', '#ff3a4c'],
+  ['WINGS & BEER', '#ffae1c'], ['KARAOKE BAR', '#ff4ed6'], ['SHIP CHANDLER', '#7cd8ff'], ['HOTEL MARINA', '#ff5a7a'],
 ];
 function signTexture(text, color, H = 52) {   // H: 그림 높이 (간판 비율에 맞춤 → 글자가 안 늘어남)
   const [c, x] = canvas(512, H), k = H / 52;
