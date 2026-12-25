@@ -102,7 +102,7 @@ export class Zombie {
     const D = this.D;
     const hm = this.M?.hpMul || 1, big0 = this.s > 1.5;
     this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
-    this.deadT = 0; this.stun = 0; this.burnT = 0;
+    this.deadT = 0; this.stun = 0; this.burnT = 0; this.wpT = 0;
     const big = this.s > 1.5;
     const sc = big ? rnd(0.97, 1.04) : this.kind === 'walker' ? rnd(1.04, 1.2) : this.kind === 'high' ? rnd(0.96, 1.06) : rnd(0.98, 1.12),   // v0.17: 워커를 플레이어보다 조금 크게
       mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜

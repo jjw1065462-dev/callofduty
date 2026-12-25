@@ -13,8 +13,8 @@ import { LITE } from '../settings.js';
 import { STRATAGEMS, stratLoadout, arrows, iconOf, colorOf, ARROW } from './stratagems.js';
 // 멀티 전용: 쓰러진 동료를 신호기 자리로 다시 떨어뜨림
 const REINF = { id: 'reinf', name: '증원', cat: 'reinf', code: 'UDRLU', cd: 12, delay: 2.5, color: 0xffd84a };
-import { DropPod, supplyCase, rackGun, callBeam, beamColor, POD_DELAY, POD_FALL } from './dropPod.js';
-import { WEAPONS } from '../weapons/config.js';
+import { DropPod, supplyCase, rackGun, rackPack, packMesh, callBeam, beamColor, POD_DELAY, POD_FALL } from './dropPod.js';
+import { WEAPONS, PACKS, SLOT_ORDER } from '../weapons/config.js';
 import { gunMesh } from '../weapons/gunSkins.js';
 import { Insertion } from './insertion.js';
 import { DIFFS } from './difficulty.js';
@@ -500,7 +500,7 @@ export class StrikeOps {
     this.lives = (D.lives - (MD('lives') ? 1 : 0)) * nP; this.livesMax = this.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null;
     this.flareCd = 25; this.patrolT = 45; this.calm = { on: false, t: rnd(85, 110) }; this.events = []; this.flyers = []; this.pods = []; this.falling = []; this.taken = new Set(); this.turrets = []; this.mines = []; this.flares = []; this.beacons = []; this.shells = []; this.thrown = [];
     this.nCalls = 0; this.setCalls();
-    this.c.weapons.clearSupport(); this.c.weapons.fire.clear();
+    this.c.weapons.clearGear(); this.c.weapons.fire.clear();
     this.markEls = new Map(); this.ui.marks.replaceChildren();
     this.items = [];
     this.root.visible = true;
@@ -614,7 +614,7 @@ export class StrikeOps {
     if (this.preview) { this.c.weapons.ctx.grenades.hidePreview(); this.preview = false; }
     this.active = false; this.menu = false; this.aimCall = -1; this.seq = '';
     this.ui.arm.hidden = true; document.body.classList.remove('pvTyping');
-    if (!keepUi) { this.ui.box.hidden = true; this.ui.calls.hidden = true; this.ui.marks.replaceChildren(); document.body.classList.remove('pve', 'pvMenu'); hud.waveBanner(null); this.c.weapons.clearSupport(); this.c.weapons.fire.clear(); }
+    if (!keepUi) { this.ui.box.hidden = true; this.ui.calls.hidden = true; this.ui.marks.replaceChildren(); document.body.classList.remove('pve', 'pvMenu'); hud.waveBanner(null); this.c.weapons.clearGear(); this.c.weapons.fire.clear(); }
     this.markEls = new Map();
   }
   end(ok, why = '') {
@@ -1048,6 +1048,8 @@ export class StrikeOps {
     // 들고 있던 지원 무기는 쓰러진 자리에 떨어짐 → 다시 가서 주울 수 있음
     const sup = this.c.weapons.clearSupport();
     if (sup) { const p = this.c.player.position(); p.y = this.c.player.feetY(); this.weaponPickup(sup.key, p, sup.ammo, true); }
+    const pk = this.c.weapons.dropPack();   // 메고 있던 배낭도 함께
+    if (pk) { const p = this.c.player.position(); p.y = this.c.player.feetY(); this.packPickup(pk.key, p.add(V(0.9, 0, 0.3)), pk.fuel); }
     this.drawObjs();
     if (this.coopOn) { if (this.guest) this.tx({ k: 'died' }, 0); else this.loseLife(); return; }
     if (this.lives < 0) { this.lives = 0; this.end(false, '증원 병력을 모두 잃었습니다.'); }
@@ -1109,10 +1111,19 @@ export class StrikeOps {
       if (it.nid) this.tx({ k: 'wpk', id: it.nid });   // 멀티: 같은 포드 무기는 한 명만
       return true;
     }
+    if (T.kind === 'pack') {   // 배낭 칸: 하나만 · 메고 있던 것은 그 자리에 내려놓음 (빈 것은 버림)
+      const P = PACKS[T.pack], old = weapons.pack, max = weapons.packMax(T.pack);
+      if (old?.key === T.pack && old.fuel >= (T.fuel ?? max)) { hud.toast(old.fuel >= max ? '이미 가득 찬 배낭을 메고 있습니다' : '메고 있는 배낭에 연료가 더 많습니다', 1.8); return true; }
+      weapons.dropPack(); if (old?.fuel > 0) { const p = player.position(); p.y = player.feetY(); this.packPickup(old.key, p.add(V(0.6, 0, -0.6)), old.fuel); }
+      weapons.givePack(T.pack, T.fuel); audio.pickup();
+      const G = WEAPONS[P.feeds]; hud.toast(`${P.name} 착용 · ${SLOT_ORDER[2] === P.feeds ? `${G.name}에 연결됨` : `${G.name}을(를) 들면 이어집니다`}`, 2.4);
+      this.dropItem(it); if (it.nid) this.tx({ k: 'wpk', id: it.nid });
+      return true;
+    }
     if (T.kind === 'supply') {
       const g = weapons.restock({ nades: 2 + (T.plus > 0), stims: 2 + (T.plus > 1) });   // 탄약 절반 · 수류탄 · 주사기 (모두 최대치까지만)
       const ar = Math.min(player.armorMax - player.armor, Math.ceil(player.armorMax * 0.4)); if (ar > 0) player.armor += ar;
-      const got = [g.ammo && '탄약', g.nades && `수류탄 +${g.nades}`, g.stims && `주사기 +${g.stims}`, ar > 0 && `방탄 +${Math.round(ar)}`].filter(Boolean);
+      const got = [g.ammo && '탄약', g.fuel && '연료', g.nades && `수류탄 +${g.nades}`, g.stims && `주사기 +${g.stims}`, ar > 0 && `방탄 +${Math.round(ar)}`].filter(Boolean);
       if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return true; }
       audio.pickup(); this.dropItem(it); this.tx({ k: 'wpk', id: it.nid });   // 멀티: 상자 네 개를 나눠 씀
       hud.toast(`${got.join(' · ')} · 남은 상자 ${it.pod.items.filter(q => q.enabled).length}`, 2.2);
@@ -1338,12 +1349,12 @@ export class StrikeOps {
     if (C.cluster) { this.clusterRun(C, pos, delay, dir, side, ghost); return; }
     const jets = C.jets || 1;
     for (let j = 0; j < jets; j++) {
-      const lat = jets > 1 ? (j - (jets - 1) / 2) * (C.mines ? 9 : 12) : 0;
+      const lat = jets > 1 ? (j - (jets - 1) / 2) * (C.mines ? 9 : C.lane || 12) : 0;
       for (let i = 0; i < n; i++) {
         const o = (i - (n - 1) / 2) * gap, q = pos.clone().addScaledVector(dir, o).addScaledVector(side, lat + (C.mines ? rnd(-5, 5) : rnd(-1, 1)));
         const g = physics.ray({ x: q.x, y: q.y + 20, z: q.z }, { x: 0, y: -1, z: 0 }, 40); if (g) q.y = g.point.y;
         const tImpact = delay + (o + (n - 1) / 2 * gap) / SPD + j * 0.35;
-        this.events.push({ t: tImpact - FALL, fn: () => this.flyers.push({ kind: 'bomb', g: (() => { const b = bombModel(C.napalm); if (C.mines) b.scale.setScalar(0.3); if (C.nuke) b.scale.setScalar(1.6); this.root.add(b); return b; })(), from: q.clone().addScaledVector(dir, -SPD * FALL * 0.45).setY(q.y + ALT), to: q, t: 0, dur: FALL,
+        this.events.push({ t: tImpact - FALL, fn: () => this.flyers.push({ kind: 'bomb', g: (() => { const b = bombModel(C.napalm || C.flash); if (C.mines) b.scale.setScalar(0.3); if (C.nuke) b.scale.setScalar(1.6); this.root.add(b); return b; })(), from: q.clone().addScaledVector(dir, -SPD * FALL * 0.45).setY(q.y + ALT), to: q, t: 0, dur: FALL,
           fn: () => this.airHit(C, q, ghost) }) });
       }
       // 전투기: 조준점 위를 지나는 시각 = 가운데 폭탄을 놓는 시각
@@ -1402,7 +1413,14 @@ export class StrikeOps {
     const { effects, camera, weapons, soldiers } = this.c;
     if (C.mines) { this.layMine(q, ghost); return; }   // 대인 지뢰: 떨어진 자리에 박힘
     if (!ghost) this.c.explode(C.blast, q, { mul: 1 + val(this.up, 'boom') });   // 동료 폭탄: 폭발은 부른 사람이 알려 줌 (여기선 불기둥 · 연기만)
-    if (C.nuke) return;   // 전술핵 연출은 main.js explode 쪽
+    if (C.nuke || C.wp) return;   // 전술핵 · 백린탄 연출은 main.js explode 쪽
+    if (C.flash) {   // 소이탄: 한 번에 스물네 발이라 하나하나는 가볍게 — 번쩍 + 부풀어 오르는 불덩이 + 검은 연기 한 줄기
+      effects.emit(q.clone().setY(q.y + 2), { life: 0.25, size: [5, 17], tex: 'flash', additive: true, color: 0xffc98a });
+      for (let k = 0; k < 6; k++) { const a = k * 1.047 + rnd(-0.4, 0.4); effects.emit(q.clone().setY(q.y + 1.2), { vel: [Math.cos(a) * rnd(5, 10), rnd(3, 9), Math.sin(a) * rnd(5, 10)], life: rnd(0.7, 1.2), size: [3, rnd(8, 12)], tex: 'fire', additive: true, color: k % 2 ? 0xff7a2a : 0xffa24a, drag: 1.9 }); }
+      for (let k = 0; k < 2; k++) effects.emit(q.clone().add(V(rnd(-2, 2), 3, rnd(-2, 2))), { vel: [rnd(-1, 1), rnd(5, 9), rnd(-1, 1)], life: rnd(3, 4.5), size: [4, rnd(12, 17)], tex: 'smokeDark', color: 0x322c27, opacity: 0.7, drag: 0.6 });
+      effects.shake = Math.max(effects.shake, Math.max(0.2, 1.2 - q.distanceTo(camera.position) / 50));
+      return;
+    }
     // 큰 폭발: 불기둥 몇 개 + 넓은 먼지 고리
     // 공중 폭탄: 건물 높이만 한 불덩이 + 솟는 검은 연기 기둥 (멀리서도 보이게)
     const big = C.blast === 'airbomb' ? 1.25 : 1;
@@ -1453,6 +1471,13 @@ export class StrikeOps {
     gunMesh(key).then((m) => { m.rotation.set(0, Math.PI / 2, 0); const h = new THREE.Group(); h.add(m); h.rotation.x = -Math.PI / 2 + 0.12; h.position.set(0, 0.15, 0.02); g.add(h); }).catch(() => {});   // 옆으로 뉘어 둔 실제 총
     if (dropped) this.c.hud.toast(`${W.name}을(를) 떨어뜨림 · 그 자리에서 다시 주울 수 있음`, 2.4);
   }
+  // 바닥에 놓인 배낭 (쓰러졌거나 바꿔 멨을 때)
+  packPickup(key, p, fuel = null) {
+    const P = PACKS[key], it = { type: 'pve', id: 'pv_k' + rand01(), pos: p.clone().add(V(0, 0.4, 0)), label: `${P.name} 메기`, enabled: true, pve: { kind: 'pack', pack: key, fuel } };
+    this.c.level.interactables.push(it); this.items.push(it);
+    const g = new THREE.Group(), m = packMesh(key); g.position.copy(p); g.rotation.y = p.x * 2.1; m.position.y = 0.28; g.add(m); box(g, 0.5, 0.02, 0.05, glow(0x47a8ff), 0, 0.02, 0.24);
+    this.root.add(g); it.pve.mesh = g;
+  }
   streak(q) { const { effects } = this.c; for (let k = 0; k < 6; k++) effects.emit(q.clone().setY(q.y + 6 + k * 5), { vel: [0, -60, 0], life: 0.2, size: [0.5, 0.3], tex: 'spark', additive: true, color: 0xffc070 }); }
   // 포드 하나 준비: 거치대 양면에 물건을 걸어 둠 (dropPod.js). up: 부른 사람의 격납고 강화
   makePod(kind, pos, yaw, nid, ghost, up) {
@@ -1465,6 +1490,7 @@ export class StrikeOps {
       else {
         const key = kind.slice(7), W = WEAPONS[key], ex = extraReserve(W, val(up, 'mag')), ammo = ex ? { mag: W.mag, reserve: W.reserve + ex } : null;
         for (let i = 0; i < (W.disposable ? 2 : 1); i++) hang(i, 0.85, rackGun(key), { kind: 'weapon', weapon: key, ammo }, `${W.name} 꺼내기`, nid + (i ? 'b' : ''), key);   // 하나면 한쪽 면에만 · 일회용은 양면에 하나씩
+        if (W.pack) hang(1, 0.95, rackPack(W.pack), { kind: 'pack', pack: W.pack, fuel: null }, `${PACKS[W.pack].name} 메기`, nid + 'p');   // 반대쪽 면에 배낭
         wait.push(weapons.models[key]?.dress?.());   // 집었을 때 바로 보이게 1인칭 모델도 미리
       }
     }

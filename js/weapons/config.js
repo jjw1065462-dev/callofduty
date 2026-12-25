@@ -35,6 +35,25 @@ export const WEAPONS = {
     hipSpread: 1.1, adsSpread: 0.12, moveSpread: 0.5, bloom: 0.08, bloomMax: 0.7,
     recoilPitch: 0.32, recoilYaw: 0.14, adsFov: 62, adsTime: 0.14, impulse: 1.2, sound: 'rifle',
   },
+  // ─ Volume 3: 자유의 횃불 ─ (화염)
+  // 소이 돌격소총: 맞힐 때마다 불이 조금씩 더 오래 붙음 (ignite: 한 발에 늘어나는 시간 · 최대) · 한 발은 약하고 탄창이 작음
+  brifle: {
+    pen: 1, slot: 1, name: '소이 돌격소총', short: '소이소총', kind: 'gun', auto: true, primary: true, stagger: 1,
+    rpm: 680, damage: 20, headMul: 2.0, limbMul: 0.8, range: 160,
+    mag: 24, mags: 7, reload: 2.2, reloadEmpty: 2.6,
+    hipSpread: 2.0, adsSpread: 0.22, moveSpread: 1.3, bloom: 0.34, bloomMax: 2.5,
+    recoilPitch: 0.6, recoilYaw: 0.32, adsFov: 52, adsTime: 0.21, impulse: 2.2, sound: 'rifle',
+    ignite: { add: 1.0, max: 5 }, hotTracer: true,
+  },
+  // 백린탄 권총: 맞은 적에게 백린이 묻어 아주 오래 탐 (wp: 초) · 불이 겹쳐 붙지는 않으니 여럿에게 한 발씩
+  wppistol: {
+    pen: 2, slot: 2, name: '백린탄 권총', short: '백린권총', kind: 'gun', auto: false, stagger: 2,
+    rpm: 260, damage: 30, headMul: 2.0, limbMul: 0.85, range: 90,
+    mag: 8, mags: 5, reload: 1.6, reloadEmpty: 1.9,
+    hipSpread: 2.0, adsSpread: 0.35, moveSpread: 1.2, bloom: 0.9, bloomMax: 2.8,
+    recoilPitch: 1.5, recoilYaw: 0.45, adsFov: 62, adsTime: 0.15, impulse: 1.8, sound: 'pistol',
+    wp: 18, hotTracer: true,
+  },
   // ─ 보조무기 선택지 (2번 칸) · Volume 1: 전장의 화신 ─
   // 전술 폭파 권총: 탄 자체는 약하지만 맞은 곳에 좁고 강한 폭발 (중장갑 관통) · 3발마다 재장전
   bpistol: {
@@ -127,6 +146,15 @@ export const WEAPONS = {
     hipSpread: 0, adsSpread: 0, moveSpread: 0, bloom: 0, bloomMax: 0,
     recoilPitch: 0.04, recoilYaw: 0.05, adsFov: 64, adsTime: 0.25, impulse: 0, sound: 'flamer', quietShot: true, heavy: 0.9,
   },
+  // 크리메이터 (Volume 3): 쌍발 노즐 중화염방사기 · 화염방사기보다 세고 멀리 나감 · 중장갑 관통
+  //   탄창 · 재장전 없음: 총에 달린 작은 연료통(mag)은 4초 남짓 · 연료통 배낭(pack)을 메면 호스로 이어져 그 연료부터 씀
+  cremator: {
+    pen: 3, slot: 3, name: '크리메이터', short: '크리메이터', kind: 'gun', auto: true, support: true, stagger: 1, flame: { range: 18, cone: 0.26, burn: 6, twin: 0.3, big: 1.45 },
+    rpm: 600, damage: 16, headMul: 1, limbMul: 1, range: 18,
+    mag: 45, mags: 0, noReload: true, pack: 'fuelpack', reload: 1, reloadEmpty: 1,
+    hipSpread: 0, adsSpread: 0, moveSpread: 0, bloom: 0, bloomMax: 0,
+    recoilPitch: 0.09, recoilYaw: 0.1, adsFov: 62, adsTime: 0.3, impulse: 0, sound: 'flamer', quietShot: true, heavy: 0.84,
+  },
   rocket: {
     pen: 3, slot: 3, name: '로켓발사기', short: '로켓', kind: 'gun', auto: false, support: true, stagger: 5,
     rpm: 40, proj: { speed: 78, arm: 3, g: 0.1, rocket: true }, radius: 5.5, damage: 520, range: 400,
@@ -191,6 +219,15 @@ export const WEAPONS = {
     pen: 2, slot: 3, name: '충격 수류탄', short: '충격', kind: 'throw', count: 5, max: 5, impact: true,
     fuse: 8, radius: 6.5, damage: 190, speed: 19,
   },
+  // ─ Volume 3: 자유의 횃불 ─
+  napgren: {   // 소형 네이팜: 좁게 터지고, 넓은 불바다를 깔아 놓음 (floor: 불 자리 수 · 퍼지는 거리 · 한 자리 반지름 · 초)
+    pen: 2, slot: 3, name: '소형 네이팜', short: '네이팜', kind: 'throw', count: 4, max: 4,
+    fuse: 2.6, radius: 3.6, damage: 130, speed: 17, burn: 4, floor: { n: 8, spread: 4.6, r: 2.5, life: 10 },
+  },
+  wpgren: {    // 백린 수류탄: 좁게 터지고, 넓은 범위의 적 모두에게 백린을 묻힘 (장판 없음)
+    pen: 2, slot: 3, name: '백린 수류탄', short: '백린탄', kind: 'throw', count: 4, max: 4,
+    fuse: 2.6, radius: 3.6, damage: 110, speed: 17, wp: 16, wpR: 7.5,
+  },
   // ─ 차량 무기 (고를 수 없음 · 차량 좌석에서만) ─
   vhmg: { pen: 2, name: '차량 중기관총', short: '중기관총', kind: 'gun', hidden: true, rpm: 520, damage: 55, headMul: 1.6, limbMul: 0.9, range: 400, force: 3.5, impulse: 4, stagger: 3 },
   vcoax: { pen: 1, name: '동축 기관총', short: '동축MG', kind: 'gun', hidden: true, rpm: 700, damage: 30, headMul: 1.8, limbMul: 0.9, range: 350, force: 2.4, impulse: 2, stagger: 2 },
@@ -206,20 +243,25 @@ export const WEAPONS = {
 };
 // 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
 //   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
-const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
-const LOW_TRACER = { rifle: 6, mg: 18, lmg: 24, minigun: 60 };
+const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', cremator: 'tank', brifle: 'box', wppistol: 'pistol', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
+const LOW_TRACER = { rifle: 6, brifle: 5, mg: 18, lmg: 24, minigun: 60 };
 for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w.reserve = w.spare ?? w.mags * w.mag; w.shape = MAG_SHAPE[k] || 'box'; w.lowTracer = LOW_TRACER[k] || 0; }
 // 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
-export const capText = (w) => w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
+export const capText = (w) => w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
+// 배낭 칸 (하나만 멜 수 있음): 스트라타젬 포드의 반대쪽 면에 달려 옴 · 쓰러지면 그 자리에 떨어짐
+//   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) · 보급 상자를 챙기면 가득 참
+export const PACKS = {
+  fuelpack: { name: '연료통 배낭', short: '연료통', feeds: 'cremator', max: 600 },
+};
 // 예비 탄창(또는 예비 탄) 수
 export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve / w.mag);
 
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
-export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle'];
-export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol'];
-export const GRENADES = ['grenade', 'frag', 'sticky', 'impact'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe'];
+export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'brifle'];
+export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol', 'wppistol'];
+export const GRENADES = ['grenade', 'frag', 'sticky', 'impact', 'napgren', 'wpgren'];
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator'];
 const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3';
 let primary = 'rifle', secondary = 'pistol', grenade = 'grenade';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}
@@ -251,5 +293,9 @@ export const BLASTS = {
   clusterb: { radius: 5.2, damage: 210, pen: 1, small: 0.6 },      // 공중 집속탄 (자탄)
   bikeboom: { radius: 3, damage: 45, pen: 1, small: 0.6 },         // 오토바이가 부서질 때
   apmine: { radius: 7, damage: 420, pen: 1, vsHeavy: 0.06 },      // 대인 지뢰: 넓고 강하지만 중장갑엔 거의 안 들어감
+  // 공중 백린탄 (Volume 3): 폭발은 작지만 넓은 범위의 적 모두에게 백린 · 잠시 남는 백린 연기 속에 들어온 적에게도 묻음
+  wpbomb: { radius: 5, damage: 180, pen: 2, wp: 20, wpR: 11, cloud: 6 },
+  // 공중 소이탄: 넓은 폭발 + 불붙임 · 맞은 순간과 직후 2.5초만 (flare) · 장판 없음
+  incbomb: { radius: 11, damage: 260, pen: 2, small: 0.9, burn: 7, flare: 2.5 },
   nuke: { radius: 46, damage: 3900, pen: 3, curve: 2.1, noLos: 16, playerMul: 0.05 },   // 공중 전술핵: 가운데는 기가 워커도 빈사 · 16m 안은 벽 뒤도
 };

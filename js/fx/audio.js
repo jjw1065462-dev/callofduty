@@ -235,9 +235,13 @@ export class Audio {
     S.g.gain.setTargetAtTime(0.05 + v * 0.11, t, 0.04);
   }
   // 화염방사기: 누르는 동안 '화르르' (낮은 잡음 + 떨림), 떼면 '쉭' 하고 꺼짐
-  flame(on) {
+  // heavy: 크리메이터 — 같은 불소리를 낮고 크게 + 낮게 우르릉거리는 소리를 겹침 · 점화도 묵직하게
+  flame(on, heavy = false) {
     if (!this.ok) return;
-    if (this.buf['amb/flame'] && !this.flameV) { if (on) { this.one('fx/flameOn', 0.55); this.keep('flame', 'amb/flame', 0.95, { hold: 1e4, att: 0.05 }); } else this.drop('flame', 0.1); return; }
+    if (this.buf['amb/flame'] && !this.flameV) { if (on && heavy) {
+      this.one('fx/flameOn', 0.95, { rate: 0.66 }); this.one('fx/flameOn', 0.5, { rate: 1.25, delay: 0.05 });
+      this.keep('flame', 'amb/flame', 1.3, { hold: 1e4, att: 0.05, rate: 0.74 }); this.keep('flame2', 'amb/flame', 0.5, { hold: 1e4, att: 0.12, rate: 1.22 }); this.keep('flameLow', 'amb/plane', 0.75, { hold: 1e4, att: 0.16, rate: 0.5, lp: 260 });
+    } else if (!on) { this.drop('flame', 0.12); this.drop('flame2', 0.08); this.drop('flameLow', 0.25); } else if (on) { this.one('fx/flameOn', 0.55); this.keep('flame', 'amb/flame', 0.95, { hold: 1e4, att: 0.05 }); } else this.drop('flame', 0.1); return; }
     const c = this.ctx, t = c.currentTime;
     if (on && !this.flameV) {
       const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
@@ -258,6 +262,8 @@ export class Audio {
       this.noiseHit({ f0: 5000, f1: 2000, type: 'bandpass', q: 1, peak: 0.08, dec: 0.2 });
     }
   }
+  // 연료 호스를 끼움: 마개를 돌려 잠그는 소리 + 쉭
+  hose() { if (this.ok && !this.one('act/tube', 0.8)) this.click(0, 1400); this.one?.('act/magInR', 0.7, { delay: 0.45, rate: 0.8 }); }
   // 펌프(뒤로 철컥 → 앞으로 철컥) / 노리쇠(들어 올림 · 당김 · 밂 · 잠금). 시각은 1인칭 동작과 맞춤
   cycle(kind, gun) {
     if (!this.ok) return;

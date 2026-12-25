@@ -21,6 +21,8 @@ export const LOOP = { 'gun/miniL': 1.6, 'amb/flame': 3.2, 'amb/rain': 6, 'amb/he
 export const GUN = {
   rifle: { b: ['gun/rifle1', 'gun/rifle2'], v: 0.95, cut: 0.12 },
   irifle: { b: ['gun/irifle'], v: 1, cut: 0.12 },
+  brifle: { b: ['gun/rifle1', 'gun/rifle2'], v: 0.95, cut: 0.11, r: 0.9 },
+  wppistol: { b: ['gun/pistol1', 'gun/pistol2'], v: 1, cut: 0.12, r: 0.86 },
   pistol: { b: ['gun/pistol1', 'gun/pistol2'], v: 0.95, cut: 0.1 },
   mpistol: { b: ['gun/pistol1', 'gun/pistol2'], v: 0.8, cut: 0.07, r: 1.07 },
   pistolSup: { b: ['gun/sup1', 'gun/sup2', 'gun/sup3'], v: 0.85, cut: 0.2, quiet: true },
@@ -41,7 +43,7 @@ const PISTOL = [['act/magOutP', D => 0.2 * D - 0.03, 0.85], ['act/magInP', D => 
 const HEAVY = [['act/beltO', D => 0.22 * D - 0.05, 0.9], ['act/swap1', D => 0.22 * D + 0.38, 0.5], ['act/beltI', D => 0.7 * D + 0.02, 1]];
 const TUBE = [['act/cloth2', D => 0.22 * D, 0.7], ['act/tube', D => 0.7 * D, 1]];
 export const RELOADS = {
-  rifle: RIFLE, xdmr: RIFLE, pistol: PISTOL, mpistol: PISTOL, bpistol: PISTOL, dualinc: PISTOL,
+  rifle: RIFLE, brifle: RIFLE, xdmr: RIFLE, pistol: PISTOL, wppistol: PISTOL, mpistol: PISTOL, bpistol: PISTOL, dualinc: PISTOL,
   irifle: [['act/magOutR2', D => 0.2 * D - 0.02, 0.8], ['act/shell2', D => 0.5 * D, 0.9], ['act/boltR', D => 0.69 * D + 0.05, 0.9]],
   // 저격 · 지정사수: 탄창만 갈고, 저격은 비었을 때 노리쇠(bolt)를 따로 당김
   sniper: [['act/magOutR', D => 0.2 * D - 0.02, 0.85], ['act/magInR2', (D, empty) => (empty ? 0.5 : 0.69) * D + 0.03, 1]],

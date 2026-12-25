@@ -92,13 +92,14 @@ export class Grenades {
     this.scene = scene; this.physics = physics; this.effects = effects; this.audio = audio;
     this.list = [];
     this.shapes = { grenade: grenadeShape(), flash: flashShape(), sticky: stickyShape(), impact: impactShape() };
-    this.shapes.frag = this.shapes.grenade;
+    this.shapes.frag = this.shapes.napgren = this.shapes.grenade; this.shapes.wpgren = this.shapes.flash;
     this.meshes = {
       grenade: () => this.shapes.grenade.group.clone(),
       frag: () => { const m = this.shapes.grenade.group.clone(); m.scale.setScalar(1.08); return m; },
       sticky: () => this.shapes.sticky.group.clone(),
       impact: () => this.shapes.impact.group.clone(),
       flash: () => this.shapes.flash.group.clone(),
+      napgren: () => this.shapes.grenade.group.clone(), wpgren: () => this.shapes.flash.group.clone(),
     };
     // 실사 모델이 준비되면 그것으로 (점착: 탄두 가운데가 원점 · 표시등은 그대로)
     this.skins = {};

@@ -10,6 +10,7 @@ const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin'];
 // 무기 → { src 모델 파일, ads 정조준 높이, muz 총구, tint 색, lens 렌즈 [높이, 앞뒤, 반지름], sight 조준기를 내리는 높이 / false 떼기 }
 export const SKINS = {
   rifle: { sight: -0.0365, ads: [0, -0.0915, -0.26], muz: [0, 0.025, -0.54] },
+  brifle: { sight: false, ads: [0, -0.147, -0.27], muz: [0, 0.059, -0.63] },
   irifle: { lens: [[0.134, 0.064, 0.0205]], ads: [0, -0.134, -0.27], muz: [0, 0.042, -0.59] },
   dmr: { ads: [0, -0.099, -0.28], muz: [0, 0.021, -0.62] },
   xdmr: { ads: [0, -0.1085, -0.27], muz: [0, 0.037, -0.59] },
@@ -22,16 +23,38 @@ export const SKINS = {
   dhe: { ads: [0, -0.128, -0.3], muz: [0, 0.045, -0.42], band: [0.0405, 0.045, -0.35, 0xd8a820] },
   minigun: { spinAt: [0.003, 0.0505], ads: [0, -0.2, -0.36], muz: [0, 0.05, -0.815] },
   flamer: { ads: [0, -0.112, -0.3], muz: [0, 0.03, -0.8], pilot: [0, -0.02, -0.78] },
+  cremator: { ads: [0, -0.088, -0.3], muz: [0, 0.043, -0.61], pilot: [0, 0.014, -0.662] },
   rocket: { ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   crocket: { src: 'rocket', tint: 0xd8b060, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   athe: { src: 'rocket', tint: 0x707c90, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   pistol: { ads: [0, -0.051, -0.34], muz: [0, 0.027, -0.21] },
   bpistol: { ads: [0, -0.052, -0.34], muz: [0, 0.035, -0.15] },
   mpistol: { ads: [0, -0.045, -0.34], muz: [0, 0.028, -0.145] },
+  wppistol: { ads: [0, -0.046, -0.34], muz: [0, 0.03, -0.155] },
   dualinc: { muz: [0, 0.02, -0.095] },
-  grenade: {}, frag: {}, sticky: {}, impact: {}, flash: {}, knife: {},
+  grenade: {}, frag: {}, sticky: {}, impact: {}, napgren: {}, wpgren: {}, fuelpack: {}, flash: {}, knife: {},
 };
 
+// 받은 모델에 모자란 부품: 화염방사기 연료통을 총에 붙이는 고정대 · 연료관 · 점화관
+const SHIFT = { flamer: { mag: [0, 0.03, 0] } };
+const HARD = {
+  flamer() {
+    const iron = new THREE.MeshStandardMaterial({ color: 0x33362f, roughness: 0.55, metalness: 0.75 }), brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: 0.4, metalness: 0.85 }), hose = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.85 });
+    const g = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z), put = (geo, mat, x = 0, y = 0, z = 0, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
+    for (const z of [-0.24, -0.165]) {   // 분사관과 연료통을 잇는 받침 + 아래가 트인 집게 (통은 아래로 빠짐) + 분사관을 감싼 고리
+      put(new THREE.BoxGeometry(0.018, 0.045, 0.022), iron, 0, 0.017, z);
+      put(new THREE.CylinderGeometry(0.0445, 0.0445, 0.018, 28, 1, true, Math.PI * 0.28, Math.PI * 1.44).rotateX(Math.PI / 2), Object.assign(iron.clone(), { side: THREE.DoubleSide }), 0, -0.04, z);
+      put(new THREE.CylinderGeometry(0.0305, 0.0305, 0.018, 24).rotateX(Math.PI / 2), iron, 0, 0.056, z);
+    }
+    put(new THREE.CylinderGeometry(0.011, 0.011, 0.02, 14).rotateX(Math.PI / 2), brass, 0, -0.04, -0.004);   // 통 밸브 이음쇠 → 뒤 몸통으로 올라가는 연료관
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -0.04, 0.002), V(0.012, -0.036, 0.02), V(0.03, -0.012, 0.026), V(0.034, 0.02, 0.02), V(0.026, 0.045, 0.016)]), 20, 0.0065, 10), hose);
+    put(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12).rotateZ(Math.PI / 2), brass, 0.029, 0.045, 0.016);
+    put(new THREE.CylinderGeometry(0.0055, 0.0055, 0.24, 12).rotateX(Math.PI / 2), iron, 0, -0.02, -0.665);   // 노즐 아래 점화관 + 고정쇠 + 불꽃 구멍
+    put(new THREE.CylinderGeometry(0.0085, 0.0065, 0.03, 12).rotateX(-Math.PI / 2), brass, 0, -0.02, -0.772);
+    for (const z of [-0.61, -0.72]) put(new THREE.BoxGeometry(0.012, 0.026, 0.014), iron, 0, -0.01, z);
+    return g;
+  },
+};
 const cache = new Map();   // 파일 이름 → Promise<{ parts, mat }>
 let texLoader = null, gltf = null, half = false, aniso = 4;
 export function setupGunSkins({ touch = false, anisotropy = 4 } = {}) { half = touch; aniso = anisotropy; }
@@ -53,7 +76,8 @@ export function loadSkin(file) {
         const A = o.geometry.attributes, n = A.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
         for (let i = 0; i < n; i++) { v.fromBufferAttribute(A.position, i).applyMatrix4(o.matrixWorld).toArray(P, i * 3); v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize().toArray(N, i * 3); U[i * 2] = A.uv.getX(i); U[i * 2 + 1] = A.uv.getY(i); }
         const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.BufferAttribute(U, 2)); q.setIndex(o.geometry.index);
-        parts[o.name || o.parent.name] = q;
+        const nm2 = o.name || o.parent.name, d = SHIFT[file]?.[nm2]; if (d) q.translate(...d);
+        parts[nm2] = q;
       });
       return { parts, map, normalMap, orm };
     }));
@@ -76,18 +100,19 @@ function strip(node, keep) {
 export async function skinGun(v, key) {
   const C = SKINS[key]; if (!C || v.skinned) return v; v.skinned = true;
   let S; try { S = await loadSkin(C.src || key); } catch (e) { console.warn('총 모델', key, e); v.skinned = false; return v; }
-  const mat = skinMat(S, C.tint); for (const g of v.pair || [v]) dress(g, S, mat, C);
+  const mat = skinMat(S, C.tint); for (const g of v.pair || [v]) dress(g, S, mat, C, C.src || key);
   if (C.muz && v.muzzle) { for (const m of [v.muzzle, v.alt?.muzzle]) m?.position.set(...C.muz); }
   if (C.ads) v.ads = C.ads; if (C.hip) v.hip = C.hip;
   return v;
 }
-function dress(v, S, mat, C) {
+function dress(v, S, mat, C, file) {
   const root = v.item || v.group, movers = PARTS.map(p => v[p]).filter(Boolean), keep = new Set([...Object.values(v.arms || {}).map(a => a.group), ...movers, v.sight, v.pilot, v.muzzle].filter(Boolean));
   const put = (parent, geo) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.name = 'skin'; if (parent !== root) m.applyMatrix4(relTo(parent, root)); parent.add(m); };
   if (C.spinAt && v.spin) { v.spin.position.x = C.spinAt[0]; v.spin.position.y = C.spinAt[1]; }
   if (C.pilot && v.pilot) v.pilot.position.set(...C.pilot);
   strip(root, keep); for (const p of movers) strip(p, keep);
   for (const [name, geo] of Object.entries(S.parts)) if (name !== 'lod') put(v[name] || root, geo);
+  if (HARD[file]) { const h = HARD[file](); h.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.name = 'skin'; } }); root.add(h); }
   // 렌즈가 없는 모델의 조준경 뒤쪽을 유리로 막음
   for (const [y, z, r] of C.lens || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshStandardMaterial({ color: 0x0c1c2a, roughness: 0.06, metalness: 0.7 })); m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }
   if (C.band) { const [r, y, z, c] = C.band, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.02, 28, 1, true), new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: 0.1 })); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }   // 탄 종류를 알리는 색 띠
@@ -100,5 +125,6 @@ export const gunMesh = (key) => skinMeshes(SKINS[key]?.src || key, null, SKINS[k
 export async function skinMeshes(file, names, tint) {
   const S = await loadSkin(file), mat = skinMat(S, tint), g = new THREE.Group();
   for (const n of names || Object.keys(S.parts).filter(k => k !== 'lod')) if (S.parts[n]) g.add(new THREE.Mesh(S.parts[n], mat));
+  if (HARD[file] && !names) g.add(HARD[file]());
   return g;
 }

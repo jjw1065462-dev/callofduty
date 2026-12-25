@@ -187,7 +187,7 @@ export class Soldier {
     this.gore?.reset(); this.segDmg = {};
     for (const h of this.hitMeshes) h.layers.set(0);
     this.down = false; this.downK = 0; this.downSide = null; this.downPool = false; this.disarmed = false;
-    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.flinchT = 9; this.burnT = 0; this.held = false; this.subdued = false;
+    this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.flinchT = 9; this.burnT = 0; this.wpT = 0; this.held = false; this.subdued = false;
     this.root.position.copy(this.base); this.root.rotation.set(0, this.yaw0, 0);
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0);
     this.root.visible = true; this.ring.visible = !this.brain?.on;

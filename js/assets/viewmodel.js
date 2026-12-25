@@ -96,8 +96,8 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
 
   // ───────── 소총 ─────────
   // dmr: 지정사수소총 (7.62mm) — 긴 총열덮개·총열 + 제퇴기, 곧은 20발 탄창, 4배율 조준경
-  function rifle(dmr = false, xp = false, ir = false) {
-    const g = new THREE.Group(); g.name = ir ? 'irifle' : xp ? 'xdmr' : dmr ? 'dmr' : 'rifle';
+  function rifle(dmr = false, xp = false, ir = false, name = '') {
+    const g = new THREE.Group(); g.name = name || (ir ? 'irifle' : xp ? 'xdmr' : dmr ? 'dmr' : 'rifle');
     const HG = dmr ? -0.6 : -0.52, NS = dmr ? 6 + 2 : 6;
     const { anod, poly, tan, fde, black, steel, port } = M;
     // 하부 리시버 + 탄창 삽입구(넓게) + 방아쇠울 + 손잡이
@@ -328,7 +328,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
   // 각인, 총구 크라운·가이드 로드, 따로 빠지는 탄창(바닥판·탄 보임)
   // kind: 'sup' 소음 권총 · 'blast' 전술 폭파 권총 (굵은 총구 보정기 · 주황 띠 · 3발 탄창) · 'inc' 소이 권총 (짧은 총열 · 빨간 띠)
   function pistol(kind = 'sup') {
-    const g = new THREE.Group(); g.name = kind === 'blast' ? 'bpistol' : kind === 'inc' ? 'incpistol' : kind === 'mp' ? 'mpistol' : 'pistol';
+    const g = new THREE.Group(); g.name = kind === 'wp' ? 'wppistol' : kind === 'blast' ? 'bpistol' : kind === 'inc' ? 'incpistol' : kind === 'mp' ? 'mpistol' : 'pistol';
     const MP = kind === 'blast', INC = kind === 'inc', MPI = kind === 'mp';
     const { black, steel, port } = M;
     const slideM = gunWear(M.nitride, { amount: 0.5, bare: 0x8a8d90, key: 'ps' });
@@ -488,7 +488,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
         return { p: add3(val(gs, 'gp'), j.p), r: add3(val(gs, 'gr'), j.r), slide: sl };
       },
     };
-    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, MP ? -0.14 : MPI ? -0.148 : INC ? -0.112 : -0.27); g.add(muzzle);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.031, MP ? -0.14 : MPI ? -0.148 : INC ? -0.112 : kind === 'wp' ? -0.155 : -0.27); g.add(muzzle);
     // 조준선: 가늠자 위 (0,0.058,0.07) → 가늠쇠 (0,0.058,-0.085)
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, slide, mag, hip: [0.085, -0.12, -0.42], hipRot: [0.03, 0.07, 0], ads: [0, -0.058, -0.34] };
   }
@@ -568,7 +568,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
       for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + i * 0.5; add(item, new THREE.CircleGeometry(0.0045, 10), M.port, Math.cos(a) * 0.0222, -0.03 + i * 0.028, Math.sin(a) * 0.0222, 0, -a + Math.PI / 2, 0, false); }
       for (const y of [-0.051, 0.051]) add(item, new THREE.CylinderGeometry(0.0235, 0.0235, 0.006, 24), dark, 0, y, 0);
       add(item, new THREE.CylinderGeometry(0.0226, 0.0226, 0.008, 24), L.flat(0x2d6db5, 0.5, 0.2), 0, 0.04, 0);
-      top = 0.054;
+      top = kind === 'napgren' ? 0.05 : kind === 'wpgren' ? 0.036 : 0.054;
     }
     // 신관: 몸통 + 나사산 + 공이 덮개 (막대형은 탄두 아래 안전핀만)
     if (!stick) {
@@ -748,7 +748,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
   }
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
-  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
+  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact'), brifle: rifle(false, false, false, 'brifle'), wppistol: pistol('wp'), napgren: throwable('napgren'), wpgren: throwable('wpgren') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
   if (gear) Object.assign(out, buildGear({ M, A, L }));   // 급습: 배터링 램 · 진압 방패
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
   for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, v.pump, v.bolt, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);

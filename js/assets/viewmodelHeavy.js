@@ -139,8 +139,9 @@ export function buildHeavy({ M, A, L, gunWear }) {
   }
 
   // ───────── 화염방사기 (손에 드는 분사관 + 아래 연료통) ─────────
-  function flamer() {
-    const g = new THREE.Group(); g.name = 'flamer';
+  // 크리메이터: 같은 뼈대에 겉모습은 cremator.glb · 연료통이 총에 붙어 있어 재장전 없음 · 배낭을 메면 뒤로 굵은 호스가 이어짐 (hose)
+  function flamer(cre = false) {
+    const g = new THREE.Group(); g.name = cre ? 'cremator' : 'flamer';
     const body = gunWear(L.flat(0x4a4a3a, 0.6, 0.35), { amount: 0.9, bare: 0x8a8a7e, key: 'flb' });
     const { black, steel, port, nitride } = M;
     const AY = 0.03;   // 분사관 축 높이
@@ -186,16 +187,27 @@ export function buildHeavy({ M, A, L, gunWear }) {
     // 손
     const rh = A.arm(1), lh = A.arm(-1);
     rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.28, -0.34, -0.14);
-    RGRIP(rh); rh.fit('flamer.r');
+    RGRIP(rh); rh.fit(g.name + '.r');
     VGRIP(lh, V(0, -0.05, -0.4), 0.02);
-    lh.fit('flamer.l');
+    lh.fit(g.name + '.l');
     const lhRest = lh.snap();
-    lh.grasp(V(0, -0.06, -0.18), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.038, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
+    lh.grasp(V(0, cre ? -0.06 : -0.04, -0.18), V(-0.354, 0.354, -0.866), V(0.612, -0.612, -0.5), 0.038, { thumb: [55, 30, 10], spread: 4 }, { roll: 6, twist: 8, cradle: 20 });
     const lhMag = lh.snap();
     lh.blend(lhRest, lhRest, 0);
     for (const a of [rh, lh]) { a.update(); g.add(a.group); }
     const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [0, -1, 0.1], out: 0.08, tilt: { gp: [-0.04, 0.04, 0.02], gr: [0.2, 0.02, -0.4] } });
     const muzzle = new THREE.Object3D(); muzzle.position.set(0, AY, -0.66); g.add(muzzle);
+    if (cre) {
+      // 연료 호스: 총 뒤 아래에서 오른쪽 허리 뒤로 (배낭을 멨을 때만 보임) · 금속 이음쇠 + 주황 띠
+      const hs = new THREE.Group(); hs.userData.fx = true; hs.visible = false; g.add(hs);
+      const path = new THREE.CatmullRomCurve3([V(0.004, -0.085, 0.045), V(0.012, -0.13, 0.12), V(0.05, -0.2, 0.2), V(0.12, -0.27, 0.32), V(0.2, -0.3, 0.5), V(0.24, -0.26, 0.72)]);
+      hs.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, 0.0135, 12), L.flat(0x1b1b1c, 0.8, 0.1)));
+      const rib = new THREE.TorusGeometry(0.0138, 0.0016, 5, 14), ribs = new THREE.InstancedMesh(rib, L.flat(0x2c2d2e, 0.6, 0.3), 54), o = new THREE.Object3D();
+      for (let i = 0; i < 54; i++) { const t = 0.03 + i / 54 * 0.9; o.position.copy(path.getPointAt(t)); o.lookAt(o.position.clone().add(path.getTangentAt(t))); o.updateMatrix(); ribs.setMatrixAt(i, o.matrix); }
+      hs.add(ribs);
+      for (const [t, r, l, c] of [[0.012, 0.0185, 0.034, 0x6d7072], [0.05, 0.0165, 0.012, 0xd8691e]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 16).rotateX(Math.PI / 2), L.flat(c, 0.45, c === 0xd8691e ? 0.1 : 0.8)); m.position.copy(path.getPointAt(t)); m.lookAt(m.position.clone().add(path.getTangentAt(t))); hs.add(m); }
+      return { group: g, arms: { r: rh, l: lh }, anim: {}, muzzle, mag, pilot, hose: hs, hip: [0.14, -0.175, -0.42], hipRot: [0.02, 0.1, -0.05], ads: [0, -0.12, -0.3] };
+    }
     return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, pilot, hip: [0.13, -0.16, -0.46], hipRot: [0.02, 0.1, -0.05], ads: [0, -0.094, -0.3] };
   }
 
@@ -372,5 +384,5 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: null, muzzle, mag: null, hip: [0.17, -0.17, -0.44], hipRot: [0.0, 0.06, -0.03], ads: [0, -0.128, -0.3] };
   }
 
-  return { mg: mg(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
+  return { mg: mg(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), cremator: flamer(true), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
 }

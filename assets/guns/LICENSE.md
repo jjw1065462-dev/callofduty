@@ -16,7 +16,7 @@
 | mg | [M240B Machine gun](https://sketchfab.com/3d-models/none-3d0d13cb1c694164b78b279e1d6da0e3) | unleasharun | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | mg 드럼 탄창 | [.308 X-FAL Drum](https://sketchfab.com/3d-models/none-e7ceae68099f484999876160a4b7b1bd) | veter12131 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | minigun | [M134 handheld (Minigun)](https://sketchfab.com/3d-models/none-8f008c3e18934707a834cde8c72364f5) | Alexander_Borisevich | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| flamer | [Flamethrower](https://sketchfab.com/3d-models/none-1795a3b46ec24d39a0089b5338de894d) | Charlie Tinley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| flamer · fuelpack (연료통 배낭) | [Flamethrower](https://sketchfab.com/3d-models/none-1795a3b46ec24d39a0089b5338de894d) | Charlie Tinley | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | rocket·crocket·athe | [RPG 7 ( Free Model )](https://sketchfab.com/3d-models/none-99c0af8a1803490a86edc48cd3bfc700) | javadbayat | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | pistol | [FN 502 Tactical .22 LR](https://sketchfab.com/3d-models/none-f765da52ced747d4bcc3215a03225b62) | raimeiyonke | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | bpistol | [Desert Eagle](https://sketchfab.com/3d-models/none-cabde59f5cf24effaf80536e35d04e95) | ELIZION | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
@@ -31,3 +31,8 @@
 | flash | [M84 Stun Grenade "Flashbang"](https://sketchfab.com/3d-models/none-3dbda8fe68ff4efdbf59f7d414c5619c) | Vanillatography | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | knife | [Knife](https://sketchfab.com/3d-models/none-127103126d894a92aa6bd328f7e141b1) | Raymond | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | minigun 탄약 상자 | [Ammo Box](https://polyhaven.com/a/ammo_box) | Poly Haven | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| cremator | [Flamethrower FINAL](https://sketchfab.com/3d-models/none-1ee1c43da8be454caf13c09bbab8ccb0) | ZachWilkins1997 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| brifle | [LR-300 ML-A Assault Rifle](https://sketchfab.com/3d-models/none-ac375d2498bd4a59a23a878312b6ac43) | Icaro Arrigoni | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| wppistol | [MK23 SOCOM](https://sketchfab.com/3d-models/none-e4016383d3cf434484f2db9a4ea600f1) | h1ggs | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| napgren | [Incendiary Grenade](https://sketchfab.com/3d-models/none-74a5e9a18c1947118d1895dca900afb5) | R.Linden | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| wpgren | [Smoke Granade](https://sketchfab.com/3d-models/none-beaf33bc1c6d452697a3773a171a1103) | KYV_JERZY | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

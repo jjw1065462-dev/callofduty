@@ -37,10 +37,10 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT, ARMOR, BLASTS } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, ARMOR, BLASTS } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
 import { PlayerVehicles } from './modes/playerVehicles.js';
-const G_BASE = Object.fromEntries(['grenade', 'frag', 'sticky'].map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
+const G_BASE = Object.fromEntries(GRENADES.map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
@@ -72,7 +72,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.44.0';
+export const VERSION = '0.45.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -378,7 +378,7 @@ async function boot() {
   const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
-    if (strike.active) { strike.stop(); zombies.clear(); weapons.clearSupport(); player.spawn = level.spawn; }
+    if (strike.active) { strike.stop(); zombies.clear(); weapons.clearGear(); player.spawn = level.spawn; }
     gameMode = 'campaign'; missionDef = def;
     campUi(true);
     mission.start(def, fromCp, opts.fromStep ?? null);
@@ -579,6 +579,7 @@ async function boot() {
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
     for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade; }   // 수류탄 + 수류탄 주머니
+    weapons.fire.dmgMul = 1 + b.burn; weapons.fire.timeMul = 1 + b.burnt; weapons.fuelMul = 1 + b.fuel;   // Volume 3 증강: 화염 숙련 · 잔불 · 연료 압축
     player.blastMul *= 1 - b.blast; runBoom = b.boom;   // Volume 1 증강: 폭발 방호 · 폭파 숙련
     strike.up = eco.upLevels(); weapons.supBonus = val(strike.up, 'mag');   // 격납고 강화 (수송기 · 공격기)
     pveh.hpMul = 1 + b.veh + val(strike.up, 'veh', 'hp'); pveh.crashMul = Math.max(0.2, 1 - b.crash); strike.vcdMul = 1 - b.vcd;   // Volume 2 증강: 차체 보강 · 충돌 완충 · 차량 정비
@@ -686,7 +687,7 @@ async function boot() {
     if (!ZONE) { hud.toast('맵이 맞지 않습니다', 2); return; }
     awarded = false; applyLoadout(); coopGo = null;
     if (gameMode === 'campaign') mission.stop();
-    strike.stop(); zombies.clear(); weapons.clearSupport(); projectiles.clear?.();
+    strike.stop(); zombies.clear(); weapons.clearGear(); projectiles.clear?.();
     gameMode = 'pve'; campUi(true); fx.env({}); prep.close();
     opRun = { m: CUR_MIS && CUR_MIS.key === op.key ? CUR_MIS : { ...freeMission(), key: op.key, mods: op.mods || [], diff: op.diff } };
     hud.stealthMode = false; hud.killLabel = '감염체 처치'; hud.scoreFn = null;
@@ -771,7 +772,7 @@ async function boot() {
     }
     if (CAMPUI || ZONE || RAID) { location.href = location.pathname + '?op=' + mode + goTail(pointerType); return; }   // 사격장은 기본 맵에서
     if (gameMode === 'pve') { strike.stop(); zombies.clear(); player.spawn = level.spawn; }
-    strike.stop(); weapons.clearSupport();
+    strike.stop(); weapons.clearGear();
     if (gameMode === 'campaign') { mission.stop(); player.spawn = level.spawn; }
     gameMode = mode; hud.stealthMode = false; campUi(false);
     dummies.setAI(false);
@@ -790,7 +791,7 @@ async function boot() {
   const beginCoop = (pt) => {
     awarded = false; applyLoadout();
     if (gameMode === 'campaign') mission.stop();
-    strike.stop(); zombies.clear(); weapons.clearSupport(); projectiles.clear?.();
+    strike.stop(); zombies.clear(); weapons.clearGear(); projectiles.clear?.();
     gameMode = 'coop'; hud.stealthMode = false; campUi(false); fx.env?.({});
     if (!ZONE) dummies.setAI(false);
     hud.killLabel = '표적 처치'; hud.scoreFn = null; $('dead').classList.add('red');
@@ -854,7 +855,7 @@ async function boot() {
   };
   const beginRaid = (pt) => {
     if (gameMode === 'campaign') mission.stop();
-    strike.stop(); zombies.clear(); weapons.clearSupport(); projectiles.clear?.();
+    strike.stop(); zombies.clear(); weapons.clearGear(); projectiles.clear?.();
     gameMode = 'raid'; hud.stealthMode = false; campUi(false); fx.env?.({});
     dummies.setCampaign();
     raid.start(); people?.setup(SEED); raidWhy = null;   // 배치를 먼저 해야 정찰 정보(성향 · 인질 층)를 보여 줌
@@ -914,7 +915,7 @@ async function boot() {
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
     return { ts: Math.round(performance.now()), p: [r2(p.x), r2(player.feetY()), r2(p.z)], v: [r2(v.x), r2(v.z)], yaw: r3(player.yaw), pitch: r3(player.pitch),
-      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, ...(pveh.fly ? { tb: 1 } : {}), board: strike.boarded ? 1 : 0,
+      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, ...(pveh.fly ? { tb: 1 } : {}), board: strike.boarded ? 1 : 0, ...(weapons.pack ? { bp: weapons.pack.key } : {}),
       ch: strike.drop ? (player.chute === 'free' ? 2 : player.chute === 'open' ? 3 : 1) : 0 };   // 강하: 1 수송기 안 · 2 자유 낙하 · 3 낙하산
   };
   const pause = () => {
@@ -1234,7 +1235,22 @@ async function boot() {
       }
       if (W.burn && info.dummy?.alive) weapons.fire.ignite(info.dummy, W.burn + 1);
       if (W.cone) coneBlast(W, pos, info.dir, fresh, boost);
+      if (W.wp) {   // 백린: 폭발보다 훨씬 넓은 범위의 적 모두에게 묻음 (불똥이 위에서 떨어지므로 낮은 엄폐물은 넘어감)
+        const hi = src.clone(); hi.y += 2.5; let n = 0;
+        for (const d of dummies.targets) {
+          if (!d.alive || !d.root.visible) continue;
+          const dd = d.chest(tmp).distanceTo(pos); if (dd > W.wpR || (dd > 3 && !los(hi, tmp) && !los(src, tmp))) continue;
+          weapons.fire.whiten(d, W.wp); n++;
+        }
+        if (n && mine) hud.hitmarker(false, false);
       }
+      }
+      // 화염 무기: 백린 불똥 · 남는 연기 · 불바다 · 잠깐의 불길 (동료 것은 모양만)
+      const F = weapons.fire, gp = h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : pos.clone();
+      if (W.wpR) F.wpBurst(pos.clone().setY(pos.y + (type === 'wpbomb' ? 5 : 0.6)), W.wpR);
+      if (W.cloud) F.patch(gp, W.wpR * 0.6, W.cloud, type, ghost, { wp: 8 });
+      if (W.floor) F.floor(pos, W.floor, type, ghost);
+      if (W.flare) F.patch(gp, W.radius * 0.85, W.flare, type, ghost, { flare: true, burn: W.burn });
       for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
       if (dist < W.radius && (dist < (W.noLos || 0) || los(src, eye))) { player.damage(W.damage * 0.85 * (1 - dist / W.radius) * (W.playerMul ?? 1), performance.now(), 'blast'); player.lastCause = 'grenade'; }
       if (!ghost) { dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, type === 'nuke' ? 200 : W.small ? 25 : 50); }
@@ -1396,8 +1412,9 @@ async function boot() {
       if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
         const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
         weapons.refill(); player.armor = player.armorMax; audio.pickup();
+        weapons.dropPack(); if (WEAPONS[SUPPORT[i]]?.pack) weapons.givePack(WEAPONS[SUPPORT[i]].pack);   // 크리메이터는 연료통 배낭까지
         if (i < SUPPORT.length) { weapons.giveSupport(SUPPORT[i]); hud.toast(`시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기`, 2.4); }
-        else { weapons.clearSupport(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
+        else { weapons.clearGear(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
       }
       else if (it.type === 'ammo') { weapons.refill(); player.armor = player.armorMax; audio.pickup(); hud.toast('탄약 · 수류탄 · 주사기 · 방탄 보급 완료'); }
       else if (it.pve && strike.active) strike.interact(it);

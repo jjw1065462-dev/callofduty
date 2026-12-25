@@ -83,6 +83,23 @@ export function rackGun(key) {
   return g;
 }
 
+// 배낭 하나 (거치대에 걸린 모양: 등판이 안쪽, 통이 바깥). worn: 등에 멘 크기로만 (동료 아바타 · 바닥)
+export function packMesh(key) {
+  const g = new THREE.Group();
+  g.userData.ready = gunMesh(key).then((m) => {
+    const b = new THREE.Box3().setFromObject(m), c = b.getCenter(V()); m.position.copy(c).multiplyScalar(-1); m.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const s = new THREE.Group(); s.add(m); s.scale.setScalar(PACK_H / (b.max.y - b.min.y)); s.rotation.y = PACK_YAW; g.add(s);
+  }).catch(() => {});
+  return g;
+}
+const PACK_H = 0.56, PACK_YAW = -Math.PI / 2;   // 등에 메는 높이(m) · 연료통이 +z(바깥), 등판이 -z 로 가게
+export function rackPack(key) {
+  const g = new THREE.Group(), dark = std('dark', 0x1c1f22), m = packMesh(key); m.position.set(0, 0, 0.21); g.add(m); g.userData.ready = m.userData.ready;
+  for (const y of [-0.24, 0.24]) { put(g, boxG(0.5, 0.05, 0.05), dark, 0, y, 0); for (const s of [-1, 1]) put(g, boxG(0.04, 0.06, 0.2), dark, s * 0.23, y, 0.09); }
+  put(g, boxG(0.4, 0.02, 0.012), glowM(0x3aa2ff), 0, -0.36, 0.05);
+  return g;
+}
+
 const back = (t) => { const c = 1.9; t = Math.min(1, t) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };   // 살짝 넘쳤다 돌아옴
 const bounce = (t) => { t = Math.min(1, t); return t < 0.62 ? (t / 0.62) ** 2 : 1 - 0.09 * Math.sin((t - 0.62) / 0.38 * Math.PI) * (1 - t) * 2.6; };
 

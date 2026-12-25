@@ -44,6 +44,13 @@ export const PASSES = [
       [W('tav', '전술 공수 차량', 8, 'strat', '3인승 + 뒤 중기관총(일반 장갑 관통 · 재장전 3번) · 나머지는 경량 차량과 같음'), W('irifle', '개선형 소총', 6, 'primary', '주무기 · 한 발 쏘고 빠른 재장전 · 한 발이 아주 셈 · 반동·퍼짐 거의 없음'), BOOST('crash', 1, '충돌 완충 Ⅰ', 4, 0.4, '충돌로 탑승자가 받는 피해 40% 감소'), BOOST('veh', 2, '차체 보강 Ⅱ', 5, 0.2, '차량 체력 +20% 더')],
       [W('ltank', '경량 공수 전차', 12, 'strat', '2인(운전수 · 포수) · 일반 장갑 · 주포 + 동축 기관총 · 박아도 탑승자는 안 다침'), BOOST('vcd', 1, '차량 정비 숙련', 6, 0.15, '차량 스트라타젬 대기 시간 15% 짧게'), BOOST('crash', 2, '충돌 완충 Ⅱ', 6, 0.3, '충돌 피해 30% 더 감소'), BOOST('veh', 3, '차체 보강 Ⅲ', 7, 0.15, '차량 체력 +15% 더')],
     ] },
+  // Volume 3: 자유의 횃불 — 화염 (배낭 칸이 처음 생긴 패스)
+  { id: 'v3', name: 'Volume 3: 자유의 횃불', en: 'VOLUME 3 · TORCH OF LIBERTY', price: 900, desc: '화염 패스: 크리메이터와 연료통 배낭 · 소이탄 · 네이팜 · 오래 타는 백린탄',
+    tiers: [
+      [W('brifle', '소이 돌격소총', 6, 'primary', '주무기 · 소이탄 · 맞힐수록 오래 탐 · 한 발은 약하고 탄창이 작음'), W('napgren', '소형 네이팜', 5, 'grenade', '수류탄 · 좁게 터지고 넓은 불바다를 깖'), BOOST('burn', 1, '화염 숙련 Ⅰ', 4, 0.15, '내가 붙인 불과 백린의 피해 +15%'), BOOST('burnt', 1, '잔불 Ⅰ', 4, 0.2, '불과 백린이 20% 더 오래 탐')],
+      [W('incbomb', '공중 소이탄 폭격', 10, 'strat', '공중 지원 · 아주 넓은 폭발 + 불붙임 · 불은 터진 직후 잠깐만'), W('wppistol', '백린탄 권총', 8, 'secondary', '보조무기 · 일반 장갑 관통 · 아주 오래 타는 백린'), W('wpgren', '백린 수류탄', 7, 'grenade', '수류탄 · 넓은 범위의 적 모두에게 백린을 묻힘'), BOOST('burnt', 2, '잔불 Ⅱ', 8, 0.2, '불과 백린이 20% 더 오래 탐')],
+      [W('cremator', '크리메이터', 14, 'strat', '지원 무기 + 연료통 배낭 · 중장갑 관통 · 재장전 없이 뿜는 굵은 불기둥'), W('wpdrop', '공중 백린탄 투하', 11, 'strat', '공중 지원 · 넓은 범위에 아주 오래 타는 백린'), BOOST('burn', 2, '화염 숙련 Ⅱ', 10, 0.15, '내가 붙인 불과 백린의 피해 +15% 더'), BOOST('fuel', 1, '연료 압축', 9, 0.25, '연료통 배낭 용량 +25%')],
+    ] },
 ];
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
@@ -122,7 +129,7 @@ export class Economy {
   }
   // ── 능력치 증강 합계 ──
   boosts() {
-    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0 };
+    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0, burn: 0, burnt: 0, fuel: 0 };
     for (const P of PASSES) if (this.ownsPass(P.id)) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
     return b;
   }

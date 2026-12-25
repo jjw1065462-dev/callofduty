@@ -25,7 +25,7 @@ export function buildViewmodels(kit, { gear = false } = {}) {
   };
   const out = {};
   for (const [k, v] of Object.entries(vm)) {
-    const m = { group: v.group, hip: v.hip, ads: v.ads, hipRot: v.hipRot || [0, 0.03, 0], mag: v.mag || null, slide: v.slide || null, muzzle: v.muzzle || null, anim: v.anim || null, arms: v.arms || null, pilot: v.pilot || null, spin: v.spin || null };
+    const m = { group: v.group, hip: v.hip, ads: v.ads, hipRot: v.hipRot || [0, 0.03, 0], mag: v.mag || null, slide: v.slide || null, muzzle: v.muzzle || null, anim: v.anim || null, arms: v.arms || null, pilot: v.pilot || null, spin: v.spin || null, hose: v.hose || null };
     if (v.muzzle) { m.flash = flashSprite(v.muzzle); if (flameTex) m.flame = flameMesh(v.muzzle); }
     if (v.alt) { m.alt = { muzzle: v.alt.muzzle, slide: v.alt.slide || null, flash: flashSprite(v.alt.muzzle), flame: flameTex ? flameMesh(v.alt.muzzle) : null }; if (m.alt.slide) m.alt.slide.userData.base = m.alt.slide.position.clone(); }   // 쌍발: 반대쪽 총
     for (const part of [m.mag, m.slide]) if (part) part.userData.base = part.position.clone();
