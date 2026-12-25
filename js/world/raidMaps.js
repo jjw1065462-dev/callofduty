@@ -9,7 +9,9 @@ export const RAID_MAPS = [
   { id: 'cold', name: '폐쇄 냉동 창고', sub: 'BLACK TIDE 밀수 창고', size: '냉동실 2 · 가공장 · 사무 2층', feel: '넓고 어두움 · 긴 사선 · 안개', level: '어려움',
     story: '문 닫은 냉동 창고에서 BLACK TIDE 가 밀수품을 다시 포장합니다. 붙잡힌 인부들이 안에서 일하고 있습니다.', load: () => import('./raid/cold.js') },
 ];
-export const raidMapById = (id) => RAID_MAPS.find(m => m.id === id) || RAID_MAPS[0];
+// 급습 튜토리얼 건물: 고르는 목록에는 안 넣음 (?map=raid&rm=train&op=rtut)
+const TRAIN = { id: 'train', name: '급습 훈련장', sub: 'TF-09 훈련 건물', size: '단층 · 방 5개', feel: '', level: '', story: '', load: () => import('./raid/train.js') };
+export const raidMapById = (id) => id === 'train' ? TRAIN : RAID_MAPS.find(m => m.id === id) || RAID_MAPS[0];
 const KEY = 'cf.raidMap';
 export const getRaidMap = () => { try { return raidMapById(localStorage.getItem(KEY)).id; } catch (e) { return RAID_MAPS[0].id; } };
-export const setRaidMap = (id) => { try { localStorage.setItem(KEY, id); } catch (e) {} };
+export const setRaidMap = (id) => { if (id === 'train') return; try { localStorage.setItem(KEY, id); } catch (e) {} };

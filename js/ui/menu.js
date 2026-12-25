@@ -33,6 +33,11 @@ const SCHEMA = [
     { k: 'showFps', label: 'FPS 표시', type: 'toggle' },
   ] },
   { group: '소리', items: [{ k: 'volume', label: '음량', type: 'range', min: 0, max: 1, step: 0.05 }] },
+  { group: '튜토리얼 · 계정', items: [
+    { k: '@tutBasic', label: '기본 튜토리얼', type: 'button', text: '다시 하기', note: '이동 · 사격 · 탄창 · 회복 · 스트라타젬 · 증원을 차례로 연습합니다.' },
+    { k: '@tutRaid', label: '급습 튜토리얼', type: 'button', text: '다시 하기', note: '문 · 외치기 · 수갑 · 보고 · 무기 회수 · 교전 규칙 · 부상을 연습합니다.' },
+    { k: '@acct', label: '계정', type: 'button', text: '만들기 · 로그인', note: '튜토리얼을 마친 뒤 만들지 않았어도 언제든 여기서 만들 수 있습니다.' },
+  ] },
   { group: '테스트', items: [{ k: 'unlockAll', label: '테스트: 전부 해제', type: 'toggle', note: '잠긴 무기·스트라타젬도 전부 씁니다. 구매 기록과 재화는 그대로 남습니다.' }] },
 ];
 
@@ -87,6 +92,9 @@ export class Menu {
           Object.assign(input, { min: it.min, max: it.max, step: it.step });
           out = document.createElement('output');
           input.addEventListener('input', () => { setSetting(it.k, +input.value); });
+        } else if (it.type === 'button') {   // 누르면 하는 일은 main.js 에서 (h.action)
+          input = document.createElement('button'); input.type = 'button'; input.className = 'btn sBtn'; input.id = id; input.textContent = it.text; let pt = 'mouse';
+          input.addEventListener('pointerdown', e => { pt = e.pointerType; }); input.addEventListener('click', () => this.h.action?.(it.k.slice(1), pt));
         } else {
           input = document.createElement('button'); input.type = 'button'; input.className = 'toggle'; input.id = id;
           input.setAttribute('role', 'switch');
@@ -104,6 +112,7 @@ export class Menu {
   }
   refresh() {
     for (const { it, input, out } of Object.values(this.ctrls)) {
+      if (it.type === 'button') continue;
       const v = settings[it.k];
       if (it.type === 'select') input.value = String(v);
       else if (it.type === 'range') { input.value = v; out.textContent = it.k === 'fov' ? v + '°' : (+v).toFixed(it.step < 0.1 ? 2 : 1); }

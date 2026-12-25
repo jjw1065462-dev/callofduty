@@ -43,7 +43,7 @@ class NetBrain {
   shotBy() {}
 }
 
-class Avatar {
+export class Avatar {
   constructor(scene, tpl, slot, info, physics) {
     this.slot = slot; this.scene = scene;
     this.s = new Soldier(scene, tpl, { p: [0, -50, 0], yaw: 0 }, 10 + slot, { physics });   // physics: 쓰러질 때 래그돌 · 총 떨어뜨리기에만
@@ -59,7 +59,7 @@ class Avatar {
     if (key === this.key) return; this.key = key; this.info = info;
     const op = opById(info.op), col = SQUAD[this.slot % SQUAD.length].css;
     const [h, w] = BUILD[op.id] || BUILD.base; this.s.body.scale.set(w, h, w); this.h = h;
-    this.tag = tagOf(info.name, this.slot);
+    this.tag = info.tag || tagOf(info.name, this.slot);
     this.plate.material.map?.dispose(); this.plate.material.map = plateTex(this.tag, col); this.plate.material.needsUpdate = true;
     this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col, this.tag); this.dia.material.needsUpdate = true;
   }

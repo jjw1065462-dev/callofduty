@@ -85,18 +85,20 @@ export class Raid {
     if (t && d && !this.f.act && t.dist > this.doors.center(d).distanceTo(eye) + 0.3) this.tgt = null; else this.tgt = t;
     if (this.tgt) d = null;
     this.aim = d;
+    const shut = d && this.gate?.(d);   // 튜토리얼: 아직 못 여는 문이면 안내 문구
     // F (터치: 행동 버튼): 사람 = 수갑(길게) · 보고 / 문 = 톡 열기·닫기 · 누르고 있기 살짝 / 아무것도 없으면 외치기
     const fDown = (input.down('KeyF') || input.held.has('interact')) && !player.dead;
     const fHit = (input.hit('KeyF') || input.tap?.has('interact')) && !player.dead;   // 프레임 사이에 짧게 톡 누른 것도 놓치지 않게
     if ((fDown || fHit) && !this.f.down) {
       if (this.tgt) { this.f = { down: true, t: 0, door: null, peek: false, act: true }; this.prog = this.people.press(this.tgt); }
+      else if (shut) { this.f = { down: true, t: 0, door: null, peek: false }; hud.toast(shut, 1.6); }
       else if (d) this.f = { down: true, t: 0, door: d, peek: false };
       else { this.f = { down: true, t: 0, door: null, peek: false }; this.people?.yell(); }
     }
     if (fDown && this.f.act && this.prog != null) this.prog = this.people.hold(dt);
     if (fDown && this.f.door) {
       this.f.t += dt;
-      if (this.f.t > HOLD) { this.f.peek = true; this.doors.nudge(this.f.door, player.position(), dt); }
+      if (this.f.t > HOLD) { this.f.peek = true; this.doors.nudge(this.f.door, player.position(), dt); this.onDoor?.('nudge', this.f.door); }
     }
     if (!fDown && this.f.down) {
       if (this.f.act) { this.people.release(); this.prog = null; }
@@ -104,13 +106,15 @@ export class Raid {
       if (fd && !this.f.peek) {
         const r = this.doors.toggle(fd, player.position());
         if (r === 'locked') hud.toast('잠긴 문 · G(터치: 램)로 부수기', 1.6);
+        this.onDoor?.(r, fd);
       }
       if (fd) this.doors.release(fd);
       this.f.down = false;
     }
     // 배터링 램: G (터치: 램 버튼). 휘둘러 맞는 순간에 앞의 문을 침
     if ((input.hit('KeyG') || input.tap.has('melee')) && !player.dead) {
-      if (d) this.ram(d);
+      if (shut) hud.toast(shut, 1.6);
+      else if (d) this.ram(d);
       else hud.toast('램으로 칠 문이 없습니다', 0.8);
     }
     // 손전등: T (터치: 손전등 버튼)
@@ -122,6 +126,7 @@ export class Raid {
     const ok = weapons.gear.swing(() => {
       if (!this.active || player.dead || this.doors.center(d).distanceTo(player.currEye) > 2.7) return;
       const r = this.doors.ram(d, player.position());
+      this.onDoor?.('ram:' + r, d);
       this.lungeT = 0.4; effects.shake = Math.max(effects.shake, r === 'hold' ? 0.4 : 0.5);
       if (r === 'hold') hud.toast(`문이 버팁니다 (${d.ramHits}번째)`, 0.9);
       else if (r === 'break') hud.toast('잠금 부숨', 1);

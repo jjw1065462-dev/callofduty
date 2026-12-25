@@ -59,8 +59,8 @@ export function setupAccountUI(acc, { onClose, onState } = {}) {
     }
     $('acNote').textContent = note();
   };
-  const open = (force = false) => {
-    move = wantMove; wantMove = false;
+  const open = (force = false, m = null) => {   // m: 'up' 새 계정 만들기로 열기 (처음 온 사람 · 튜토리얼 뒤)
+    move = wantMove; wantMove = false; if (m) mode = m;
     draw(); $('acX').hidden = force; $('acGuest').hidden = !!acc.user;
     $('acct').hidden = false;
     if (!$('acForm').hidden && !matchMedia('(pointer: coarse)').matches) setTimeout(() => { try { $($('acEmail').value ? 'acPw' : 'acEmail').focus({ preventScroll: true }); } catch (e) {} }, 50);   // 터치 기기는 키보드가 바로 뜨지 않게

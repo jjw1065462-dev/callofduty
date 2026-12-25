@@ -463,6 +463,7 @@ export class Weapons {
       else this.ctx.vehicles.bounceNote(veh, w.pen ?? 1, r.armor);
     }
     if (wh) {
+      this.ctx.onWorldHit?.(wh.collider);   // 훈련 표적
       if (fx || !end) { effects.impact(wh.point, wh.normal); if (!veh) { const A = audio.at(wh.point); audio.wall(A.dist, A.pan); } }
       if (w.hotTracer) this.fire.lick(wh.point, !!w.wp);
       end = end || new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);

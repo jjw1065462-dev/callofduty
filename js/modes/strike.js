@@ -563,6 +563,17 @@ export class StrikeOps {
     this.ui.box.hidden = true; this.ui.calls.hidden = true;
     void soldiers; void level;
   }
+  // 기본 훈련 (modes/tutBasic.js): 적 · 목표 없이 부르기와 포드만. 재사용 대기는 아주 짧게
+  //   tut: { dead: () => 쓰러진 동료가 있는지, reinf: (자리) => 동료 다시 내려보내기 }
+  startTut(ids, tut) {
+    this.stop(true); this.tut = tut; this.variant = 'tut'; this.D = DIFFS[1]; this.nP = 1; this.active = true; this.over = false; this.planning = false; this.t = 0;
+    this.mods = []; this.modCd = 0.04; this.lives = this.livesMax = this.D.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null; this.calm = { on: true, t: 1e9 }; this.fog = false;
+    for (const k of ['events', 'flyers', 'pods', 'falling', 'turrets', 'mines', 'flares', 'beacons', 'shells', 'sites', 'outposts', 'pois', 'items', 'zones']) this[k] = [];
+    this.taken = new Set(); this.markEls = new Map(); this.ui.marks.replaceChildren(); this.op = null; this.cur = null; this.samples = 0; this.nCalls = 0; this.supTaken = 0; this.lastCall = '';
+    this.calls = ids.map(id => tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
+    this.root.visible = true; this.renderCalls(); this.ui.box.hidden = true; this.ui.calls.hidden = false; document.body.classList.add('pve');
+  }
+  addTutCall(id) { if (this.tut && !this.calls.some(c => c.id === id)) { this.calls.push(id === 'reinf' ? { ...REINF } : tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool.push(0); this.renderCalls(); } }
   // 호출 목록: 출격 준비에서 고른 스트라타젬 + 공통(보급 · 멀티면 증원)
   setCalls() {
     this.calls = stratLoadout.active().map(id => tuneCall({ id, ...STRATAGEMS[id] }, this.up));   // up: 격납고 강화 단계 (main.js applyLoadout)
@@ -612,7 +623,7 @@ export class StrikeOps {
     this.root.clear(); this.root.visible = false; this.aimMk = null; this.falling = []; this.thrown = [];
     this.carrying = null; this.turning = null; this.c.player.carrying = false; if (this.term) this.closeTerm();
     if (this.preview) { this.c.weapons.ctx.grenades.hidePreview(); this.preview = false; }
-    this.active = false; this.menu = false; this.aimCall = -1; this.seq = '';
+    this.active = false; this.menu = false; this.aimCall = -1; this.seq = ''; this.tut = null;
     this.ui.arm.hidden = true; document.body.classList.remove('pvTyping');
     if (!keepUi) { this.ui.box.hidden = true; this.ui.calls.hidden = true; this.ui.marks.replaceChildren(); document.body.classList.remove('pve', 'pvMenu'); hud.waveBanner(null); this.c.weapons.clearGear(); this.c.weapons.fire.clear(); }
     this.markEls = new Map();
@@ -1125,7 +1136,7 @@ export class StrikeOps {
       const ar = Math.min(player.armorMax - player.armor, Math.ceil(player.armorMax * 0.4)); if (ar > 0) player.armor += ar;
       const got = [g.ammo && '탄약', g.fuel && '연료', g.nades && `수류탄 +${g.nades}`, g.stims && `주사기 +${g.stims}`, ar > 0 && `방탄 +${Math.round(ar)}`].filter(Boolean);
       if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return true; }
-      audio.pickup(); this.dropItem(it); this.tx({ k: 'wpk', id: it.nid });   // 멀티: 상자 네 개를 나눠 씀
+      audio.pickup(); this.supTaken = (this.supTaken | 0) + 1; this.dropItem(it); this.tx({ k: 'wpk', id: it.nid });   // 멀티: 상자 네 개를 나눠 씀
       hud.toast(`${got.join(' · ')} · 남은 상자 ${it.pod.items.filter(q => q.enabled).length}`, 2.2);
       return true;
     }
@@ -1222,7 +1233,7 @@ export class StrikeOps {
     if (done == null) return;
     const C = this.calls[done];
     if (this.cool[done] > 0) { this.c.hud.toast(`${C.name} 재사용 대기 ${Math.ceil(this.cool[done])}초`, 1.4); this.c.audio.empty?.(); this.seq = ''; return; }
-    if (C.id === 'reinf' && !this.cs?.anyDead()) { this.c.hud.toast('쓰러진 동료가 없습니다', 1.4); this.c.audio.empty?.(); this.seq = ''; this.menu = false; document.body.classList.remove('pvTyping', 'pvMenu'); return; }
+    if (C.id === 'reinf' && !(this.tut ? this.tut.dead() : this.cs?.anyDead())) { this.c.hud.toast('쓰러진 동료가 없습니다', 1.4); this.c.audio.empty?.(); this.seq = ''; this.menu = false; document.body.classList.remove('pvTyping', 'pvMenu'); return; }
     this.menu = false; this.seq = ''; this.aimCall = done; this.block = true;
     document.body.classList.remove('pvTyping'); document.body.classList.add('pvMenu');
     this.c.audio.hudBlip?.(2);
@@ -1289,7 +1300,7 @@ export class StrikeOps {
   }
   callIn(i, pos) {
     const C = this.calls[i], { audio, comms } = this.c;
-    this.cool[i] = this.cdOf(C); this.nCalls = (this.nCalls || 0) + 1; this.aimCall = -1; document.body.classList.remove('pvMenu');
+    this.cool[i] = this.cdOf(C); this.nCalls = (this.nCalls || 0) + 1; this.lastCall = C.id; this.aimCall = -1; document.body.classList.remove('pvMenu');
     const { B, delay } = this.beacon(C, pos);
     // 멀티: 동료 화면에도 같은 신호기 · 전투기 · 폭탄 줄 · 포드 (같은 seed → 같은 폭탄 자리)
     const seed = (Math.random() * 2147483647) | 0, cam = this.c.camera.position;
@@ -1299,7 +1310,7 @@ export class StrikeOps {
     audio.wristTap?.(); comms.triggerRadioComms(C.cat === 'air' ? '전투기 HAWK' : 'TF-09 HQ', msg, 2.4);
     if (C.cat === 'air') this.c.hud.toast(C.mines ? `⚠ ${C.name} — 지뢰는 나도 밟으면 터짐` : `⚠ ${C.name} — 위험 반경 ${C.danger}m · 나도 다침${C.nuke ? ' · Alt 다이브로 피해 감소' : ''}`, 2.8);
     if (C.id === 'reinf') {   // 증원: delay 초 뒤 쓰러진 동료가 신호기 자리로 강하
-      this.events.push({ t: delay, fn: () => this.tx({ k: 'reinf', p: [pos.x, pos.y, pos.z] }) });
+      this.events.push({ t: delay, fn: () => this.tut ? this.tut.reinf(pos) : this.tx({ k: 'reinf', p: [pos.x, pos.y, pos.z] }) });
       return;
     }
     if (C.cat === 'air') withSeed(seed, () => this.airRun(C, pos, delay));
@@ -1944,10 +1955,9 @@ export class StrikeOps {
     if (this.term) { const tp = this.term.term, pp0 = player.position(); if (player.dead || Math.hypot(tp.x - pp0.x, tp.z - pp0.z) > 4) this.closeTerm(); }
     // 탈출
     if (this.phase === 'exfil' && !this.over) this.updateExfil(dt);
-    if (!this.over && !this.guest && this.anyAlive()) this.tickCalm(dt);
-    if (!this.over) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
-    this.updateVehicles(dt);
-    if (!this.over) this.updateOutposts(dt);
+    if (!this.tut && !this.over && !this.guest && this.anyAlive()) this.tickCalm(dt);
+    if (!this.tut && !this.over) { if (this.variant === 'zombie') this.updateZombies(dt); else this.updateEnemies(dt); }
+    if (!this.tut) { this.updateVehicles(dt); if (!this.over) this.updateOutposts(dt); }
     this.updateTurrets(dt); this.updateMines(dt);
     // 지원 요청 지정
     // 신호기 들고 있음: 궤적 미리보기 → 사격(K · 터치 사격)으로 던짐 → 떨어진 자리에서 발동 (P: 발밑에 바로)
@@ -1978,7 +1988,7 @@ export class StrikeOps {
     // 호출 대기: 조준점 아래 작은 글씨 (사격 또는 K)
     const armTxt = this.aimCall >= 0 ? `<b>${this.calls[this.aimCall].name}</b> 신호기 · ${touch ? '사격 버튼: 던지기' : '사격(K · 클릭): 던지기 · P: 발밑에 바로'}` : '';
     if (this.ui.arm._t !== armTxt) { this.ui.arm._t = armTxt; this.ui.arm.innerHTML = armTxt; this.ui.arm.hidden = !armTxt; }
-    this.drawObjs();
+    if (!this.tut) this.drawObjs();
     // 지금 목표: 가장 가까운 남은 목표
     const pp = player.position();
     const left = this.sites.filter(s => !s.done && !s.side && !s.locked);
