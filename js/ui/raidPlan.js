@@ -104,7 +104,7 @@ export class RaidPlan {
       <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${tr.coward / tn * 100}%"></span><span class="n" style="width:${tr.normal / tn * 100}%"></span><span class="f" style="width:${tr.fanatic / tn * 100}%"></span></div>
         <div class="rpBarL"><span class="c">겁쟁이 약 ${ps.c}%</span><span class="n">보통 약 ${ps.n}%</span><span class="f">광신 약 ${ps.f}%</span></div>
         <p class="rpNote">겁쟁이는 대개 한 번에 따르고 광신은 거의 안 따름. 섬광탄 · 문 부수기 직후에 외치면 더 잘 따름. 광신은 거짓 항복이 잦고 권총이나 칼을 숨기기도 함 — 등을 보이지 말고 바로 수갑. 몇 명은 방을 옮겨 다니고, 소리를 들으면 확인하러 오거나 숨어서 문을 겨눕니다. 놓친 용의자는 다른 문으로 돌아오기도 합니다.</p></section>
-      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 배터링 램으로 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li><li>용의자 절반쯤은 권총(방패로 막힘), 나머지는 소총(방패를 뚫음)</li><li>조끼를 입은 용의자는 몸통이 방탄 — 권총탄은 절반만 듦. 머리나 팔다리를 노릴 것</li><li>체력 ${RAID_HP} · 치료 주사기 ${this.info.stims}개 — 몇 발이면 쓰러짐</li></ul></section>
+      <section><h4>정찰 정보</h4><ul class="rpIntel"><li>전등이 꺼진 방 ${I.dark}곳 (지도에 빗금) — 손전등 T</li><li>건물 안 문 일부는 잠겨 있음 — 배터링 램으로 부숨 (소리 큼)</li><li>수갑 ${I.cuffs}개 · 섬광탄 ${I.flash ?? 1}개</li><li><b>용의자 절반 이상은 사복</b> — 차림으로는 민간인과 구분이 안 됩니다. 무기와 손을 보세요 (권총을 숨긴 사람도 있음)</li><li>용의자 절반쯤은 권총(방패로 막힘), 나머지는 소총(방패를 뚫음)</li><li>맞은 부위가 다칩니다: 팔 = 재장전 · 반동, 다리 = 이동 · 점프. 주사기로 나음</li><li>조끼를 입은 용의자는 몸통이 방탄 — 권총탄은 절반만 듦. 머리나 팔다리를 노릴 것</li><li>체력 ${RAID_HP} · 치료 주사기 ${this.info.stims}개 — 몇 발이면 쓰러짐</li></ul></section>
       <section><h4>진입구</h4><div class="rpEnts">${ent}</div></section>
       <section><h4>장비</h4>
         <div class="rpRow"><span>무기</span>${Object.entries(SHIELD_KIT).map(([k, a]) => chip('shield', k, a.name, a.desc)).join('')}</div>

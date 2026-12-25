@@ -150,7 +150,7 @@ export class Raid {
   applyCam(camera) {
     if (!this.active) return;
     const { player, physics } = this.o;
-    const k = this.lean;
+    const k = this.lean; player.leanX = k * this.leanMax;   // 부상 판정: 기울인 윗몸 자리
     if (k) {
       rgt.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).multiplyScalar(Math.sign(k));
       const h = physics.ray(camera.position, rgt, LEAN + 0.2, player.collider);

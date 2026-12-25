@@ -191,7 +191,7 @@ export class Weapons {
       this.reloadT = 1; this.reloadDur = 1;
       return;
     }
-    this.reloadDur = (s.mag === 0 ? w.reloadEmpty : w.reload) * (this.reloadMul || 1); this.reloadT = this.reloadDur;
+    this.reloadDur = (s.mag === 0 ? w.reloadEmpty : w.reload) * (this.reloadMul || 1) * (this.hurtReload || 1); this.reloadT = this.reloadDur;
     this.ctx.audio.reload(this.reloadDur, WEAPONS[this.current].slot === 2 ? 'pistol' : 'rifle', this.current, s.mag === 0);
     if (this.current === 'sniper' && s.mag === 0) { const B = this.models.sniper.anim.boltEvents, E3 = 0.5 * this.reloadDur + 0.25; this.ctx.audio.bolt?.(E3); }
   }
@@ -505,8 +505,9 @@ export class Weapons {
     audio.shot(w.sound, w.sound === 'rifleSup' ? null : this.current);
     const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT) * (this.ctx.player.crouched ? this.op?.steady ?? 1 : 1);   // 베어 · 불워크: 앉거나 엎드리면 반동 30% 감소
-    this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong);
-    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong);
+    const hurt = this.hurtRecoil || 1;   // 급습: 팔을 다치면 총을 잘 못 누름
+    this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong) * hurt;
+    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong) * (hurt > 1 ? hurt * 1.25 : 1);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
     this.kick = (1 + 0.3 * strong) * (w.recoilPitch > 3 ? 1.5 : w.spin ? 0.4 : 1);
     if (w.spin) this.ctx.effects.shake = Math.max(this.ctx.effects.shake || 0, 0.05);   // 미니건: 계속 덜덜 떨림

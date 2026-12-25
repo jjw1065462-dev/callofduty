@@ -5,7 +5,7 @@ import { STRATAGEMS, PICKABLE, CAT_NAME, CAT_COLOR, colorOf, descOf } from '../m
 import { IMG, esc, sgi, duo, art, secs, LOCK, CHECK, CHEV, gearDesc, specRows, specHtml } from './gearInfo.js';
 
 const $ = id => document.getElementById(id);
-const ICON = {
+export const ICON = {
   credits: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4.4 1 6.6L12 17l-5.5 3 1-6.6L3 9l6-1z"/></svg>',
   tokens: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4.5v11L12 22l-8-4.5v-11z"/><path d="M8 12l3 3 5-6" stroke="#111" stroke-width="2" fill="none"/></svg>',
   coins: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#111" stroke-width="1.6"/></svg>',

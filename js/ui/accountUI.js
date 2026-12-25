@@ -1,4 +1,4 @@
-// 계정 창 · 계급장 · 경험치 팝업
+// 계정 창 · 계급장
 import { levelOf, MAX_LV } from '../meta/progress.js';
 import { cleanName, NAME_MAX } from '../meta/account.js';
 
@@ -20,29 +20,6 @@ export function insignia(idx) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true">${body}</svg>`;
 }
 export const lvLine = (L) => L.lv >= MAX_LV ? `Lv ${L.lv} · 최고 레벨` : `Lv ${L.lv} · ${L.into.toLocaleString()} / ${L.need.toLocaleString()} XP`;
-
-// 판이 끝난 뒤 경험치 팝업
-let popT = 0;
-export function showXp(res, lines, extra = '') {
-  const el = $('xpPop'), dead = $('dead'), res0 = !dead.hidden;
-  // 결과 창이 떠 있으면 그 옆에 붙어 있고(가리지 않게), 아니면 위쪽에 잠깐 떴다 사라짐
-  (res0 ? dead : document.body).append(el); el.classList.toggle('in', res0);
-  const hide = (ms) => { clearTimeout(popT); if (!res0) popT = setTimeout(() => { el.hidden = true; }, ms); };
-  if (!res) {   // 경험치 없이 재화만
-    el.innerHTML = `<div class="xpTop"><div><b>보상</b></div></div>${extra}`;
-    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
-    hide(6500); return;
-  }
-  const { before: B, after: A, gained } = res;
-  const up = A.lv > B.lv, rankUp = A.rank.idx > B.rank.idx;
-  el.innerHTML = `<div class="xpTop"><i class="rkIns">${insignia(A.rank.idx)}</i><div><b>${A.rank.name}</b><div style="color:var(--hud-dim);font-size:12px">${lvLine(A)}</div></div><div class="xpGain">+${gained.toLocaleString()} XP</div></div>
-    ${lines?.length ? `<ul>${lines.map(l => `<li>${esc(l[0])}<i>${l[1] > 0 ? '+' : ''}${l[1].toLocaleString()}</i></li>`).join('')}</ul>` : ''}
-    <div class="xpBar"><span style="width:${up ? 0 : Math.round(B.frac * 100)}%"></span></div>
-    ${up ? `<div class="xpUp">${rankUp ? `진급! ${A.rank.name}` : 'LEVEL UP'} · Lv ${A.lv}</div>` : ''}${extra}`;
-  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
-  requestAnimationFrame(() => requestAnimationFrame(() => { const s = el.querySelector('.xpBar span'); if (s) s.style.width = Math.round(A.frac * 100) + '%'; }));
-  hide(up ? 9000 : 7500);
-}
 
 // 계정 창
 //   로그인 · 새 계정 만들기 · 내 계정(이름 바꾸기 · 비밀번호 바꾸기 메일 · 로그아웃 · 삭제)

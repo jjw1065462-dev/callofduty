@@ -9,7 +9,7 @@ import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 import { RaidTactics } from './raidTactics.js';
-import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, PISTOL_P, ROAM_P, SOAK, PLATE_P, obeyP, judge, scoreOf } from './raidRules.js';
+import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, obeyP, judge, scoreOf } from './raidRules.js';
 
 const now = () => performance.now() / 1000;
 const ACTIVE = new Set(['free', 'run', 'armed', 'reach', 'draw']);   // 아직 제압하지 못한 용의자
@@ -46,6 +46,13 @@ export function civLooks(n, seed = 7) {
   });
 }
 
+// 사복 용의자의 겉모습: 민간인과 같은 실사 사람들 가운데 민간인으로 안 쓴 사람 → 차림만 보고는 누가 용의자인지 모름 (무기 · 행동으로 판단)
+export function susLooks(n, seed, civ) {
+  const r = mulberry(seed * 733 + 41), used = new Set(civ.map(l => l.person));
+  const ids = Object.keys(PEOPLE).filter(id => !used.has(id)).map(id => [id, r() + (PEOPLE[id] === 'f' ? 0.45 : 0)]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 남자가 많지만 여자도 섞임
+  return ids.slice(0, n).map(person => ({ sus: true, woman: PEOPLE[person] === 'f', build: 'athletic', eth: 'white', face: 'open', h: (PEOPLE[person] === 'f' ? 0.94 : 0.98) + r() * 0.07, person }));
+}
+
 export class RaidPeople {
   // o: { level, physics, player, camera, hud, audio, dummies, civs(Soldier 목록), effects }
   constructor(o) {
@@ -79,7 +86,8 @@ export class RaidPeople {
     this.hostRoom = hostRoom;
     // 인원: 맵마다 정한 범위에서 판마다 다름 (작전 지도에는 범위만 나옴)
     const N = R.cfg.people || { sus: [6, 9], civ: [2, 4] }, pick = ([a, b]) => a + Math.floor(rnd() * (b - a + 1));
-    const pool = dummies.list.filter(d => !civs.includes(d)), sus = pool.slice(0, Math.min(pool.length, pick(N.sus))), nCiv = 1 + pick(N.civ);
+    const pool = dummies.list.filter(d => !civs.includes(d)).map(d => [d, rnd()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 무장 조직원 차림과 사복을 섞음
+    const sus = pool.slice(0, Math.min(pool.length, pick(N.sus))), nCiv = 1 + pick(N.civ);
     for (const d of pool) { d.soak = null; if (d.brain) d.brain.tac = null; if (!sus.includes(d)) dummies.hide(d); }
     this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list }); this.tac.reset(); this.saidVest = false;
     // 용의자
@@ -88,12 +96,14 @@ export class RaidPeople {
       const r = i === 0 ? hostRoom : hall ? halls[Math.floor(rnd() * halls.length)] : pickRoom(rooms);
       const p = spotIn(r); if (!p) { dummies.hide(d); return; }
       dummies.spawnGuard(d, { p, yaw: faceTo(p, r), patrol: null, hp: HP0 });
-      const hg = rnd() < PISTOL_P; d.setHandgun(hg, null); d.brain.gun = hg ? null : RIFLE; d.brain.boost = 1.3;
+      const plain = !!d.look?.sus, hg = rnd() < PISTOL_P + (plain ? 0.2 : -0.25);   // 사복은 권총이 많고, 무장 조직원은 소총이 많음
+      d.rifle.visible = true; d.relaxed = false;
+      d.setHandgun(hg, null); d.brain.gun = hg ? null : RIFLE; d.brain.boost = 1.3;
       const tr = rnd(), trait = tr < 0.35 ? 'coward' : tr < 0.8 ? 'normal' : 'fanatic';
       const T = TRAITS[trait], m0 = T.m[0] + rnd() * (T.m[1] - T.m[0]);
       this.add({ d, kind: 'sus', trait, st: 'free', room: r, m0, morale: m0, hg, hold: rnd() < T.hold ? { kind: rnd() < 0.55 ? 'pistol' : 'knife', out: false, collected: false } : null });
       const P = this.byD.get(d), pl = rnd();
-      P.vest = d.outfit?.vest === false ? null : pl < PLATE_P[trait] ? 'plate' : 'soft'; P.plateHit = 0; if (P.vest) d.soak = (dmg, zone, info) => this.soak(P, dmg, zone, info);
+      P.vest = d.outfit?.vest === false || d.look?.sus ? null : pl < PLATE_P[trait] ? 'plate' : 'soft'; P.plateHit = 0; P.conceal = plain && hg && rnd() < HIDE_P ? 1 : 0; if (P.vest) d.soak = (dmg, zone, info) => this.soak(P, dmg, zone, info);
       this.tac.attach(P, i > 0 && (hall || rnd() < ROAM_P));
     });
     // 민간인 (첫 번째는 인질)
@@ -144,7 +154,7 @@ export class RaidPeople {
         const d = P.d, up = d.alive, busy = P.st === 'run' || P.st === 'free' && d.brain?.state === 'combat';
         return { k: P.kind, st: P.st, up: up ? 1 : 0, at: v3(up ? d.root.position : P.deadAt || d.root.position), y: n(d.root.rotation.y), hp: Math.round(d.hp), dn: d.down ? d.downSide : 0, dis: d.disarmed ? 1 : 0, m: n(P.morale ?? 0), busy: busy ? 1 : 0,
           wp: P.weapon ? (P.weapon.collected ? 2 : 1) : 0, wat: d.rifleBody ? v3(d.rifleBody.translation()) : null, hold: P.hold ? { ...P.hold } : null, arm: v3(P.armAt),
-          f: ['reported', 'cuffed', 'secured', 'incap', 'fake', 'faked', 'refused', 'warned', 'killBad'].filter(k => P[k]), ph: P.plateHit | 0, yl: P.yells | 0 };
+          f: ['reported', 'cuffed', 'secured', 'incap', 'fake', 'faked', 'refused', 'warned', 'killBad'].filter(k => P[k]), ph: P.plateHit | 0, yl: P.yells | 0, cn: P.conceal ? 1 : 0 };
       }) };
   }
   loadRun(m) {
@@ -155,6 +165,7 @@ export class RaidPeople {
         const P = this.list[i], d = P.d;
         for (const k of s.f) P[k] = true;
         P.morale = s.m; P.plateHit = s.ph; P.yells = s.yl;
+        if (P.kind === 'sus' && (!s.cn || s.st !== 'free')) P.conceal = 0;   // 이미 꺼낸 무기를 다시 숨기지 않게
         if (P.hold && s.hold) Object.assign(P.hold, s.hold);
         d.root.position.set(...s.at); d.base.copy(d.root.position); d.root.rotation.y = d.yaw0 = s.y;
         if (s.wat || s.wp === 2 || s.dis && P.kind === 'sus') {   // 놓친 총: 바닥에 있던 자리로 · 회수했으면 없음
@@ -249,6 +260,17 @@ export class RaidPeople {
     if (!d.down && !d.disarmed && d.root.position.distanceTo(this.o.camera.position) > 3 && Math.random() < TRAITS[P.trait].flee) { this.take(P, 'run'); P.fleeT = 2 + Math.random() * 2; P.flee = null; }
     else this.fight(P, 0.35 + Math.random() * 0.45);
     this.o.hud.toast('불응 — 사격 허가', 1.3);
+  }
+  // 사복 · 권총 일부: 눈치채기 전에는 총을 허리 뒤에 숨기고 민간인처럼 서 있음 → 싸우기로 하면 꺼냄 (꺼내는 동안은 못 쏨)
+  hidden(P, dt) {
+    const d = P.d, B = d.brain;
+    if (P.conceal === 1) {
+      if (P.st === 'free' && B.state !== 'combat' && !d.disarmed) { d.pose = 'side'; d.poseK = 1; d.relaxed = true; d.rifle.visible = false; return; }
+      P.conceal = 2; P.drawT = 0.6; d.relaxed = false;
+      if (P.st === 'free' && !d.disarmed) { d.pose = 'waist'; d.poseK = 1; B.reactT = Math.max(B.reactT, 0.7); this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.5, { pan: this.pan(d) }); }
+    }
+    P.drawT -= dt;
+    if (P.st !== 'free' || d.disarmed || P.drawT <= 0) { P.conceal = 0; if (P.st === 'free') d.pose = null; if (!d.disarmed) d.rifle.visible = true; }
   }
   // 사기 깎기 (성향마다 정도가 다름)
   shake(P, n) { if (P.kind === 'sus' && P.d.alive) P.morale = clamp(P.morale - n * TRAITS[P.trait].k, 0, 100); }
@@ -545,6 +567,7 @@ export class RaidPeople {
       if (P.deadAt && d.ragdoll && d.deathT < 4) P.deadAt.copy(d.ragdoll.center());
       if (P.kind === 'sus' && d.disarmed && d.rifleBody && !P.weapon) P.weapon = { collected: false };
       if (P.kind !== 'sus' || !d.alive) continue;
+      if (P.conceal) this.hidden(P, dt);
       P.hot = P.st === 'free' && d.brain?.state === 'combat';   // 이미 싸우는 중이었나 (쏜 총소리로 방금 놀란 것은 빼려고 한 프레임 늦게)
       if (P.st === 'free') {
         if (d.disarmed && !P.dis) { P.dis = true; this.shake(P, M.disarm); } else if (!d.disarmed) P.dis = false;

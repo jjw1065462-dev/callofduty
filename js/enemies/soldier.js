@@ -112,8 +112,9 @@ export class Soldier {
       this.bind[s + 'Fingers'] = this.b[s + 'Fingers'].flat().concat(this.b[s + 'Thumb']).map(b => b.quaternion.clone());
     }
     // 민간인: 총 든 병사 대기 자세 대신 똑바로 선 편한 자세 (기본 자세 = 곧은 다리 · 곧은 허리) 로 끌어당김
+    //   사복 용의자(look.sus)는 무기를 숨기고 있을 때만 (raidPeople 이 켬)
     this.relaxed = !!this.look?.civ;
-    if (this.relaxed) {
+    if (this.relaxed || this.look?.sus) {
       this.rest = ['Hips', 'Spine', 'Spine1', 'Spine2', ...['Left', 'Right'].flatMap(s => ['UpLeg', 'Leg', 'Foot'].map(n => s + n))]
         .map(n => [bone(n), bone(n).quaternion.clone()]);
       this.restHip = bone('Hips').position.clone(); this.breath = idx * 1.7;
@@ -307,7 +308,7 @@ export class Soldier {
     this.body.add(this.rifle); this.disarmed = false;
   }
   dropRifle(dir, speed = 1.2) {
-    const r = this.rifle;
+    const r = this.rifle; r.visible = true;
     this.root.updateMatrixWorld(true); r.updateMatrixWorld(true);
     this.root.parent.attach(r);
     const box = Soldier.rifleBox ??= new THREE.Box3().setFromObject(this.tpl.rifle, true);
