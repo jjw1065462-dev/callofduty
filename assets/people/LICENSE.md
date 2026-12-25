@@ -24,4 +24,7 @@ SOFTWARE.
 Source: Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox)
 Files here are converted from Assets/Avatars/Adults/{Male_Adult_02,08,09,11,13,14,16,20, Female_Adult_01,02,04,07,08,13,14,17}
 and Assets/Avatars/Children/{Female_Child_01 → k01, Female_Child_02 → k02, Male_Child_01 → k03, Male_Child_02 → k04}
+and Assets/Avatars/Adults/{Male_Adult_15 → a01, Male_Adult_17 → a02, Male_Adult_19 → a03, Male_Adult_21 → a04,
+Female_Adult_06 → a05, Female_Adult_10 → a06} and Assets/Avatars/Professions/{Delivery_Male_01 → a07, Wood_Male_01 → a08}
+(a02 and a07: clothes recoloured, logo painted out)
 (FBX → glTF binary, bones renamed to Mixamo-style names, textures resized to 1024/512).

@@ -12,7 +12,8 @@ export default {
   fill: (r) => r.f === 0 ? [[['store/crate', 0, 0], ['store/crate2', 0.95, 0.1, 0.2]], [['x:pallet', 0, 0]], [['x:palletS', 0, 0], ['store/barrel', 1.0, 0.3]]]
     : /복도|로비/.test(r.name) ? null : /창고|서류/.test(r.name) ? [[['x:pallet', 0, 0]], [['store/crate', 0, 0], ['store/crate2', 0.9, 0]]]
     : [[['x:file', 0, 0], ['x:file', 0.52, 0], ['x:file', 0, -0.62, Math.PI], ['x:file', 0.52, -0.62, Math.PI]], [['office/couch', 0, 0], ['office/ctable', 0, 1.15, Math.PI / 2]], [['office/shelf', 0, 0], ['office/shelf', 0, -0.4, Math.PI]]],
-  sets: ['office', 'store'],
+  sets: ['office', 'store', 'work', 'out', 'more'],
+  town: { set: 'town', wac: 0.15, N: 'whA whB whC', S: 'offD whB offB', W: 'whC mill', E: 'offD whB', gap: 6, d: 15, paved: true, cars: ['sedan', 'van', 'pickup'], trees: ['oak', 'pine'], sky: [['offF', 130, 40, 0], ['offA', -120, 130, 0]] },
   lamp: 'panel',
   doors: { wood: ['oak', 'walnut'] },
   mats: ({ PB, FL }) => ({
@@ -54,14 +55,14 @@ export default {
     };
     at(0); { const w = inner(B1, MT.concW);
       w(x0, 4, x1, 4, [M(9.2), M(15.2, { lock: 0.6 }), M(24.2)]); w(x0, 1.6, S.x0, 1.6, [M(7.2), M(15.2)]); w(S.x1, 1.6, x1, 1.6, [M(3)]);
-      w(-4, 4, -4, z1); w(4, 4, 4, z1, [M(5.5, { lock: 0.5 })]); w(-4, z0, -4, 1.6, [M(7.6, { lock: 0.3 })]); w(S.x0, z0, S.x0, S.back, [M(2.6)]); w(S.x1, z0, S.x1, S.back); stairWalls(0, B1, MT.concW); }
+      w(-4, 4, -4, z1); w(4, 4, 4, z1, [M(5.5, { lock: 0.5 })]); w(-4, z0, -4, 1.6, [M(7.6, { lock: 0.3 })]); w(S.x0, z0, S.x0, S.back, [M(2.6)]); w(S.x1, z0, S.x1, S.back, [M(2.4, { lock: 0.3 })]); stairWalls(0, B1, MT.concW); }
     at(1); { const w = inner(F1, MT.wall1), da = { dado: [MT.dado, MT.dado, 0.9] };
       w(x0, 4, x1, 4, [D(7.6), [14, 18, 'gap'], D(22.6), D(28.4)], { dado: [MT.dado, null, 0.9] }); w(x0, 1.6, S.x0, 1.6, [D(4.2), D(13.2), D(17.6, { hinge: 1 })], { dado: [null, MT.dado, 0.9] });
       w(S.x1, 1.6, x1, 1.6, [[2.4, 4.4, 'door', { dbl: true, mat: 'metal' }]], { dado: [null, MT.dado, 0.9] });
-      w(-5, 4, -5, z1, [D(1.7)]); w(5, 4, 5, z1); w(11, 4, 11, z1, [D(3)]); w(-8, z0, -8, 1.6, [D(5.4)]); w(S.x0, z0, S.x0, S.back, [D(2.6)]); w(S.x1, z0, S.x1, S.back, [M(4.6, { lock: 0.4 })]); stairWalls(1, F1, MT.wall1); }
+      w(-5, 4, -5, z1, [D(1.7)]); w(5, 4, 5, z1, [D(2.85)]); w(11, 4, 11, z1, [D(3)]); w(-8, z0, -8, 1.6, [D(5.4)]); w(S.x0, z0, S.x0, S.back, [D(2.6)]); w(S.x1, z0, S.x1, S.back, [M(4.6, { lock: 0.4 })]); stairWalls(1, F1, MT.wall1); }
     at(2); { const w = inner(F2, MT.wall2);
       w(x0, 4, x1, 4, [D(6.6), D(15.4), D(22.2), D(28.2)]); w(x0, 1.6, S.x0, 1.6, [M(5.2, { lock: 0.5 }), D(10.6), D(17.6)]); w(S.x1, 1.6, x1, 1.6, [D(3)]);
-      w(-6, 4, -6, z1, [D(5.5)]); w(4, 4, 4, z1); w(10, 4, 10, z1, [D(2.6)]); w(-8, z0, -8, 1.6, [M(7, { lock: 0.4 })]); w(-2, z0, -2, 1.6, [D(5.6)]); w(S.x0, z0, S.x0, S.back); w(S.x1, z0, S.x1, S.back, [D(2.6, { lock: 0.6 })]); stairWalls(2, F2, MT.wall2); }
+      w(-6, 4, -6, z1, [D(5.5)]); w(4, 4, 4, z1, [D(4)]); w(10, 4, 10, z1, [D(2.6)]); w(-8, z0, -8, 1.6, [M(7, { lock: 0.4 })]); w(-2, z0, -2, 1.6, [D(5.6)]); w(S.x0, z0, S.x0, S.back); w(S.x1, z0, S.x1, S.back, [D(2.6, { lock: 0.6 })]); stairWalls(2, F2, MT.wall2); }
     at('st'); B.railing(S.x0 + 0.08, F2, S.run, 6.08, F2, S.run);
     box(6.2, (B1 + 6.8) / 2, (S.land + S.run) / 2, 0.2, 6.8 - B1, S.run - S.land, MT.concW);   // 계단 가운데 칸막이 벽
     for (const y of [B1, F1]) B.stairs(S, y, FH);

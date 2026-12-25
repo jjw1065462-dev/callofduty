@@ -39,6 +39,7 @@ const doors = [
   [1, -24, 13, DW], [1, -20.4, 22.6, W], [1, -16, 22.6, W], [1, -9.5, 13, DW], [1, -3, 18, W], [1, 3, 18, W], [1, 8, 13, W], [1, 15, 20, W], [1, 21.5, 13, DW],
   [1, -12, -3.6, DW], [1, -12, 5.6, W], [1, -20, 1, W], [1, 12, -3.6, W], [1, 12, 5.6, W], [1, 20, 1, { lock: 0.4 }], [1, -24, -8, W], [1, -24, 10, W], [1, 24, -8, W], [1, 24, 10, W],
   [1, -20, -11, M], [1, -8.5, -11, W], [1, 1, -11, W], [1, 10, -11, W], [1, 24, -11, DW], [1, -14, -17, M], [1, 5, -16, W], [1, 16, -20.6, W], [1, 20.4, -20.6, W],
+  [1, -3, -13.8, W], [2, -6, -16.6, W], [2, 1, -16.4, W],   // 옆방으로 바로
   // 2층
   ...[2, 3].flatMap(f => [...[-5.6, 0, 5.6].flatMap(x => [[f, x, -8, BAL], [f, x, 10, BAL]]), ...[-4.8, 1, 6.8].flatMap(z => [[f, -9, z, BAL], [f, 9, z, BAL]])]),
   [2, -24, 13, W], [2, -20.4, 22.6, W], [2, -11, 13, W], [2, 1, 13, DW], [2, 12.5, 13, M], [2, 22.5, 13, DW], [2, -16, 22.6, W], [2, -6, 19, { lock: 0.4 }], [2, 8, 19, W], [2, 17, 19, { lock: 0.4 }], [2, 28, 11.5, { ...EX, lock: 0.5 }],
@@ -52,9 +53,10 @@ const doors = [
 
 export default {
   exits: false,   // 중동의 건물: 미국식 빨간 EXIT 표지 없음
-  cfg: cfgOf(cells, stairs, { floors: [-3.4, 0, 3.4, 6.8], g: 1, bound: 58, gate: 6, fl: ['지하 땅굴', '1층', '2층', '3층'], yardLabel: '시장 거리', people: { sus: [20, 26], civ: [5, 8] }, plain: 6, clearT: 90, planPad: [4, 9, 5, 6],
-    foe: { mix: [0.15, 0.4, 0.45], pistol: 0.22, hide: 0.45, roam: 0.45, hall: 6, check: 3, plate: 1.2 } }),
-  sets: ['bazaar', 'store', 'home', 'street', 'cars'], extra: bigExtras, outGlow: 0x1e160c, lamp: 'bulb', doors: { wood: ['walnut', 'oak'] },
+  cfg: cfgOf(cells, stairs, { floors: [-3.4, 0, 3.4, 6.8], g: 1, bound: 58, gate: 6, fl: ['지하 땅굴', '1층', '2층', '3층'], yardLabel: '시장 거리', people: { sus: [20, 26], civ: [5, 8] }, folk: 'arab', plain: 6, clearT: 90, planPad: [4, 9, 5, 6],
+    foe: { mix: [0.15, 0.4, 0.45], pistol: 0.22, hide: 0.45, roam: 0.45, hall: 3, check: 3, plate: 1.2 } }),
+  sets: ['bazaar', 'store', 'home', 'street', 'cars', 'work', 'edu', 'shop', 'out', 'more'],
+  town: { set: 'arab', wac: 0.25, N: 'vill shack fort shack', S: 'shack vill fort', W: 'fort shack vill shack', E: 'vill shack shack fort', gap: 2.6, d: 13, sand: true, cars: null, trees: null }, extra: bigExtras, outGlow: 0x1e160c, lamp: 'bulb', doors: { wood: ['walnut', 'oak'] },
   mats: ({ PB, FL }) => ({
     out: PB('clay_plaster', 0.3, 0xd9b98c), w: PB('clay_plaster', 0.4, 0xf0d9b0), old: PB('rough_plaster_brick_02', 0.32, 0xffeccc), blue: PB('damaged_plaster', 0.35, 0xb4d4d8), green: PB('damaged_plaster', 0.35, 0xccd6ac), brick: PB('sandstone_blocks_05', 0.35, 0xcdb28a), tile: PB('patterned_terracotta_tiling', 0.6, 0xc9d2cc), rock: PB('sandstone_blocks_05', 0.4, 0xc9ae86), stW: PB('clay_plaster', 0.35, 0xc2a57c),
     fl: PB('patterned_terracotta_tiling', 0.5, 0xc9a07c), terra: PB('patterned_terracotta_tiling', 0.45, 0xd2a582), dirt: PB('sandy_gravel_02', 0.4, 0xb79e78), conc: PB('concrete_floor_worn_001', 0.35, 0xa89a82), wcF: PB('interior_tiles', 0.6, 0xb7b09c),
@@ -119,10 +121,10 @@ export default {
     // ───── 바깥: 안뜰 · 시장 거리
     at('out'); slab2(-9, 9, -8, 10, -0.04, 0, MT.pave); B.physics.addStaticBox(0, -0.125, 1, 9, 0.125, 9);
     const o = (id, x, z, r = 0, q = {}) => { at('out'); F(id, x, z, r, q); };
-    o('x:fount', 0, 1); for (const [x, z] of [[-6.6, -5.6], [6.8, 7.8]]) o('x:palm', x, z, 0, { args: [(x + 9) | 0] }); o('x:sbag', -4.4, 5.6, 0.3, { args: [4] }); o('x:sbag', 4.6, -3.4, 0.4, { args: [4] }); o('bazaar/amphora', 7.8, -6.8); o('bazaar/pot1', 7.2, -7.2); o('bazaar/amphora', -7.8, 8.8); o('bazaar/bench', -7.6, 1, PI / 2); o('bazaar/bench', 7.6, 3, -PI / 2); o('bazaar/crate', 2.6, 7.8, 0.4); o('store/crate', -2.8, -6, 0.2);
+    o('x:fount', 0, 1); for (const [x, z] of [[-6.6, -5.6], [6.8, 7.8]]) B.palms.push([x, z, 0.72]); o('x:sbag', -4.4, 5.6, 0.3, { args: [4] }); o('x:sbag', 4.6, -3.4, 0.4, { args: [4] }); o('bazaar/amphora', 7.8, -6.8); o('bazaar/pot1', 7.2, -7.2); o('bazaar/amphora', -7.8, 8.8); o('bazaar/bench', -7.6, 1, PI / 2); o('bazaar/bench', 7.6, 3, -PI / 2); o('bazaar/crate', 2.6, 7.8, 0.4); o('store/crate', -2.8, -6, 0.2);
     B.yard({ holes: [[-28, 28, -22, 24]], pave: [[-28, 28, 24, 26], [-30, -28, -22, 24], [28, 30, -22, 24]], paveH: 0.08, far: [[-36, -72, 40, 18, 9], [16, -76, 44, 20, 12], [-76, -6, 20, 50, 8], [76, 4, 20, 54, 11], [-38, 78, 34, 18, 9], [36, 78, 40, 18, 13], [70, 52, 20, 30, 7]], posts: [-40, 40] });
     for (const [x, z, r, k] of [[-22, 32, 0, 1], [-15.6, 32.4, 0.06, 2], [14, 32, -0.05, 3], [20.6, 32.4, 0.04, 4], [-22, 41, PI, 5], [15, 41, PI, 6], [22, 41.4, PI + 0.05, 7]]) o('x:stallM', x, z, r, { args: [k] });
-    for (const [x, z, s] of [[-34, 30, 2], [33, 34, 5], [-40, -14, 7], [40, -20, 3], [36, 12, 9]]) o('x:palm', x, z, 0, { args: [s] }); o('cars/wreck2', -38, 12, 0.5); o('cars/pickup', 38, -4, 0.1); o('cars/wreck1', 6, 46, 1.3); o('cars/van', -36, -30, 1.2); for (const [x, z] of [[-31.6, -10], [31.4, 18], [30.9, 18.7]]) o('store/barrelR', x, z); o('x:sacks', -11, 32.2, 0, { args: [3] }); for (const [x, z, r] of [[-7, 30, 0.1], [7, 30.4, -0.1]]) o('x:sbag', x, z, r, { args: [4] });
+    for (const [x, z, s] of [[-34, 30, 2], [33, 34, 5], [-40, -14, 7], [40, -20, 3], [36, 12, 9]]) B.palms.push([x, z, 0.8 + s * 0.045]); o('cars/wreck2', -38, 12, 0.5); o('cars/pickup', 38, -4, 0.1); o('cars/wreck1', 6, 46, 1.3); o('cars/van', -36, -30, 1.2); for (const [x, z] of [[-31.6, -10], [31.4, 18], [30.9, 18.7]]) o('store/barrelR', x, z); o('x:sacks', -11, 32.2, 0, { args: [3] }); for (const [x, z, r] of [[-7, 30, 0.1], [7, 30.4, -0.1]]) o('x:sbag', x, z, r, { args: [4] });
     for (const x of [-24, -13, 21]) o('x:awning', x, 24.15, 0, { y: 2.75, args: [3.2, [0x8a3a2c, 0x2f5a6a, 0x9a7a34][Math.abs(x) % 3]], c: false }); o('x:awning', 9, 24.15, 0, { y: 2.85, args: [4, 0x2f5a6a], c: false }); for (const [x, z] of [[-22, -14], [-6, -17], [10, -14.6]]) o('x:tank', x, z, 0, { y: 6.8 }); for (const [x, z] of [[-24, 18], [22, 4], [6, 19]]) o('x:tank', x, z, 0, { y: 10.2 });
     T.porch(0, 24, 'S', 3.6, 3.05); T.porch(-28, 11.5, 'W', 1.8, 2.8); T.porch(28, -9.5, 'E', 1.8, 2.8); T.porch(-21, -22, 'N', 3.8, 3.05); at('out'); for (const x of [-24, 24]) box(x, 5, 24.2, 0.3, 10, 0.3, MT.sill, false);
     for (const r of [[-18.5, 0, 19, 46], [18.5, 0, 19, 46], [0, -15, 18, 14], [0, 17, 18, 14]]) B.footprints.push({ x: r[0], z: r[1] + (r[0] ? 1 : 0), w: r[2], d: r[3], rot: 0, c: '#a08860' });

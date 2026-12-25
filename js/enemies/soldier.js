@@ -80,7 +80,7 @@ export class Soldier {
     this.model = skClone(tpl.scene); this.body.add(this.model);
     // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
     this.look = opts.look || null;
-    if (this.look?.person) { wearPerson(this.model, this.look.person, this.look.dye); this.body.scale.setScalar(this.look.h); }   // 실사 민간인 (people.js)
+    if (this.look?.person) { wearPerson(this.model, this.look.person, this.look.dye, this.look.gear); this.body.scale.setScalar(this.look.h); if (this.look.arm) this.outfit = { vest: !!this.look.gear }; }   // 실사 민간인 (people.js)
     else if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
     // 사진 장비: 드러난 피부(얼굴 틈·손목·목)를 이 병사 피부색으로 (구운 정점 색의 평균에 대한 비율로 곱함 → 명암은 그대로)
     if (tpl.uniform && this.dress) {

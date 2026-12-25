@@ -6,7 +6,7 @@
 //   같이 하기(this.mp = net/coopRaid.js): 방장 기기가 판단하고, 사람마다 상대하는 대원(P.view)이 다름. 참가자 기기의 사람은 방장이 보낸 대로만 움직임
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
-import { PEOPLE, KIDS } from '../enemies/people.js';
+import { FOLK, KIDS, ROBED } from '../enemies/people.js';
 import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
@@ -38,7 +38,8 @@ const ETH = ['white', 'white', 'asian', 'asian', 'latino', 'black', 'mideast'];
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // 민간인 겉모습 (dressSoldier 의 look): 맨얼굴 · 걷은 소매 · 사람마다 옷 색
-export function civLooks(n, seed = 7) {
+export function civLooks(n, seed = 7, folk = 'us') {
+  const PEOPLE = FOLK[folk] || FOLK.us;
   const r = mulberry(seed * 977 + 13), pick = (a) => a[Math.floor(r() * a.length) % a.length];
   const builds = ['athletic', 'lean', 'heavy'];
   // 실사 사람: 남녀 섞어 겹치지 않게 (seed 마다 같은 사람들)
@@ -47,7 +48,7 @@ export function civLooks(n, seed = 7) {
     const person = ids[i % ids.length], f = PEOPLE[person] === 'f';
     const collar = r() < 0.55;
     return { civ: true, woman: f, build: builds[i % 3], eth: pick(ETH), face: 'open', beard: r() < 0.25, hair: r() < 0.4 ? 'full' : 'short', glasses: r() < 0.3,
-      collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: (f ? 0.93 : 0.97) + r() * 0.07, shirt: pick(SHIRTS), pants: pick(PANTS), person };
+      collar, sleeve: collar ? (r() < 0.6 ? 'long' : 'short') : (r() < 0.75 ? 'short' : 'long'), h: (f ? 0.93 : 0.97) + r() * 0.07, shirt: pick(SHIRTS), pants: pick(PANTS), person, dye: folk === 'arab' ? arabDye(person, i, r) : null };
   });
 }
 
@@ -59,8 +60,16 @@ export function kidLooks(n, seed) {
 
 // 사복 용의자의 겉모습: 민간인과 같은 실사 사람들 가운데 민간인으로 안 쓴 사람 → 차림만 보고는 누가 용의자인지 모름 (무기 · 행동으로 판단)
 const DYES = [0x8c9ab0, 0xb08f7a, 0x7f8f80, 0x9a8a9c, 0xa8a08a];
+// 중동 사람 옷: 흰 겉옷은 여러 색으로 · 케피예는 빨강/검정 무늬 (모델 여덟으로 서른 명 가까이)
+const ROBE = [0xffffff, 0xcbb58f, 0x8f949a, 0x6f6a52, 0x4a4643, 0x8a6f55, 0x66788c, 0xe2d6bd], WEAR = [0xffffff, 0xb8b2a4, 0xc9b290, 0x9aa08c, 0x8c8f98];
+function arabDye(id, i, r) { const a = ROBED.has(id) ? ROBE : WEAR, c = a[(i * 3 + Math.floor(r() * a.length)) % a.length]; return { c: c === 0xffffff ? null : c, k: r() < 0.5 ? 0xf2f0ea : null }; }
+// arm: 사복 plainN 명 뒤로는 같은 사람들에게 조끼를 입힌 무장 조직원 (중동 맵은 용의자가 모두 이 사람들)
+export function arabFoes(n, seed, plainN, vest) {
+  const r = mulberry(seed * 733 + 41), M = Object.entries(FOLK.arab).filter(e => e[1] === 'm').map(e => [e[0], r()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);
+  return Array.from({ length: n }, (_, i) => { const person = M[i % M.length], arm = i >= plainN; return { sus: !arm, arm, build: 'athletic', eth: 'mideast', face: 'open', h: 0.97 + r() * 0.07, person, dye: arabDye(person, i, r), gear: arm && vest && r() < 0.72 ? { ...vest, tint: Math.floor(r() * 4) } : null }; });
+}
 export function susLooks(n, seed, civ, uniq = 99) {
-  const r = mulberry(seed * 733 + 41), used = new Set(civ.map(l => l.person));
+  const PEOPLE = FOLK.us, r = mulberry(seed * 733 + 41), used = new Set(civ.map(l => l.person));
   const ids = Object.keys(PEOPLE).filter(id => !used.has(id)).map(id => [id, r() + (PEOPLE[id] === 'f' ? 0.45 : 0)]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 남자가 많지만 여자도 섞임
   // 큰 맵은 사람 모델보다 용의자가 많음: 같은 모델을 다시 쓰되 옷 색을 다르게 (uniq: 새로 불러올 모델 수 — 메모리)
   const pool = ids.slice(0, Math.min(n, uniq));

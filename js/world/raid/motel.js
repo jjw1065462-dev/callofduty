@@ -8,7 +8,8 @@ export default {
   stretch: { x: [0, 1, 2, 3, 4, 5, 6].map(i => [x0 + i * W, -20 + i * 6.4]), z: [[z0, -4.6], [BZ, -1.7], [z1, 5.2], [zw, 7.2]] },
   fill: (r) => /0\d호$/.test(r.name) ? [[['home/table', 0, 0], ['home/chair', 0, -0.8], ['home/chair', 0, 0.8, Math.PI]], [['home/sofa2', 0, 0]]] : null,
   fillOk: (r, x, z) => z > r.z0 + 4.3,   // 침대와 TV 사이는 비워 둠 (욕실 · 옷 거는 칸으로 가는 길)
-  sets: ['home'],
+  sets: ['home', 'work', 'out', 'more'],
+  town: { set: 'town', wac: 0.7, N: 'house cabin barn house', S: 'cabin fire house medic', W: 'house barn', E: 'cabin house house', gap: 9, d: 18, cars: ['sedan', 'pickup', 'van'], trees: ['oak', 'pine'] },
   lamp: 'round', lampColor: 0xffdcae,
   doors: { wood: ['teal'], metal: ['steelG', 'steel'], numbers: false },
   mats: ({ PB, FL }) => ({
@@ -38,7 +39,7 @@ export default {
       wall(x0, z0, x0, z1, y, FH, 0.26, [MT.outW, MT.inW], [], { gN: 'out', gP: g }); wall(x1, z0, x1, z1, y, FH, 0.26, [MT.inW, MT.outW], f ? [] : [[4.2, 5.8, 'win']], { gN: g, gP: 'out', gm: 'out' });
       bays[f].forEach((t, i) => {
         const a = x0 + i * W, b = a + W, k = 0, da = { dado: [MT.woodP, MT.woodP, 0.85] };
-        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, (f ? i === 2 || i === 4 : i === 1 || i === 3) ? [[4.9, 5.75, 'door', { style: 'flush', lock: 0.35, tint: 'white' }]] : [], da); }   // 층마다 옆방으로 통하는 문 2곳
+        if (i) { if (t === 'off2') wall(a, z0, a, z1, y, WH, IT, MT.inW, [[2.2, 5.2, 'gap']], da); else wall(a, z0, a, z1, y, WH, IT, MT.inW, [[4.9, 5.75, 'door', { style: 'flush', lock: (f ? i === 2 || i === 4 : i === 1 || i === 3) ? 0.35 : 0.15, tint: 'white' }]], da); }   // 옆방으로 통하는 문이 줄줄이 (바깥 복도를 안 지나고 건물 끝까지)
         if (t !== 'r') return;
         // 욕실: 뒤쪽 2.1m · 옆에 옷 거는 칸
         const c0 = k ? a : a + 1.7, c1 = k ? a + 2.3 : b, xd = k ? c1 : c0;
@@ -52,6 +53,8 @@ export default {
     room('1층 바깥 복도', 0, x0, x1, z1, zw, { n: 0, dark: 0 }); room('2층 바깥 복도', 1, x0, x1, z1, zw, { n: 0, dark: 0 });
     at('out'); for (const y of [0, 3]) for (let i = 0; i < 6; i++) { const x = x0 + 2 + i * 4; box(x, y + 2.72 , z1 + 0.9, 0.3, 0.05, 0.3, MT.lampOn, false); lamp(x, y + 2.66, z1 + 0.9, { power: 0.42, color: 0xffcf96, dist: 6.5, ty: y }); }
 
+    // 바깥 복도 가림벽: 벽 쪽 · 난간 쪽에서 엇갈려 나와 38m 사선을 끊음
+    for (const f of [0, 1]) for (const i of [2, 4]) { const x = x0 + i * W, o = { g: 'out', h: f ? 2.84 : 2.79, th: 0.16 }; B.screen(f, x, z1, x, z1 + 0.72, MT.outW, o); B.screen(f, x - 0.95, zw - 0.8, x - 0.95, zw - 0.08, MT.outW, o); }
     // ───── 객실 가구 ─────
     guest.forEach(([f, i, k, a, b, c0, c1], j) => {
       at(f); const q = k ? 1 : -1, wx = k ? a : b, X = (d) => wx + q * d, face = q > 0 ? PI / 2 : -PI / 2, ox2 = k ? b : a, Y = (d) => ox2 - q * d;   // X: 침대 머리 벽에서 · Y: 문 쪽 벽에서

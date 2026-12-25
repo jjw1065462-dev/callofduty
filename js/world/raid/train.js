@@ -7,7 +7,8 @@ const W = 1.0;
 
 export default {
   cfg: { x0, x1, z0, z1, FH, floors: [0], roof: FH, g: 0, bound: 46, fl: ['1층'], stairs: [], inner: [[x0, x1, z0, z1]], dry: [[x0, x1, z0, z1]], yardLabel: '훈련장', people: { sus: [3, 3], civ: [0, 0] }, planPad: [6, 6, 6, 6] },
-  sets: ['store'],
+  sets: ['store', 'work', 'out', 'more'],
+  town: { set: 'town', lot: false, N: 'whA whB', S: 'whB whC barn', W: 'whA', E: 'whB', gap: 8, d: 18, cars: null, trees: ['pine', 'oak'] },
   lamp: 'panel', lampColor: 0xfff0d8,
   doors: { wood: ['teal'], metal: ['steelG'], numbers: false },
   mats: ({ PB, FL }) => ({

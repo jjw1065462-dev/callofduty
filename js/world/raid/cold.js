@@ -9,7 +9,8 @@ export default {
   stretch: { x: [[-20, -26.5], [-6, -9], [6, 6], [11, 14.2], [13, 16.6], [15.6, 22], [20, 26.4]], z: [[-12, -14], [-8.1, -8.1], [-1.5, -1.5], [1.5, 1.7], [12, 15]] },
   fill: (r) => /복도|배전|탈의/.test(r.name) ? null : r.f === 0 ? [[['x:pallet', 0, 0], ['x:palletS', 1.35, 0.05]], [['store/crate', 0, 0], ['store/crate2', 0.95, 0.1, 0.2]], [['store/barrelB', 0, 0], ['store/barrel', 0.65, 0.1], ['store/barrelR', 0.3, 0.6]]]
     : [[['x:file', 0, 0], ['x:file', 0.52, 0], ['x:file', 0, -0.62, Math.PI], ['x:file', 0.52, -0.62, Math.PI]], [['office/couch', 0, 0], ['office/ctable', 0, 1.15, Math.PI / 2]]],
-  sets: ['store', 'office'],
+  sets: ['store', 'office', 'work', 'out', 'more'],
+  town: { set: 'town', full: 0.15, N: 'whB whC whA', S: 'whC whB mill whB', W: 'whA whC', E: 'mill whB', gap: 6, d: 16, paved: true, cars: ['van', 'pickup'], trees: ['pine'] },
   lamp: 'panel', lampColor: 0xdfeaff,
   doors: { wood: ['white', 'oak'], metal: ['steel', 'steelB'] },
   mats: ({ PB, FL }) => ({

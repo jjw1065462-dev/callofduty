@@ -4,6 +4,8 @@
 //   없는 것(사무 의자 · 싱크대 · 침대 · 냉동실 선반 등)은 모서리를 둥글린 상자로 만듦 — 단색 재질이라 Instancer 가 색을 정점에 구워 한 덩어리로 합침
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
+import { nightTown } from './raid/backdrop.js';
+import { LITE } from '../settings.js';
 
 const BASE = new URL('../../assets/props/', import.meta.url).href;
 
@@ -18,7 +20,7 @@ export function atlasMat(pbr, name, o = {}) {
     t.flipY = false; t.anisotropy = pbr.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
   };
   const arm = T('arm');
-  const m = new THREE.MeshStandardMaterial({ map: T('diff', true), normalMap: T('nor'), roughnessMap: arm, metalnessMap: arm, aoMap: arm, roughness: 1, metalness: 1, ...o });
+  const m = new THREE.MeshStandardMaterial({ map: T('diff', true), normalMap: o.normalMap === null ? null : T('nor'), roughnessMap: arm, metalnessMap: arm, aoMap: arm, roughness: 1, metalness: 1, ...o });
   m.name = 'props:' + name; return m;
 }
 
@@ -74,7 +76,7 @@ export class RaidProps {
   async load(sets) {
     const L = new GLTFLoader();
     await Promise.all(sets.map(async (set) => {
-      this.mat.set(set, atlasMat(this.pbr, set));
+      this.mat.set(set, /^(town|arab)$/.test(set) ? nightTown(atlasMat(this.pbr, set, LITE ? { normalMap: null } : {})) : atlasMat(this.pbr, set));
       try {
         const g = await L.loadAsync(BASE + set + '.glb'); g.scene.updateMatrixWorld(true);
         g.scene.traverse(o => {
@@ -225,7 +227,7 @@ export function raidExtras(flat, PR, MT) {
     postbox: G([0.3, 0.62, 0.28], (g) => { const b = F(0x24437e, 0.45, 0.2), k = f(DARK); for (const x of [-0.22, 0.22]) for (const z of [-0.2, 0.2]) add(g, rbox(0.06, 0.2, 0.06, 0.008), b, x, 0.1, z); add(g, rbox(0.56, 0.78, 0.52, 0.02), b, 0, 0.57, 0); const t = add(g, cyl(0.26, 0.26, 0.56, 20), b, 0, 0.96, 0, 0, 0, Math.PI / 2); t.scale.set(1, 1, 1); add(g, rbox(0.42, 0.16, 0.02, 0.008), F(0x2d5298, 0.4, 0.2), 0, 1.04, 0.245, -0.32); add(g, rbox(0.18, 0.02, 0.04, 0.006), f(CHR), 0, 1.0, 0.275); add(g, rbox(0.34, 0.14, 0.006, 0.002), F(0xe4e2dc, 0.6), 0, 0.72, 0.262); add(g, rbox(0.3, 0.02, 0.008, 0.002), k, 0, 0.74, 0.264); add(g, rbox(0.22, 0.015, 0.008, 0.002), k, 0, 0.7, 0.264); }),
     parkstop: G(null, (g) => { add(g, rbox(1.7, 0.11, 0.15, 0.03), F(0xb8b2a4, 0.85), 0, 0.055, 0); for (const x of [-0.55, 0, 0.55]) add(g, rbox(0.22, 0.112, 0.152, 0.03), F(0xc7a02c, 0.85), x, 0.0555, 0); }),
   };
-  function palletTo(g, y) { const m = F(0x9b7c52, 0.85); for (const z of [-0.44, 0, 0.44]) add(g, new THREE.BoxGeometry(1.2, 0.09, 0.1), m, 0, y + 0.05, z); for (let i = 0; i < 6; i++) add(g, rbox(0.13, 0.022, 1.0, 0.004), m, -0.53 + i * 0.212, y + 0.115, 0); }
+  function palletTo(g, y) { if (PR.geo.has('work/pallet')) { g.add(PR.part('work/pallet', { y })); return; } const m = F(0x9b7c52, 0.85); for (const z of [-0.44, 0, 0.44]) add(g, new THREE.BoxGeometry(1.2, 0.09, 0.1), m, 0, y + 0.05, z); for (let i = 0; i < 6; i++) add(g, rbox(0.13, 0.022, 1.0, 0.004), m, -0.53 + i * 0.212, y + 0.115, 0); }
   function boxesTo(g, y0, nY, seed) { let r = seed * 7919; const q = () => ((r = r * 16807 % 2147483647) / 2147483647); for (let k = 0; k < nY; k++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { if (k === nY - 1 && q() < 0.3) continue; const m = PR.geo.has('store/boxL') ? PR.part('store/boxL', { s: 1.42, sy: 1.1, ry: Math.PI / 2 + (q() - 0.5) * 0.08, x: -0.29 + i * 0.58, y: y0 + k * 0.372, z: -0.25 + j * 0.5 }) : null; if (m) g.add(m); } }
   X.bin = G([0.15, 0.2, 0.15], (g) => { const m = F(0x3a3d41, 0.5); const c = new THREE.CylinderGeometry(0.15, 0.12, 0.38, 16, 1, true); add(g, c, new THREE.MeshStandardMaterial({ color: 0x3a3d41, roughness: 0.5, side: THREE.DoubleSide }), 0, 0.19, 0); add(g, cyl(0.12, 0.12, 0.01, 14), m, 0, 0.01, 0); add(g, new THREE.IcosahedronGeometry(0.07, 0), F(0xe9e6df, 0.85), 0.02, 0.25, 0.02); });
   return X;

@@ -37,9 +37,11 @@ const doors = [
   // 1층
   [1, 0, 22, { dbl: true, mat: 'glass', ext: true, lock: 0, w: 2.4 }], [1, 32, 18, { mat: 'metal', ext: true, dbl: true }], [1, -32, -9.4, { mat: 'metal', ext: true }], [1, -28, -24, { mat: 'metal', ext: true, dbl: true, tall: true, w: 2.4 }], [1, 32, -15.7, { mat: 'metal', ext: true }],
   [1, 0, 14, { ...DD, w: 2.4, lock: 0 }], [1, -9, 18, W], [1, 9, 18, W], [1, 15, 17, W], [1, 18.4, 14, W], [1, 27, 14, W], [1, 22, 19.4, W], [1, -16, 14, W], [1, -28, 14, W],
-  [1, -14, 5, GP(5, 2.9)], [1, -14, -2.4, GP(2.4)], [1, 14, 9, GP(5, 2.9)], [1, 14, 2.3, GP(1.8)], [1, -7, -14, DD], [1, 8, -14, M],
+  [1, -14, 5, GP(5, 2.9)], [1, -14, -2.4, { ...DD, lock: 0 }], [1, 14, 9, GP(5, 2.9)], [1, 14, 2.3, GP(1.8)], [1, -7, -14, DD], [1, 8, -14, M],
   [1, -26, -5, DD], [1, -20, -9.4, M], [1, -17, -14, M], [1, -28, -14, M], [1, -14, -9.6, { ...M, lock: 0.5 }], [1, 17.2, 0.6, W], [1, 24.2, 0.6, W], [1, 24, -10.4, W], [1, 19, -14, W], [1, 28, -14, M], [1, 14, -10.6, { ...W, lock: 0.4 }], [1, 24, 4, W],
   [1, -28, -17.4, DD], [1, -19, -17.4, DD], [1, -24, -21, M], [1, -9, -17.4, W], [1, 0.4, -17.4, W], [1, -4, -21, W], [1, 10, -17.4, DD], [1, 21.4, -17.4, W],
+  //   방끼리 통하는 뒷문
+  [1, -17, -5, M], [1, -14, -19.2, M], [1, 5, -20.6, W], [1, 15, -20.6, W], [1, -11.6, 14, { ...W, lock: 0.3 }], [2, -20, -19.2, W], [2, 2, -20.4, { lock: 0.3 }], [2, 18.6, 14, W],
   // 2층
   ...[-9.6, -4.8, 0, 4.8, 9.6].flatMap(z => [[2, -14, z, BAL], [2, 14, z, BAL]]), ...[-9.4, -4.7, 0, 4.7, 9.4].map(x => [2, x, -14, BAL]), [2, 2.5, 14, { k: 'win', w: 5, sill: 1.0, head: 2.5 }], [2, -9, 14, { k: 'win', w: 5, sill: 0.9, head: 2.6 }],
   [2, -17.4, -9.8, W], [2, -17.4, -1.6, W], [2, -17.4, 6.4, W], [2, -25, -5.6, { lock: 0.4 }], [2, -25, 2.6, { lock: 0.4 }], [2, -25, -14, { lock: 0.4 }], [2, -27, 10.6, { lock: 0.4 }],
@@ -54,8 +56,9 @@ const doors = [
 
 export default {
   cfg: cfgOf(cells, stairs, { floors: [-3.4, 0, 3.4], g: 1, bound: 56, gate: 7, fl: ['지하 1층', '1층', '2층'], yardLabel: '주차장', people: { sus: [20, 26], civ: [5, 8] }, plain: 12, clearT: 90, planPad: [4, 9, 5, 6],
-    foe: { mix: [0.22, 0.45, 0.33], pistol: 0.42, hide: 0.65, roam: 0.45, hall: 5, check: 3, plate: 0.9 } }),
-  sets: ['club', 'store', 'office', 'street', 'cars'], extra: bigExtras, lamp: 'panel', outGlow: 0x2c2436, doors: { wood: ['walnut', 'black'] },
+    foe: { mix: [0.22, 0.45, 0.33], pistol: 0.42, hide: 0.65, roam: 0.45, hall: 3, check: 3, plate: 0.9 } }),
+  sets: ['club', 'store', 'office', 'street', 'cars', 'work', 'edu', 'shop', 'out', 'more'],
+  town: { set: 'town', N: 'whB mill whC', S: 'medic offD rowA rowB rowC medic', W: 'whA mill', E: 'offC medic', gap: 3, d: 14.5, paved: true, cars: ['sedan', 'van', 'sedan'], trees: ['broad'], sky: [['towA', -70, 190, 0], ['towB', 40, 200, 0], ['offF', 140, 120, 0], ['towB', -150, -120, 0]] }, extra: bigExtras, lamp: 'panel', outGlow: 0x2c2436, doors: { wood: ['walnut', 'black'] },
   mats: ({ PB, FL }) => ({
     out: PB('rectangular_facade_tiles', 0.4, 0x8f889a), w: PB('plastered_wall', 0.4, 0xd8d0cc), dark: PB('painted_plaster_wall', 0.4, 0x8d8398), velvet: PB('painted_plaster_wall', 0.4, 0xa85a6c), stf: PB('plastered_wall_04', 0.4, 0xc9c9c4), panel: PB('laminate_floor_03', 0.5, 0x7a5236), conc: PB('concrete_wall_008', 0.4, 0x8f8b84), wc: PB('long_white_tiles', 0.7, 0xc2c8cc), stW: PB('concrete_wall_008', 0.4, 0x8f8b84),
     fl: PB('terrazzo_grey', 0.42, 0x8f8a88), dance: PB('marble_01', 0.34, 0x8a8494, { rough: 0.5 }), marble: PB('marble_01', 0.4, 0x8d8286), carpetR: PB('carpet_grey', 0.5, 0x8a4a58), carpetG: PB('carpet_grey', 0.5, 0x6d7078), wood: PB('herringbone_parquet', 0.5, 0xa88660, { rough: 2.2 }), lino: PB('linoleum_old', 0.4, 0xa9aca8), concF: PB('concrete_floor_worn_001', 0.35, 0x8c8880), wcF: PB('interior_tiles', 0.6, 0x9aa0a4),
@@ -74,6 +77,8 @@ export default {
       for (const z of [-5, -1.4]) { sofa(1, -13.2, z - 5.2, PI / 2, 0x5d1822); } sofa(1, 13.2, -10.2, -PI / 2, 0x2a2350); sofa(1, 13.2, -4.4, -PI / 2, 0x2a2350); hang(c, 'S', 'x:neon', 0.22, 2.7, { args: ['LUMINA', '#ff3b8d', 5] }); hang(c, 'S', 'x:neon', 0.8, 2.7, { args: ['LUMINA', '#4f9aff', 5] });
       // 바닥 빛 줄
       for (const x of [-7.5, 7.5]) box(x, 0.012, 1, 0.06, 0.02, 20, MT.lampOn, false); for (const z of [-9, 11]) box(0, 0.012, z, 15, 0.02, 0.06, MT.lampOn, false); void y; }
+    // ───── 가림벽: 바 · 라운지 입구 안쪽 (건물을 가로지르는 63m 사선을 끊음) · 긴 기계실
+    B.screen(1, -15.9, 1.9, -15.9, 8.1, MT.velvet || MT.dark); B.screen(1, 15.9, 5.9, 15.9, 12.1, MT.velvet || MT.dark); B.screen(0, 9.3, 4, 9.3, 8.2, MT.conc); B.screen(0, 22.5, 6.4, 22.5, 10.6, MT.conc);
     // ───── 바 라운지 · 칵테일 바
     { const c = get('바 라운지'); for (let i = 0; i < 5; i++) { put(1, 'x:bar', -29 + 0, -2.2 + i * 2.0 + 0.8, PI / 2, { args: [0xffa040] }); put(1, 'x:backbar', -31.7, -2.2 + i * 2.0 + 0.8, PI / 2, { args: [i + 1, 0xffa040] }); for (const u of [-0.5, 0.45]) put(1, 'club/barchair', -28.0, -1.4 + i * 2.0 + u, -PI / 2 + J(0.8)); }
       for (const [x, z] of [[-23.6, 1], [-19.4, 2], [-23.4, 6.6], [-19.2, 8.2]]) { put(1, 'club/rtable', x, z, 0, { r: 0.9 }); for (let i = 0; i < 3; i++) { const a = i * 2.1 + J(0.5); put(1, 'club/lounge', x + Math.sin(a) * 1.35, z + Math.cos(a) * 1.35, a + PI, { r: 0.5 }); } } along(c, 'S', (i) => 'x:booth', { a: 14, b: 1, step: 2.02, n: 2, off: 0.45 }); hang(c, 'N', 'x:neon', 0.62, 2.1, { args: ['BAR', '#ffa040', 2.6] }); hang(c, 'S', 'club/dart', 0.12, 1.7); put(1, 'x:column', -21.4, 4.4, 0, { args: [3.15, 0x5a5060] }); put(1, 'club/can', -15, -4.2); }

@@ -10,7 +10,8 @@ export default {
   //   넓히기: 34 x 10m → 46 x 13.5m (세대마다 방이 따로 떨어지게 · 계단은 그대로)
   stretch: { x: [[-17, -23.4], [-12.7, -17.2], [-9.6, -12.7], [-6.5, -8.3], [-2.2, -2.2], [2.2, 2.2], [6.5, 8.3], [9.6, 12.7], [12.7, 17.2], [17, 23.4]], z: [[-5.2, -5.8], [-3.2, -3.2], [-1, -0.2], [2, 2.8], [5.2, 7.9]] },
   fill: (r) => /거실/.test(r.name) ? [[['home/table', 0, 0], ['home/wchair', 0, -0.85], ['home/wchair', 0, 0.85, Math.PI]], [['home/sofa2', 0, 0]], [['home/bookshelf', 0, 0], ['home/bookshelf', 0, -0.4, Math.PI]]] : null,
-  sets: ['home'],
+  sets: ['home', 'work', 'out', 'more'],
+  town: { set: 'town', wac: 0.4, N: 'rowA rowB rowC rowD rowE', S: 'rowD medic rowE rowB rowC medic', W: 'rowB rowE rowA rowC', E: 'medic mill rowA', gap: 0.3, d: 15, cars: ['sedan', 'van', 'sedan'], trees: ['broad', 'oak'], sky: [['offF', -60, -140, 0], ['towB', 90, -190, 0], ['offA', 110, 130, 0]] },
   lamp: 'round', lampColor: 0xffe6c0,
   doors: { wood: ['white', 'oak'], metal: ['steelG', 'steelB'], numbers: false },
   mats: ({ PB, FL }) => ({
@@ -41,8 +42,8 @@ export default {
       wall(S.x0, zc, S.x1, zc, y, WH, IT, [MT.hallW, MT.conc2], [[0.5, 1.45, 'door', { mat: 'metal', tint: 'steel', style: 'window', lock: 0.1 }]], { gN: g, gP: 'st', gm: 'st', dado: [MT.dado, null, 1.0] });
       wall(S.x0, zc, S.x0, z1, y, WH, IT, [MT.paper, MT.conc2], [], { gN: g, gP: 'st' }); wall(S.x1, zc, S.x1, z1, y, WH, IT, [MT.conc2, MT.paper], [], { gN: 'st', gP: g });
       // 세대 안
-      const thru = [[3.95, 4.85, 'door', { style: 'flush', lock: 0.3, tint: 'oak' }]];   // 조직원들이 옆 세대로 벽을 터서 낸 문 (층마다 한 곳)
-      wall(U[1][0], zc, U[1][0], z1, y, WH, IT, MT.paper, f === 2 ? thru : []); wall(U[3][0], zc, U[3][0], z1, y, WH, IT, MT.paper, f < 2 ? thru : []);
+      const thru = [[3.95, 4.85, 'door', { style: 'flush', lock: 0.3, tint: 'oak' }]];   // 조직원들이 옆 세대로 벽을 터서 낸 문 (층마다 두 곳: 복도를 안 지나고 옆 세대로)
+      wall(U[1][0], zc, U[1][0], z1, y, WH, IT, MT.paper, thru); wall(U[3][0], zc, U[3][0], z1, y, WH, IT, MT.paper, thru);
       U.forEach(([u, k], i) => {
         const no = `${f + 1}0${i + 1}`, L0 = k > 0 ? u : u + UW - LW, L1 = L0 + LW, R0 = k > 0 ? L1 : u, R1 = R0 + UW - LW, xm = k > 0 ? L1 : L0;
         // 욕실 문은 벽(xm)의 북쪽, 안방 문은 가운데

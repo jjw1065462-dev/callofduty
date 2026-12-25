@@ -18,11 +18,11 @@ import { setupBioLighting, Day } from './world/zone/sky.js';
 import { buildRaidLevel } from './world/raidMap.js';
 import { RAID_MAPS, raidMapById, getRaidMap, setRaidMap } from './world/raidMaps.js';
 import { Raid } from './modes/raid.js';
-import { RaidPeople, civLooks, susLooks, kidLooks } from './modes/raidPeople.js';
+import { RaidPeople, civLooks, susLooks, kidLooks, arabFoes } from './modes/raidPeople.js';
 import { RAID_HP, RAID_ARMOR, RAID_STIMS, RAID_STIMS_MP } from './modes/raidRules.js';
 import { Injuries } from './modes/raidInjury.js';
 import { InjuryHud } from './ui/injuryHud.js';
-import { loadPerson, fitPerson } from './enemies/people.js';
+import { loadPerson, fitPerson, vestFrom } from './enemies/people.js';
 import { resume } from './modes/resume.js';
 import { DIFFS, getDiff, builtDiff, mapSeed } from './modes/difficulty.js';
 import { FarHorde } from './enemies/farHorde.js';
@@ -82,7 +82,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.55.1';
+export const VERSION = '0.56.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -187,16 +187,18 @@ async function boot() {
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
   mark('병사 모델');
   // 격리구역(좀비) 맵에는 병사가 나오지 않음 → 병사 모델 6벌을 불러오지 않음 (휴대폰 메모리 약 100MB 절약 · 로딩도 빨라짐)
-  const soldierSet = ZONE ? { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? [14, 36] : [8, 24], gore: !LITE, builds: RAID ? ['athletic', 'broad'] : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
+  const soldierSet = ZONE ? { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? (RAID && LITE ? [7, 20] : [14, 36]) : RAID && LITE ? [4.5, 14] : [8, 24], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
   const plainN = RAID ? level.raid.cfg.plain ?? Math.min(LITE || RMP ? 5 : 6, Math.ceil(level.dummySpots.length * 0.6)) : 0;   // 급습: 용의자 열에 여섯쯤은 사복 (나머지는 무장 조직원 차림)
-  const dummies = new Soldiers(scene, soldierSet, ZONE ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
+  const ARAB = RAID && level.raid.cfg.folk === 'arab';   // 중동 맵: 용의자 · 민간인 모두 아랍인
+  const dummies = new Soldiers(scene, soldierSet, ZONE || ARAB ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
   if (RAID && level.raid.zones) dummies.unseen = (p) => !level.raid.visAt(p);   // 큰 급습 맵: 안 보이는 사람은 덜 자주 계산
   // 급습: 민간인 · 인질 (헬멧 · 장비 없는 맨얼굴 모델, 체형 2가지)
   let civs = [], kids = [];
   if (RAID) {
     mark('민간인 모델');
     // 실사 사람 모델 (사진 질감 그물을 병사 뼈대에 맞춰 굳힘) — 못 불러오면 예전 만든 몸으로
-    const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(1 + (level.raid.cfg.people?.civ[1] ?? 4), SEED), sLooks = susLooks(plainN, SEED, looks, Math.max(5, 12 - looks.length));
+    const civTpl = await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), looks = civLooks(1 + (level.raid.cfg.people?.civ[1] ?? 4), SEED, level.raid.cfg.folk),
+      sLooks = ARAB ? arabFoes(level.dummySpots.length, SEED, plainN, vestFrom(soldierSet.byBuild.athletic, civTpl, LITE ? 2 : 1)) : susLooks(plainN, SEED, looks, Math.max(5, 12 - looks.length));
     await Promise.all([...looks, ...sLooks].map(lk => loadPerson(lk.person).then(per => { lk.person = fitPerson(per, civTpl); }).catch(e => { console.warn('person', lk.person, e); lk.person = null; lk.build = 'athletic'; })));
     civs = looks.map((lk, i) => new Soldier(scene, civTpl, { p: [0, -60, 0], yaw: 0 }, 20 + i, { physics, effects: null, look: lk }));
     civs.forEach((d, i) => { d.woman = !!(looks[i].woman && looks[i].person); });   // 목소리

@@ -13,9 +13,12 @@ import { Instancer, mat4 } from './instancer.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { officeProps } from './officeProps.js';
 import { RaidProps, raidExtras } from './raidProps.js';
+import { hdProps } from './raid/hdProps.js';
+import { backdrop } from './raid/backdrop.js';
 import { Doors } from './doors.js';
 import { glowTexture } from './night.js';
 import { raidMapById } from './raidMaps.js';
+import { settings } from '../settings.js';
 
 const WIN_D = 17, DOOR_H = 2.1, SILL = 0.95, HEAD = 2.2, SLAB = 0.25;
 
@@ -39,16 +42,22 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const L = kit.lib;
   const rand = (() => { let s = (seed % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
   const flat = (c, r = 0.85, m = 0) => L.flat(c, r, m);
+  // 무늬 반복 깨기: 같은 그림을 돌리고 키워 한 번 더 읽어 얼룩덜룩 섞음 (넓은 마당)
+  const unTile = (q) => { const m = q.mat; if (!m.map) return q; m.normalScale?.multiplyScalar(0.45); m.customProgramCacheKey = () => 'unTile'; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+    { vec2 q = vMapUv; vec4 a = texture2D(map, q), b = texture2D(map, mat2(0.81, 0.59, -0.59, 0.81) * q * 0.41 + 0.37); float n = 0.5 + 0.5 * sin(q.x * 0.83 + 2.1 * sin(q.y * 0.61)) * sin(q.y * 0.97 + 1.7 * sin(q.x * 0.47)); float k = smoothstep(0.3, 0.7, n); vec4 c = mix(a, b, 0.25 + 0.6 * k); c.rgb *= 0.86 + 0.3 * n; diffuseColor *= c; }
+    #endif`); }; return q; };
   const PB = (set, rep, tint = 0xffffff, o = {}) => ({ mat: L.pbr ? L.pbr.get(set, { repeat: [rep, rep], tint, ...o }) : flat(tint), u: 1, v: 1 });
   const FL = (c, r = 0.85, m = 0) => ({ mat: flat(c, r, m), u: 1, v: 1 });
   const OP = officeProps(flat);
-  const props = L.pbr ? await new RaidProps(L.pbr).load(layout.sets) : new RaidProps(null);
+  const props = L.pbr ? await new RaidProps(L.pbr).load(layout.town ? [...new Set([...layout.sets, 'out', layout.town.set, ...(layout.town.cars ? ['cars'] : [])])] : layout.sets) : new RaidProps(null);
   const lamps = [], interactables = [], footprints = [], signs = [], rooms = [];
+  const palms = [];   // 야자수: [x, z, 크기]
+  const roofs = [];   // 지붕 네모: [x0, x1, z0, z1, 높이]
   const planW = [];   // 작전 지도(평면도)용 벽 기록: { y, ax, az, bx, bz, th, ops }
 
   // ───── 재질: 공통 + 맵별(layout.mats) ─────
   const MT = {
-    asphalt: PB('asphalt_02', 0.25), pave: PB('concrete_pavement', 0.4, 0xa29d94), conc: PB('concrete_wall_008', 0.4, 0x9a968e), step: PB('concrete_floor_worn_001', 0.6, 0xb0aca4),
+    asphalt: unTile(PB('asphalt_02', 0.25)), pave: PB('concrete_pavement', 0.4, 0xa29d94), conc: PB('concrete_wall_008', 0.4, 0x9a968e), step: PB('concrete_floor_worn_001', 0.6, 0xb0aca4),
     slabC: FL(0x8d8a84, 0.95), frame: FL(0x7f8486, 0.45, 0.5), trim: FL(0x46423d, 0.6), sill: FL(0xd2cec6, 0.55), rail: FL(0x2f3336, 0.5, 0.6), roofTop: FL(0x4b4a47, 0.95), shed: FL(0x3b4044, 0.9), white: FL(0xdcdad3, 0.5),
     glass: { mat: new THREE.MeshStandardMaterial({ color: 0x7d929e, transparent: true, opacity: 0.26, roughness: 0.06, metalness: 0.1, depthWrite: false }), u: 1, v: 1 },
     lampOn: { mat: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1d6, emissiveIntensity: 1.6, roughness: 0.4 }), u: 1, v: 1 },
@@ -58,6 +67,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   Object.assign(MT, layout.mats({ PB, FL, L, MT, THREE }));
   if (layout.outGlow) { const m = MT.out.mat; m.emissive.set(layout.outGlow); m.emissiveMap = m.map; }   // 바깥벽: 거리 불빛에 은은히 드러남
   const X = raidExtras(flat, props, MT); if (layout.extra) Object.assign(X, layout.extra(flat, props, MT));   // 큰 맵: 만든 소품 더
+  hdProps(flat, props, X, OP);   // 받은 실사 모델 묶음이 있으면 같은 이름의 소품을 바꿔 끼움
 
   // ───── 층 묶음: f0 · f1 … (그 층 안) / st (계단실) / out (바깥 껍데기 · 마당) ─────
   const nF = cfg.floors.length, groups = new Map();
@@ -99,8 +109,8 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const wall = (ax, az, bx, bz, yF, h, th, sides, openings = [], o = {}) => {
     const alongX = az === bz, len = alongX ? bx - ax : bz - az, { skirt = true, gN, gP, gm: gm0, dado } = o, auto = ZN && gN === undefined, wf = fAt(yF + 0.1); let gm = gm0;
     const keyS = (t, s) => alongX ? zKey(wf, ax + t, az + s * (th / 2 + 0.3)) : zKey(wf, ax + s * (th / 2 + 0.3), az + t);   // 벽 양쪽의 구역
-    planW.push({ y: yF, ax, az, bx, bz, th, ops: openings.map(q => [q[0], q[1], q[2]]) });
     const [mN, mP] = Array.isArray(sides) ? sides : [sides, sides];
+    planW.push({ y: yF, ax, az, bx, bz, th, ops: openings.map(q => [q[0], q[1], q[2], q[3]?.sill]), m: [mN, mP], dado });
     const P = (t, y, s, wt, hh, ws, m) => alongX ? box(ax + t, y, az + s, wt, hh, ws, m, false) : box(ax + s, y, az + t, ws, hh, wt, m, false);
     const seg = (t0, t1, y0, y1) => {
       if (t1 - t0 < 0.01 || y1 - y0 < 0.01) return;
@@ -304,6 +314,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const boxes = (x, z, n, rot = 0, set = 'store') => { for (let i = 0; i < n; i++) Fq(set + '/box', x + (i % 2) * 0.03, z, rot + (rand() - 0.5) * 0.3, { y: i * 0.335, s: 1 }); };
 
   // ───── 마당: 땅(건물 자리는 비움) · 보도 · 담장 · 도로 쪽 입구 · 가로등 · 담 너머 어두운 건물 ─────
+  let yardH = [];
   const yard = ({ holes, pave = [], far = [[-30, -60, 40, 18, 12], [20, -62, 36, 20, 14], [-62, -10, 18, 50, 11], [62, 0, 20, 60, 13], [-40, 62, 30, 16, 10], [34, 64, 34, 18, 12]], posts = [-30, -10, 10, 30], paveH = 0.12 }) => {
     const B = cfg.bound, gw = cfg.gate ?? 6, gx = cfg.gateX ?? 0; at('out');
     let rs = [[-B, B, -B, B]]; for (const h of holes) rs = cutRects(rs, h);
@@ -313,14 +324,15 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     for (const [a, b, c, d] of [[-B, B, -B, -B + 0.3], [-B, -B + 0.3, -B, B], [B - 0.3, B, -B, B], [-B, gx - gw, B - 0.3, B], [gx + gw, B, B - 0.3, B]]) { slab2(a, b, c, d, 0, H, MT.conc, true); slab2(a - 0.05, b + 0.05, c - 0.05, d + 0.05, H, H + 0.08, MT.sill); }
     for (const s of [-1, 1]) { box(gx + s * gw, 1.5, B - 0.15, 0.6, 3, 0.6, MT.conc); box(gx + s * gw, 3.05, B - 0.15, 0.72, 0.1, 0.72, MT.sill, false); }
     physics.addStaticBox(gx, 3, B + 2, gw + 2, 3, 0.2);   // 입구 밖으로 못 나가게 (보이지 않는 벽)
-    for (const [x, z, w, d, h] of far) box(x, h / 2, z, w, h, d, MT.shed, false);
-    for (const x of posts) { box(x, 3.6, B - 1, 0.14, 7.2, 0.14, MT.rail); box(x, 7.2, B - 1.7, 0.1, 0.08, 1.4, MT.rail, false); box(x, 7.17, B - 2.3, 0.2, 0.08, 0.5, MT.lampOn, false); lamps.push({ head: new THREE.Vector3(x, 7.2, B - 2.2), h: 7.2, power: 0.8 }); }
+    yardH = holes; if (!layout.town) for (const [x, z, w, d, h] of far) box(x, h / 2, z, w, h, d, MT.shed, false);
+    if (X.slamp && layout.town) for (const x of posts) { F('x:slamp', x, B - 2.37, Math.PI / 2, { c: false }); coll(x, 3.5, B - 1, 0.1, 3.5, 0.1); box(x, 6.86, B - 3.75, 0.2, 0.05, 0.5, MT.lampOn, false); lamps.push({ head: new THREE.Vector3(x, 7.0, B - 3.8), h: 7.0, power: 0.8 }); }
+    else for (const x of posts) { box(x, 3.6, B - 1, 0.14, 7.2, 0.14, MT.rail); box(x, 7.2, B - 1.7, 0.1, 0.08, 1.4, MT.rail, false); box(x, 7.17, B - 2.3, 0.2, 0.08, 0.5, MT.lampOn, false); lamps.push({ head: new THREE.Vector3(x, 7.2, B - 2.2), h: 7.2, power: 0.8 }); }
   };
   // 바깥 껍데기 띠 (층 띠 · 처마 · 받침): 네모 건물 둘레
   const band = (x0, x1, z0, z1, y, h, out, m) => {
     slab2(x0 - out, x1 + out, z1, z1 + out, y, y + h, m); slab2(x0 - out, x1 + out, z0 - out, z0, y, y + h, m); slab2(x0 - out, x0, z0, z1, y, y + h, m); slab2(x1, x1 + out, z0, z1, y, y + h, m);
   };
-  const parapet = (x0, x1, z0, z1, y, h, m) => { for (const [a, b, c, d] of [[x0, x1, z0, z0 + 0.2], [x0, x1, z1 - 0.2, z1], [x0, x0 + 0.2, z0, z1], [x1 - 0.2, x1, z0, z1]]) slab2(a, b, c, d, y, y + h, m, true); };
+  const parapet = (x0, x1, z0, z1, y, h, m) => { roofs.push([x0, x1, z0, z1, y]); for (const [a, b, c, d] of [[x0, x1, z0, z0 + 0.2], [x0, x1, z1 - 0.2, z1], [x0, x0 + 0.2, z0, z1], [x1 - 0.2, x1, z0, z1]]) slab2(a, b, c, d, y, y + h, m, true); };
 
   // ───── 배치표용 함수: 배치표의 (넓히기 전) 좌표를 받아 새 자리에 지음 ─────
   const span = (m, c, w) => { const a = m(c - w / 2), b = m(c + w / 2); return w > 2.5 || w < 0.3 && Math.abs(b - a - w) < 0.01 ? [(a + b) / 2, w > 2.5 ? b - a : w] : [m(c), w]; };   // 큰 것은 같이 늘어나고 작은 것은 크기 그대로 옮김
@@ -331,6 +343,11 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     const q = ops.map(([t0, t1, ...r]) => { const w = t1 - t0, c = Math.max(w / 2 + 0.05, Math.min(L1 - w / 2 - 0.05, m(s + (t0 + t1) / 2) - S1)); return [c - w / 2, c + w / 2, ...r]; });
     wall(mx(ax), mz(az), mx(bx), mz(bz), yF, h, th, sides, q, o);
     for (const [t0, t1, k] of q) if (k !== 'win') openings.push(alongX ? [S1 + (t0 + t1) / 2, mz(az), yF] : [mx(ax), S1 + (t0 + t1) / 2, yF]);
+  };
+  // 사선을 끊는 칸막이 벽 (천장까지 · 끝에 마감재) — 넓은 방 · 주차장 · 바깥 복도용
+  const screen = (f, ax, az, bx, bz, m, o = {}) => {
+    const y = cfg.floors[f], h = o.h ?? cfg.FH - SLAB, th = o.th ?? 0.2, X = az === bz; wallM(ax, az, bx, bz, y, h, th, m, [], o.g ? { gN: o.g, gP: o.g, gm: o.g } : {}); if (o.trim === false) return;
+    for (const [ex, ez] of [[ax, az], [bx, bz]]) inG(o.g || (ZN ? zKey(f, ex, ez) : 'f' + f), () => { for (const v of [-1, 1]) { const u = v * th / 2; if (X) box(mx(ex), y + h / 2, mz(ez) + u, 0.05, h, 0.05, MT.trim, false); else box(mx(ex) + u, y + h / 2, mz(ez), 0.05, h, 0.05, MT.trim, false); } });
   };
   const openings = [];
   // 큰 맵: 가구가 길을 끊은 곳을 찾아 그 가구만 뺌 (층마다 0.35m 칸 지도 → 떨어진 조각에서 큰 덩어리까지 가구를 가장 적게 지나는 길)
@@ -376,6 +393,34 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       const q = s * (e.th / 2 + 0.03); G = 'f' + f; yG = e.y; F('x:exit', e.x + (e.alongX ? 0 : q), e.z + (e.alongX ? q : 0), e.alongX ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, { y: Math.min(e.top + 0.26, 3.0), c: false });
     }
   };
+  // 긴 복도: 양쪽 벽에서 엇갈려 나온 벽(ㄹ 자)으로 끝에서 끝까지 뚫린 사선을 끊음 → 13m 안팎마다 몸을 숨길 모서리
+  //   문 · 창 · 갈림길 · 천장등을 피해 자리를 고름. 지나는 폭은 1.15m 이상 (길찾기 한 칸 + 몸)
+  const jogs = () => {
+    if (layout.jog === false) return;
+    for (const r of rooms) {
+      if (!/복도/.test(r.name) || /바깥/.test(r.name) || layout.noJog?.test(r.name)) continue;
+      const ax = r.x1 - r.x0 >= r.z1 - r.z0, [t0, t1, s0, s1] = ax ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1], L = t1 - t0, W = s1 - s0, y = cfg.floors[r.f]; if (L < 15 || W < 2.4 || W > 4.8) continue;
+      const side = [s0, s1].map((s) => { const cov = [], op = []; for (const w of planW) { if (Math.abs(w.y - y) > 0.1 || (w.az === w.bz) !== ax || Math.abs((ax ? w.az : w.ax) - s) > 0.35) continue; const a = ax ? w.ax : w.az, b = ax ? w.bx : w.bz; cov.push([a, b, w]); for (const o of w.ops) op.push([a + o[0], a + o[1]]); } return { cov, op }; });
+      const lt = lamps.filter(l => l.f === r.f && l.head.x > r.x0 && l.head.x < r.x1 && l.head.z > r.z0 && l.head.z < r.z1).map(l => ax ? l.head.x : l.head.z), lr = ax ? 0.85 : 0.45;
+      const at1 = (t, q) => { const c = q.cov.find(e => e[0] < t - 0.25 && e[1] > t + 0.25); if (!c || t < t0 + 3 || t > t1 - 3 || lt.some(v => Math.abs(v - t) < lr)) return null; let g = 9; for (const [a, b] of q.op) g = Math.min(g, Math.max(a - t, t - b)); return g < 0.42 ? null : { w: c[2], cost: Math.max(0, 1.15 - g) * 1.6 }; };
+      const n = Math.max(1, Math.ceil(L / 13.5) - 1), P = Math.min(W * 0.58, W - 1.17);
+      for (let i = 0; i < n; i++) {
+        const T = t0 + L * (i + 1) / (n + 1); let best = null;
+        for (let t = T - 4.5; t <= T + 4.5; t += 0.15) for (const k of [0, 1]) for (const g of [1.5, 1.8, 2.2]) { const A = at1(t, side[k]), C = A && at1(t + g, side[1 - k]); if (!C) continue; const c = A.cost + C.cost + Math.abs(t + g / 2 - T) * 0.22 + (g - 1.5) * 0.3 + (k === i % 2 ? 0 : 0.1); if (!best || c < best.c) best = { c, t, k, g, A, C }; }
+        if (!best) { console.warn('복도 벽 자리 없음', r.name, T.toFixed(1)); continue; }
+        G = 'f' + r.f; yG = y;
+        for (const [t, k, w] of [[best.t, best.k, best.A.w], [best.t + best.g, 1 - best.k, best.C.w]]) {
+          const a = k ? s1 - P : s0, b = k ? s1 : s0 + P, m = w.m[k ? 0 : 1], d = w.dado && w.dado[k ? 0 : 1] ? [w.dado[k ? 0 : 1], w.dado[k ? 0 : 1], w.dado[2]] : null, e = k ? a : b, h = cfg.FH - SLAB;
+          if (ax) wall(t, a, t, b, y, h, 0.2, [m, m], [], { dado: d }); else wall(a, t, b, t, y, h, 0.2, [m, m], [], { dado: d });
+          inG(ZN ? zKey(r.f, ax ? t : (a + b) / 2, ax ? (a + b) / 2 : t) : G, () => { for (const v of [-1, 1]) { const u = t + v * 0.1; if (ax) box(u, y + h / 2, e, 0.05, h, 0.05, MT.trim, false); else box(e, y + h / 2, u, 0.05, h, 0.05, MT.trim, false); } });
+        }
+        // 그 자리의 살림은 치움 (벽에 걸린 것은 벽 자리만)
+        const lo = best.t, hi = best.t + best.g; for (let j = later.length - 1; j >= 0; j--) { const p = later[j]; if (p.G !== 'f' + r.f || p.x < r.x0 - 0.1 || p.x > r.x1 + 0.1 || p.z < r.z0 - 0.1 || p.z > r.z1 + 0.1) continue; const v = ax ? p.x : p.z, c = (p.o.c ?? true) ? 1.0 : 0; if (c ? v > lo - c && v < hi + c : Math.min(Math.abs(v - lo), Math.abs(v - hi)) < 0.4) later.splice(j, 1); }
+        jogN++;
+      }
+    }
+  };
+  let jogN = 0;
   const flushF = () => {
     const R0 = (p) => rooms.find(r => p.G === 'f' + r.f && p.x > r.src[0] - 0.1 && p.x < r.src[1] + 0.1 && p.z > r.src[2] - 0.1 && p.z < r.src[3] + 0.1), done = new Set();
     for (const p of later) p.r = R0(p);
@@ -390,7 +435,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       }, s = p.r?.src || [], dx = sh('x', mx, s[0], s[1]), dz = sh('z', mz, s[2], s[3]);
       for (const q of c) { q.x += dx; q.z += dz; }
     }
-    if (ZN) openPaths();
+    jogs(); if (ZN) openPaths();
     const put1 = (p) => { G = p.G; yG = p.yG; F(p.id, p.x, p.z, p.rot, p.o); };
     later.forEach(put1);
     // 넓어진 방의 빈 자리: 문 · 다른 가구에서 떨어진 곳에 엄폐물 묶음 (판마다 같은 자리 = seed)
@@ -407,10 +452,10 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
     }
   };
   const B = { THREE, escape, cfg: c0, MT, OP, X, props, physics, rand, lamps, signs, footprints, interactables, SLAB, WH: cfg.FH - SLAB, rooms,
-    at, box: boxM, slab2: slab2M, wall: wallM, slab: (y, rects, holes, ...r) => slab(y, rects.map(mR), holes?.map(mR), ...r),
+    at, screen, box: boxM, slab2: slab2M, wall: wallM, slab: (y, rects, holes, ...r) => slab(y, rects.map(mR), holes?.map(mR), ...r),
     railing: (ax, ay, az, bx, by, bz, o) => railing(mx(ax), ay, mz(az), mx(bx), by, mz(bz), o), stairs: (S, ...r) => stairs(mS(S), ...r), straight: (o) => straight({ ...o, x: mx(o.x), z: mz(o.z) }),
     room, lamp: (x, y, z, o) => lamp(mx(x), y, mz(z), o), F: Fq, desk, boxes, yard: (o) => yard({ ...o, holes: o.holes.map(mR), pave: (o.pave || []).map(mR) }),
-    band: (a, b, c, d, ...r) => band(...mR([a, b, c, d]), ...r), parapet: (a, b, c, d, ...r) => parapet(...mR([a, b, c, d]), ...r), get y() { return yG; }, boxRaw: box, coll, zoneAt, layout };
+    band: (a, b, c, d, ...r) => band(...mR([a, b, c, d]), ...r), parapet: (a, b, c, d, ...r) => parapet(...mR([a, b, c, d]), ...r), get y() { return yG; }, boxRaw: box, coll, zoneAt, layout, roofs, palms };
   const out = layout.build(B) || {};
   flushF(); if (layout.exits !== false) exitSigns();
   for (const s of signs) { s.x = mx(s.x); s.z = mz(s.z); }
@@ -418,15 +463,18 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   for (const e of out.entries) if (!e.raw) Object.assign(e, { x: mx(e.x), z: mz(e.z), dx: mx(e.dx), dz: mz(e.dz) });
   for (const m of out.marks || []) if (!m.raw) Object.assign(m, { x0: mx(m.x0), x1: mx(m.x1), z0: mz(m.z0), z1: mz(m.z1) });
 
+  // 담 너머 거리 · 건물 · 가로수
+  const flora = layout.town ? await backdrop({ town: layout.town, cfg, props, group: (g, fn) => { const s = [G, yG]; G = g; yG = 0; fn(); [G, yG] = s; }, groupOf: (g) => grp(g).g, F, slab2, box, coll, MT, pbr: L.pbr, later, entries: out.entries, holes: yardH, seed, quality: settings.quality, planW, roofs, palms, lamps, marks: out.marks, gate: [cfg.gateX ?? 0, cfg.gate ?? 6] }) : null;
+
   for (const q of winP) { const r = rooms.find(r => r.zone === q.z), n = Math.sin(q.x * 12.9 + q.zz * 78.2 + q.y * 3.7) * 43758.5; G = 'w' + q.z; box(q.x, q.y, q.zz, q.w, q.h, q.d, !r || r.dark ? MT.winOff : n - Math.floor(n) < 0.5 ? MT.winLit : MT.winLit2, false); }
   // ───── 합치기 (묶음 · 재질마다 하나) ─────
-  for (const { g, buckets, inst } of groups.values()) {
+  for (const [gn, { g, buckets, inst }] of groups) {
     for (const [mat, list] of buckets) {
       const geo = mergeGeometries(list.map(q => q.index ? q : q.toNonIndexed()), false); for (const x of list) x.dispose();
       const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = !mat.transparent && mat !== MT.lampOn.mat && mat !== MT.winLit.mat && mat !== MT.winLit2.mat; mesh.receiveShadow = true; mesh.userData.static = true;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix(); g.add(mesh);
     }
-    inst.build(); g.updateMatrixWorld(true);
+    inst.build(); g.updateMatrixWorld(true); if (gn[0] === 'y') g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   }
   doors.finish();
 
@@ -437,9 +485,11 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const dry = cfg.dry ? (p) => p.y < cfg.roof && cfg.dry.some(r => inRect(p, r)) : inside;
   const openZ = [...(cfg.stairs || []).map(S => [S.x0 - 1.2, S.x1 + 1.2, Math.min(S.door, S.back) - 1.2, Math.max(S.door, S.back) + 1.2]), ...(cfg.open || [])];
   const shown = new Array(nF).fill(true);
+  let skyV = true;
   const cull = (p) => {   // p = 눈 위치. 반환: 바뀌었는지
     const f = floorOf(p.y - 0.6), ins = inside(p), near = ins && openZ.some(r => inRect(p, r)); let ch = false;
     for (let i = 0; i < nF; i++) { const v = !ins ? i >= cfg.g : i === f || (near && Math.abs(i - f) <= 1); if (v !== shown[i]) { shown[i] = v; ch = true; const q = groups.get('f' + i); if (q) q.g.visible = v; } }
+    const sky = !(ins && f < cfg.g); if (sky !== skyV) { skyV = sky; for (const [k, q] of groups) if (k[0] === 'y') q.g.visible = sky; }   // 지하에서는 바깥 풍경을 끔
     return ch;
   };
 
@@ -468,7 +518,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       // 고개를 돌려도 등이 깜빡이지 않게: 불은 보는 방향과 관계없이 문 두 개 안쪽까지
       reachZ.fill(0); let fr = [h]; reachZ[h] = 1; for (let k = 0; k < 2; k++) { const nx = []; for (const z of fr) for (const q of by[z]) if (open(q)) { const o = (q.a + 1 === z ? q.b : q.a) + 1; if (o && !reachZ[o]) { reachZ[o] = 1; nx.push(o); } } fr = nx; }
       const s = seenZ.join(''), r = reachZ.join(''); if (s === old && r === oldR) return false; const ch = r !== oldR || s !== old; old = s; oldR = r;
-      for (const [k, q] of groups) { let vis = true; if (k[0] === 'z') vis = !!seenZ[+k.slice(1) + 1]; else if (k[0] === 'w') vis = !seenZ[+k.slice(1) + 1]; else if (k[0] === 'b') { const [a, b] = k.slice(2).split('|'); vis = !!(seenZ[+a.slice(1) + 1] || seenZ[+b.slice(1) + 1]); } q.g.visible = vis; }
+      for (const [k, q] of groups) { let vis = true; if (k[0] === 'z') vis = !!seenZ[+k.slice(1) + 1]; else if (k[0] === 'w') vis = !seenZ[+k.slice(1) + 1]; else if (k[0] === 'y') vis = !!seenZ[0]; else if (k[0] === 'b') { const [a, b] = k.slice(2).split('|'); vis = !!(seenZ[+a.slice(1) + 1] || seenZ[+b.slice(1) + 1]); } q.g.visible = vis; }
       return ch;
     };
     visAt = (p) => { const z = inside(p) ? zoneAt(floorOf(p.y + 0.2), p.x, p.z) + 1 : 0; return z === 0 || !!seenZ[z]; };
@@ -478,7 +528,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   props.geo.clear();   // 합치고 남은 가구 원본 좌표 (수십 MB) 버리기
   return {
     spawn: { x: 0, y: 0, z: 30, yaw: 0 }, footprints, roads: [], interactables, dynamic: [], bound: cfg.bound, lamps, signs, ground: () => 0,
-    raid: { id: info.id, info, cfg, rooms, doors, inside, floorOf, plan: planW, entries: out.entries, cull: (cam) => cullC ? cullC(cam) : cull(cam.position), shown, visAt, lampOk, zones: ZN ? { list: ZN, portals, seen: seenZ, at: zoneAt } : null, tick: out.tick || null, host: out.host || null, marks: out.marks || [] },
+    raid: { id: info.id, info, cfg, rooms, doors, inside, floorOf, plan: planW, entries: out.entries, cull: (cam) => { flora?.update(cam.position); return cullC ? cullC(cam) : cull(cam.position); }, shown, visAt, lampOk, zones: ZN ? { list: ZN, portals, seen: seenZ, at: zoneAt } : null, tick: out.tick || null, host: out.host || null, marks: out.marks || [] },
     indoor: dry,
     // 적 병사 보관 자리 (배치 전: 담 안 구석)
     dummySpots: Array.from({ length: cfg.people?.sus[1] || 9 }, (_, i) => ({ p: [-cfg.bound + 3 + (i % 4) * 1.5, 0, -cfg.bound + 3 + Math.floor(i / 4) * 1.5], yaw: 0 })),

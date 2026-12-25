@@ -84,7 +84,7 @@ export function build(B, T) {
     at(t); slab2(c.x0, c.x1, c.z0, c.z1, yc - SLAB, yc - 0.045, M(c.o.ce, S ? 'slabC' : 'ce'));
     // 지붕: 위에 방이 없는 자리
     let rs = [[c.x0, c.x1, c.z0, c.z1]]; for (const o of all) if (o.f <= t + 1 && o.f + o.up >= t + 1 && t + 1 < nF) rs = cut(rs, o);
-    for (const [a, b, z0, z1] of rs) { at('out'); slab2(a, b, z0, z1, yc - 0.045, yc, MT.roofTop); physics.addStaticBox((a + b) / 2, yc - SLAB / 2, (z0 + z1) / 2, (b - a) / 2, SLAB / 2, (z1 - z0) / 2); }
+    for (const [a, b, z0, z1] of rs) { at('out'); slab2(a, b, z0, z1, yc - 0.045, yc, MT.roofTop); B.roofs.push([a, b, z0, z1, yc]); physics.addStaticBox((a + b) / 2, yc - SLAB / 2, (z0 + z1) / 2, (b - a) / 2, SLAB / 2, (z1 - z0) / 2); }
   }
   // ───── 계단실 ─────
   for (const S of stairs) {

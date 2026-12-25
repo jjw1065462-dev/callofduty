@@ -52,7 +52,10 @@ const doors = [
   [0, -7.3, 13, M], [0, -2.8, 13, {}], [0, 9.2, 13, {}], [0, 0.8, 8.4, {}], [0, 4.8, 6.2, { lock: 0.5 }],
   [0, 2.8, 4, D2], [0, 0, -14, D2], [0, 13, -14, M], [0, 8, -18, M], [0, 18, -1, { ...D2, lock: 0.3 }],
   [0, 22, -4, {}], [0, 32, -4, D2], [0, 42, -4, D2], [0, 26, -8, M], [0, 38, -8, M], [0, 18, -9, { mat: 'metal', lock: 0.5 }],
+  //   옆 교실로 통하는 문 (복도를 안 지나고 돌아가는 길)
+  [0, -36, 20.6, {}], [0, -26, 21.4, {}], [0, 12, 18, { lock: 0.3 }], [0, 18, 20.8, M], [0, -25.4, 4, { lock: 0.2 }], [0, -4.6, 7.8, {}], [0, -40, -16, {}], [0, -41.8, -5, {}], [0, -29, -6.2, {}],
   // 2층
+  [1, -36, 21.4, {}], [1, -26, 18.4, {}], [1, -16, 21.8, {}], [1, 10, 18, {}], [1, -25.8, 4, { lock: 0.2 }], [1, 10.4, 4, {}], [1, -40, -16, {}], [1, -41.8, -5, {}], [1, -25.2, -6.2, {}],
   [1, -16, 14.8, { ...D2, lock: 0 }], [1, -35.4, 13, { k: 'gap', w: 3, h: 2.7 }], [1, -46, 14.8, { mat: 'metal', ext: true, lock: 0.5 }], [1, -12, 16.6, {}], [1, -4, 16.6, {}], [1, 2, 16.6, {}], [1, 8.6, 16.6, {}], [1, 14, 16.6, {}], [1, -1, 22, { lock: 0.4 }],
   [1, -6, 13, {}], [1, 9.2, 13, {}], [1, 0.8, 7, {}], [1, 4.8, 7, { lock: 0.4 }],
   [1, 2.8, 4, D2], [1, -1, -14, {}], [1, 13, -14, D2], [1, 8, -18, {}], [1, 18, 14.8, { k: 'win', w: 3, sill: 0.95, head: 2.3 }],
@@ -60,8 +63,9 @@ const doors = [
 
 export default {
   cfg: cfgOf(cells, stairs, { floors: [0, 3.4], g: 0, bound: 70, gate: 7, fl: ['1층', '2층'], yardLabel: '운동장', people: { sus: [20, 26], civ: [5, 8], kids: [4, 6] }, kidRooms: /교실|과학실|생물실|도서관|음악실|컴퓨터실|카페테리아|체육관$/, plain: 5, clearT: 90, planPad: [9, 4, 5, 6],
-    foe: { mix: [0.2, 0.42, 0.38], pistol: 0.3, hide: 0.5, roam: 0.45, hall: 5, check: 3, plate: 1.3 } }),
-  sets: ['school', 'store', 'office', 'street', 'cars'], extra: bigExtras, outGlow: 0x1c1a18, lamp: 'panel', doors: { wood: ['oak', 'white'] },
+    foe: { mix: [0.2, 0.42, 0.38], pistol: 0.3, hide: 0.5, roam: 0.45, hall: 3, check: 3, plate: 1.3 } }),
+  sets: ['school', 'store', 'office', 'street', 'cars', 'work', 'edu', 'shop', 'out', 'more'],
+  town: { set: 'town', full: 0.16, N: 'rowA rowB rowC rowD rowE', S: 'house house fire house house civic house', W: 'house house medic house', E: 'rowC medic rowE rowA', gap: 2.5, d: 16, cars: ['sedan', 'van', 'pickup'], trees: ['oak', 'broad'] }, extra: bigExtras, outGlow: 0x1c1a18, lamp: 'panel', doors: { wood: ['oak', 'white'] },
   mats: ({ PB, FL }) => ({
     out: PB('red_brick_03', 0.6, 0xd8b9a4), w: PB('plastered_wall', 0.4, 0xefe9da), w2: PB('plastered_wall_04', 0.4, 0xe3e6e2), wc: PB('long_white_tiles', 0.7, 0xe6ecec), stW: PB('concrete_wall_008', 0.4, 0xb4b0a6), concW: PB('concrete_wall_008', 0.4, 0xa39f96),
     fl: PB('terrazzo_grey', 0.42, 0xd6d2c8), tile: PB('terrazzo_grey', 0.42, 0xd6d2c8), wood: PB('laminate_floor_03', 0.5, 0xd8c3a2), gym: PB('wood_floor', 0.42, 0xe6c79a), lino: PB('linoleum_old', 0.4, 0xc4cfc8), carpet: PB('carpet_grey', 0.5, 0xb9c0c8), wcF: PB('interior_tiles', 0.6, 0xc9cfcc), conc: PB('concrete_floor_worn_001', 0.35, 0xa09c92),
@@ -139,7 +143,7 @@ export default {
     for (let i = 0; i <= 12; i++) { const x = -29.5 + i * 55 / 12; slab2(x - 0.05, x + 0.05, 36, 59, 0.024, 0.029, MT.line); if (i < 12) for (let k = 1; k < 5; k++) for (const z of [44.4, 50.3]) slab2(x + k * 0.917 - 0.04, x + k * 0.917 + 0.04, z, z + 0.6, 0.02, 0.026, MT.line); }
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = 62 + i * 0.7, x = s * 13 - 2; slab2(x - 5, x + 5, z, z + 0.7, 0, 0.42 * (i + 1), MT.conc, true); slab2(x - 5, x + 5, z - 0.03, z + 0.5, 0.42 * (i + 1), 0.42 * (i + 1) + 0.04, MT.sill); }
     const o = (id, x, z, r = 0, q = {}) => { at('out'); F(id, x, z, r, q); };
-    o('x:fgoal', -35.4, 47.5, PI / 2); o('x:fgoal', 31.4, 47.5, -PI / 2); o('x:flagpole', -2, 30.6); o('x:hydrant', 9, 29.4); o('x:postbox', -21.4, 29.6); for (const [x, z, r] of [[42, 44, 0.1], [46.4, 43.4, 0.13], [50.8, 42.6, 0.08]]) o('x:sbus', x, z, PI + r, { args: ['ASHGROVE CITY SCHOOLS'] }); o('cars/van', -51, 34, 0.5); o('cars/sedan', 52.6, 10, 0); o('cars/pickup', 13, -28.5, PI / 2 + 0.1); o('cars/sedan', 52.6, 17, 0.06); o('x:dumpster', 20.5, -15.4, 0); o('x:pallet', 8, -23.6, 0.1); o('store/bag', 19, -17.2);
+    o('x:fgoal', -35.4, 47.5, PI / 2); o('x:fgoal', 31.4, 47.5, -PI / 2); o('x:flagpole', -2, 30.6); o('x:hydrant', 9, 29.4); o('x:postbox', -21.4, 29.6); for (const [x, z, r] of [[42, 63.4, 0.02], [46.6, 63.6, -0.03], [51.2, 63.3, 0.01]]) o('x:sbus', x, z, r, { args: ['ASHGROVE CITY SCHOOLS'] }); o('cars/van', -51, 34, 0.5); o('cars/sedan', 52.6, 10, 0); o('cars/pickup', 13, -28.5, PI / 2 + 0.1); o('cars/sedan', 52.6, 17, 0.06); o('x:dumpster', 20.5, -15.4, 0); o('x:pallet', 8, -23.6, 0.1); o('store/bag', 19, -17.2);
     for (const [x, z, r] of [[-14.4, 30.6, 0.1], [-6, 30.8, -0.15], [36.6, 30, 0.4]]) o('street/crowdBarrier', x, z, r); o('x:sbag', -10, 31.4, 0, { args: [4] }); for (const [x, z] of [[-20.6, -20], [-12, -20], [-20.6, -4], [-12.4, -8]]) { o('street/bench', x, z, 0); o('school/plant', x + 1.6, z, 0, { s: 1.4 }); }
     at('out'); box(-16, 0.55, -12, 5, 1.1, 5, MT.out); box(-16, 1.12, -12, 5.2, 0.08, 5.2, MT.sill, false); o('school/plant', -16, -12, 0, { y: 1.1, s: 2.4 });
     T.porch(-10, 26, 'S', 5, 3.1); T.porch(32, 26, 'S', 4, 3.1); T.porch(13, -22, 'N', 3.6, 3.1); T.porch(-8, -5, 'W', 2.8, 2.9); at('out'); F('x:sign', -10, 26.35, 0, { y: 3.55, args: ['ASHGROVE MIDDLE SCHOOL', '#27496f', '#ffffff', 6.4, 0.8], c: false }); F('x:sign', 32, 26.35, 0, { y: 3.55, args: ['GYMNASIUM', '#4d6f8f', '#ffffff', 3.6, 0.7], c: false });
