@@ -27,6 +27,12 @@ export const SKINS = {
   rocket: { ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   crocket: { src: 'rocket', tint: 0xd8b060, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   athe: { src: 'rocket', tint: 0x707c90, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
+  // Volume 4: 화력 지원
+  hmg: { ads: [0, -0.1, -0.3], muz: [0, 0.01, -0.64] },
+  maxigun: { spinAt: [0, 0.055], ads: [0, -0.238, -0.42], muz: [0, 0.055, -0.67] },
+  smg: { sight: false, ads: [0, -0.107, -0.27], muz: [0, 0.027, -0.4] },
+  ashot: { sight: false, ads: [0, -0.1, -0.3], muz: [0, 0.027, -0.54] },
+  ammopack: {}, machete: {}, mace: {},
   pistol: { ads: [0, -0.051, -0.34], muz: [0, 0.027, -0.21] },
   bpistol: { ads: [0, -0.052, -0.34], muz: [0, 0.035, -0.15] },
   mpistol: { ads: [0, -0.045, -0.34], muz: [0, 0.028, -0.145] },
@@ -37,7 +43,38 @@ export const SKINS = {
 
 // 받은 모델에 모자란 부품: 화염방사기 연료통을 총에 붙이는 고정대 · 연료관 · 점화관
 const SHIFT = { flamer: { mag: [0, 0.03, 0] } };
+const hardMat = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const HARD = {
+  // 맥시건: 뒤 덮개(이음 볼트) · 앞 손잡이를 받치는 팔 · 오른쪽 급탄구
+  maxigun() {
+    const g = new THREE.Group(), iron = hardMat(0x2f312f, 0.45, 0.8), dark = hardMat(0x191a19, 0.6, 0.5), put = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }, cz = (r, l, n = 28, r2 = r) => new THREE.CylinderGeometry(r2, r, l, n).rotateX(Math.PI / 2);
+    put(cz(0.086, 0.02), iron, 0, 0.055, 0.262); put(cz(0.062, 0.018, 28, 0.07), dark, 0, 0.055, 0.279); put(cz(0.02, 0.014, 6), iron, 0, 0.055, 0.292);
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; put(cz(0.0065, 0.01, 6), dark, Math.cos(a) * 0.077, 0.055 + Math.sin(a) * 0.077, 0.274); }
+    put(new THREE.BoxGeometry(0.026, 0.018, 0.2), iron, -0.045, -0.036, -0.19); put(new THREE.BoxGeometry(0.034, 0.012, 0.075), dark, -0.045, -0.049, -0.25);   // 앞 손잡이 받침
+    put(new THREE.BoxGeometry(0.07, 0.05, 0.1), iron, 0.085, 0.022, 0.03); put(new THREE.BoxGeometry(0.02, 0.04, 0.09), dark, 0.124, 0.025, 0.03);          // 급탄구
+    return g;
+  },
+  // 중기관총: 탄약통 걸이 + 급탄구로 올라가는 황동 탄띠
+  hmg() {
+    const g = new THREE.Group(), iron = hardMat(0x2c2e2f, 0.5, 0.7), brass = hardMat(0xa07a36, 0.33, 0.9), tip = hardMat(0x8a4a2a, 0.4, 0.85), o = new THREE.Object3D(), N = 9;
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); };
+    add(new THREE.BoxGeometry(0.03, 0.012, 0.12), iron, -0.045, -0.028, -0.07); add(new THREE.BoxGeometry(0.008, 0.05, 0.12), iron, -0.047, -0.05, -0.07);
+    const path = new THREE.CatmullRomCurve3([[-0.085, 0.0], [-0.09, 0.03], [-0.078, 0.05], [-0.055, 0.052], [-0.03, 0.048]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    const cs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0058, 0.0064, 0.062, 10).rotateX(-Math.PI / 2), brass, N), tp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0012, 0.0045, 0.026, 10).rotateX(-Math.PI / 2), tip, N), lk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0125, 0.0035, 0.02), iron, N);
+    for (let i = 0; i < N; i++) { const t = i / (N - 1), p = path.getPointAt(t); o.position.set(p.x, p.y, -0.075); o.rotation.set(0, 0, 0); o.updateMatrix(); cs.setMatrixAt(i, o.matrix); o.position.z = -0.119; o.updateMatrix(); tp.setMatrixAt(i, o.matrix); const T = path.getTangentAt(t); o.position.set(p.x + T.y * -0.006, p.y + T.x * 0.006, -0.06); o.rotation.z = Math.atan2(T.y, T.x); o.updateMatrix(); lk.setMatrixAt(i, o.matrix); }
+    const belt = new THREE.Group(); belt.userData.on = 'mag'; belt.add(cs, tp, lk); g.add(belt); return g;   // 탄띠는 탄약통과 함께 움직임
+  },
+  // 자동 산탄총: 개머리를 뗀 자리의 뒤 마개
+  ashot() { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), hardMat(0x1a1b1b, 0.6, 0.4)); m.position.set(0, -0.012, 0.142); m.rotation.x = -0.45; g.add(m); return g; },
+  // 탄약 배낭: 등판 틀 · 어깨끈 · 위 급탄구 (등판 = -z, 바깥 = +z)
+  ammopack() {
+    const g = new THREE.Group(), iron = hardMat(0x33352f, 0.5, 0.7), cloth = hardMat(0x3b3d2c, 0.95, 0), dark = hardMat(0x1b1c1a, 0.7, 0.3), put = (geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
+    for (const x of [-0.15, 0.15]) { put(new THREE.CylinderGeometry(0.011, 0.011, 0.56, 10), iron, x, 0.01, -0.082); put(new THREE.TorusGeometry(0.115, 0.014, 6, 16, Math.PI).rotateY(Math.PI / 2).scale(1.6, 1, 1), cloth, x * 0.62, 0.1, -0.09, 0, 0).rotation.x = -Math.PI / 2; }
+    for (const y of [-0.24, 0.02, 0.27]) put(new THREE.BoxGeometry(0.32, 0.028, 0.012), iron, 0, y, -0.082);
+    for (const y of [-0.1, 0.1]) put(new THREE.BoxGeometry(0.432, 0.026, 0.138), cloth, 0, y, 0);                     // 상자를 두른 띠
+    put(new THREE.BoxGeometry(0.11, 0.045, 0.07), iron, 0.1, 0.245, 0); put(new THREE.BoxGeometry(0.085, 0.03, 0.05), dark, 0.1, 0.275, 0);   // 급탄구
+    return g;
+  },
   flamer() {
     const iron = new THREE.MeshStandardMaterial({ color: 0x33362f, roughness: 0.55, metalness: 0.75 }), brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: 0.4, metalness: 0.85 }), hose = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.85 });
     const g = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z), put = (geo, mat, x = 0, y = 0, z = 0, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
@@ -112,7 +149,7 @@ function dress(v, S, mat, C, file) {
   if (C.pilot && v.pilot) v.pilot.position.set(...C.pilot);
   strip(root, keep); for (const p of movers) strip(p, keep);
   for (const [name, geo] of Object.entries(S.parts)) if (name !== 'lod') put(v[name] || root, geo);
-  if (HARD[file]) { const h = HARD[file](); h.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.name = 'skin'; } }); root.add(h); }
+  if (HARD[file]) { const h = HARD[file](); h.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.name = 'skin'; } }); root.add(h); for (const c of [...h.children]) if (v[c.userData.on]) v[c.userData.on].add(c); }
   // 렌즈가 없는 모델의 조준경 뒤쪽을 유리로 막음
   for (const [y, z, r] of C.lens || []) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshStandardMaterial({ color: 0x0c1c2a, roughness: 0.06, metalness: 0.7 })); m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }
   if (C.band) { const [r, y, z, c] = C.band, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.02, 28, 1, true), new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: 0.1 })); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.name = 'skin'; m.frustumCulled = false; root.add(m); }   // 탄 종류를 알리는 색 띠

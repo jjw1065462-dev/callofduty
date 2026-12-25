@@ -36,3 +36,10 @@
 | wppistol | [MK23 SOCOM](https://sketchfab.com/3d-models/none-e4016383d3cf434484f2db9a4ea600f1) | h1ggs | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | napgren | [Incendiary Grenade](https://sketchfab.com/3d-models/none-74a5e9a18c1947118d1895dca900afb5) | R.Linden | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | wpgren | [Smoke Granade](https://sketchfab.com/3d-models/none-beaf33bc1c6d452697a3773a171a1103) | KYV_JERZY | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| maxigun | [Sci-Fi Minigun](https://sketchfab.com/3d-models/none-30601ddff831445bba3a2f9246baec9b) | Yojik3d | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| hmg (손잡이 · 탄약통은 위 표의 다른 총 부품) | [M2 .50cal machinegun (CC0)](https://sketchfab.com/3d-models/none-cbd897c1e1554fae9a5302a79ed59640) | britdawgmasterfunk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| smg | [heavy SMG](https://sketchfab.com/3d-models/none-0bbbdde1f4f0477da536da5b175d3615) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ashot | [Shot Gun](https://sketchfab.com/3d-models/none-51cfb6f64e2643efb4e3c86a3e9b8367) | Sergey Yaushev | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| machete | [Scuffed Machete](https://sketchfab.com/3d-models/none-548b073b4d924edfb9503509eb8b7c0d) | Luka.Fox | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| mace | [Medieval One Handed Mace](https://sketchfab.com/3d-models/none-112423ffd5ba441f80dcca5083dc4f71) | iedalton | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ammopack (탄약 배낭) | [Soviet Bullet Box](https://sketchfab.com/3d-models/none-4c9b8c86170a434cbe4393c7d96d698c) | Vladislav Horiainov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

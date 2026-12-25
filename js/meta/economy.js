@@ -13,7 +13,7 @@ import { DIFF_MUL } from './progress.js';
 import { LINE, LINES, TIERS, TIER_COST } from './hangar.js';
 import { DIFFS } from '../modes/difficulty.js';
 
-export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], strat: ['mg', 'strike'] };
+export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], melee: ['knife'], strat: ['mg', 'strike'] };
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
 
 // ───── 패스 ─────
@@ -50,6 +50,14 @@ export const PASSES = [
       [W('brifle', '소이 돌격소총', 6, 'primary', '주무기 · 소이탄 · 맞힐수록 오래 탐 · 한 발은 약하고 탄창이 작음'), W('napgren', '소형 네이팜', 5, 'grenade', '수류탄 · 좁게 터지고 넓은 불바다를 깖'), BOOST('burn', 1, '화염 숙련 Ⅰ', 4, 0.15, '내가 붙인 불과 백린의 피해 +15%'), BOOST('burnt', 1, '잔불 Ⅰ', 4, 0.2, '불과 백린이 20% 더 오래 탐')],
       [W('incbomb', '공중 소이탄 폭격', 10, 'strat', '공중 지원 · 아주 넓은 폭발 + 불붙임 · 불은 터진 직후 잠깐만'), W('wppistol', '백린탄 권총', 8, 'secondary', '보조무기 · 일반 장갑 관통 · 아주 오래 타는 백린'), W('wpgren', '백린 수류탄', 7, 'grenade', '수류탄 · 넓은 범위의 적 모두에게 백린을 묻힘'), BOOST('burnt', 2, '잔불 Ⅱ', 8, 0.2, '불과 백린이 20% 더 오래 탐')],
       [W('cremator', '크리메이터', 14, 'strat', '지원 무기 + 연료통 배낭 · 중장갑 관통 · 재장전 없이 뿜는 굵은 불기둥'), W('wpdrop', '공중 백린탄 투하', 11, 'strat', '공중 지원 · 넓은 범위에 아주 오래 타는 백린'), BOOST('burn', 2, '화염 숙련 Ⅱ', 10, 0.15, '내가 붙인 불과 백린의 피해 +15% 더'), BOOST('fuel', 1, '연료 압축', 9, 0.25, '연료통 배낭 용량 +25%')],
+    ] },
+  // Volume 4: 화력 지원 — 총열이 도는 중화기와 근접 무기 (근접 무기 칸을 바꿀 수 있게 된 패스)
+  { id: 'v4', name: 'Volume 4: 화력 지원', en: 'VOLUME 4 · FIRE SUPPORT', price: 1200, desc: '화력 패스: 맥시건과 탄약 배낭 · 중기관총 · 공중 개틀링 · 기관단총 · 마체테와 메이스',
+    tiers: [
+      [W('smg', '기관단총', 6, 'primary', '주무기 · 아주 빠른 연사 · 50발 탄창 7개 · 반동이 거셈'), W('machete', '마체테', 5, 'melee', '근접 무기 · 대거보다 길고 셈 · 앞의 적 둘을 함께 벰'), BOOST('recoil', 1, '반동 제어 Ⅰ', 4, 0.1, '모든 총의 반동 10% 감소'), BOOST('swap', 1, '빠른 손놀림', 4, 0.25, '무기를 바꿔 드는 시간 25% 짧게')],
+      [W('hmg', '중기관총', 10, 'strat', '지원 무기 · 전술 차량에 달린 것과 같은 총 · 중장갑 관통 · 한 발이 아주 셈'), W('ashot', '경량 자동 산탄총', 8, 'secondary', '보조무기 · 방아쇠를 당기고 있으면 연사 · 6발 탄창 10개 · 재장전 빠름'), BOOST('mags', 1, '탄약 조끼 Ⅰ', 6, 1, '주무기 · 보조무기 예비 탄창 +1개'), BOOST('melee', 1, '근접 숙련 Ⅰ', 5, 0.2, '근접 무기 피해 +20%')],
+      [W('gatling', '공중 개틀링 집중 타격', 13, 'strat', '공중 지원 · 천천히 날며 좁은 줄을 오래 두들김 · 중장갑 관통'), W('mace', '메이스', 9, 'melee', '근접 무기 · 일반 장갑 관통 · 가장 세고 가장 느림'), BOOST('grip', 1, '중화기 단련', 8, 0.35, '무거운 지원 무기를 들었을 때 느려지는 정도 35% 감소'), BOOST('recoil', 2, '반동 제어 Ⅱ', 8, 0.1, '모든 총의 반동 10% 더 감소')],
+      [W('maxigun', '맥시건', 18, 'strat', '지원 무기 + 탄약 배낭 · 재장전 없이 쏟아붓는 화력 · 일반 장갑 관통 · 배낭이 없으면 못 쏨'), BOOST('ammo', 1, '급탄 배낭 확장', 11, 0.25, '탄약 배낭에 담기는 탄 +25%'), BOOST('aircd', 1, '공중 지원 연계', 10, 0.12, '공중 지원 스트라타젬 대기 시간 12% 짧게'), BOOST('mags', 2, '탄약 조끼 Ⅱ', 9, 1, '주무기 · 보조무기 예비 탄창 +1개 더')],
     ] },
 ];
 export const NEED_PER_TIER = 2;
@@ -121,6 +129,7 @@ export class Economy {
   ownsPrimary(k) { return this.all || START.primary.includes(k) || !!this.e.items['p:' + k]; }
   ownsSecondary(k) { return this.all || START.secondary.includes(k) || !!this.e.items['s:' + k]; }
   ownsGrenade(k) { return this.all || START.grenade.includes(k) || !!this.e.items['g:' + k]; }
+  ownsMelee(k) { return this.all || START.melee.includes(k) || !!this.e.items['m:' + k]; }
   ownsStrat(k) { return k === 'supply' || this.all || START.strat.includes(k) || !!this.e.items['s:' + k] || !!this.e.strat[k]; }
   ownsItem(it) { return !!this.e.items[it.id] || (START[it.type] || []).includes(it.key) && it.type !== 'strat'; }
   ownsPass(id) { return id === 'base' || !!this.e.passes[id]; }
@@ -132,7 +141,7 @@ export class Economy {
   }
   // ── 능력치 증강 합계 ──
   boosts() {
-    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0, burn: 0, burnt: 0, fuel: 0 };
+    const b = { hp: 0, armor: 0, reload: 0, move: 0, grenade: 0, cd: 0, blast: 0, boom: 0, veh: 0, crash: 0, vcd: 0, burn: 0, burnt: 0, fuel: 0, recoil: 0, melee: 0, mags: 0, swap: 0, grip: 0, ammo: 0, aircd: 0 };
     for (const P of PASSES) if (this.ownsPass(P.id)) for (const T of P.tiers || []) for (const it of T) if (it.type === 'boost' && this.e.items[it.id]) b[it.key] += it.v;
     return b;
   }

@@ -81,7 +81,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.50.0';
+export const VERSION = '0.51.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -212,7 +212,7 @@ async function boot() {
   const operator = new Soldier(scene, operatorTpl, { p: [OP.x, OP.y, OP.z], yaw: Math.PI }, 3);
   operator.ring.visible = false; operator.hitMeshes.length = 0;
   const avatars = new Avatars(scene, operatorTpl, physics);   // 멀티: 동료 대원 (같은 플레이어 모델)
-  const effects = new Effects(scene, kit.vfx.textures);
+  const effects = new Effects(scene, kit.vfx.textures); effects.view = camera;
   effects.physics = physics;
   // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
   { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), growMaterial(bloodMaterial('entry0'))); w.visible = false; w.receiveShadow = true; scene.add(w); }
@@ -413,7 +413,7 @@ async function boot() {
     $('modeLabel').textContent = def.title;
     if (opts.intro) return;   // 인트로 컷신이 이어서 조작을 넘겨줌
     play(pointerType);
-    if (!fromCp && !opts.fromStep) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 대거 (뒤에서 찌르면 한 번에)', 5); }, 1200);
+    if (!fromCp && !opts.fromStep) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 근접 공격 (뒤에서 치면 한 번에)', 5); }, 1200);
   };
   // 캠페인 맵 타이틀: 임무 선택 로비
   // 다른 맵의 임무를 고르면 그 맵으로 다시 불러옴 (go: 로비에서 그 임무를 골라 둠)
@@ -610,11 +610,14 @@ async function boot() {
     if (!eco.ownsPrimary(SLOT_ORDER[0])) weapons.setPrimary('rifle');
     if (!eco.ownsSecondary(SLOT_ORDER[1])) weapons.setSecondary('pistol');
     if (!eco.ownsGrenade(SLOT_ORDER[3])) weapons.setGrenade('grenade');
+    if (!eco.ownsMelee(SLOT_ORDER[5])) weapons.setMelee('knife');
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
     for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade; }   // 수류탄 + 수류탄 주머니
     weapons.fire.dmgMul = 1 + b.burn; weapons.fire.timeMul = 1 + b.burnt; weapons.fuelMul = 1 + b.fuel;   // Volume 3 증강: 화염 숙련 · 잔불 · 연료 압축
+    weapons.recoilMul = 1 - b.recoil; weapons.meleeMul = 1 + b.melee; weapons.magBonus = b.mags; weapons.swapMul = 1 - b.swap; weapons.gripK = 1 - b.grip; weapons.ammoMul = 1 + b.ammo; strike.airMul = 1 - b.aircd;   // Volume 4 증강: 반동 제어 · 근접 숙련 · 탄약 조끼 · 빠른 손놀림 · 중화기 단련 · 급탄 배낭 · 공중 지원 연계
+    for (const k of SLOT_ORDER.slice(0, 2)) if (weapons.state[k]) weapons.state[k].reserve = Math.max(weapons.state[k].reserve, weapons.maxReserve(k));
     player.blastMul *= 1 - b.blast; runBoom = b.boom;   // Volume 1 증강: 폭발 방호 · 폭파 숙련
     strike.up = eco.upLevels(); weapons.supBonus = val(strike.up, 'mag');   // 격납고 강화 (수송기 · 공격기)
     pveh.hpMul = 1 + b.veh + val(strike.up, 'veh', 'hp'); pveh.crashMul = Math.max(0.2, 1 - b.crash); strike.vcdMul = 1 - b.vcd;   // Volume 2 증강: 차체 보강 · 충돌 완충 · 차량 정비
@@ -992,7 +995,7 @@ async function boot() {
     $('modeLabel').textContent = MODE_LABEL.raid;
     const E = level.raid.entries.find(e => e.id === kit.entry) || level.raid.entries[0];
     player.spawn = { x: E.x, y: E.y || 0, z: E.z, yaw: E.yaw }; player.respawn(); weapons.refill(); injuries.start();
-    weapons.banned = new Set(['knife', SLOT_ORDER[3], ...(kit.shield === 'on' ? ['rifle'] : [])]);   // 급습: 대거 · 수류탄 없음 (섬광탄만) · 방패를 들면 소총도 없음
+    weapons.banned = new Set([SLOT_ORDER[5], SLOT_ORDER[3], ...(kit.shield === 'on' ? ['rifle'] : [])]);   // 급습: 근접 무기 · 수류탄 없음 (섬광탄만) · 방패를 들면 소총도 없음
     weapons.select(kit.shield === 'on' ? 'pistol' : 'rifle');
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     people.time = 0;
@@ -1279,8 +1282,8 @@ async function boot() {
   const gearUI = setupGearUI(eco, { audio });
   // 출격 준비 화면 (강하 지점을 고른 뒤 · 사격장 · 멀티 방): 요원 · 무기 · 스트라타젬
   prep = setupKit({ eco, audio, loadout: stratLoadout,
-    slotKey: (t) => SLOT_ORDER[{ primary: 0, secondary: 1, grenade: 3 }[t]],
-    setGear: (t, k) => t === 'primary' ? weapons.setPrimary(k) : t === 'secondary' ? weapons.setSecondary(k) : weapons.setGrenade(k),
+    slotKey: (t) => SLOT_ORDER[{ primary: 0, secondary: 1, grenade: 3, melee: 5 }[t]],
+    setGear: (t, k) => t === 'primary' ? weapons.setPrimary(k) : t === 'secondary' ? weapons.setSecondary(k) : t === 'melee' ? weapons.setMelee(k) : weapons.setGrenade(k),
     operator: () => opById(settings.operator).id, setOperator: (id) => pickOp(id) });
   // 재화 UI: 스토어 (패스 · 스트라타젬 상점)
   const refreshEco = () => { showBest(); if (panel) setPanel(panel); if (account.id !== warUser) { warUser = account.id; war.sync(true); } };
@@ -1320,6 +1323,7 @@ async function boot() {
     const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
     return !physics.ray(from, dir, Math.max(0, len - 0.3), player.collider, PLAYER_QUERY);
   }
+  const STRIKE_FX = new Set(['airbomb', 'carpet', 'napalm', 'incbomb', 'clusterb', 'gunrun', 'gatling']);   // 불덩이는 strike.js 의 airHit · pop 이 그림 (모두의 화면에서) → 여기선 빛만
   const ENEMY_BOOM = { tankgun: 1, vehboom: 1, mortar: 1, shell: 1 };   // 적이 쏜 폭발 (폭파 숙련 증강 안 받음 · 맞혀도 표시 안 함)
   // info.ghost: 동료의 폭발 (모양 · 소리 · 흔들림 · 내 몸 피해만 — 적 피해는 일으킨 사람이 계산)
   // info.nob: 모두가 각자 같은 폭발을 일으키는 경우 (목표 폭파 등) → 동료에게 알리지 않음
@@ -1331,7 +1335,7 @@ async function boot() {
     const src = pos.clone(); src.y += 0.25;
     const mine = !ENEMY_BOOM[type];
     const boost = mine ? (1 + (runBoom || 0)) * (info.mul || 1) : 1;   // 폭파 숙련 (Volume 1 증강)
-    if (type === 'nuke') nukeFx(pos, dist); else effects.explosion(pos, flash, W.small || 1);
+    if (type === 'nuke') nukeFx(pos, dist); else if (STRIKE_FX.has(type)) effects.boomFlash(pos, W.small || 2.4); else effects.explosion(pos, flash, W.small || 1);
     if (!W.mute) audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
     const tmp = new THREE.Vector3();
     if (!flash) {
@@ -1434,11 +1438,7 @@ async function boot() {
   }
   // 공중 전술핵: 하얀 섬광 → 큰 불덩이 → 버섯구름 기둥 → 넓은 먼지 고리 (멀리서도 보이게)
   function nukeFx(q, dist) {
-    effects.explosion(q, false, 2.5);
-    effects.emit(q.clone().setY(q.y + 8), { life: 0.6, size: [30, 120], tex: 'flash', additive: true, color: 0xfff4e0 });
-    for (let k = 0; k < 26; k++) effects.emit(q.clone().add(new THREE.Vector3((Math.random() - 0.5) * 14, 2 + Math.random() * 10, (Math.random() - 0.5) * 14)), { vel: [(Math.random() - 0.5) * 16, 8 + Math.random() * 20, (Math.random() - 0.5) * 16], life: 1.6 + Math.random(), size: [10, 30], tex: 'fire', additive: true, color: 0xffa050, drag: 1.2 });
-    for (let k = 0; k < 30; k++) effects.emit(q.clone().add(new THREE.Vector3((Math.random() - 0.5) * 10, 4 + Math.random() * 30, (Math.random() - 0.5) * 10)), { vel: [(Math.random() - 0.5) * 3, 14 + Math.random() * 10, (Math.random() - 0.5) * 3], life: 7 + Math.random() * 4, size: [14, 40], tex: 'smokeDark', color: 0x4a4038, opacity: 0.85, drag: 0.5 });
-    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.28; effects.emit(q.clone().setY(q.y + 1), { vel: [Math.cos(a) * 40, 2, Math.sin(a) * 40], life: 2.6, size: [4, 14], tex: 'dust', color: 0x9a8e7a, opacity: 0.6, drag: 1.2 }); }
+    effects.boom.nuke(q); effects.boomLight.position.copy(q).y += 9; effects.boomLight.intensity = 900; effects.boomLight.color.setHex(0xffd0a0);
     if (dist < 160) hud.flashbang(Math.max(0.35, 1 - dist / 160));
     effects.shake = Math.max(effects.shake, Math.max(0.6, 2.4 - dist / 60));
   }
@@ -1542,7 +1542,7 @@ async function boot() {
       if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
         const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
         weapons.refill(); player.armor = player.armorMax; audio.pickup();
-        weapons.dropPack(); if (WEAPONS[SUPPORT[i]]?.pack) weapons.givePack(WEAPONS[SUPPORT[i]].pack);   // 크리메이터는 연료통 배낭까지
+        weapons.dropPack(); if (WEAPONS[SUPPORT[i]]?.pack) weapons.givePack(WEAPONS[SUPPORT[i]].pack);   // 크리메이터 · 맥시건은 이어지는 배낭까지
         if (i < SUPPORT.length) { weapons.giveSupport(SUPPORT[i]); hud.toast(`시험용 지원 무기: ${WEAPONS[SUPPORT[i]].name} (3번) · 다시 E: 다음 무기`, 2.4); }
         else { weapons.clearGear(); hud.toast('지원 무기 반납 · 탄약 보급 완료', 2); }
       }
@@ -1671,7 +1671,7 @@ async function boot() {
     weapons.shells.update(dt);
     { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
     touchKeys(raid.on, !!pveh.ride);
-    { const t = raid.on ? '램' : '대거'; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
+    { const t = raid.on ? '램' : WEAPONS[SLOT_ORDER[5]].short; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
       const c = people.counts(), leftC = c.left - c.leftS, t = `${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초 · ' : ''}보고 ${c.rep}/${Math.max(c.met, c.rep)} · 무기 ${c.wep.got}/${c.wep.seen} · 수갑 ${c.cuffs} · ${fmtT(people.time)}`;

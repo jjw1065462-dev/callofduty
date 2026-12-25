@@ -133,7 +133,7 @@ export class CoopStrike {
   // ───── 참가자: 꼭두각시를 맞힘 → 모아서 방장에게 (0.05초마다, 같은 좀비 · 부위는 피해를 합침) ─────
   puppetHit(z, dmg, info, zone) {
     if (this.mute || !(dmg > 0)) return;
-    const fl = (info.blast ? 1 : 0) | (info.burn ? 2 : 0) | (info.melee ? 4 : 0), key = z.nid * 64 + ZONES.indexOf(zone) * 8 + fl;
+    const fl = (info.blast ? 1 : 0) | (info.burn ? 2 : 0) | (info.melee ? 4 : 0) | (info.gun & 3) << 3, key = z.nid * 256 + ZONES.indexOf(zone) * 32 + fl;   // 8 · 16: 장갑 관통(0~3)
     let h = this.hitQ.get(key);
     if (!h) this.hitQ.set(key, h = { nid: z.nid, zone, fl, dmg: 0, k: 0, st: 0, arm: 0, dir: null, pt: null });
     h.dmg += dmg; h.k = Math.max(h.k, info.k || 0); h.st = Math.max(h.st, info.stagger ?? 1); h.arm = info.proxy?.userData?.arm || h.arm;
@@ -152,7 +152,7 @@ export class CoopStrike {
     for (const [nid, dmg, zi, fl, k, st, arm, dir, pt] of m.h || []) {
       const z = Z.find(q => q.nid === nid && q.alive && !q.puppet); if (!z) continue;
       const zone = ZONES[zi] || 'body', point = pt ? V(pt[0], pt[1], pt[2]) : null;
-      const info = { zone, k, stagger: st, dir: dir ? V(dir[0], 0, dir[1]) : null, point, blast: fl & 1 ? (point || z.root.position.clone()) : null, burn: !!(fl & 2), melee: !!(fl & 4), proxy: arm ? { userData: { zone, arm } } : null };
+      const info = { zone, k, stagger: st, dir: dir ? V(dir[0], 0, dir[1]) : null, point, blast: fl & 1 ? (point || z.root.position.clone()) : null, burn: !!(fl & 2), melee: !!(fl & 4), gun: fl >> 3 & 3, proxy: arm ? { userData: { zone, arm } } : null };
       z.killBy = m.from; z.hit(dmg, info); z.killBy = 0;
     }
   }

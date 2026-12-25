@@ -24,6 +24,13 @@ const ICON = {
   wpgren: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 7h12v15.500H6zM12 9.500l1 3.300 3-1.600-1.700 2.900 3.200 1-3.200 1 1.700 2.900-3-1.600-1 3.300-1-3.300-3 1.600 1.700-2.900-3.200-1 3.200-1L8 11.200l3 1.600z"/><path d="M8.500 3h7v3h-7zM15.500 3l5 5.500-1 1-5-4.500z"/></svg>',
   wp: '<svg viewBox="0 0 24 24"><path d="M12 1.500l1.900 6.300 5.700-3.200-3.300 5.700 6.300 1.700-6.300 1.900 3.300 5.700-5.700-3.300L12 22.500l-1.700-6.200-5.700 3.300 3.200-5.700L1.500 12l6.300-1.700-3.200-5.700 5.700 3.200z"/></svg>',
   fuelpack: '<svg viewBox="0 0 24 24"><path d="M3.500 8.500C3.500 6 5 4.500 7.300 4.500S11 6 11 8.500V21H3.500zM13 8.500c0-2.500 1.500-4 3.700-4s3.800 1.500 3.800 4V21H13zM6.500 1.500h11v2h-11z"/></svg>',
+  smg: '<svg viewBox="0 0 60 24"><path d="M2 6h2.500v9H2zM4.500 7H16V5h6V3h3v2h17V3h2.500v2.500H56V9H44v1.500H34L36 22h-6.500l-2.200-11H23l2 7.500h-5L18.500 11H16v1.500L4.500 11z"/></svg>',
+  ashot: '<svg viewBox="0 0 60 24"><path d="M2 5h12V3.500h20V5h24v3H46v3.500H33V11h-2l1.500 9H25l-1.500-9h-4L21 17h-5.500L14 9.500H2z"/><path d="M34 12.500h10v3H34z"/></svg>',
+  hmg: '<svg viewBox="0 0 76 24"><path d="M2 5.500h3V14H2zM5 7h9V5h20v2h8V5.500h20V4.500h4V6h8v4h-8v1.500h-4v-1H42v2H31v7.500H17V12.500h-3L5 11z"/><path d="M43 12h3l3.500 10h-3.200L44 15.500 41.500 22h-3.200z"/></svg>',
+  maxigun: '<svg viewBox="0 0 76 26"><path d="M2 8h7V5h4V1.500h12V5h5v2.500h40V10H30v2h40v2.500H30v2h36V19H30l-3 2H14l-4-4H2z"/><path d="M8 18.500l5 4.500H8.500L2 25v-3z"/></svg>',
+  machete: '<svg viewBox="0 0 64 20"><path d="M1 8.500l3-1.500h13v6H5l-1.500 2L1 13zM18 5h3v10h-3zM21 6.500l34-3 7 4.500c-3 4.500-7 6-12 6H21z"/></svg>',
+  mace: '<svg viewBox="0 0 64 22"><path d="M1 9h4v4H1zM5 9.700h36v2.600H5zM41 6.500l3-1.500 2-4 2.500 3.500L53 3l-.5 4L59 8l-3 3 3 3-6.500 1 .5 4-4.500-1.500L46 21l-2-4-3-1.500z"/></svg>',
+  ammopack: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 5h16v16H4zM6.500 8v10h11V8z"/><path d="M8 9.500h1.800V17H8zM11.100 9.500h1.800V17h-1.800zM14.200 9.500H16V17h-1.800zM8 2h8v2H8z"/></svg>',
   burn: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
   knife: '<svg viewBox="0 0 56 20"><path d="M2 10l14-5h18v10H16zM34 3h3v14h-3zM37 7h15l3 3-3 3H37z"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v5.5h.5V8a1.5 1.5 0 0 1 3 0v6c0 4.4-3.1 8-7.5 8-3 0-4.6-1.3-6-3.6L4.3 13.3a1.6 1.6 0 0 1 2.6-1.8z"/></svg>',
@@ -31,7 +38,7 @@ const ICON = {
   flash: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="11" height="16" rx="2"/><path d="M8 2h7v3H8zM15 3l6 5-1 1-6-4z"/></svg>',
   skull: '<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.4 4.6 3 5.6V20h3v-2h2v2h2v-2h2v2h3v-3.9c1.6-1 3-2.8 3-5.6C21 5.8 17.5 2 12 2zM8.5 13.5a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>',
 };
-Object.assign(ICON, { xdmr: ICON.dmr, bpistol: ICON.pistol, dualinc: ICON.pistol, stickygl: ICON.launcher, crocket: ICON.rocket, athe: ICON.rocket, lmg: ICON.mg, dhe: ICON.rocket, frag: ICON.grenade, sticky: ICON.grenade, irifle: ICON.dmr, mpistol: ICON.pistol, impact: ICON.grenade, vhmg: ICON.mg, vcoax: ICON.mg, ptank: ICON.rocket, wpbomb: ICON.wp, incbomb: ICON.burn, napalm: ICON.burn });   // Volume 1 무기는 비슷한 실루엣
+Object.assign(ICON, { xdmr: ICON.dmr, bpistol: ICON.pistol, dualinc: ICON.pistol, stickygl: ICON.launcher, crocket: ICON.rocket, athe: ICON.rocket, lmg: ICON.mg, dhe: ICON.rocket, frag: ICON.grenade, sticky: ICON.grenade, irifle: ICON.dmr, mpistol: ICON.pistol, impact: ICON.grenade, vhmg: ICON.mg, vcoax: ICON.mg, ptank: ICON.rocket, wpbomb: ICON.wp, gatling: ICON.mg, incbomb: ICON.burn, napalm: ICON.burn });   // Volume 1 무기는 비슷한 실루엣
 
 const $ = id => document.getElementById(id);
 // 자세 아이콘 (서기 / 앉기 / 엎드리기)
@@ -128,8 +135,8 @@ export class Hud {
     this.drawPack(weapons);
     const needReload = w.kind === 'gun' && s.mag < w.mag && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
     const reloading = weapons.isReloading();
-    this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && s.mag === 0 && s.reserve === 0 && !weapons.feed?.(w)) ? (w.noReload ? 'f' : 'e') : '', v => {
-      e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : v === 'f' ? '연료 없음 · 연료통 배낭이나 보급 상자가 필요합니다' : 'R 재장전';
+    this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && !weapons.loaded(w, s) && !s.reserve) ? (w.packOnly ? (weapons.pack?.key === w.pack ? 'pe' : 'p') : w.noReload ? 'f' : 'e') : '', v => {
+      e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : v === 'p' ? '탄약 배낭을 메야 쏠 수 있습니다' : v === 'pe' ? '배낭 탄약 없음 · 보급 상자를 찾으세요' : v === 'f' ? '연료 없음 · 연료통 배낭이나 보급 상자가 필요합니다' : 'R 재장전';
     });
 
     // 조준경 화면 (지정사수 · 저격): 검은 테두리 + 십자선. 숨 참기 게이지
@@ -178,6 +185,7 @@ export class Hud {
   // 탄창 아이콘: 남은 탄만큼 차 있고 쏠수록 내려감 (숫자는 안 씀) · 얼마 안 남으면 붉게 · 옆은 예비 탄창 수
   drawAmmo(e, key, w, s, reloading, feed = null) {
     const gun = w.kind === 'gun';
+    if (w.packOnly) return this.drawBelt(e, key, w, feed);
     if (w.noReload) return this.drawFuel(e, key, w, s, feed);
     this.set('magK', key + (gun ? w.mag + w.shape : ''), () => { this.mi = null; e.mag.className = ''; e.mag.innerHTML = gun ? '' : w.kind === 'melee' || w.kind === 'none' ? '' : ICON[key] || ''; if (gun) { this.mi = magIcon(w.shape, w.mag); e.mag.append(this.mi.el); } delete this.cache.mag; delete this.cache.res; });
     if (!gun) { this.set('res', 'T' + s.count, () => { e.reserve.className = s.count === 0 ? 'none' : ''; e.reserve.innerHTML = s.count == null ? '' : `<small>×</small>${s.count}`; }); return; }
@@ -191,6 +199,13 @@ export class Hud {
     this.set('magK', key + !!feed, () => { e.mag.className = ''; e.mag.innerHTML = ''; this.mi = magIcon('tank', 100); e.mag.append(this.mi.el); delete this.cache.mag; delete this.cache.res; });
     this.set('mag', pc, (v) => { this.mi.set(v); e.mag.classList.toggle('low', v <= 20); e.mag.classList.toggle('out', v === 0); });
     this.set('res', 'F' + pc, () => { e.reserve.className = 'fuel' + (pc === 0 ? ' none' : ''); e.reserve.innerHTML = `${pc}<small>%</small><em>${feed ? '배낭 연료' : '총 안 연료'}</em>`; });
+  }
+  // 맥시건: 탄약 배낭에 남은 탄 (배낭이 없으면 0)
+  drawBelt(e, key, w, feed) {
+    const pc = feed ? Math.max(1, Math.round(feed.fuel / feed.max * 100)) : 0;
+    this.set('magK', key, () => { e.mag.className = ''; e.mag.innerHTML = ''; this.mi = magIcon('crate', 100); e.mag.append(this.mi.el); delete this.cache.mag; delete this.cache.res; });
+    this.set('mag', pc, (v) => { this.mi.set(v); e.mag.classList.toggle('low', v <= 20); e.mag.classList.toggle('out', v === 0); });
+    this.set('res', 'B' + pc, () => { e.reserve.className = 'fuel' + (pc === 0 ? ' none' : ''); e.reserve.innerHTML = `${pc}<small>%</small><em>배낭 탄약</em>`; });
   }
   // 배낭 칸 (무기 칸 오른쪽): 멘 배낭 · 남은 양. 급습처럼 장비가 정해진 모드에서는 숨김
   drawPack(weapons) {

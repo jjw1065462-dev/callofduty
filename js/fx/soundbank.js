@@ -33,6 +33,11 @@ export const GUN = {
   xdmr: { b: ['gun/dmr'], v: 1.05, cut: 0.12, r: 0.92 },
   sniper: { b: ['gun/sniper'], v: 1.15, cut: 0.3 },
   mg: { b: ['gun/mg1', 'gun/mg2'], v: 1, cut: 0.09 },
+  // Volume 4: 같은 녹음을 총에 맞게 빠르게 · 낮게 (중기관총은 저격총 녹음을 겹쳐 한 발이 묵직함)
+  smg: { b: ['gun/pistol1', 'gun/pistol2'], v: 0.92, cut: 0.07, r: 0.94 },
+  ashot: { b: ['gun/shotgun'], v: 1, cut: 0.12, r: 1.12 },
+  hmg: { b: ['gun/mg1', 'gun/mg2'], v: 1.1, cut: 0.12, r: 0.78, sub: ['gun/sniper', 0.34, 0.8] },
+  maxigun: { b: ['gun/mg1', 'gun/mg2'], v: 0.55, cut: 0.05, r: 0.86 },
   launcher: { b: ['gun/launch'], v: 1.1, cut: 0.2 },
   rocket: { b: ['gun/rocket'], v: 1.1, cut: 0.4 },
 };
@@ -47,7 +52,7 @@ export const RELOADS = {
   irifle: [['act/magOutR2', D => 0.2 * D - 0.02, 0.8], ['act/shell2', D => 0.5 * D, 0.9], ['act/boltR', D => 0.69 * D + 0.05, 0.9]],
   // 저격 · 지정사수: 탄창만 갈고, 저격은 비었을 때 노리쇠(bolt)를 따로 당김
   sniper: [['act/magOutR', D => 0.2 * D - 0.02, 0.85], ['act/magInR2', (D, empty) => (empty ? 0.5 : 0.69) * D + 0.03, 1]],
-  mg: HEAVY, lmg: HEAVY, minigun: HEAVY, flamer: [['act/tube', D => 0.22 * D, 0.8], ['act/beltI', D => 0.7 * D + 0.02, 1]],
+  smg: RIFLE, ashot: RIFLE, hmg: HEAVY, mg: HEAVY, lmg: HEAVY, minigun: HEAVY, flamer: [['act/tube', D => 0.22 * D, 0.8], ['act/beltI', D => 0.7 * D + 0.02, 1]],
   rocket: TUBE, crocket: TUBE, athe: TUBE, dhe: TUBE,
 };
 RELOADS.dmr = RIFLE;

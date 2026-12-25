@@ -1,15 +1,16 @@
 // 로비 LOADOUT: 장비 보기 (고르는 것은 출격 직전 '출격 준비' 화면 kitUI.js) — 종류별 목록 + 그림 · 설명 · 탄창 용량 등 수치. 잠긴 것도 얻는 곳과 함께 보여 줌
-import { esc, art, sgi, LOCK, CHECK, PRIMARIES, SECONDARIES, GRENADES, nameOf, typeName, gearDesc, stratsOf, specRows, specHtml } from './gearInfo.js';
+import { esc, art, sgi, LOCK, CHECK, PRIMARIES, SECONDARIES, GRENADES, MELEES, nameOf, typeName, gearDesc, stratsOf, specRows, specHtml } from './gearInfo.js';
 import { CAT_NAME, CAT_COLOR } from '../modes/stratagems.js';
 
 const TABS = [
   { k: 'primary', name: '주무기', c: '#dfe4ea', L: PRIMARIES, type: 'primary' },
   { k: 'secondary', name: '보조무기', c: '#dfe4ea', L: SECONDARIES, type: 'secondary' },
   { k: 'grenade', name: '수류탄', c: '#dfe4ea', L: GRENADES, type: 'grenade' },
+  { k: 'melee', name: '근접', c: '#dfe4ea', L: MELEES, type: 'melee' },
   ...['weapon', 'air', 'sentry', 'vehicle'].map(c => ({ k: c, name: CAT_NAME[c], c: CAT_COLOR[c], L: stratsOf(c), type: 'strat' })),
-  { k: 'common', name: '공통', c: CAT_COLOR.supply, L: ['reinf', 'supply', 'flash', 'knife'], type: 'common' },
+  { k: 'common', name: '공통', c: CAT_COLOR.supply, L: ['reinf', 'supply', 'flash'], type: 'common' },
 ];
-export const ownsGear = (eco, type, k) => type === 'primary' ? eco.ownsPrimary(k) : type === 'secondary' ? eco.ownsSecondary(k) : type === 'grenade' ? eco.ownsGrenade(k) : type === 'strat' ? eco.ownsStrat(k) : true;
+export const ownsGear = (eco, type, k) => type === 'primary' ? eco.ownsPrimary(k) : type === 'secondary' ? eco.ownsSecondary(k) : type === 'grenade' ? eco.ownsGrenade(k) : type === 'melee' ? eco.ownsMelee(k) : type === 'strat' ? eco.ownsStrat(k) : true;
 
 export function setupGearUI(eco, { audio } = {}) {
   const box = document.getElementById('gearBody');

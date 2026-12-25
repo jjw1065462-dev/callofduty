@@ -1,6 +1,7 @@
 // 파티클, 탄흔, 예광탄, 폭발, 화면 흔들림
 import * as THREE from 'three';
-import { device, LITE } from '../settings.js';
+import { device, LITE, settings } from '../settings.js';
+import { Boom } from './boom.js';
 import { decalTexture } from '../world/textures.js';
 import { PLAYER_QUERY } from '../physics.js';
 
@@ -109,9 +110,6 @@ export class Effects {
     const base = { smoke: spriteTex('smoke'), fire: spriteTex('fire'), spark: spriteTex('spark') };
     this.tex = vfx ? { smoke: vfx.smoke, smokeDark: vfx.smokeDark, dust: vfx.dust, fire: vfx.fire, spark: vfx.glow, streak: vfx.spark, flash: vfx.flash, glow: vfx.glow, ring: vfx.ring }
       : { ...base, smokeDark: base.smoke, dust: base.smoke, glow: base.spark, streak: base.spark, flash: base.spark, ring: base.smoke };
-    // 바닥 충격파 고리 (폭발)
-    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex.ring, transparent: true, depthWrite: false, color: 0xc0b090 }));
-    this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false; scene.add(this.ring); this.ringT = 0;
     // 파티클 풀
     this.parts = [];
     for (let i = 0; i < (LITE ? 420 : 640); i++) {   // 공중 폭격(폭탄 여러 발)도 앞 폭발을 덮어쓰지 않게
@@ -120,6 +118,8 @@ export class Effects {
       this.parts.push({ s, life: 0, max: 1, vel: new THREE.Vector3(), g: 0, drag: 0, s0: 1, s1: 1, o: 1 });
     }
     this.pi = 0;
+    this.view = null;   // 보는 카메라 (main.js 가 넣어 줌): 먼 예광탄 굵기 맞추기
+    this.boom = new Boom(scene, settings.quality);   // 폭발 (불덩이 · 연기 · 먼지 · 불똥)
     // 탄흔
     const holeMat = new THREE.MeshStandardMaterial({ map: decalTexture('hole'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1 });
     const scorchMat = new THREE.MeshStandardMaterial({ map: decalTexture('scorch'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1 });
@@ -142,13 +142,13 @@ export class Effects {
     this.poi = 0;
     // 예광탄
     this.tracers = [];
-    const tg = new THREE.BoxGeometry(0.018, 0.018, 1); tg.translate(0, 0, -0.5);
+    const tg = new THREE.BoxGeometry(0.018, 0.018, 1); tg.translate(0, 0, -0.5);   // 앞 끝(+z, 목표 쪽)이 원점
     const tm = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(tg, tm.clone()); m.visible = false; scene.add(m); this.tracers.push({ m, life: 0 }); }
+    for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(tg, tm.clone()); m.visible = false; m.frustumCulled = false; scene.add(m); this.tracers.push({ m, from: new THREE.Vector3(), dir: new THREE.Vector3(), len: 0, t: 0, dur: 1, k: 1, fresh: false }); }
     this.ti = 0;
     // 순간 조명 (총구, 폭발)
     this.flashLight = new THREE.PointLight(0xffc080, 0, 14, 2); scene.add(this.flashLight);
-    this.boomLight = new THREE.PointLight(0xff9a40, 0, 30, 2); scene.add(this.boomLight);
+    this.boomLight = new THREE.PointLight(0xff9a40, 0, 42, 2); scene.add(this.boomLight);
     this.shake = 0;
   }
 
@@ -241,12 +241,20 @@ export class Effects {
     P.t = 0; P.max = 1.1 + Math.random() * 0.5; P.m.scale.setScalar(0.05); P.m.visible = true;
   }
 
-  // red: 탄창이 거의 비었음을 알리는 굵고 붉은 예광탄
-  tracer(from, to, red = false) {
+  // 예광탄: 빛줄기 한 토막이 총구에서 목표까지 날아감. red: 탄창이 거의 비었음을 알리는 굵고 붉은 줄기 · k: 굵기 배수 (공중 개틀링)
+  tracer(from, to, red = false, k = 1) {
     const t = this.tracers[this.ti]; this.ti = (this.ti + 1) % this.tracers.length;
-    const len = from.distanceTo(to);
-    t.m.position.copy(from); t.m.lookAt(to); t.m.scale.set(red ? 2 : 1, red ? 2 : 1, len); t.m.visible = true; t.life = red ? 0.075 : 0.05; t.m.material.color.setHex(red ? 0xff3a1c : 0xffd27a);
-    t.m.material.opacity = 0.85;
+    t.from.copy(from); t.dir.subVectors(to, from); t.len = t.dir.length(); if (t.len < 0.5) return; t.dir.divideScalar(t.len);
+    t.t = 0; t.dur = Math.min(0.17, Math.max(0.045, t.len / (k > 1 ? 380 : 650))); t.k = k * (red ? 2 : 1); t.fresh = true;
+    t.m.position.copy(from); t.m.lookAt(to); t.m.material.color.setHex(red ? (k > 1 ? 0xff8a34 : 0xff3a1c) : k > 1 ? 0xffc861 : 0xffd27a); t.m.material.opacity = 0.85; t.m.material.blending = k > 1 ? THREE.NormalBlending : THREE.AdditiveBlending; t.m.visible = true; this.tracerAt(t);
+  }
+
+  // 줄기 한 토막의 자리 · 길이 · 굵기 (멀어도 화면에서 한두 점보다 가늘어지지 않게)
+  tracerAt(t) {
+    const len = t.len, seg = Math.min(len, Math.max(5, len * 0.42)), head = Math.min(len, seg * 0.6 + (len - seg * 0.6) * Math.min(1, t.t / t.dur)), m = t.m;
+    const near = this.view && this.view.position.distanceToSquared(t.from) < 6 ? Math.min(2.5, head * 0.6) : 0, l = Math.min(head - near, seg);   // 내 총: 총구 바로 앞은 비워 둠 (눈앞에서 막대처럼 굵어 보이지 않게)
+    m.position.copy(t.from).addScaledVector(t.dir, head);
+    const w = this.view ? Math.max(t.k, this.view.position.distanceTo(m.position) * 0.0021 / 0.018 * (t.k > 2 ? 1.25 : 1)) : t.k; m.scale.set(w, w, l);
   }
 
   muzzleLight(pos) { this.flashLight.position.copy(pos); this.flashLight.intensity = 6; }
@@ -255,7 +263,7 @@ export class Effects {
   explosion(pos, flash = false, size = 1) {
     const p = pos.clone();
     if (!flash && size !== 1) return this.explosionSized(p, size);
-    this.boomLight.position.copy(p).y += 1; this.boomLight.intensity = flash ? 90 : 60;
+    this.boomLight.position.copy(p).y += 1; this.boomLight.intensity = flash ? 90 : 110;
     this.boomLight.color.setHex(flash ? 0xeef4ff : 0xff9a40);
     if (flash) {
       for (let i = 0; i < 14; i++) this.emit(p, { vel: [(Math.random() - .5) * 8, Math.random() * 5, (Math.random() - .5) * 8], life: 0.3, size: [0.1, 0.04], tex: 'spark', additive: true, gravity: 6, color: 0xffffff });
@@ -263,29 +271,19 @@ export class Effects {
       for (let i = 0; i < 5; i++) this.emit(p, { vel: [(Math.random() - .5), 0.6 + Math.random(), (Math.random() - .5)], life: 2.5, size: [0.6, 2.2], tex: 'smoke', color: 0xd8d8d8, opacity: 0.55, drag: 0.6 });
       return;
     }
-    this.emit(p.clone().setY(p.y + 0.5), { life: 0.35, size: [1, 6], tex: 'fire', additive: true });
-    this.emit(p.clone().setY(p.y + 0.6), { life: 0.12, size: [2, 7], tex: 'flash', additive: true });
-    this.ring.position.set(p.x, p.y + 0.05, p.z); this.ring.visible = true; this.ringT = 0;
-    for (let i = 0; i < 10; i++) this.emit(p.clone().setY(p.y + 0.4), { vel: [(Math.random() - .5) * 7, 1 + Math.random() * 5, (Math.random() - .5) * 7], life: 0.45 + Math.random() * 0.3, size: [0.8, 2.6], tex: 'fire', additive: true, drag: 4 });
-    for (let i = 0; i < 14; i++) this.emit(p.clone().setY(p.y + 0.5), { vel: [(Math.random() - .5) * 4, 1.5 + Math.random() * 3, (Math.random() - .5) * 4], life: 2.2 + Math.random() * 1.6, size: [1.2, 4.4], tex: 'smokeDark', color: 0x8a837a, opacity: 0.8, drag: 1.4, gravity: -0.4 });
-    for (let i = 0; i < 22; i++) this.emit(p, { vel: [(Math.random() - .5) * 18, Math.random() * 12, (Math.random() - .5) * 18], life: 0.5 + Math.random() * 0.5, size: [0.07, 0.03], tex: 'spark', additive: true, gravity: 12, color: 0xffc060 });
-    for (let i = 0; i < 10; i++) this.emit(p, { vel: [(Math.random() - .5) * 6, Math.random() * 7, (Math.random() - .5) * 6], life: 1.2, size: [0.12, 0.1], tex: 'dust', color: 0x2b2722, gravity: 12 });
+    this.boom.burst(p, 1.15);
   }
+  // 폭발이 둘레를 비추는 빛 (하나를 돌려 씀)
+  boomFlash(p, k = 1) { const I = 90 * Math.min(2.6, k); if (this.boomLight.intensity > I * 1.5) return; this.boomLight.position.copy(p).y += Math.min(4, 0.6 + k); this.boomLight.intensity = I; this.boomLight.color.setHex(0xff9a40); }
   explosionSized(p, k) {
-    this.boomLight.position.copy(p).y += 1; this.boomLight.intensity = 60 * Math.min(2, k); this.boomLight.color.setHex(0xff9a40);
-    const n = (c) => Math.max(2, Math.round(c * Math.min(1.6, k)));
-    this.emit(p.clone().setY(p.y + 0.4 * k), { life: 0.3, size: [1 * k, 6 * k], tex: 'fire', additive: true });
-    this.emit(p.clone().setY(p.y + 0.5 * k), { life: 0.1, size: [2 * k, 7 * k], tex: 'flash', additive: true });
-    if (k >= 0.6) { this.ring.position.set(p.x, p.y + 0.05, p.z); this.ring.visible = true; this.ringT = 0; }
-    for (let i = 0; i < n(8); i++) this.emit(p.clone().setY(p.y + 0.3 * k), { vel: [(Math.random() - .5) * 7 * k, (1 + Math.random() * 5) * k, (Math.random() - .5) * 7 * k], life: 0.4 + Math.random() * 0.3, size: [0.8 * k, 2.6 * k], tex: 'fire', additive: true, drag: 4 });
-    for (let i = 0; i < n(8); i++) this.emit(p.clone().setY(p.y + 0.4 * k), { vel: [(Math.random() - .5) * 4 * k, (1.5 + Math.random() * 3) * k, (Math.random() - .5) * 4 * k], life: (2 + Math.random() * 1.4) * Math.min(1.5, 0.5 + k * 0.5), size: [1.2 * k, 4.4 * k], tex: 'smokeDark', color: 0x8a837a, opacity: 0.75, drag: 1.4, gravity: -0.4 });
-    for (let i = 0; i < n(14); i++) this.emit(p, { vel: [(Math.random() - .5) * 18 * k, Math.random() * 12 * k, (Math.random() - .5) * 18 * k], life: 0.4 + Math.random() * 0.4, size: [0.07, 0.03], tex: 'spark', additive: true, gravity: 12, color: 0xffc060 });
+    this.boomFlash(p, k);
+    if (k < 0.7) this.boom.small(p, k * 1.25); else this.boom.burst(p, k * 1.1);
   }
   scorch(point, normal) {
     const d = this.scorches[this.si]; this.si = (this.si + 1) % this.scorches.length;
     const n = new THREE.Vector3(normal.x, normal.y, normal.z);
     d.position.set(point.x, point.y, point.z).addScaledVector(n, 0.02);
-    d.lookAt(d.position.clone().add(n)); d.scale.setScalar(3.2); d.visible = true;
+    d.lookAt(d.position.clone().add(n)); d.scale.setScalar(3.8); d.visible = true;
   }
 
   update(dt) {
@@ -300,11 +298,8 @@ export class Effects {
       p.s.scale.setScalar(p.s0 + (p.s1 - p.s0) * t);
       p.s.material.opacity = p.o * (1 - t) * (t < 0.1 ? t * 10 : 1);
     }
-    for (const t of this.tracers) { if (!t.m.visible) continue; t.life -= dt; t.m.material.opacity = Math.max(0, t.life / 0.05) * 0.85; if (t.life <= 0) t.m.visible = false; }
-    if (this.ring.visible) {
-      this.ringT += dt; const t = this.ringT / 0.6;
-      if (t >= 1) this.ring.visible = false; else { this.ring.scale.setScalar(0.5 + 6 * Math.sqrt(t)); this.ring.material.opacity = 0.8 * (1 - t); }
-    }
+    for (const t of this.tracers) { if (!t.m.visible) continue; if (t.fresh) { t.fresh = false; continue; } t.t += dt; if (t.t >= t.dur) t.m.visible = false; else this.tracerAt(t); }   // 새 줄기는 적어도 한 번은 그려짐
+    this.boom.update(dt);
     for (const P of this.pools) {
       if (!P.m.visible || P.t >= 1) continue;
       P.t = Math.min(1, P.t + dt / 5);

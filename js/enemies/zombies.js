@@ -9,6 +9,7 @@ import { reaction, blastPower } from './stagger.js';
 import { Ragdoll, RagBind } from './ragdoll.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
+import { PLATE_MUL } from '../weapons/config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -169,9 +170,9 @@ export class Zombie {
     if (this.puppet) return this.puppetHit(dmg, info);
     this.dormant = false;
     const D = this.D, zone = info.zone || info.proxy?.userData.zone || 'body';
-    let mul = zone === 'weak' ? 2.5 : zone === 'plate' ? 0.12 : 1;
+    let mul = zone === 'weak' ? 2.5 : zone === 'plate' ? PLATE_MUL[info.blast || info.burn ? 0 : info.gun ?? 0] : 1;   // 뼈 방패: 관통이 높은 무기일수록 덜 막힘
     if (info.blast) mul *= D.blastMul || 1;
-    if (info.melee) dmg = D.hp < 200 ? Math.max(dmg, 999) : Math.min(dmg, 140);
+    if (info.melee) dmg = D.hp < 200 ? Math.max(dmg, 999) : Math.min(dmg, 1800);   // 작은 좀비는 근접 무기에 한 번에
     if (zone === 'head' && D.headKill && !info.burn && !info.blast) dmg = Math.max(dmg, this.hp + 1);
     if (zone === 'head' && D.helmet && !info.burn && !info.blast && !info.melee) {   // 헬멧: 머리 피해를 조금 막고 불꽃이 튐
       mul *= D.helmet; if (info.point) this.M.c.effects?.impact(V(info.point.x, info.point.y, info.point.z), info.dir ? info.dir.clone().negate() : V(0, 1, 0));

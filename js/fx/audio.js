@@ -173,11 +173,11 @@ export class Audio {
   // kind: 소리 종류(config.sound) · key: 무기 (같은 종류라도 무기마다 다른 소리를 쓸 때)
   shot(kind, key) {
     if (!this.ok || kind === 'flamer') return;   // 화염방사기: 따로 이어지는 소리 (flame)
-    if (kind === 'minigun' && this.keep('mini', 'gun/miniL', 1, { hold: 0.13, att: 0.012, rel: 0.03, onEnd: () => this.play('gun/miniE', { vol: 0.8 }) })) return;
+    if (kind === 'minigun' && this.keep('mini', 'gun/miniL', key === 'maxigun' ? 1.2 : 1, { rate: key === 'maxigun' ? 1.12 : 1, hold: 0.13, att: 0.012, rel: 0.03, onEnd: () => this.play('gun/miniE', { vol: 0.8 }) })) return;
     const G = GUN[key] || GUN[kind];
     if (G) {
       const inside = this.roomK && !G.quiet, v = this.one(G.b, G.v, { rate: G.r || 1, j: 0.045, ...(inside ? { len: 0.75, rel: 0.5, wet: this.roomK * 1.3 } : null) });
-      if (v) { this.duck(G.cut); this.voices = [v]; return; }
+      if (v) { this.duck(G.cut); this.voices = [v]; if (G.sub) this.one(G.sub[0], G.sub[1], { rate: G.sub[2], len: 0.32, rel: 0.2 }); return; }
     }
     this.synthShot(kind);
   }
@@ -263,7 +263,7 @@ export class Audio {
     }
   }
   // 연료 호스를 끼움: 마개를 돌려 잠그는 소리 + 쉭
-  hose() { if (this.ok && !this.one('act/tube', 0.8)) this.click(0, 1400); this.one?.('act/magInR', 0.7, { delay: 0.45, rate: 0.8 }); }
+  hose(belt = false) { if (belt) { if (this.ok) { this.one?.('act/beltI', 0.9, { delay: 0.12 }); this.one?.('act/boltR', 0.7, { delay: 0.55, rate: 0.85 }); } return; } if (this.ok && !this.one('act/tube', 0.8)) this.click(0, 1400); this.one?.('act/magInR', 0.7, { delay: 0.45, rate: 0.8 }); }
   // 펌프(뒤로 철컥 → 앞으로 철컥) / 노리쇠(들어 올림 · 당김 · 밂 · 잠금). 시각은 1인칭 동작과 맞춤
   cycle(kind, gun) {
     if (!this.ok) return;
@@ -514,9 +514,9 @@ export class Audio {
     const dl = c.createDelay(1.5); dl.delayTime.value = 0.9; const fb = c.createGain(); fb.gain.value = 0.35;
     lp.connect(g); g.connect(this.master); g.connect(dl); dl.connect(fb); fb.connect(this.master);
   }
-  // 대거: 휘두르는 바람 소리 / 찌르는 둔탁한 소리
-  swish(delay = 0) { if (this.ok && !this.one(['act/swish1', 'act/swish2'], 0.7, { delay, j: 0.15 })) this.noiseHit({ f0: 2400, f1: 700, type: 'bandpass', q: 1.4, peak: 0.28, dec: 0.16, delay }); }
-  stab() { if (!this.ok || this.one('zom/bite', 0.8, { j: 0.12 })) return; this.noiseHit({ f0: 900, f1: 160, peak: 0.6, dec: 0.1, q: 0.7 }); this.tone({ f0: 110, f1: 55, dec: 0.08, peak: 0.35 }); }
+  // 근접 무기: 휘두르는 바람 소리 / 맞는 둔탁한 소리 (rate: 무거운 무기일수록 낮게)
+  swish(delay = 0, rate = 1) { if (this.ok && !this.one(['act/swish1', 'act/swish2'], 0.7, { delay, rate, j: 0.15 })) this.noiseHit({ f0: 2400, f1: 700, type: 'bandpass', q: 1.4, peak: 0.28, dec: 0.16, delay }); }
+  stab(rate = 1) { if (!this.ok || this.one('zom/bite', 0.8, { rate, j: 0.12 })) return; this.noiseHit({ f0: 900, f1: 160, peak: 0.6, dec: 0.1, q: 0.7 }); this.tone({ f0: 110, f1: 55, dec: 0.08, peak: 0.35 }); }
   // 맨손 제압: 붙잡는 소리 + 옷 스치는 소리 + 쿵
   takedown() {
     if (!this.ok) return;
@@ -593,6 +593,11 @@ export class Audio {
   hudBlip(i = 0) { if (this.ok) { this.tone({ f0: 1400 + i * 120, f1: 1900 + i * 120, dec: 0.05, peak: 0.05, type: 'square' }); this.noiseHit({ f0: 6000, f1: 4000, type: 'highpass', peak: 0.05, dec: 0.04 }); } }
   // 강습 작전: 떨어지는 포탄 휘파람 · 먼 박격포 발사 · 신호탄 · 수송기 회전날개
   // 전투기 저공 통과: 멀리서 커지는 굉음 → 머리 위에서 최고 → 도플러로 낮아지며 멀어짐 (약 4초)
+  // 공중 개틀링: '부르르르륵' 이어지는 기관포 (부르는 동안 계속 이어짐)
+  gatling(dist = 30) {
+    if (!this.ok) return;
+    if (!this.keep('gat', 'gun/miniL', Math.max(0.25, Math.min(1.2, 34 / dist)), { rate: 0.62, hold: 0.32, att: 0.03, rel: 0.25, lp: Math.max(1400, 9000 - dist * 60) })) this.enemyShot(dist, 0, 'mg');
+  }
   jet() {
     if (!this.ok) return;
     if (this.one('fx/jet', 1, { j: 0.06 })) return;

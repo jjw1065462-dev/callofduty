@@ -5,6 +5,7 @@
 //   빛기둥(callBeam): 부른 자리에 도착할 때까지 하늘로 쏘아 올림. 공중 지원 = 붉은색, 나머지(무기 · 보급 · 포탑 · 차량 · 증원) = 푸른색
 import * as THREE from 'three';
 import { gunMesh } from '../weapons/gunSkins.js';
+import { PACKS } from '../weapons/config.js';
 
 export const POD_DELAY = 7, POD_FALL = 2.4, POD_H = 190;   // 부른 뒤 도착까지(초) · 떨어지는 시간 · 나타나는 높이
 export const beamColor = (cat) => cat === 'air' ? 0xff3a26 : 0x3aa2ff;
@@ -88,11 +89,10 @@ export function packMesh(key) {
   const g = new THREE.Group();
   g.userData.ready = gunMesh(key).then((m) => {
     const b = new THREE.Box3().setFromObject(m), c = b.getCenter(V()); m.position.copy(c).multiplyScalar(-1); m.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const s = new THREE.Group(); s.add(m); s.scale.setScalar(PACK_H / (b.max.y - b.min.y)); s.rotation.y = PACK_YAW; g.add(s);
-  }).catch(() => {});
+    const s = new THREE.Group(); s.add(m); const P = PACKS[key]; s.scale.setScalar(P.h / (b.max.y - b.min.y)); s.rotation.y = P.yaw; g.add(s);
+  }).catch((e) => console.warn('배낭 모형', key, e));
   return g;
 }
-const PACK_H = 0.56, PACK_YAW = -Math.PI / 2;   // 등에 메는 높이(m) · 연료통이 +z(바깥), 등판이 -z 로 가게
 export function rackPack(key) {
   const g = new THREE.Group(), dark = std('dark', 0x1c1f22), m = packMesh(key); m.position.set(0, 0, 0.21); g.add(m); g.userData.ready = m.userData.ready;
   for (const y of [-0.24, 0.24]) { put(g, boxG(0.5, 0.05, 0.05), dark, 0, y, 0); for (const s of [-1, 1]) put(g, boxG(0.04, 0.06, 0.2), dark, s * 0.23, y, 0.09); }

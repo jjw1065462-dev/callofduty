@@ -11,7 +11,7 @@ export const ICON = {
   coins: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#111" stroke-width="1.6"/></svg>',
 };
 export const curChip = (k, n, plus = false) => `<span class="cur ${k}"><i>${ICON[k]}</i>${plus && n > 0 ? '+' : ''}${(n | 0).toLocaleString()}<small>${CUR[k]}</small></span>`;
-const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', strat: '지원 무기', boost: '능력치 증강' };
+const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', melee: '근접 무기', strat: '지원 무기', boost: '능력치 증강' };
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
 // 패스마다 표지 그림 · 대표 색 · 한 줄 소개
 const LOOK = {
@@ -19,6 +19,7 @@ const LOOK = {
   v1: { c: '#ff7a45', tag: '폭발 무기 · 전술핵 · 지뢰' },
   v2: { c: '#4fc9c4', tag: '공수 차량 · 전차' },
   v3: { c: '#ffb02e', tag: '화염 · 백린탄 · 연료통 배낭' },
+  v4: { c: '#d7c26a', tag: '맥시건 · 중기관총 · 근접 무기' },
 };
 // 능력치 증강: 무엇이 얼마나 (+ 늘어남 / − 줄어듦) · 그림 기호
 const BST = {
@@ -35,9 +36,16 @@ const BST = {
   burn: ['내 화염 피해', '+', '<path fill-rule="evenodd" d="M12.600 1.500c.6 4 6.900 6.700 6.900 13a7.500 7.500 0 0 1-15 0c0-3.100 1.600-5.300 3.200-6.900.1 1.900.8 3.100 2 3.700C9.200 7.600 10.200 4 12.600 1.500zM12.300 12.500c-.6 2-2.900 2.900-2.900 5a2.700 2.700 0 0 0 5.400 0c0-2-1.900-2.900-2.500-5z"/>'],
   burnt: ['불타는 시간', '+', '<path d="M5 2h14v3l-5.500 7 5.500 7v3H5v-3l5.500-7L5 5zm3.500 3L12 9.500 15.500 5zM12 14l-3.500 5h7z" fill-rule="evenodd"/>'],
   fuel: ['연료통 용량', '+', '<path d="M8 1.500h8V4h1.500A1.500 1.500 0 0 1 19 5.500v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15A1.500 1.500 0 0 1 6.500 4H8zM8 9v2.500h8V9zm0 5v2.500h8V14z" fill-rule="evenodd"/>'],
+  recoil: ['총 반동', '−', '<path d="M3 10h11V7h4v3h3v3h-3v2h-4v-2h-3l1 7H8l-1.500-7H3z"/><path d="M15 1l4 4h-2.500v1h-3V5H11z"/>'],
+  melee: ['근접 피해', '+', '<path d="M3 21l1.500-4.500L15 6l6-4-4 6L6.500 18.500zM4 13l7 7-1.500 1.500-7-7z"/>'],
+  mags: ['예비 탄창', '+', '<path fill-rule="evenodd" d="M5 3h8v15.500l-8 2.500zM7.500 6v2h3V6zm0 3.500v2h3v-2zm0 3.500v2h3v-2z"/><path d="M17 8h2.500v3.500H23V14h-3.500v3.500H17V14h-3v-2.500h3z"/>'],
+  swap: ['무기 바꾸는 시간', '−', '<path d="M2 8h13V4.500L22 10l-7 5.500V12H2zM22 17.500H9V21l-6-5 6-5v2.500"/>'],
+  grip: ['중화기 감속', '−', '<path d="M2 9h3v6H2zM5.500 6.500h3v11h-3zM9 10.500h6v3H9zM15.500 6.500h3v11h-3zM19 9h3v6h-3z"/>'],
+  ammo: ['탄약 배낭 용량', '+', '<path fill-rule="evenodd" d="M4 6h16v15H4zM7 9.500v8h2v-8zm4 0v8h2v-8zm4 0v8h2v-8z"/><path d="M8 2h8v3H8z"/>'],
+  aircd: ['공중 지원 대기 시간', '−', '<path d="M12 1l1.600 3.500.4 4L22.500 13v2l-8.700-1.500-.4 4.500 3 2v1.500L12 20.500l-4.400 1V20l3-2-.4-4.500L1.500 15v-2L10 8.500l.4-4z"/>'],
   vcd: ['차량 대기 시간', '−', '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1.3 2.5h2.600v4l3 2.3-1.600 2-4-3.1z"/>'],
 };
-const bVal = (k, v) => k === 'grenade' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
+const bVal = (k, v) => k === 'grenade' || k === 'mags' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
 const bIcon = (k) => `<svg class="bi" viewBox="0 0 24 24">${BST[k][2]}</svg>`;
 const hhmm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
 

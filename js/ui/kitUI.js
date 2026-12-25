@@ -1,12 +1,12 @@
-// 출격 준비: 요원 · 주무기 · 보조무기 · 수류탄 · 스트라타젬 4칸을 한 화면에서 고름 (강하 지점을 고른 다음, 출격 직전)
+// 출격 준비: 요원 · 주무기 · 보조무기 · 수류탄 · 근접 무기 · 스트라타젬 4칸을 한 화면에서 고름 (강하 지점을 고른 다음, 출격 직전)
 //   왼쪽 = 요원 · 가운데 = 지금 장비한 칸들 (칸을 누르면) · 오른쪽 = 그 칸에 넣을 수 있는 것들 + 설명과 수치
 //   증원 · 보급은 모든 대원 공통이라 고르지 않음 (베이지색 테두리)
-import { esc, art, pic, sgi, LOCK, CHECK, CHEV, PRIMARIES, SECONDARIES, GRENADES, SLOT_NAME, nameOf, typeName, gearDesc, stratsOf, specRows } from './gearInfo.js';
+import { esc, art, pic, sgi, LOCK, CHECK, CHEV, PRIMARIES, SECONDARIES, GRENADES, MELEES, SLOT_NAME, nameOf, typeName, gearDesc, stratsOf, specRows } from './gearInfo.js';
 import { CAT_NAME, CAT_COLOR, STRATAGEMS } from '../modes/stratagems.js';
 import { OPERATORS } from '../meta/operators.js';
 import { ownsGear } from './gearUI.js';
 
-const LISTS = { primary: PRIMARIES, secondary: SECONDARIES, grenade: GRENADES };
+const LISTS = { primary: PRIMARIES, secondary: SECONDARIES, grenade: GRENADES, melee: MELEES };
 const CATS = ['weapon', 'air', 'sentry', 'vehicle'];
 
 // o: { eco, audio, loadout(strat 목록 객체), slotKey(type) → 지금 고른 무기, setGear(type, key), operator() → id, setOperator(id) }

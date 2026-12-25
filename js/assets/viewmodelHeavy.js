@@ -384,5 +384,56 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: null, muzzle, mag: null, hip: [0.17, -0.17, -0.44], hipRot: [0.0, 0.06, -0.03], ads: [0, -0.128, -0.3] };
   }
 
-  return { mg: mg(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), cremator: flamer(true), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
+  // ───────── 중기관총 (Volume 4 · 전술 차량에 얹힌 것과 같은 총): 삼각대에서 떼어 내 손잡이를 단 것 · 왼쪽 탄약통 ─────────
+  function hmg() {
+    const g = new THREE.Group(); g.name = 'hmg';
+    const { black, steel, nitride } = M, recv = gunWear(L.flat(0x2b2d2e, 0.5, 0.6), { amount: 0.7, bare: 0x8f918c, key: 'hmr' });
+    side(g, [[-0.16, -0.05], [0.3, -0.05], [0.3, 0.05], [-0.16, 0.05]], 0.07, recv, { bevel: 0.004 });
+    cylZ(g, 0.03, -0.16, -0.32, recv, 0.01); cylZ(g, 0.014, -0.32, -0.62, nitride, 0.01);
+    gripAndTrigger(g, M, M.poly); add(g, roundBox(0.03, 0.095, 0.034, 0.012), M.poly, 0, -0.075, -0.268);
+    const mag = new THREE.Group(); g.add(mag);
+    add(mag, roundBox(0.07, 0.14, 0.2, 0.006), gunWear(L.flat(0x3d4330, 0.65, 0.2), { amount: 0.6, bare: 0x7b7d70, key: 'mnm' }), -0.085, -0.05, -0.07);
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.36, -0.08);
+    RGRIP(rh); rh.fit('minigun.r');
+    VGRIP(lh, V(0, -0.075, -0.268), 0.02); lh.fit('rocket.l');
+    const lhRest = lh.snap();
+    lh.elbow.set(-0.32, -0.38, 0.02);
+    lh.grasp(V(-0.085, -0.075, -0.07), V(0, 0.985, -0.17), V(-1, 0, 0), 0.042, { thumb: [20, 30, 20], spread: 2 });
+    const lhMag = lh.snap();
+    lh.elbow.set(-0.3, -0.36, -0.08); lh.blend(lhRest, lhRest, 0);
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const reload = magReload({ lh, snaps: { rest: lhRest, mag: lhMag }, mag, AX: [-0.6, -0.78, 0.05], out: 0.09, tilt: { gp: [-0.03, 0.05, 0.02], gr: [0.22, -0.08, -0.3] } });
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.01, -0.64); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: { reload }, muzzle, mag, hip: [0.145, -0.165, -0.5], hipRot: [0.02, 0.09, -0.05], ads: [0, -0.1, -0.3] };
+  }
+
+  // ───────── 맥시건 (Volume 4): 굵은 회전 총열 · 탄창 없음 · 탄약 배낭에서 금속 급탄로로 이어짐 ─────────
+  function maxigun() {
+    const g = new THREE.Group(); g.name = 'maxigun';
+    const { black, steel, port, nitride } = M, body = gunWear(L.flat(0x2a2b28, 0.55, 0.45), { amount: 0.5, bare: 0x70726b, key: 'mxb' }), AY = 0.055;
+    cylZ(g, 0.1, 0.26, -0.15, body, AY, 0, 24); gripAndTrigger(g, M, M.poly);
+    add(g, roundBox(0.03, 0.1, 0.034, 0.012), M.poly, -0.045, -0.095, -0.25);
+    const spin = new THREE.Group(); spin.position.set(0, AY, 0); g.add(spin);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cylZ(spin, 0.013, -0.15, -0.66, nitride, Math.sin(a) * 0.036, Math.cos(a) * 0.036, 10); }
+    for (const z of [-0.3, -0.62]) cylZ(spin, 0.058, z - 0.02, z + 0.02, black, 0, 0, 22);
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.4, -0.06);
+    RGRIP(rh); rh.fit('minigun.r');
+    VGRIP(lh, V(-0.045, -0.095, -0.25), 0.02); lh.fit('minigun.l');
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, AY, -0.67); g.add(muzzle);
+    // 급탄로: 총 오른쪽 뒤에서 허리 뒤 배낭으로 휘어 내려가는 금속 마디 (배낭을 멨을 때만 보임) · 마디 사이로 황동 탄이 보임
+    const hs = new THREE.Group(); hs.userData.fx = true; hs.visible = false; g.add(hs);
+    const path = new THREE.CatmullRomCurve3([V(0.12, 0.025, 0.03), V(0.19, 0.045, 0.045), V(0.25, 0.03, 0.11), V(0.285, -0.05, 0.24), V(0.3, -0.16, 0.42), V(0.3, -0.24, 0.64), V(0.28, -0.24, 0.8)]), N = 50;
+    const link = new THREE.InstancedMesh(roundBox(0.078, 0.026, 0.0125, 0.003), gunWear(L.flat(0x3a3c3b, 0.42, 0.8), { amount: 0.8, bare: 0x9a9c98, key: 'mxl' }), N), brass = new THREE.InstancedMesh(new THREE.BoxGeometry(0.066, 0.016, 0.02), L.flat(0xa87c34, 0.35, 0.85), N), o = new THREE.Object3D(); let X = V(0, 0, 1);
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1) * 0.98, T = path.getTangentAt(t), x = X.clone().addScaledVector(T, -X.dot(T)).normalize(), y = new THREE.Vector3().crossVectors(T, x); X = x;   // 비틀림 없이 이어 감
+      o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, T)); o.position.copy(path.getPointAt(t)); o.updateMatrix(); link.setMatrixAt(i, o.matrix); brass.setMatrixAt(i, o.matrix);
+    }
+    hs.add(link, brass);
+    return { group: g, arms: { r: rh, l: lh }, anim: {}, muzzle, mag: null, spin, hose: hs, hip: [0.2, -0.25, -0.66], hipRot: [0.03, 0.16, -0.06], ads: [0, -0.24, -0.42] };
+  }
+
+  return { mg: mg(), hmg: hmg(), maxigun: maxigun(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), cremator: flamer(true), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
 }

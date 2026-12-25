@@ -3,6 +3,10 @@
 //   사람 · 좀비 = 장갑 없음, 장갑차 = 경, 전차 = 중 (뒤쪽 엔진 덮개는 일반)
 export const ARMOR = ['없음', '경', '일반', '중'];
 export const penMul = (pen, armor) => pen > armor ? 1 : pen === armor ? 0.6 : 0;
+// 좀비의 뼈 방패(차저 어깨 · 가슴): 관통이 높을수록 덜 막힘
+export const PLATE_MUL = [0.12, 0.12, 0.3, 0.6];
+// 중기관총: 손에 드는 것과 전술 차량에 달린 것이 같은 수치 (한 발이 아주 세고 중장갑 관통 · 연사는 기관총보다 느림)
+const HMG = { pen: 3, rpm: 460, damage: 86, headMul: 1.7, limbMul: 0.9, range: 400, force: 3.8, impulse: 4.5, stagger: 4, mag: 100, mags: 3, reload: 4.6, reloadEmpty: 5.2 };
 export const WEAPONS = {
   rifle: {
     pen: 1, slot: 1, name: '돌격소총', short: '소총', kind: 'gun', auto: true, primary: true, stagger: 1,
@@ -53,6 +57,24 @@ export const WEAPONS = {
     hipSpread: 2.0, adsSpread: 0.35, moveSpread: 1.2, bloom: 0.9, bloomMax: 2.8,
     recoilPitch: 1.5, recoilYaw: 0.45, adsFov: 62, adsTime: 0.15, impulse: 1.8, sound: 'pistol',
     wp: 18, hotTracer: true,
+  },
+  // ─ Volume 4: 화력 지원 ─
+  // 기관단총: 연사가 아주 빠르고 탄창이 커서 오래 퍼부음 · 대신 반동이 세서 총구가 위 · 옆으로 튐 (짧게 끊어 쏘면 잡힘)
+  smg: {
+    pen: 1, slot: 1, name: '기관단총', short: '기관단총', kind: 'gun', auto: true, primary: true, stagger: 1,
+    rpm: 1020, damage: 27, headMul: 1.8, limbMul: 0.85, range: 120, falloff: [30, 85, 0.6],
+    mag: 50, mags: 7, reload: 1.9, reloadEmpty: 2.3,
+    hipSpread: 2.0, adsSpread: 0.3, moveSpread: 0.9, bloom: 0.34, bloomMax: 3.6,
+    recoilPitch: 0.92, recoilYaw: 0.8, adsFov: 56, adsTime: 0.16, impulse: 1.8, sound: 'rifle',
+  },
+  // 경량 자동 산탄총: 방아쇠를 당기고 있으면 산탄을 퍼부음 · 가까울수록 아주 셈 · 장갑엔 안 통함 · 탄창이 작은 대신 많고 재장전이 빠름
+  ashot: {
+    pen: 0, slot: 2, name: '경량 자동 산탄총', short: '자동산탄', kind: 'gun', auto: true, stagger: 2,
+    pellets: 8, pelletSpread: [4.4, 3.4],
+    rpm: 290, damage: 14, headMul: 1.5, limbMul: 0.85, range: 45, falloff: [6, 26, 0.2],
+    mag: 6, mags: 10, reload: 1.25, reloadEmpty: 1.45,
+    hipSpread: 0.7, adsSpread: 0.3, moveSpread: 0.5, bloom: 0.12, bloomMax: 0.8,
+    recoilPitch: 1.7, recoilYaw: 0.8, adsFov: 62, adsTime: 0.16, impulse: 2.6, force: 2.4, sound: 'shotgun', shell: 'shotgun',
   },
   // ─ 보조무기 선택지 (2번 칸) · Volume 1: 전장의 화신 ─
   // 전술 폭파 권총: 탄 자체는 약하지만 맞은 곳에 좁고 강한 폭발 (중장갑 관통) · 3발마다 재장전
@@ -138,6 +160,20 @@ export const WEAPONS = {
     mag: 500, mags: 2, reload: 6.0, reloadEmpty: 6.0,
     hipSpread: 3.2, adsSpread: 1.1, moveSpread: 2.0, bloom: 0.04, bloomMax: 1.2,
     recoilPitch: 0.22, recoilYaw: 0.35, adsFov: 58, adsTime: 0.42, impulse: 2, force: 2.2, sound: 'minigun', shell: 'dmr', heavy: 0.74,
+  },
+  // 맥시건 (Volume 4): 탄약 배낭에서 바로 급탄 — 재장전이 없지만 배낭이 없거나 비면 한 발도 못 쏨 (packOnly) · 미니건보다 한 발도 연사도 셈 · 일반 장갑 관통
+  maxigun: {
+    pen: 2, slot: 3, name: '맥시건', short: '맥시건', kind: 'gun', auto: true, support: true, stagger: 3, spin: 0.7,
+    rpm: 2400, damage: 34, headMul: 1.7, limbMul: 0.85, range: 200,
+    mag: 1, mags: 0, noReload: true, packOnly: true, pack: 'ammopack', reload: 1, reloadEmpty: 1,
+    hipSpread: 3.0, adsSpread: 1.2, moveSpread: 2.2, bloom: 0.03, bloomMax: 1.2,
+    recoilPitch: 0.26, recoilYaw: 0.42, adsFov: 58, adsTime: 0.46, impulse: 2.4, force: 2.6, sound: 'minigun', shell: 'dmr', heavy: 0.68,
+  },
+  // 중기관총 (Volume 4): 전술 차량에 달린 것과 같은 총 (HMG)
+  hmg: {
+    ...HMG, slot: 3, name: '중기관총', short: '중기관총', kind: 'gun', auto: true, support: true,
+    hipSpread: 3.4, adsSpread: 0.28, moveSpread: 2.8, bloom: 0.34, bloomMax: 3.4,
+    recoilPitch: 1.35, recoilYaw: 0.62, adsFov: 48, adsTime: 0.42, sound: 'mg', shell: 'sniper', heavy: 0.76,
   },
   flamer: {
     pen: 0, slot: 3, name: '화염방사기', short: '화염', kind: 'gun', auto: true, support: true, stagger: 0, flame: { range: 13, cone: 0.2, burn: 4 },
@@ -229,7 +265,7 @@ export const WEAPONS = {
     fuse: 2.6, radius: 3.6, damage: 110, speed: 17, wp: 16, wpR: 7.5,
   },
   // ─ 차량 무기 (고를 수 없음 · 차량 좌석에서만) ─
-  vhmg: { pen: 2, name: '차량 중기관총', short: '중기관총', kind: 'gun', hidden: true, rpm: 520, damage: 55, headMul: 1.6, limbMul: 0.9, range: 400, force: 3.5, impulse: 4, stagger: 3 },
+  vhmg: { ...HMG, name: '차량 중기관총', short: '중기관총', kind: 'gun', hidden: true },
   vcoax: { pen: 1, name: '동축 기관총', short: '동축MG', kind: 'gun', hidden: true, rpm: 700, damage: 30, headMul: 1.8, limbMul: 0.9, range: 350, force: 2.4, impulse: 2, stagger: 2 },
   ptank: { pen: 3, name: '경량 전차 주포', short: '주포', kind: 'gun', hidden: true, reload: 3.4, proj: { speed: 150, arm: 4, g: 0.15 }, direct: 1500, radius: 5, damage: 300, range: 500 },
   flash: {
@@ -238,44 +274,60 @@ export const WEAPONS = {
   },
   knife: {
     pen: 0, slot: 5, name: '전투 대거', short: '대거', kind: 'melee',
-    damage: 45, reach: 2.1, rate: 0.55,   // 뒤에서 / 눈치채지 못한 적은 한 번에
+    damage: 45, reach: 2.1, rate: 0.55, hitAt: 0.12, stagger: 2, force: 0.9,   // 뒤에서 / 눈치채지 못한 적은 한 번에
+  },
+  // 근접 무기 선택지 (Volume 4) — arc: 휘둘러서 함께 맞는 적 수 · hitAt: 맞는 순간(초)
+  machete: {   // 마체테: 길고 넓게 베어 앞의 적 둘까지 · 다음 휘두르기까지 조금 느림
+    pen: 0, slot: 5, name: '마체테', short: '마체테', kind: 'melee',
+    damage: 130, reach: 2.9, rate: 0.78, hitAt: 0.2, stagger: 2, force: 1.6, arc: 2,
+  },
+  mace: {      // 메이스: 가장 세고 일반 장갑까지 뚫음 · 크게 내려찍어서 느림
+    pen: 2, slot: 5, name: '메이스', short: '메이스', kind: 'melee',
+    damage: 230, reach: 2.7, rate: 1.1, hitAt: 0.36, stagger: 4, force: 3.4,
   },
 };
 // 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
 //   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
-const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', cremator: 'tank', brifle: 'box', wppistol: 'pistol', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
-const LOW_TRACER = { rifle: 6, brifle: 5, mg: 18, lmg: 24, minigun: 60 };
+const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', cremator: 'tank', maxigun: 'crate', hmg: 'drum', smg: 'box', ashot: 'shell', brifle: 'box', wppistol: 'pistol', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
+const LOW_TRACER = { rifle: 6, brifle: 5, smg: 8, mg: 18, hmg: 18, lmg: 24, minigun: 60 };
 for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w.reserve = w.spare ?? w.mags * w.mag; w.shape = MAG_SHAPE[k] || 'box'; w.lowTracer = LOW_TRACER[k] || 0; }
 // 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
-export const capText = (w) => w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
+export const capText = (w) => w.packOnly ? `배낭 ${PACKS[w.pack].max}발 · 재장전 없음` : w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
 // 배낭 칸 (하나만 멜 수 있음): 스트라타젬 포드의 반대쪽 면에 달려 옴 · 쓰러지면 그 자리에 떨어짐
-//   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) · 보급 상자를 챙기면 가득 참
+//   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) 또는 탄 수 · 보급 상자를 챙기면 가득 참
+//   unit: 담긴 것 · yaw · h: 등에 멨을 때 모델 방향과 높이 (바깥쪽이 +z)
 export const PACKS = {
-  fuelpack: { name: '연료통 배낭', short: '연료통', feeds: 'cremator', max: 600 },
+  fuelpack: { name: '연료통 배낭', short: '연료통', unit: '연료', feeds: 'cremator', max: 600, yaw: -Math.PI / 2, h: 0.56 },
+  ammopack: { name: '탄약 배낭', short: '탄약', unit: '탄약', feeds: 'maxigun', max: 1000, yaw: 0, h: 0.56 },
 };
 // 예비 탄창(또는 예비 탄) 수
 export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve / w.mag);
 
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
+//   6번 칸은 근접 무기 (대거 · 마체테 · 메이스)
 //   3번 칸은 지원 무기: 저격소총 · 유탄 · 기관총 · 화염방사기 · 로켓 — 강습 작전에서 스트라타젬으로만 받음
-export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'brifle'];
-export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol', 'wppistol'];
+export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'brifle', 'smg'];
+export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol', 'wppistol', 'ashot'];
 export const GRENADES = ['grenade', 'frag', 'sticky', 'impact', 'napgren', 'wpgren'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator'];
-const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3';
-let primary = 'rifle', secondary = 'pistol', grenade = 'grenade';
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator', 'maxigun', 'hmg'];
+export const MELEES = ['knife', 'machete', 'mace'];
+const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3', MKEY = 'cityfront.loadout4';
+let primary = 'rifle', secondary = 'pistol', grenade = 'grenade', melee = 'knife';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}
 try { const v = localStorage.getItem(SKEY); if (SECONDARIES.includes(v)) secondary = v; } catch (e) {}
 try { const v = localStorage.getItem(GKEY); if (GRENADES.includes(v)) grenade = v; } catch (e) {}
-export const SLOT_ORDER = [primary, secondary, 'nosupport', grenade, 'flash', 'knife'];
+try { const v = localStorage.getItem(MKEY); if (MELEES.includes(v)) melee = v; } catch (e) {}
+export const SLOT_ORDER = [primary, secondary, 'nosupport', grenade, 'flash', melee];
 export const loadout = {
   get primary() { return SLOT_ORDER[0]; },
   get secondary() { return SLOT_ORDER[1]; },
   get grenade() { return SLOT_ORDER[3]; },
+  get melee() { return SLOT_ORDER[5]; },
   get support() { return SLOT_ORDER[2] === 'nosupport' ? null : SLOT_ORDER[2]; },
   set(p) { if (!PRIMARIES.includes(p)) return; SLOT_ORDER[0] = p; try { localStorage.setItem(LKEY, p); } catch (e) {} },
   setSecondary(p) { if (!SECONDARIES.includes(p)) return; SLOT_ORDER[1] = p; try { localStorage.setItem(SKEY, p); } catch (e) {} },
   setGrenade(g) { if (!GRENADES.includes(g)) return; SLOT_ORDER[3] = g; try { localStorage.setItem(GKEY, g); } catch (e) {} },
+  setMelee(m) { if (!MELEES.includes(m)) return; SLOT_ORDER[5] = m; try { localStorage.setItem(MKEY, m); } catch (e) {} },
   // 이번 판만 바꿈 (저장하지 않음): 급습은 무기가 정해져 있음
   fix(p, s) { SLOT_ORDER[0] = p; SLOT_ORDER[1] = s; },
   unfix() { try { const p = localStorage.getItem(LKEY), s = localStorage.getItem(SKEY); if (PRIMARIES.includes(p)) SLOT_ORDER[0] = p; if (SECONDARIES.includes(s)) SLOT_ORDER[1] = s; } catch (e) {} },
@@ -290,6 +342,7 @@ export const BLASTS = {
   incend: { radius: 1.3, damage: 55, pen: 1, small: 0.3, burn: 4 },   // 쌍발 소이 권총 탄
   cbomblet: { radius: 3.8, damage: 150, pen: 1, small: 0.55 },    // 집속탄 로켓 자탄
   gunrun: { radius: 2.8, damage: 260, pen: 3, small: 0.35, noLos: 1.2, mute: true },   // 공중 기총 소사 (탄 하나하나): 좁게 · 중장갑 관통
+  gatling: { radius: 3.4, damage: 360, pen: 3, small: 0.5, noLos: 1.4, mute: true },   // 공중 개틀링 집중 타격 (탄 하나하나): 기총 소사보다 세게
   clusterb: { radius: 5.2, damage: 210, pen: 1, small: 0.6 },      // 공중 집속탄 (자탄)
   bikeboom: { radius: 3, damage: 45, pen: 1, small: 0.6 },         // 오토바이가 부서질 때
   apmine: { radius: 7, damage: 420, pen: 1, vsHeavy: 0.06 },      // 대인 지뢰: 넓고 강하지만 중장갑엔 거의 안 들어감

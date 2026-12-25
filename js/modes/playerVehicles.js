@@ -190,7 +190,7 @@ export class PlayerVehicles {
     ctrl.setMaxSlopeClimbAngle(40 * Math.PI / 180); ctrl.setMinSlopeSlideAngle(50 * Math.PI / 180); ctrl.setApplyImpulsesToDynamicBodies(true); ctrl.setCharacterMass(D.tracked ? 14000 : D.mass || 2200);
     const v = { kind, D, m, body, col, ctrl, cy, yaw, prevYaw: yaw, spd: 0, vy: 0, steerA: 0, hp: D.hp * this.hpMul, max: D.hp * this.hpMul, dead: false, seats: D.seats.map(() => null),
       prev: V(pos.x, pos.y, pos.z), curr: V(pos.x, pos.y, pos.z), pitch: 0, roll: 0, hits: new Map(), crashCd: 0, wreckT: 0, smokeT: 0, grounded: true,
-      hmg: D.seats.some(s => s.role === 'hmg') ? { ammo: 150, mags: 3, cd: 0, reloadT: 0, heat: 0, yaw: 0, pitch: 0 } : null,
+      hmg: D.seats.some(s => s.role === 'hmg') ? { ammo: WEAPONS.vhmg.mag, mags: WEAPONS.vhmg.mags, cd: 0, reloadT: 0, heat: 0, yaw: 0, pitch: 0 } : null,
       tank: kind === 'ltank' ? { sel: 0, main: 24, coax: 400, coaxMags: 4, mainCd: 0, coaxCd: 0, coaxReload: 0, tyaw: 0, gpitch: 0 } : null };
     if (kind === 'bike') this.c.rider?.();   // 튕겨 나갈 몸을 미리 만들어 둠 (그 순간 끊기지 않게)
     v.crew = this.c.figure?.(kind === 'bike' ? 'bike' : 'seat') || crewFigure(); v.crew.visible = false; (kind === 'ltank' ? m.turret : m.g).add(v.crew);
@@ -572,12 +572,12 @@ export class PlayerVehicles {
       else { H.yaw += (0 - H.yaw) * Math.min(1, dt * 1.5); H.pitch += (0.1 - H.pitch) * Math.min(1, dt * 1.5); }
       v.m.gun.yaw.rotation.y = H.yaw; v.m.gun.pitch.rotation.x = -H.pitch;
       H.cd -= dt;
-      if (H.reloadT > 0) { H.reloadT -= dt; if (H.reloadT <= 0) { H.ammo = 150; H.mags--; audio.pickup?.(); } }
+      if (H.reloadT > 0) { H.reloadT -= dt; if (H.reloadT <= 0) { H.ammo = WEAPONS.vhmg.mag; H.mags--; audio.pickup?.(); } }
       if (r.role === 'hmg') {
-        if ((input.hit('KeyR') || input.tap.has('reload')) && H.ammo < 150 && H.mags > 0 && H.reloadT <= 0) { H.reloadT = 4.2; hud.toast('중기관총 재장전…', 1.2); }
+        if ((input.hit('KeyR') || input.tap.has('reload')) && H.ammo < WEAPONS.vhmg.mag && H.mags > 0 && H.reloadT <= 0) { H.reloadT = WEAPONS.vhmg.reload; hud.toast('중기관총 재장전…', 1.2); }
         if (fire && H.cd <= 0 && H.reloadT <= 0) {
           if (H.ammo > 0) { H.cd = 60 / WEAPONS.vhmg.rpm; H.ammo--; this.shoot('vhmg', v.m.gun.muzzle, look, 0.006); }
-          else if (H.mags > 0) { H.reloadT = 4.2; hud.toast('중기관총 재장전…', 1.2); }
+          else if (H.mags > 0) { H.reloadT = WEAPONS.vhmg.reloadEmpty; hud.toast('중기관총 재장전…', 1.2); }
           else if (H.cd <= -0.5) { H.cd = 0.6; hud.toast('중기관총 탄약 없음', 1); }
         }
       }
@@ -631,8 +631,9 @@ export class PlayerVehicles {
     physics.skipBody = prev;
     const end = res?.end ? (res.end.clone ? res.end.clone() : V(res.end.x, res.end.y, res.end.z)) : o.clone().addScaledVector(d, 200);
     effects.tracer?.(o, end);
-    effects.emit(o, { life: 0.05, size: [0.5, 1.2], tex: 'flash', additive: true, color: 0xffd9a0 });
-    audio.shot(key === 'vhmg' ? 'mg' : 'mg');
+    if (key === 'vhmg') effects.shake = Math.max(effects.shake || 0, 0.09);
+    effects.emit(o, { life: 0.05, size: key === 'vhmg' ? [0.7, 1.7] : [0.5, 1.2], tex: 'flash', additive: true, color: 0xffd9a0 });
+    audio.shot('mg', key === 'vhmg' ? 'hmg' : null);
     this.c.onShot?.(o);
   }
   // 엔진 소리: 속도에 따라 '부르릉' (내가 탄 차만)
