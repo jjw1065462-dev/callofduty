@@ -212,6 +212,11 @@ export class PlayerVehicles {
     if (this.ride) this.seatPlayer(dt);
     if (this.fly) this.flyStep(dt);
   }
+  // 언덕 맵: 충돌 상자도 땅 기울기를 따라 기울임 (안 그러면 비탈에서 앞 모서리만 닿아 차가 떠 보임) · 평평한 맵은 늘 수평
+  bodyRot(v) {
+    const q = new THREE.Quaternion();
+    return this.c.ground?.() ? q.setFromEuler(new THREE.Euler(v.sPitch || 0, v.yaw, v.sRoll || 0, 'YXZ')) : q.setFromAxisAngle(V(0, 1, 0), v.yaw);
+  }
   drive(v, dt, move, brake) {
     const D = v.D, thr = move.y, st = move.x, sp = v.spd, as = Math.abs(sp);
     // 가속 · 제동 · 후진 · 굴림 저항
@@ -230,7 +235,8 @@ export class PlayerVehicles {
     const fwd = V(Math.sin(v.yaw), 0, Math.cos(v.yaw));
     v.vy = v.grounded ? -2 : Math.max(-40, v.vy - 9.8 * dt);
     const desired = { x: fwd.x * v.spd * dt, y: v.vy * dt, z: fwd.z * v.spd * dt };
-    v.body.setRotation(quatY(v.yaw), true);
+    const rot = this.bodyRot(v), up = V(0, 1, 0).applyQuaternion(rot);
+    v.body.setRotation(rot, true);
     v.ctrl.computeColliderMovement(v.col, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, STAND_QUERY);
     const mv = v.ctrl.computedMovement();
     v.grounded = v.ctrl.computedGrounded() || (desired.y < 0 && mv.y > desired.y * 0.5);
@@ -238,10 +244,10 @@ export class PlayerVehicles {
     if (next.y < -20) {   // 땅에 끼어 빠짐 → 위에서 땅을 다시 찾아 올려 둠
       const h = this.c.physics.ray({ x: next.x, y: 150, z: next.z }, { x: 0, y: -1, z: 0 }, 200);
       next.y = (h ? h.point.y : 0) + v.cy + 0.6; v.vy = 0; v.spd = 0;
-      v.body.setTranslation(next, true); v.prev.set(next.x, next.y - v.cy, next.z);
+      v.body.setTranslation(next, true); v.prev.set(next.x - up.x * v.cy, next.y - up.y * v.cy, next.z - up.z * v.cy);
     }
-    v.body.setNextKinematicTranslation(next); v.body.setNextKinematicRotation(quatY(v.yaw));
-    v.curr.set(next.x, next.y - v.cy, next.z);
+    v.body.setNextKinematicTranslation(next); v.body.setNextKinematicRotation(rot);
+    v.curr.set(next.x - up.x * v.cy, next.y - up.y * v.cy, next.z - up.z * v.cy);
     // 박음: 앞으로 가려던 만큼 못 감 → 잃은 속도 = 충돌 속도
     const got = (mv.x * fwd.x + mv.z * fwd.z) / dt;
     const impact = Math.min(as, as - Math.sign(sp) * got);   // 밀려난 만큼은 세지 않음
@@ -387,8 +393,8 @@ export class PlayerVehicles {
       fwd.clone().multiplyScalar(-(v.D.len / 2 + 0.9)), fwd.clone().multiplyScalar(v.D.len / 2 + 0.9)];
     let spot = null;
     for (const o of cands) {
-      const q = v.curr.clone().add(o); q.y += 1.6;
-      const h = physics.ray(q, { x: 0, y: -1, z: 0 }, 4, v.col, STAND_QUERY);
+      const q = v.curr.clone().add(o), hill = this.c.ground?.(); q.y += 1.6; if (hill) q.y = Math.max(q.y, hill(q.x, q.z) + 1.2);
+      const h = physics.ray(q, { x: 0, y: -1, z: 0 }, hill ? 5.5 : 4, v.col, STAND_QUERY);
       if (!h) continue;
       const up = physics.ray({ x: h.point.x, y: h.point.y + 0.2, z: h.point.z }, { x: 0, y: 1, z: 0 }, 1.7, v.col, STAND_QUERY);
       if (up) continue;
@@ -429,6 +435,7 @@ export class PlayerVehicles {
   }
   seatEye(v, i, base, yaw) {
     const s = v.D.seats[i].p, f = V(Math.sin(yaw), 0, Math.cos(yaw)), l = V(f.z, 0, -f.x);
+    if (v.sPitch || v.sRoll) return V(...s).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(v.sPitch, yaw, v.sRoll, 'YXZ'))).add(base);   // 비탈: 좌석도 차와 같이 기욺
     return base.clone().addScaledVector(l, s[0]).addScaledVector(f, s[2]).setY(base.y + s[1]);
   }
   ridden() { return this.ride?.v || null; }
@@ -526,10 +533,12 @@ export class PlayerVehicles {
     // 기울기: 네 귀퉁이 아래 땅 높이
     if (dt > 0 && !v.dead) {
       const { physics } = this.c, f = V(Math.sin(yaw), 0, Math.cos(yaw)), l = V(f.z, 0, -f.x), hl = v.D.len * 0.42, hw = v.D.wid * 0.42;
-      const gy = (a, b) => { const q = p.clone().addScaledVector(f, a).addScaledVector(l, b); const h = physics.ray({ x: q.x, y: q.y + 1.4, z: q.z }, { x: 0, y: -1, z: 0 }, 3.2, v.col, STAND_QUERY); return h ? h.point.y : p.y - 0.3; };
+      const hill = this.c.ground?.(), lim = hill ? 0.65 : 0.5, sp = v.sPitch || 0, sr = v.sRoll || 0;
+      const gy = (a, b) => { const q = p.clone().addScaledVector(f, a).addScaledVector(l, b), y0 = hill ? Math.tan(sr) * b - Math.tan(sp) * a : 0; const h = physics.ray({ x: q.x, y: Math.max(q.y + y0 + 1.4, hill ? hill(q.x, q.z) + 0.6 : -99), z: q.z }, { x: 0, y: -1, z: 0 }, hill ? 5 : 3.2, v.col, STAND_QUERY); return h ? h.point.y : p.y + y0 - 0.3; };
       const fl = gy(hl, hw), fr = gy(hl, -hw), bl = gy(-hl, hw), br = gy(-hl, -hw);
       const tp = -Math.atan2((fl + fr) / 2 - (bl + br) / 2, hl * 2), tr = Math.atan2((fl + bl) / 2 - (fr + br) / 2, hw * 2);
-      const kk = Math.min(1, dt * 8); v.pitch += (clamp(tp, -0.5, 0.5) - v.pitch) * kk; v.roll += (clamp(tr, -0.5, 0.5) - v.roll) * kk;
+      const kk = Math.min(1, dt * 8); v.pitch += (clamp(tp, -lim, lim) - v.pitch) * kk; v.roll += (clamp(tr, -lim, lim) - v.roll) * kk;
+      if (hill) { v.sPitch = sp + (clamp(tp, -lim, lim) - sp) * kk; v.sRoll = m.fork ? 0 : sr + (clamp(tr, -lim, lim) - sr) * kk; }
       // 바퀴 · 궤도 · 핸들
       for (const W of m.wheels) { W.spin.rotation.x += v.spd * dt / (W.r || 0.44); if (W.front) W.g.rotation.y = v.steerA; }
       if (m.steer) m.steer.rotation.z = -v.steerA * 2.2;

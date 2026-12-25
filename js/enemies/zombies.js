@@ -627,19 +627,23 @@ export class Zombies {
       const h = this.ray(o, f, look + r); if (h && h.normal.y < 0.6) return true;
     }
     // 앞이 낭떠러지·물이면 막힌 것으로
-    const e = { x: P.x + f.x * (look * 0.6 + r), y: P.y + 1.0, z: P.z + f.z * (look * 0.6 + r) }, g = this.ray(e, DOWN, 2.6);
+    const fd = look * 0.6 + r, e = { x: P.x + f.x * fd, y: P.y + 1.0, z: P.z + f.z * fd };
+    if (this.c.ground) return Math.abs(this.c.ground(e.x, e.z) - P.y) > 1.6 + fd * 1.1 && !this.ray(e, DOWN, 2.6);   // 언덕 맵: 가파른 절벽만 막힘
+    const g = this.ray(e, DOWN, 2.6);
     return !g;
   }
   // 벽을 뚫고 지나가는 기가용: 위로는 절대 올라타지 않음 (건물 · 기둥 속을 지날 때 그 꼭대기로 솟아 공중에 뜨던 문제)
   //   발밑에서 아래로만 찾고, 몸이 무언가 속에 있으면(바로 맞음) 높이를 그대로 둠. 아래가 비면 그 아래 땅까지 내려감
   groundFlat(P) {
+    if (this.c.ground) return this.c.ground(P.x, P.z);   // 언덕 맵: 땅만 밟음 (건물은 뚫고 지나감)
     const h = this.ray({ x: P.x, y: P.y + 0.25, z: P.z }, DOWN, 80);
     if (!h || h.point.y > P.y + 0.15) return null;
     return h.point.y;
   }
   ground(P, s) {
     const h = this.ray({ x: P.x, y: P.y + 1.0, z: P.z }, DOWN, 3.5);
-    if (!h) return null;
+    if (!h) return this.c.ground ? this.c.ground(P.x, P.z) : null;
+    if (this.c.ground && P.y < this.c.ground(P.x, P.z) - 0.6) return this.c.ground(P.x, P.z);   // 땅속으로 빠졌으면 끌어올림
     return h.point.y <= P.y + 0.75 + (s > 1.5 ? 0.4 : 0) ? h.point.y : null;
   }
   clearTo(z, pp) {

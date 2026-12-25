@@ -49,14 +49,14 @@ export async function loadSkins(kit, pbr) {
   };
   P.manholePatch = ((old) => () => { const g = new THREE.Group(); part(g, 'street/manhole', 0, -0.012, 0); return g; })();
   // 모래주머니 진지: 배치 규칙은 예전과 같고(반원 · 단마다 엇갈림) 자루만 실사
-  P.sandbags = (len = 1.9, rows = 5) => {
+  P.sandbags = (len = 1.9, rows = 5, thin = false) => {   // thin: 안쪽 줄 없이 (넓은 맵에 많이 놓을 때)
     const g = new THREE.Group(), r = rng(31 + Math.round(len * 10) + rows), RR = len / 2, A = 2 * RR * 1.4, cs = [0xffffff, 0xf0e6d2, 0xd8d0c0, 0xe6e0c8].map(c => new THREE.Color(c));
     const rowsAt = (t) => Math.max(2, Math.round(rows * (1 - 0.68 * Math.pow(t, 1.4))));
     const place = (rad, s, y) => { const phi = s / RR, q = rad + (r() - 0.5) * 0.04, m = part(g, r() < 0.5 ? 'street/bag1' : 'street/bag2', q * Math.sin(phi), y, -q * Math.cos(phi) + RR / 2, 0, [0.96 + r() * 0.08, 0.92 + r() * 0.14, 0.94 + r() * 0.1], cs[Math.floor(r() * 4)]); m.rotation.set((r() - 0.5) * 0.06, -phi + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.14, (r() - 0.5) * 0.06); };
     for (let j = 0; j < rows; j++) for (let i = 0, n = Math.floor(A / 0.6) + 1; i < n; i++) {
       const sA = -A / 2 + i * 0.6 + (j % 2) * 0.3 + (r() - 0.5) * 0.04; if (Math.abs(sA) > A / 2 + 0.05) continue;
       const t = Math.min(1, Math.abs(sA) / (A / 2)); if (j >= rowsAt(t)) continue;
-      place(RR, sA, j * 0.15 - 0.015); if (j < 3 && j < rowsAt(t) - 1 && RR > 0.8) place(RR - 0.31, sA * (RR - 0.31) / RR, j * 0.15 - 0.015);
+      place(RR, sA, j * 0.15 - 0.015); if (!thin && j < 3 && j < rowsAt(t) - 1 && RR > 0.8) place(RR - 0.31, sA * (RR - 0.31) / RR, j * 0.15 - 0.015);
     }
     const colliders = [], segs = Math.max(3, Math.ceil(A / 0.6));
     for (let i = 0; i < segs; i++) { const sM = -A / 2 + (i + 0.5) * A / segs, phi = sM / RR, h = rowsAt(Math.abs(sM) / (A / 2)) * 0.075, rc = RR - 0.08; colliders.push([rc * Math.sin(phi), h, -rc * Math.cos(phi) + RR / 2, A / segs / 2 + 0.02, h, 0.24, -phi]); }

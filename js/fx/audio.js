@@ -150,7 +150,7 @@ export class Audio {
   }
   get ok() { return this.ctx && this.ctx.state === 'running'; }
 
-  env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
+  env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak || 0), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   noiseHit({ f0 = 3000, f1 = 300, q = 0.7, type = 'lowpass', peak = 0.8, dec = 0.18, vol = 1, delay = 0 }) {
     const c = this.ctx, t = c.currentTime + delay;
     const s = c.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4; if (dec > 1.3) s.loop = true;   // 잡음 버퍼(2초)보다 긴 소리는 반복

@@ -82,11 +82,11 @@ class GradeOutputPass extends OutputPass {
   constructor() {
     super();
     Object.assign(this.uniforms, { contrast: { value: 1.08 }, saturation: { value: 1.04 }, vignette: { value: 0.38 }, tint: { value: new THREE.Vector3(0.98, 0.99, 1.03) },
-      nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 }, grain: { value: 0.022 }, ca: { value: 0 } });
+      nv: { value: 0 }, nvGain: { value: 7 }, nvTime: { value: 0 }, aspect: { value: 16 / 9 }, grain: { value: 0.022 }, ca: { value: 0 }, split: { value: 1 }, toe: { value: 1 } });
     this.material.fragmentShader = this.material.fragmentShader
       .replace('varying vec2 vUv;', `varying vec2 vUv;
         ${CLEAN1}
-        uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect, grain, ca; uniform vec3 tint;
+        uniform float contrast, saturation, vignette, nv, nvGain, nvTime, aspect, grain, ca, split, toe; uniform vec3 tint;
         float nvh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
         gl_FragColor = cfClean(gl_FragColor, vec4(0.0, 0.0, 0.0, 1.0));   // NaN·무한대 제거 (아이패드 GPU)
@@ -103,7 +103,7 @@ class GradeOutputPass extends OutputPass {
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(l), col, saturation);
         // 분할 톤: 어두운 곳은 차가운 청록, 밝은 곳은 따뜻한 나트륨 빛 (밤 영화 색감)
-        col *= mix(vec3(0.93, 1.0, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.6, l));
+        col *= mix(vec3(1.0), mix(vec3(0.93, 1.0, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.6, l)), split); if (toe < 1.0) col = pow(max(col, 0.0), vec3(toe));   // 낮: 그늘 속이 보이게
         // 부드러운 S 곡선 대비 + 아주 어두운 곳이 새까맣게 뭉개지지 않게 남색으로 살짝 들어올림
         col = (col - 0.5) * contrast + 0.5;
         col = max(col, 0.0) * 0.985 + vec3(0.006, 0.009, 0.016);
@@ -167,11 +167,16 @@ export class Post {
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       ao.blendIntensity = 0.85;
       // 접촉 그림자 계산용 깊이/법선 그림에서 연기·불꽃·자국 같은 반투명 효과는 뺌 (안 빼면 연기가 어두운 네모로 보임)
+      const post = this, ctr = new THREE.Vector3();
+      const isFar = (o) => {   // 넓은 맵: 접촉 그림자가 안 보일 만큼 먼 물체는 이 계산에서 다시 그리지 않음
+        if (!post.aoFar || !o.isMesh || o.isSkinnedMesh) return false; const s = o.boundingSphere || o.geometry.boundingSphere; if (!s) return false;
+        ctr.copy(s.center).applyMatrix4(o.matrixWorld); return ctr.distanceTo(post.camera.position) - s.radius * o.matrixWorld.getMaxScaleOnAxis() > post.aoFar;
+      };
       ao.overrideVisibility = function () {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
           cache.set(o, o.visible);
-          if (o.isPoints || o.isLine || o.isSprite || (o.material && o.material.depthWrite === false)) o.visible = false;
+          if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.material && (o.material.depthWrite === false || o.material.alphaTest > 0)) || (o.visible && isFar(o))) o.visible = false;   // 오려 낸 그림(잎 · 풀 · 철망)은 이 그림에서 네모 판으로 나옴 → 뺌
         });
       };
       c.addPass(ao); this.ao = ao;
@@ -188,9 +193,12 @@ export class Post {
     this.grade = new GradeOutputPass(); this.grade.needsSwap = false; c.addPass(this.grade);
     this.grade.uniforms.ca.value = mode === 'high' ? 0.012 : 0;
     this.grade.uniforms.grain.value = mode === 'lite' ? 0 : 0.022;
-    this.composer = c;
+    this.composer = c; this.applyDay();
     this.setSize(w, h);
   }
+  // 낮 환경 색 보정 (밤 도시용 대비 · 어두운 테두리 · 푸른 그늘을 덜어냄)
+  applyDay() { const u = this.grade?.uniforms, d = this.dayGrade; if (!u || !d) return; u.contrast.value = d.contrast ?? 1.05; u.saturation.value = d.sat ?? 1; u.vignette.value = d.vig ?? 0.16; u.split.value = d.split ?? 0.25; u.toe.value = d.toe ?? 0.93; for (const p of this.composer.passes) if (p.strength != null && p.threshold != null) { p.strength = d.bloom ?? 0.09; p.threshold = 1.15; p.radius = 0.35; }   // 하늘이 온통 번져 뿌옇게 되지 않게
+    u.tint.value.set(...(d.tint || [1, 1, 1])); }
   setSize(w, h) {
     this.size = [w, h];
     if (this.grade) this.grade.uniforms.aspect.value = w / h;

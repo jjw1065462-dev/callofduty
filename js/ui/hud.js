@@ -1,4 +1,5 @@
 // HUD 갱신 (값이 바뀔 때만 DOM 수정)
+import { drawWildMap } from './wildMap.js';
 import * as THREE from 'three';
 import { WEAPONS, SLOT_ORDER, PACKS, ARMOR, magsLeft } from '../weapons/config.js';
 import { magIcon } from './magIcon.js';
@@ -278,9 +279,10 @@ export class Hud {
 
   drawMinimap(eye, yaw, dummies) {
     const c = this.mm, W = 300, scale = 3.4; // 1m = 3.4px (반경 약 44m)
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.save();
     c.clearRect(0, 0, W, W);
     c.translate(W / 2, W / 2); c.rotate(yaw); c.scale(scale, scale); c.translate(-eye.x, -eye.z);
+    if (this.level.mapImage) { c.beginPath(); c.arc(eye.x, eye.z, 46, 0, 6.2832); c.clip(); drawWildMap(c, this.level, 0.8); }
     c.fillStyle = '#2a2d31';
     for (const r of this.level.roads) c.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d);
     for (const f of this.level.footprints) {
@@ -288,7 +290,7 @@ export class Hud {
     }
     c.fillStyle = '#ff4b3a';
     if (!dummies.noDots) for (const d of (dummies.targets || dummies.list)) if (d.alive && d.root.visible) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, 0.9, 0, Math.PI * 2); c.fill(); }
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.restore();
     // 플레이어 화살표
     c.translate(W / 2, W / 2);
     c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 70, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); c.fill();

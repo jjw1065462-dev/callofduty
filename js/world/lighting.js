@@ -12,7 +12,7 @@ const MOON = 0.62, HEMI = 0.9;   // 달빛·하늘빛 (v0.7.33: 0.3·0.38 → �
 // 높이 안개: 바닥 가까이는 짙고 위로 갈수록 옅어짐 (크레인 꼭대기·먼 건물 실루엣이 살아남고 바닥엔 습한 안개)
 // 모든 재질의 안개 계산을 바꿈 (FogExp2 의 fogDensity·fogColor 를 그대로 씀)
 const FOG_HB = 0.075;   // 높이에 따른 감쇠 (1/m)
-function patchHeightFog() {
+export function patchHeightFog() {
   const C = THREE.ShaderChunk;
   if (C.fog_vertex.includes('vFogWP')) return;
   C.fog_pars_vertex = `#ifdef USE_FOG

@@ -37,7 +37,8 @@ function figureGeometry() {
 
 export class FarHorde {
   // opts: { n, half (맵 반폭), minZ (강 북쪽 끝), lite }
-  constructor(scene, { n = 240, half = 290, minZ = -250 } = {}) {
+  constructor(scene, { n = 240, half = 290, minZ = -250, ground = null } = {}) {
+    this.gy = ground || (() => 0);
     this.n = n; this.half = half; this.minZ = minZ;
     const geo = figureGeometry();
     const anim = new Float32Array(n * 2);
@@ -114,7 +115,7 @@ export class FarHorde {
         const p = g.seek ? { x: cam.x + rnd(-25, 25), z: cam.z + rnd(-25, 25) } : this.randPoint(null);
         g.tx = Math.max(-half, Math.min(half, p.x)); g.tz = Math.max(minZ, Math.min(half, p.z)); g.t = rnd(40, 90);
       } else { const v = Math.min(d, g.sp * dt * (g.seek ? 1.6 : 1)); g.x += dx / d * v; g.z += dz / d * v; }
-      g.dust.position.set(g.x, g.r * 0.25, g.z); g.dust.visible = this.mesh.visible && Math.hypot(g.x - cam.x, g.z - cam.z) > NEAR + 15;
+      g.dust.position.set(g.x, this.gy(g.x, g.z) + g.r * 0.25, g.z); g.dust.visible = this.mesh.visible && Math.hypot(g.x - cam.x, g.z - cam.z) > NEAR + 15;
     }
     const mtx = this.mtx, cx = cam.x, cz = cam.z;
     for (let i = 0; i < this.n; i++) {
@@ -133,7 +134,7 @@ export class FarHorde {
         else { m.hidden = true; mtx.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, mtx); continue; }
       }
       m.hidden = false;
-      this.p.set(m.x, 0, m.z); this.q.setFromAxisAngle(this.up, m.yaw); this.s.setScalar(m.sp);
+      this.p.set(m.x, this.gy(m.x, m.z), m.z); this.q.setFromAxisAngle(this.up, m.yaw); this.s.setScalar(m.sp);
       mtx.compose(this.p, this.q, this.s); this.mesh.setMatrixAt(i, mtx);
     }
     this.mesh.instanceMatrix.needsUpdate = true;

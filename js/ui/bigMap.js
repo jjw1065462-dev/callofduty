@@ -1,6 +1,7 @@
 // 전체 지도 (Tab · M / 터치: 지도 버튼)
 //   우클릭(또는 아무 버튼) 드래그 · 방향키 · 손가락 드래그 = 이동, 휠 · 두 손가락 · +/− = 확대
 //   표시: 건물·도로, 목표, 탈출 지점, 플레이어, 감염체 출현 지역(정확한 자리가 아니라 근처를 뭉뚱그린 붉은 원)
+import { drawWildMap } from './wildMap.js';
 const $ = id => document.getElementById(id);
 
 export class BigMap {
@@ -56,12 +57,17 @@ export class BigMap {
     const c = cv.getContext('2d');
     c.fillStyle = '#1b1d1a'; c.fillRect(0, 0, cv.width, cv.height);
     c.scale(S, S); c.translate(-x0, -z0);
-    if (Z) { c.fillStyle = '#16242c'; c.fillRect(x0, z0, x1 - x0, Z.inPlay ? (-262 - z0) : 0); }   // 강
+    if (L.mapImage) drawWildMap(c, L);
+    else if (Z) { c.fillStyle = '#16242c'; c.fillRect(x0, z0, x1 - x0, Z.inPlay ? (-262 - z0) : 0); }   // 강
     c.fillStyle = '#34373b';
     for (const r of L.roads) c.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d);
     for (const f of fp) { c.save(); c.translate(f.x, f.z); c.rotate(-f.rot); c.fillStyle = f.c; c.fillRect(-f.w / 2, -f.d / 2, f.w, f.d); c.restore(); }
     // 구역 격자 (격리구역: 길 사이 블록 A~F · 6~1)
-    if (Z) {
+    if (L.mapMarks) {   // 장소 이름
+      c.textAlign = 'center'; c.font = '700 7px system-ui, sans-serif'; c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.65)'; c.fillStyle = 'rgba(255,255,255,.82)'; c.lineJoin = 'round';
+      for (const m of L.mapMarks) if (m.t) { c.strokeText(m.t, m.x, m.z - 9); c.fillText(m.t, m.x, m.z - 9); }
+    }
+    if (Z && !L.mapMarks) {
       c.font = 'bold 9px ui-monospace, monospace'; c.fillStyle = 'rgba(255,255,255,.28)'; c.textAlign = 'center';
       const xs = [-240, -135, -45, 45, 135, 240], zs = [-218, -135, -45, 45, 135, 240];
       xs.forEach((x, i) => zs.forEach((z, j) => c.fillText('ABCDEF'[i] + '-' + (6 - j), x, z)));

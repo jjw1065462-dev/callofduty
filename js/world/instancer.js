@@ -38,6 +38,7 @@ export function vcMat(key) {
   return m;
 }
 // 기하 목록 → 인덱스 기하 하나. 항목: 기하 또는 [기하, 변환 행렬, 정점 색(기하에 색이 없을 때 채울 색)]
+//   네 번째 값: UV 배율 (무늬 반복 크기가 다른 재질을 한 재질로 묶을 때)
 //   (행렬식이 음수면 = 거울 부품 → 삼각형 방향을 되돌림)
 const _n3 = new THREE.Matrix3(), _v = new THREE.Vector3();
 export function concat(items) {
@@ -46,16 +47,16 @@ export function concat(items) {
   for (const [g] of items) { const c = g.attributes.position.count; nv += c; ni += g.index ? g.index.count : c; }
   const out = new THREE.BufferGeometry();
   const hasCol = items.some(([g, , col]) => g.attributes.color || col);
-  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = hasCol ? new Float32Array(nv * 3) : null;
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = hasCol ? new Float32Array(nv * 3).fill(1) : null;
   const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let vo = 0, io = 0;
-  for (const [g, m, col] of items) {
+  for (const [g, m, col, us = 1] of items) {
     const A = g.attributes, c = A.position.count, pa = A.position, na = A.normal, ua = A.uv, ca = A.color;
     if (m) _n3.getNormalMatrix(m);
     for (let i = 0; i < c; i++) {
       _v.fromBufferAttribute(pa, i); if (m) _v.applyMatrix4(m); _v.toArray(P, (vo + i) * 3);
       if (na) { _v.fromBufferAttribute(na, i); if (m) _v.applyMatrix3(_n3).normalize(); _v.toArray(N, (vo + i) * 3); }
-      if (ua) { U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); }
+      if (ua) { U[(vo + i) * 2] = ua.getX(i) * us; U[(vo + i) * 2 + 1] = ua.getY(i) * us; }
       if (C && ca) { C[(vo + i) * 3] = ca.getX(i); C[(vo + i) * 3 + 1] = ca.getY(i); C[(vo + i) * 3 + 2] = ca.getZ(i); }
       else if (C && col) { C[(vo + i) * 3] = col.r; C[(vo + i) * 3 + 1] = col.g; C[(vo + i) * 3 + 2] = col.b; }
     }
@@ -120,7 +121,7 @@ export function mergedObject(root) {
 
 export class Instancer {
   // cell > 0: 그 크기(m)의 바둑판 칸마다 따로 합침 → 넓은 맵에서 화면 밖 칸은 통째로 안 그림 (그리기 호출은 조금 늘어남)
-  constructor(scene, cell = 0) { this.scene = scene; this.kinds = new Map(); this.drawCalls = 0; this.cell = cell; }
+  constructor(scene, cell = 0) { this.scene = scene; this.kinds = new Map(); this.drawCalls = 0; this.cell = cell; this.tall = 0; this.near = 0; }   // tall > 0: 이보다 높은 물건은 따로 묶음 (낮은 것만 멀리서 숨길 수 있게)
   // 템플릿은 키마다 한 번만 만듦 (콜라이더 크기 등을 읽을 때도 사용)
   template(key, make, opts = {}) {
     let k = this.kinds.get(key);
@@ -134,13 +135,14 @@ export class Instancer {
     const groups = new Map();
     for (const k of this.kinds.values()) {
       if (!k.list.length) continue;
+      const ht = this.tall ? new THREE.Box3().setFromObject(k.tpl).max.y > this.tall : false;
       for (const p of mergeByMaterial(k.tpl, k.swap)) {
         p.geometry.computeBoundingSphere();
         // 아주 작은 소품은 그림자를 생략 (그림자 패스 비용 절약)
         const cast = k.shadow && p.cast && !p.material.transparent && p.geometry.boundingSphere.radius > 0.5;
         const fk = !p.geometry.attributes.color && flatKey(p.material);   // 단색 → 정점 색 재질로 묶음
-        const base = (fk || p.material.uuid) + (cast ? ':s' : '');
-        if (!groups.has(base)) groups.set(base, { material: fk ? vcMat(fk) : p.material, cast, items: [], verts: 0 });
+        const base = (fk || p.material.uuid) + (cast ? ':s' : '') + (ht ? ':t' : '');
+        if (!groups.has(base)) groups.set(base, { material: fk ? vcMat(fk) : p.material, cast, items: [], verts: 0, low: this.tall && !ht });
         const G = groups.get(base);
         for (const m of k.list) { G.items.push([p.geometry, m, fk ? p.material.color : null]); G.verts += p.geometry.attributes.position.count; }
       }
@@ -148,18 +150,19 @@ export class Instancer {
     // 칸 나누기는 무거운 재질만: 가벼운 재질은 맵 전체를 한 덩어리로 (칸×재질만큼 그리기 호출이 불어나는 것 방지)
     const out = [];
     for (const G of groups.values()) {
-      if (!this.cell || G.verts < 24000) { out.push({ material: G.material, cast: G.cast, list: G.items }); continue; }
+      if (!this.cell || G.verts < 24000) { out.push({ material: G.material, cast: G.cast, list: G.items, low: G.low }); continue; }
       const cells = new Map();
-      for (const [g, m] of G.items) {
-        const e = m.elements, key = Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell);
+      for (const it of G.items) {
+        const e = it[1].elements, key = Math.floor(e[12] / this.cell) + ',' + Math.floor(e[14] / this.cell);
         if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push([g, m]);
+        cells.get(key).push(it);   // 색까지 그대로
       }
-      for (const list of cells.values()) out.push({ material: G.material, cast: G.cast, list });
+      for (const list of cells.values()) out.push({ material: G.material, cast: G.cast, list, low: G.low });
     }
     for (const g of out) {
       const mesh = new THREE.Mesh(concat(g.list), g.material);
       mesh.castShadow = g.cast; mesh.receiveShadow = true; mesh.userData.static = true;   // 움직이지 않는 배경 (CPU 사본을 버려도 됨)
+      if (g.low && this.near) mesh.userData.near = this.near;   // 낮은 소품: 이 거리 밖에서는 안 그림
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       this.scene.add(mesh); this.drawCalls++;
     }

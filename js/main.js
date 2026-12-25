@@ -13,7 +13,8 @@ import { batchStatic } from './world/batch.js';
 import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
-import { buildZoneLevel, ZONE as ZCFG } from './world/zoneMap.js';
+import { biomeOf, BIOMES, ZONE as ZCFG } from './world/zone/biomes.js';
+import { setupBioLighting, Day } from './world/zone/sky.js';
 import { buildRaidLevel } from './world/raidMap.js';
 import { RAID_MAPS, raidMapById, getRaidMap, setRaidMap } from './world/raidMaps.js';
 import { Raid } from './modes/raid.js';
@@ -58,7 +59,7 @@ import { xpFor } from './meta/progress.js';
 import { Economy } from './meta/economy.js';
 import { val } from './meta/hangar.js';
 import { setupHangarUI } from './ui/hangarUI.js';
-import { missionById, missionUrl, missionPlace, MIS_NAME } from './meta/operations.js';
+import { STATES, missionById, missionUrl, missionPlace, MIS_NAME } from './meta/operations.js';
 import { setupWarMap } from './ui/warMap.js';
 import { setupWarNews, pc } from './ui/warNews.js';
 import { WarNet } from './meta/warNet.js';
@@ -80,7 +81,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.49.1';
+export const VERSION = '0.50.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -148,11 +149,14 @@ async function boot() {
   mark('도시: 지형');
   const BUILT_DIFF = builtDiff(), SEED = mapSeed();   // 좀비 작전 맵: 임무마다 정해진 seed · 난이도별 무너짐 정도
   const CUR_MIS = ZONE ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
-  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : ZONE ? buildZoneLevel(scene, physics, M, kit, { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP }) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
+  // 환경: 임무를 고른 주의 환경 (숲 · 해안 · 설원 · 산악 · 사막 · 평원 · 늪지 · 도심). ?bio= 는 시험용
+  const BIO = ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
+  const zoneOpt = { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP, bio: BIO, renderer, quality: settings.quality };
+  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
-  const light = await setupLighting(scene, settings.quality, renderer, ZONE ? 'zone' : null);
+  const light = ZONE ? await setupBioLighting(scene, settings.quality, renderer, BIO) : await setupLighting(scene, settings.quality, renderer, null); if (ZONE) light.ground = level.ground;
   mark('도시: 밤');
-  const night = new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor || level.indoor, quayZ: ZONE ? ZCFG.river : -36 });
+  const night = ZONE ? new Day(scene, { light, bio: BIO, terrain: level.terrain, quality: settings.quality }) : new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor || level.indoor, quayZ: -36 });
   if (RAID) night.lampOk = (l) => l.f == null || level.raid.shown[l.f];
   mark('도시: 항구');
   const harbor = ZONE || RAID ? { update() {} } : buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP, ship: !SHIPMAP, gap: SHIPMAP ? SHIP.quayGap : null });
@@ -160,7 +164,7 @@ async function boot() {
   mark('도시: 배치');
   const bt = batchStatic(scene, ZONE ? { cell: 64 } : undefined);
   if (CAMP) level.farCull = makeFarCull(scene);
-  if (ZONE) level.farCull = makeFarCull(scene, { dist: LITE ? 150 : 200, top: 6 });   // 넓은 폐허: 낮은 잔해만 멀리서 숨김 (건물 뼈대는 끝까지 보임)
+  if (ZONE) level.farCull = makeFarCull(scene, { dist: BIO.id === 'city' ? (LITE ? 110 : 230) : LITE ? 170 : 320, top: LITE ? 5 : 3, rel: true });   // 넓은 폐허: 낮은 잔해만 멀리서 숨김 (건물 뼈대는 끝까지 보임)
   console.info(`정적 배치: 메시 ${bt.before}개 → ${bt.after}개`);
   // 터치 기기: 움직이지 않는 배경 기하는 GPU에 올린 뒤 CPU 사본을 버림 (아이패드 메모리 절반 가까이 절약)
   //   (예전엔 여기서 한 번 미리 그렸지만, 아이패드에서 셰이더 100여 개를 한꺼번에 만들다 멈춰서 뺌 → 첫 화면 때 올라감)
@@ -204,7 +208,8 @@ async function boot() {
   mark('대원 모델');
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
   const OP = ZONE ? { x: 3, z: 30 } : level.campaign?.bt ? { x: level.campaign.bt.BT.rib.x + 3.4, z: -33.4 } : { x: 1.2, z: 35 };   // 캠페인 맵: 서쪽 외곽 부두, 계류된 고무보트 옆
-  const operator = new Soldier(scene, operatorTpl, { p: [OP.x, 0, OP.z], yaw: Math.PI }, 3);
+  OP.y = level.terrain ? level.ground(OP.x, OP.z) : 0;
+  const operator = new Soldier(scene, operatorTpl, { p: [OP.x, OP.y, OP.z], yaw: Math.PI }, 3);
   operator.ring.visible = false; operator.hitMeshes.length = 0;
   const avatars = new Avatars(scene, operatorTpl, physics);   // 멀티: 동료 대원 (같은 플레이어 모델)
   const effects = new Effects(scene, kit.vfx.textures);
@@ -267,6 +272,7 @@ async function boot() {
   ctx.onThrowFx = (key, o, v, fuse) => cfx.thrown(key, o, v, fuse);
   mark('후처리');
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
+  if (ZONE) { post.aoFar = 45; post.dayGrade = BIO.grade || {}; post.applyDay(); }
   // ───── 교전 모드: 적 AI ─────
   let gameMode = 'range';
   const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
@@ -320,7 +326,7 @@ async function boot() {
   player.onHeal = () => { if (injuries.any) { injuries.reset(); hud.toast('부상 치료', 1.2); } };
   { let t = 0; player.onNoJump = () => { const n = performance.now(); if (n - t > 1500) { t = n; hud.toast(player.stims > 0 ? '다리 부상 — 점프 못 함 · 주사기로 치료' : '다리 부상 — 점프 못 함', 1.2); } }; }
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
-  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind), onSlime: () => { if ((zombies.slimeSaid = (zombies.slimeSaid | 0) + 1) <= 3) hud.toast('점액을 밟음 — 움직임이 느려지고 달릴 수 없음', 1.8); } });
+  const zombies = new Zombies({ ground: ZONE ? level.ground : null, scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind), onSlime: () => { if ((zombies.slimeSaid = (zombies.slimeSaid | 0) + 1) <= 3) hud.toast('점액을 밟음 — 움직임이 느려지고 달릴 수 없음', 1.8); } });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
   // ───── 적 차량 (강습 작전 1번): 장갑차 · 전차 ─────
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
@@ -328,7 +334,7 @@ async function boot() {
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
   const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 자세마다 한 번 만듦)
   let riderS = null;   // 튕겨 나갈 때의 내 몸 (래그돌)
-  const pveh = new PlayerVehicles({ scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
+  const pveh = new PlayerVehicles({ ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
     rider: () => { if (!riderS) { riderS = new Soldier(scene, operatorTpl, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false) });
@@ -336,7 +342,7 @@ async function boot() {
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
-  const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: ZCFG.river + 8 }) : null;
+  const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: BIO.id === 'city' ? ZCFG.river + 8 : 6 - ZCFG.bound, ground: level.ground }) : null;
   const zCap = PHONE ? 32 : LITE ? 40 : 66;
   const promote = (x, z, yaw) => {
     if (zombies.alive() >= zCap || !zombies.ready('walker')) return false;
@@ -1058,7 +1064,7 @@ async function boot() {
     cs.end();
     saveRecord(); mission.stop(); strike.stop(); zombies.clear(); $('dead').classList.add('red'); if (nvOn) setNV(false, false); campUi(false);
     state = 'title'; input.active = false; $('hud').hidden = true; operator.root.visible = true; $('clickHint').hidden = true;
-    operator.brain = null; operator.root.position.set(OP.x, 0, OP.z); operator.root.rotation.y = Math.PI;
+    operator.brain = null; operator.root.position.set(OP.x, OP.y, OP.z); operator.root.rotation.y = Math.PI;
     if (document.pointerLockElement) document.exitPointerLock();
     player.spawn = level.spawn; player.respawn(); weapons.refill();
     if (CAMPUI) { dummies.setCampaign(); buildCampMenu(); } else if (ZONE || RAID) dummies.setCampaign(); else dummies.setAI(false);
@@ -1754,12 +1760,12 @@ async function boot() {
     orbit += dt * 0.12;
     const a = Math.sin(orbit) * 0.4 - 0.3, R = 3.3, fov = 48;
     camera.fov = fov; camera.updateProjectionMatrix();
-    camera.position.set(OP.x + Math.sin(a) * R, 1.3, OP.z + Math.cos(a) * R);
+    camera.position.set(OP.x + Math.sin(a) * R, OP.y + 1.3, OP.z + Math.cos(a) * R);
     // 대원이 메뉴와 겹치지 않게 화면 오른쪽에 오도록 시선을 옆으로 비킴
     const halfW = Math.tan(fov * Math.PI / 360) * camera.aspect * R;
     const off = Math.min(halfW * 0.6, 2.2);
     const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-    camera.lookAt(OP.x - right.x * off, 1.0, OP.z - right.z * off);
+    camera.lookAt(OP.x - right.x * off, OP.y + 1.0, OP.z - right.z * off);
     operator.update(dt, opTarget);
     light.sky.position.copy(camera.position);
     dummies.update(dt, camera.position);
@@ -1798,7 +1804,7 @@ async function boot() {
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
     if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
-    if (CAMP || ZONE) { light.follow(camera.position); level.farCull(camera.position, dt); }
+    if (CAMP || ZONE) { light.follow(camera.position); level.tick?.(dt, camera.position); level.farCull(camera.position, dt); }
     if (farHorde) { const zOp = state === 'playing' && strike.active && strike.variant === 'zombie' && !strike.over;
       farHorde.update(dt, camera.position, zOp && !cs.guest ? promote : null, zOp ? Math.min(0.6, 0.18 + strike.t / 900) : 0); }
     if (RAID && level.raid.cull(camera.position)) { night.poolT = 0; renderer.shadowMap.needsUpdate = true; }   // 급습: 지금 층만 그림

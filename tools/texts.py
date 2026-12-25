@@ -41,7 +41,7 @@ FILES = {   # 파일 → 어디에 쓰이는지
   'js/world/campaignMap.js': '3D 맵 안의 글자 (캠페인 항구 간판·표지판)',
   'js/world/blackTide.js': '3D 맵 안의 글자 (캠페인 시설 표지판)',
   'js/world/ship.js': '3D 맵 안의 글자 (화물선 표지)',
-  'js/world/zoneMap.js': '3D 맵 안의 글자 (격리구역 간판·경고문)',
+  'js/world/zone/places.js': '좀비 맵 장소 이름 · 간판', 'js/world/zone/city.js': '좀비 맵 도심 장소 이름 · 간판',
 }
 
 def js_strings(src):
