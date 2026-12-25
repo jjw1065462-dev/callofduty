@@ -1,5 +1,6 @@
 // 좀비 (게임용): 뼈대 붙은 모델(zombieRig.js) + 피격 판정 + 쫓아오는 AI + 종류별 공격
 //   병사(Soldier)와 같은 모양으로 총·폭발·불·칼·조준 보조가 그대로 씀: alive, root, hitMeshes, chest(), head(), hit(), stun, burnT, held, ragdoll
+//   종류: 아머(튼튼한 워커) · 워리어(하이와 브루저 사이) · 대시(짧은 돌진 + 가끔 점액 장판)
 //   종류: 워커(무리) · 헌터(네 발 질주 + 도약) · 브루저(내려찍기) · 차저(돌진, 앞 뼈 방패) · 기가(쓸기 · 발 구르기)
 import * as THREE from 'three';
 import { RiggedZombie, loadRigged } from './zombieRig.js';
@@ -24,6 +25,10 @@ export const ZDEF = {
   bruiser: { name: '브루저 워커', hp: 750, speed: [1.7, 2.05], r: 0.85, reach: 3.0, dmg: 42, aoe: 3.4, hitAt: 0.72, atkT: 1.6, cd: 1.8, blastMul: 1.4, corpse: 14, groan: [90, 40], turn: 1.8, shake: 0.5 },
   charger: { name: '차저 워커', hp: 2000, speed: [2.4, 2.7], r: 2.0, reach: 5.2, dmg: 38, aoe: 5, hitAt: 0.62, atkT: 1.4, cd: 2, charge: 13, chargeDmg: 70, blastMul: 1.5, corpse: 18, groan: [60, 28], turn: 1.4, shake: 0.8 },
   giga: { name: '기가 워커', hp: 7200, armHp: 1100, speed: [2.0, 2.3], r: 3.2, reach: 10.5, dmg: 60, aoe: 7, hitAt: 0.92, atkT: 2.2, cd: 2.4, blastMul: 1.6, corpse: 25, groan: [42, 22], turn: 0.7, shake: 1.2, noWalls: true },
+  // (v0.46) 새 종류는 맨 뒤에: 멀티에서 주고받는 번호가 순서대로라 앞의 번호를 바꾸지 않게
+  armor: { name: '아머 워커', hp: 95, speed: [0.8, 1.45], r: 0.38, reach: 1.25, dmg: 18, hitAt: 0.62, atkT: 1.45, cd: 1.2, helmet: 0.7, corpse: 9, groan: [140, 65], turn: 3 },
+  warrior: { name: '워리어 워커', hp: 400, speed: [2.2, 2.7], r: 0.62, reach: 2.4, dmg: 28, hitAt: 0.6, atkT: 1.3, cd: 1.3, blastMul: 1.2, corpse: 12, groan: [100, 48], turn: 3 },
+  dash: { name: '대시 워커', hp: 130, speed: [1.6, 2.0], r: 0.5, reach: 2.0, dmg: 16, hitAt: 0.5, atkT: 1.15, cd: 1.3, charge: 7.2, chargeDmg: 24, chargeD: [5, 17], chargeT: 2.4, slime: [16, 30], corpse: 11, groan: [130, 60], turn: 3.4 },
 };
 export const KINDS = Object.keys(ZDEF);
 // 개체마다 피부 톤 (꼭짓점 색에 곱함)
@@ -32,14 +37,32 @@ const VAR_P = 0.07;
 // 멀티(M2): 좀비 상태를 주고받을 때 쓰는 번호
 export const NET_MODE = ['chase', 'attack', 'charge', 'guard', 'stun', 'dormant', 'wind', 'dead'];
 export const NET_ALT = ['', 'stomp', 'throwL', 'throwR'];
-export const VAR_OF = { walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], high: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
+export const VAR_OF = { armor: ['pale', 'charred', 'toxic', 'blood'], warrior: ['pale', 'charred', 'toxic', 'blood'], dash: ['charred', 'blood', 'pale'], walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], high: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
 const TINTS = [[1, 1, 1], [0.9, 0.95, 1.05], [1.08, 1.0, 0.88], [0.82, 0.85, 0.85], [1.02, 0.9, 0.9], [0.95, 1.02, 0.92]];
-const HITMAT = new THREE.MeshBasicMaterial({ visible: false });
+const HITMAT = new THREE.MeshBasicMaterial({ visible: false }), _sq = new THREE.Quaternion();
+// 점액 장판 그림: 가장자리가 들쭉날쭉한 누런 녹색 웅덩이 + 방울 + 핏줄 (한 번 그려 함께 씀)
+let SLIME = null;
+function slimeMat() {
+  if (SLIME) return SLIME;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), r = (a, b) => a + Math.random() * (b - a);
+  const blob = (cx, cy, R, w, col) => { const ph = [r(0, 6), r(0, 6), r(0, 6)]; x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * 6.283, k = R * (1 + w * (0.5 * Math.sin(a * 3 + ph[0]) + 0.35 * Math.sin(a * 5 + ph[1]) + 0.3 * Math.sin(a * 9 + ph[2]))); x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * k, cy + Math.sin(a) * k); } x.closePath(); x.fillStyle = col; x.fill(); };
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r(-0.3, 0.3), d = r(92, 112); blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, r(3, 9), 0.2, 'rgba(92,102,24,.9)'); }   // 튄 방울
+  blob(128, 128, 98, 0.16, 'rgba(58,62,14,.95)'); blob(128, 128, 92, 0.16, 'rgba(88,102,26,.88)'); blob(124, 131, 70, 0.25, 'rgba(104,120,34,.8)');
+  for (let i = 0; i < 26; i++) { const a = r(0, 6.28), d = r(0, 74), R = r(2, 10); blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, R, 0.12, Math.random() < 0.5 ? 'rgba(76,80,18,.6)' : 'rgba(168,176,72,.55)'); }
+  x.lineWidth = 1.4; for (let i = 0; i < 10; i++) { x.strokeStyle = `rgba(96,24,14,${r(0.2, 0.5)})`; x.beginPath(); let a = r(0, 6.28), px = 128 + Math.cos(a) * 20, py = 128 + Math.sin(a) * 20; x.moveTo(px, py); for (let k = 0; k < 7; k++) { a += r(-0.5, 0.5); px += Math.cos(a) * 9; py += Math.sin(a) * 9; x.lineTo(px, py); } x.stroke(); }
+  // 높낮이 그림: 물결 · 방울이 볼록해 빛이 번들거림
+  const bv = document.createElement('canvas'); bv.width = bv.height = N; const y = bv.getContext('2d'); y.fillStyle = '#404040'; y.fillRect(0, 0, N, N);
+  const bump = (cx, cy, R, v) => { const g = y.createRadialGradient(cx, cy, 0, cx, cy, R); g.addColorStop(0, `rgba(255,255,255,${v})`); g.addColorStop(0.7, `rgba(200,200,200,${v * 0.6})`); g.addColorStop(1, 'rgba(120,120,120,0)'); y.fillStyle = g; y.fillRect(cx - R, cy - R, R * 2, R * 2); };
+  bump(128, 128, 118, 0.5); for (let i = 0; i < 60; i++) { const a = r(0, 6.28), d = r(0, 88); bump(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, r(5, 22), r(0.15, 0.5)); }
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  return (SLIME = new THREE.MeshStandardMaterial({ map, bumpMap: new THREE.CanvasTexture(bv), bumpScale: 5, color: 0x8f9a72, transparent: true, roughness: 0.1, metalness: 0.1, emissive: 0x1a2206, emissiveIntensity: 0.25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+}
 
 // ───── 피격 판정 모양: 뼈마다 캡슐(정점이 그 뼈에 붙은 거리로 굵기), 머리는 공 + 종류별 약점·장갑 ─────
 const ZONE = { head: 'head', neck: 'body', hips: 'body', spine: 'body', chest: 'body' };
 const SPECIAL = {   // 사람 단위 (× 크기). bone 생략 = 가장 가까운 뼈
   bruiser: [{ zone: 'weak', p: [0.0, 1.38, -0.18], r: 0.17 }],
+  dash: [{ zone: 'weak', p: [0, 1.24, -0.1], r: 0.15 }],   // 등의 점액 주머니
   charger: [{ zone: 'weak', p: [0, 1.34, -0.47], r: 0.3 }, { zone: 'plate', p: [0, 1.2, 0.7], r: 0.36 }, { zone: 'plate', p: [0.34, 1.33, 0.52], r: 0.26 }, { zone: 'plate', p: [-0.34, 1.33, 0.52], r: 0.26 }, { zone: 'plate', p: [0, 1.47, 0.45], r: 0.3 }],
   giga: [{ zone: 'weak', p: [0, 1.31, 0.25], r: 0.12, bone: 'chest' }],
 };
@@ -104,7 +127,7 @@ export class Zombie {
     this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
     this.deadT = 0; this.stun = 0; this.burnT = 0; this.wpT = 0;
     const big = this.s > 1.5;
-    const sc = big ? rnd(0.97, 1.04) : this.kind === 'walker' ? rnd(1.04, 1.2) : this.kind === 'high' ? rnd(0.96, 1.06) : rnd(0.98, 1.12),   // v0.17: 워커를 플레이어보다 조금 크게
+    const sc = big ? rnd(0.97, 1.04) : this.kind === 'walker' || this.kind === 'armor' ? rnd(1.04, 1.2) : this.kind === 'high' ? rnd(0.96, 1.06) : rnd(0.98, 1.12),   // v0.17: 워커를 플레이어보다 조금 크게
       mir = !big && Math.random() < 0.5 ? -1 : 1;   // 사람 크기는 좌우를 뒤집어 절뚝이는 다리·뻗는 팔이 바뀜
     this.root.scale.set(sc * mir, sc, sc); this.sc = sc;
     const vl = VAR_OF[this.kind] || [], vr = opt.variant !== undefined ? opt.variant : Math.random() < VAR_P && vl.length ? vl[(Math.random() * vl.length) | 0] : null;
@@ -114,7 +137,7 @@ export class Zombie {
     this.root.position.copy(pos); this.yaw = yaw; this.goalYaw = yaw; this.root.rotation.set(0, yaw, 0);
     this.gy = pos.y; this.vy = 0;
     this.speed = rnd(D.speed[0], D.speed[1]); this.curV = 0; this.side = Math.random() < 0.5 ? -1 : 1;
-    this.mode = 'chase'; this.modeT = 0; this.atkCd = rnd(0.5, 1.5); this.leapCd = rnd(1, 3); this.chargeCd = rnd(4, 8);
+    this.mode = 'chase'; this.modeT = 0; this.atkCd = rnd(0.5, 1.5); this.leapCd = rnd(1, 3); this.chargeCd = D.slime ? rnd(1, 5) : rnd(4, 8); this.slimeT = D.slime ? rnd(D.slime[0] * 0.5, D.slime[1]) : 0;
     this.rayT = 0; this.groundT = 0; this.groanT = rnd(1, 8); this.staggerT = 0; this.hitDone = false; this.alt = ''; this.stepPh = 0;
     this.rig.play('walk'); this.rig.hitT = 9;
     this.puppet = false; this.nb = null; this.netM = 0; this.netA = 0; this.tp = null; this.tslot = -1; this.tgtT = 0; this.killBy = 0; this.hb = false;
@@ -150,6 +173,9 @@ export class Zombie {
     if (info.blast) mul *= D.blastMul || 1;
     if (info.melee) dmg = D.hp < 200 ? Math.max(dmg, 999) : Math.min(dmg, 140);
     if (zone === 'head' && D.headKill && !info.burn && !info.blast) dmg = Math.max(dmg, this.hp + 1);
+    if (zone === 'head' && D.helmet && !info.burn && !info.blast && !info.melee) {   // 헬멧: 머리 피해를 조금 막고 불꽃이 튐
+      mul *= D.helmet; if (info.point) this.M.c.effects?.impact(V(info.point.x, info.point.y, info.point.z), info.dir ? info.dir.clone().negate() : V(0, 1, 0));
+    }
     // 맞은 방향 (모델 좌표, 좌우 뒤집힘 반영): 움찔 · 쓰러지는 쪽
     if (info.dir) {
       const d = (this.lastDir ||= V()); d.copy(info.dir).setY(0); if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
@@ -374,13 +400,14 @@ export class Zombie {
         if (this.modeT < 1.0) this.turn(toYaw, dt, 0.6); else this.turn(C.yaw0 + clamp(wrapA(toYaw - C.yaw0), -0.25, 0.25), dt, 0.35);
         if (this.modeT < 1.0) C.yaw0 = this.yaw;
         want = D.charge;
+        if (C.slime > 0 && this.curV > 4 && Math.hypot(P.x - C.sx, P.z - C.sz) > 2.6) { C.slime--; C.sx = P.x; C.sz = P.z; M.dropSlime(P); }   // 돌진한 길에 점액
         const f = this.fwd(_c);
-        if (!C.hit && dist < D.r + 1.2 && Math.abs(dy) < 3) { C.hit = true; M.hurtPlayer(D.chargeDmg, P); M.shakeAt(P, 1); }
-        if (M.wallAhead(this, f, 1.2 + D.r)) {   // 벽·컨테이너에 쾅
-          this.mode = 'stun'; this.modeT = 0; R.play('stun'); M.shakeAt(P, 1.1); M.dust(_w.copy(P).addScaledVector(f, D.r), 3, 12); M.c.audio.actHit?.(); this.curV = 0;
+        if (!C.hit && dist < D.r + 1.2 && Math.abs(dy) < 3) { C.hit = true; M.hurtPlayer(D.chargeDmg, P); M.shakeAt(P, D.slime ? 0.45 : 1); }
+        if (M.wallAhead(this, f, (D.slime ? 0.5 : 1.2) + D.r)) {   // 벽·컨테이너에 쾅
+          this.mode = 'stun'; this.modeT = D.slime ? 1.1 : 0; R.play('stun'); M.shakeAt(P, D.slime ? 0.35 : 1.1); M.dust(_w.copy(P).addScaledVector(f, D.r), D.slime ? 1.2 : 3, D.slime ? 6 : 12); M.c.audio.actHit?.(); this.curV = 0;
           return this.finish(dt, 0);
         }
-        if (this.modeT > 4.5 || (dx * f.x + dz * f.z) < -8) { this.mode = 'chase'; this.chargeCd = rnd(7, 11); }
+        if (this.modeT > (D.chargeT || 4.5) || (dx * f.x + dz * f.z) < (D.slime ? -3 : -8)) { this.mode = 'chase'; this.chargeCd = D.slime ? rnd(5, 9) : rnd(7, 11); }
       }
     } else if (this.mode === 'guard') {
       // 기가 막기: 팔로 가슴을 가리고 천천히 다가옴. 계속 맞으면 더 오래 (최대 4.5초)
@@ -399,8 +426,8 @@ export class Zombie {
         } else if (this.kind === 'hunter' && this.leapCd <= 0 && dist > D.leap[0] && dist < D.leap[1] && Math.abs(dy) < 1.5 && face < 0.5 && M.clearTo(this, pp)) {
           this.startAttack(''); const a = P.clone(), b = V(pp.x, P.y, pp.z).addScaledVector(V(-dx, 0, -dz).normalize(), 0.9);
           this.leap = { a, b, top: 0.6 + dist * 0.08, h: 0 }; this.leapCd = rnd(3, 5);
-        } else if (this.kind === 'charger' && this.chargeCd <= 0 && dist > 12 && dist < 55 && Math.abs(dy) < 3 && M.clearTo(this, pp)) {
-          this.mode = 'charge'; this.modeT = 0; this.chg = { yaw0: this.yaw, hit: false }; M.groan(this, 2, true);
+        } else if (D.charge && this.chargeCd <= 0 && dist > (D.chargeD?.[0] || 12) && dist < (D.chargeD?.[1] || 55) && Math.abs(dy) < (D.slime ? 1.6 : 3) && M.clearTo(this, pp)) {
+          this.mode = 'charge'; this.modeT = 0; this.chg = { yaw0: this.yaw, hit: false, slime: D.slime && Math.random() < 0.3 ? 3 : 0, sx: P.x, sz: P.z }; M.groan(this, 2, true);
         } else if (this.atkCd <= 0 && dist < reach && face < (this.kind === 'giga' ? 0.9 : 0.6) && Math.abs(dy) < (this.s > 1.5 ? 4 : 1.6)) {
           this.startAttack(this.kind === 'giga' && dist < 5.5 ? 'stomp' : '');
         } else if (hand && this.throwCd <= 0 && dist > 16 && dist < 85 && Math.abs(dy) < 15 && face < 0.6) {
@@ -438,7 +465,8 @@ export class Zombie {
   // 움직임 적용 (벽에 막히면 미끄러짐) · 바닥 높이 · 애니메이션
   finish(dt, want) {
     const M = this.M, D = this.D, P = this.root.position;
-    this.curV += clamp(want - this.curV, -dt * (this.kind === 'charger' ? 14 : 6), dt * (this.kind === 'charger' ? 9 : 6));
+    this.curV += clamp(want - this.curV, -dt * (D.charge ? 14 : 6), dt * (D.charge ? 9 : 6));
+    if (D.slime && this.curV > 0.8 && (this.slimeT -= dt) <= 0) { this.slimeT = rnd(D.slime[0], D.slime[1]); M.dropSlime(P); }   // 지나가며 아주 가끔 점액 장판
     if (this.curV > 0.01) {
       const f = this.fwd(_c), step = this.curV * dt;
       let mx = f.x * step, mz = f.z * step;
@@ -449,7 +477,7 @@ export class Zombie {
       P.x += mx; P.z += mz;
       // 걸음 쿵쿵 (큰 것)
       if (D.shake && this.mode !== 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.shake * 0.25); this.stepPh = ph; }
-      else if (this.mode === 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, 0.35); this.stepPh = ph; }
+      else if (this.mode === 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.slime ? 0.08 : 0.35); this.stepPh = ph; }
     }
     if ((this.groundT -= dt) <= 0) { this.groundT = 0.15; const g = D.noWalls ? M.groundFlat(P) : M.ground(P, this.s); if (g != null) this.gy = g; }
     P.y += (this.gy - P.y) * Math.min(1, dt * 12);
@@ -478,7 +506,7 @@ export class Zombie {
         const m = NET_MODE[a.m] || 'chase'; this.netM = a.m; this.netA = a.a; this.mode = m === 'wind' ? 'charge' : m; this.dormant = m === 'dormant';
         if (m === 'attack') { this.alt = NET_ALT[a.a] || ''; this.hitDone = false; R.play('attack', this.alt); M.groan(this, 1.3, true); }
         else if (m === 'guard') { R.play('guard'); M.groan(this, 1.4, true); }
-        else if (m === 'stun') { R.play('stun'); if (this.kind === 'charger') { M.dust(P, 3, 12); M.shakeAt(P, 1.1); } }
+        else if (m === 'stun') { R.play('stun'); if (D.charge) { M.dust(P, D.slime ? 1.2 : 3, D.slime ? 6 : 12); M.shakeAt(P, D.slime ? 0.35 : 1.1); } }
         else if (m === 'dormant' || m === 'wind') R.play('idle');
         else { R.play('walk'); if (m === 'charge') M.groan(this, 2, true); }
       }
@@ -517,7 +545,7 @@ export class Zombies {
   constructor(ctx) {
     this.c = ctx; this.list = []; this.hitMeshes = []; this.version = 0;
     this.Z = {}; this.spec = {}; this.loading = null; this.tgt = V(); this.on = false;
-    this.rags = 0; this.alpha = null; this.groanCd = 0; this.onKill = null; this.onGiga = null; this.rocks = [];
+    this.rags = 0; this.alpha = null; this.groanCd = 0; this.onKill = null; this.onGiga = null; this.rocks = []; this.slimes = [];
   }
   // 구운 뼈대 모델 불러오기 (한 번만)
   load(kinds = KINDS) {
@@ -544,10 +572,11 @@ export class Zombies {
   // 총소리·폭발: 반경 안의 잠든 좀비를 깨움
   noise(p, r) { this.cs?.noise(p, r); for (const z of this.list) if (z.alive && z.dormant && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
-  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } }
+  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } for (const L of this.slimes) { L.on = false; L.m.visible = false; } }
   afterStep() { if (this.rags) for (const z of this.list) z.rag?.snap(); }
   update(dt, alpha = null) {
     this.alpha = alpha;
+    if (this.slimes.length) this.updateSlimes(dt);
     if (!this.list.length) return;
     const { player } = this.c, p = player.position();
     this.tgt.set(p.x, player.feetY(), p.z);
@@ -671,6 +700,39 @@ export class Zombies {
     } else {
       this.dust(P, 0.6, 4);
       if (!(z.burnT > 0)) effects.bloodPool?.(z.chest(_r));
+    }
+  }
+
+  // ───── 대시 워커가 흘리는 점액 장판: 밟고 있는 동안 플레이어가 느려짐 (피해 없음) ─────
+  dropSlime(P, r = rnd(1.35, 1.75)) { const L = this.addSlime(P, r); if (L) this.cs?.zSlime(L.p, r); }
+  addSlime(P, r) {
+    const g = this.ray({ x: P.x, y: P.y + 0.8, z: P.z }, DOWN, 2.5); if (!g || g.normal.y < 0.6) return null;
+    let L = this.slimes.find(q => !q.on);
+    if (!L) {
+      if (this.slimes.length >= (LITE ? 6 : 12)) L = this.slimes.reduce((a, b) => a.t > b.t ? a : b);   // 꽉 차면 가장 오래된 것
+      else {
+        const m = new THREE.Mesh(this.slimeGeo ||= new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), slimeMat().clone()); m.renderOrder = 2; m.receiveShadow = true; this.c.scene.add(m);
+        this.slimes.push(L = { m, p: V() });
+      }
+    }
+    L.on = true; L.t = 0; L.life = 11; L.r = r; L.k = 0; L.p.set(g.point.x, g.point.y, g.point.z);
+    L.m.visible = true; L.m.position.copy(L.p).addScaledVector(_w.set(g.normal.x, g.normal.y, g.normal.z), 0.02);
+    L.m.quaternion.setFromUnitVectors(UPV, _w).multiply(_sq.setFromAxisAngle(UPV, Math.random() * 6.28));
+    this.c.audio.noiseHit?.({ f0: 420, f1: 120, type: 'lowpass', q: 2, peak: 0.12 * clamp(1 - L.p.distanceTo(this.c.camera.position) / 25, 0, 1), dec: 0.3 });
+    return L;
+  }
+  updateSlimes(dt) {
+    const { player, effects } = this.c, pp = player.position(), fy = player.feetY();
+    for (const L of this.slimes) {
+      if (!L.on) continue;
+      L.t += dt; if (L.t > L.life) { L.on = false; L.m.visible = false; continue; }
+      const grow = 0.35 + 0.65 * (1 - Math.exp(-L.t * 5)), fade = clamp((L.life - L.t) / 2, 0, 1);
+      L.m.scale.set(L.r * grow, 1, L.r * grow); L.m.material.opacity = 0.86 * fade;
+      if ((L.k -= dt) <= 0) {   // 보글거리는 방울
+        L.k = 0.35; const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * L.r * 0.7;
+        effects.emit(_r.set(L.p.x + Math.cos(a) * d, L.p.y + 0.04, L.p.z + Math.sin(a) * d), { vel: [0, 0.35, 0], life: 0.5, size: [0.05, 0.15], color: 0x9fb03a, opacity: 0.55 * fade, drag: 1 });
+      }
+      if (!player.dead && player.grounded && Math.abs(fy - L.p.y) < 0.6 && Math.hypot(pp.x - L.p.x, pp.z - L.p.z) < L.r * 0.88 * grow) { if (!(player.mireT > 0)) this.c.onSlime?.(); player.mireT = 0.25; }
     }
   }
 

@@ -19,6 +19,7 @@ function nearestBone(rig, p, only) {
   return best;
 }
 const GLOW = { bruiser: 1, charger: 1, giga: 1 };
+const LIKE_WALKER = { walker: 1, armor: 1 };   // 워커와 같은 사람 크기 동작을 쓰는 종류
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -139,7 +140,7 @@ export class RiggedZombie {
 
   update(dt, speed = this.speed) {
     this.t += dt; this.stateT += dt; this.speed = speed;
-    if (this.state === 'walk' || this.state === 'guard') this.phase = (this.phase + dt * (this.kind === 'walker' ? Math.max(0.25, speed) / STRIDE : gaitFreq(this.kind, speed))) % 1;
+    if (this.state === 'walk' || this.state === 'guard') this.phase = (this.phase + dt * (LIKE_WALKER[this.kind] ? Math.max(0.25, speed) / STRIDE : gaitFreq(this.kind, speed))) % 1;
     this.hitT += dt;
     this.pose();
   }
@@ -180,7 +181,7 @@ export class RiggedZombie {
 
   // ───── 자세 계산 ─────
   pose() {
-    if (this.kind !== 'walker') return this.poseG();
+    if (!LIKE_WALKER[this.kind]) return this.poseG();
     const t = this.t, s = this.seed, st = this.state, T = this.stateT;
     // 기본값: 구부정한 좀비 자세
     const O = {
@@ -224,6 +225,11 @@ export class RiggedZombie {
     // 팔: 왼팔은 앞으로 뻗음 (흔들리며), 오른팔(뼈 드러난 팔)은 축 늘어져 흔들림
     O.handL = { off: new THREE.Vector3(0.02 + 0.03 * Math.sin(a), 0.14 + 0.04 * Math.sin(a * 2 + 1), 0.5), pole: new THREE.Vector3(0.6, -0.6, -0.5) };
     O.handR = { off: new THREE.Vector3(-0.08, -0.52, 0.06 + 0.12 * Math.sin(a + Math.PI)), pole: new THREE.Vector3(-0.3, 0, -1) };
+    if (this.kind === 'armor') {   // 아머 워커: 장비 무게에 눌려 뻣뻣하게, 두 팔을 낮게 벌리고 밀고 들어옴
+      O.spine[0] -= 0.1; O.chest[0] -= 0.06; O.head[0] += 0.14; O.hips[1] += 0.05 * Math.sin(a); O.chest[1] -= 0.14 * Math.sin(a);
+      O.handL = { off: new THREE.Vector3(0.14, -0.4, 0.2 - 0.1 * Math.sin(a + Math.PI)), pole: new THREE.Vector3(0.7, 0, -0.8) };
+      O.handR = { off: new THREE.Vector3(-0.14, -0.4, 0.2 + 0.1 * Math.sin(a + Math.PI)), pole: new THREE.Vector3(-0.7, 0, -0.8) };
+    }
   }
 
   // 공격: 움츠림 → 덮쳐 잡기 → 물어뜯기 → 원위치 (1.4초)
@@ -264,7 +270,8 @@ export class RiggedZombie {
     const u = clamp((T - P.t0) / P.tf, 0, 1), g = u * u, af = T - P.ti;
     const bo = af > 0 ? Math.exp(-af * 7) * Math.sin(af * 17) : 0, fl = af > 0 ? Math.exp(-af * 5) * Math.sin(af * 11 + 0.5) : 0;
     const [fx, sx] = DIRS[P.dir] || DIRS.f;
-    const TH = fx > 0 ? 1.42 : fx < 0 ? 1.5 : 1.36, th = TH * g;
+    const hu = this.kind === 'dash';   // 원래 앞으로 많이 굽은 몸: 앞으로는 덜, 뒤로는 더 돌아야 눕는 자세가 됨
+    const TH = fx > 0 ? (hu ? 0.86 : 1.42) : fx < 0 ? (hu ? 1.95 : 1.5) : 1.36, th = TH * g;
     // 엉덩이 높이: 무릎이 꺾이며 내려가고 → 넘어지며 누운 높이로 (닿으면 살짝 튐)
     const hb = hip * (1 - kb), h = hb + (lie - hb) * Math.min(1, g * 1.06 + (K === 'blown' ? 0.25 * u : 0));
     const back = K === 'blown' ? 1.0 * s * sstep(0, 1, u) + 0.25 * s * clamp(af, 0, 0.4) : 0.3 * s * g;
@@ -295,6 +302,7 @@ export class RiggedZombie {
       else if (fx > 0) L = [-0.14 - (vv ? 0.1 : 0), sd * 0.1, 0.08 + (vv ? 0.22 : 0), 0.9];
       else if (fx < 0) L = vv && P.v > 0.25 ? [-0.65, sd * 0.08, 1.15, 0.15] : [-0.06, sd * 0.16, 0.1, 0.45];
       else L = sd === -sx ? [-0.75, 0, 0.95, 0.4] : [-0.3, 0, 0.5, 0.45];
+      if (hu) L = fx > 0 ? [0.42 - (vv ? 0.2 : 0), sd * 0.12, 0.1 + (vv ? 0.35 : 0), 0.5] : fx < 0 ? [0.1 - (vv ? 0.45 : 0), sd * 0.14, 0.1 + (vv ? 0.6 : 0), 0.3] : L;
       if (K === 'blown') L = [L[0] - 0.55 * Math.sin(u * Math.PI), L[1], L[2] + 0.3 * Math.sin(u * Math.PI), L[3]];
       L[2] += 0.12 * fl;
       leg[sd] = L;
@@ -444,6 +452,52 @@ export class RiggedZombie {
     O[k] = { off: R0.clone().lerp(W, wind).lerp(E, sw), pole: new THREE.Vector3(sd * 0.9, 0.2, -0.4), hand: -0.3 };
     O[o] = { off: this.rp.off[-sd].clone().add(new THREE.Vector3(0, 0.12 * s * (wind + sw), 0.2 * s * (wind + sw))), pole: new THREE.Vector3(-sd * 0.4, 0, -1) };
     O.jaw = Math.max(O.jaw, 0.35 * wind + 0.55 * sw);
+  }
+
+  // 워리어 워커: 어깨를 흔들며 저벅저벅 (하이보다 무겁고 브루저보다 가벼움)
+  walk_warrior(O, ph) {
+    const s = this.s, run = clamp((this.speed - 0.8) / 2.2, 0, 1), L = this.stride(), a = ph * Math.PI * 2, c = Math.cos(a), duty = lerp(0.62, 0.54, run);
+    const fl = this.gait(this.st.footL, ph, duty, L, 0.075 * s), fr = this.gait(this.st.footR, ph + 0.5, duty, L, 0.075 * s);
+    O.footL = { p: fl.p, pitch: fl.st ? this.rp.footPitch : 0.2 }; O.footR = { p: fr.p, pitch: fr.st ? this.rp.footPitch : 0.2 };
+    O.root.y += -0.03 * s + 0.022 * s * Math.cos(a * 2); O.root.x += 0.032 * s * Math.sin(a);
+    O.hips[2] += 0.06 * Math.sin(a); O.hips[1] += 0.12 * Math.sin(a + 0.3); O.chest[1] -= 0.2 * Math.sin(a + 0.3); O.chest[2] -= 0.05 * Math.sin(a);
+    O.hips[0] += 0.06 + 0.06 * run; O.spine[0] += 0.05 * run; O.head[0] -= 0.08 + 0.06 * run; O.jaw += 0.12 * run;
+    const A = (0.1 + 0.1 * run) * s;
+    O.handL = { off: this.rp.off[1].clone().add(new THREE.Vector3(0.02 * s, (0.03 + 0.06 * Math.max(0, -c)) * s, -A * c)), pole: new THREE.Vector3(0.5, 0, -1) };
+    O.handR = { off: this.rp.off[-1].clone().add(new THREE.Vector3(-0.02 * s, (0.03 + 0.06 * Math.max(0, c)) * s, A * c)), pole: new THREE.Vector3(-0.5, 0, -1) };
+  }
+  // 워리어 공격: 허리를 틀어 주먹을 당겼다가 크게 옆으로 후려침 (1.3초, 0.6초에 충격)
+  atk_warrior(O, T) {
+    const s = this.s, sd = this.atkSd || 1, w = sstep(0, 0.42, T) * (1 - sstep(0.46, 0.6, T)), h = sstep(0.46, 0.64, T) * (1 - sstep(0.85, 1.3, T));
+    O.hips[1] += sd * (0.12 * w - 0.14 * h); O.spine[1] += sd * (0.32 * w - 0.34 * h); O.chest[1] += sd * (0.22 * w - 0.26 * h);
+    O.spine[0] += -0.05 * w + 0.16 * h; O.chest[0] += 0.08 * h; O.head[1] -= sd * (0.35 * w - 0.4 * h); O.head[0] -= 0.1 * h;
+    O.root.z += -0.05 * s * w + 0.12 * s * h; O.root.y -= 0.035 * s * Math.max(w, h);
+    (sd > 0 ? O.footR : O.footL).p.z += 0.18 * s * Math.max(h, w * 0.4); (sd > 0 ? O.footL : O.footR).p.z -= 0.08 * s * w;
+    const k = sd > 0 ? 'handL' : 'handR', o = sd > 0 ? 'handR' : 'handL', R0 = this.rp.off[sd];
+    O[k] = { off: R0.clone().lerp(new THREE.Vector3(sd * 0.42 * s, -0.12 * s, -0.24 * s), w).lerp(new THREE.Vector3(-sd * 0.2 * s, -0.1 * s, 0.56 * s), h), pole: new THREE.Vector3(sd, 0.35, -0.3), hand: -0.2 };
+    O[o] = { off: this.rp.off[-sd].clone().lerp(new THREE.Vector3(-sd * 0.02 * s, -0.12 * s, 0.34 * s), Math.max(w, h * 0.6)), pole: new THREE.Vector3(-sd * 0.8, -0.3, -0.6) };
+    O.jaw = Math.max(O.jaw, 0.25 * w + 0.6 * h);
+  }
+
+  // 대시 워커: 평소엔 웅크리고 어기적, 돌진할 땐 한쪽 어깨를 앞세우고 몸을 낮춰 달림
+  walk_dash(O, ph) {
+    const s = this.s, v = this.speed, run = clamp((v - 2.6) / 4, 0, 1), L = this.stride(), a = ph * Math.PI * 2, c = Math.cos(a), duty = lerp(0.62, 0.38, run);
+    const fl = this.gait(this.st.footL, ph, duty, L, (0.05 + 0.13 * run) * s), fr = this.gait(this.st.footR, ph + 0.5, duty, L, (0.05 + 0.13 * run) * s);
+    O.footL = { p: fl.p, pitch: fl.st ? this.rp.footPitch : 0.5 * run + 0.1 }; O.footR = { p: fr.p, pitch: fr.st ? this.rp.footPitch : 0.5 * run + 0.1 };
+    O.root.y += -0.02 * s - 0.05 * s * run + (0.02 + 0.03 * run) * s * Math.cos(a * 2); O.root.x += 0.03 * s * Math.sin(a) * (1 - run * 0.6);
+    O.hips[2] += 0.08 * Math.sin(a) * (1 - run * 0.6); O.hips[1] += 0.12 * Math.sin(a) + 0.18 * run; O.chest[1] += -0.14 * Math.sin(a) + 0.3 * run;
+    O.hips[0] += 0.12 * run; O.spine[0] += 0.06 + 0.1 * run; O.chest[0] += 0.12 * run; O.head[0] += -0.05 + 0.12 * run; O.head[1] -= 0.35 * run; O.jaw += 0.3 * run;
+    const A = 0.09 * s * (1 - run * 0.3), tk = new THREE.Vector3(-0.1 * s, 0.14 * s, 0.16 * s);   // 돌진: 앞세운 팔은 접어 가슴에, 뒷팔은 뒤로
+    O.handL = { off: this.rp.off[1].clone().add(new THREE.Vector3(0, 0.02 * s, -A * c - 0.34 * s * run)), pole: new THREE.Vector3(0.6, 0.2, -1) };
+    O.handR = { off: this.rp.off[-1].clone().add(new THREE.Vector3(0, 0.02 * s, A * c)).add(tk.multiplyScalar(run)), pole: new THREE.Vector3(-0.8, 0, -0.6) };
+  }
+  // 대시 공격: 머리를 뒤로 뺐다가 이마 뿔판으로 들이받음 (1.15초, 0.5초에 충격)
+  atk_dash(O, T) {
+    const s = this.s, w = sstep(0, 0.34, T) * (1 - sstep(0.36, 0.5, T)), b = sstep(0.36, 0.52, T) * (1 - sstep(0.7, 1.15, T));
+    O.spine[0] += -0.3 * w + 0.32 * b; O.chest[0] += -0.2 * w + 0.18 * b; O.neck[0] += -0.15 * w + 0.2 * b; O.head[0] += -0.1 * w + 0.35 * b;
+    O.root.z += -0.08 * s * w + 0.2 * s * b; O.root.y += -0.05 * s * w - 0.02 * s * b; O.footL.p.z += 0.2 * s * b; O.footR.p.z -= 0.05 * s * w;
+    for (const [k, sd] of [['handL', 1], ['handR', -1]]) O[k] = { off: this.rp.off[sd].clone().lerp(new THREE.Vector3(sd * 0.3 * s, -0.32 * s, -0.22 * s), Math.max(w, b)), pole: new THREE.Vector3(sd, 0.2, -0.7) };
+    O.jaw = Math.max(O.jaw, 0.6 * w + 0.3 * b);
   }
 
   // 브루저: 무겁게 쿵쿵 (몸을 좌우로 크게 흔듦), 몽둥이 팔은 축 늘어져 흔들림
@@ -607,17 +661,19 @@ export class RiggedZombie {
   }
 }
 const IDQ = new THREE.Quaternion();
-const LIE = { walker: 0.15, hunter: 0.17, high: 0.17, bruiser: 0.3, charger: 0.34, giga: 0.22 };   // 누웠을 때 엉덩이 높이 (사람 단위)
+const LIE = { walker: 0.15, armor: 0.17, warrior: 0.23, dash: 0.25, hunter: 0.17, high: 0.17, bruiser: 0.3, charger: 0.34, giga: 0.22 };   // 누웠을 때 엉덩이 높이 (사람 단위)
 const DIRS = { f: [1, 0], b: [-1, 0], l: [0, 1], r: [0, -1] };
 // 디자인 자세 좀비의 서 있는 자리 (사람 단위): 발목 · 땅 짚는 손목
 const STANCE = {
   hunter: { footL: [0.13, 0.11, -0.04], footR: [-0.13, 0.11, -0.16], handL: [0.21, 0.1, 0.42], handR: [-0.21, 0.1, 0.38] },
   high: { footL: [0.125, 0.1, -0.01], footR: [-0.125, 0.1, -0.01] },
+  warrior: { footL: [0.155, 0.1, -0.02], footR: [-0.155, 0.1, -0.02] },
+  dash: { footL: [0.14, 0.12, -0.12], footR: [-0.14, 0.12, -0.12] },
   bruiser: { footL: [0.22, 0.1, 0.04], footR: [-0.22, 0.1, -0.06] },
   charger: { footL: [0.27, 0.14, -0.72], footR: [-0.27, 0.14, -0.76], handL: [0.52, 0.28, 0.55], handR: [-0.52, 0.28, 0.52] },
   giga: { footL: [0.17, 0.09, 0.04], footR: [-0.17, 0.09, -0.05] },
 };
 // 걸음 빈도(초당 주기): 속도가 빠를수록 잦게, 큰 것일수록 느리게
-export function gaitFreq(kind, v) { return ({ hunter: 1.1 + 0.32 * v, high: 0.7 + 0.22 * v, bruiser: 0.55 + 0.22 * v, charger: 0.45 + 0.16 * v, giga: 0.26 + 0.1 * v })[kind] || 1; }
+export function gaitFreq(kind, v) { return ({ hunter: 1.1 + 0.32 * v, high: 0.7 + 0.22 * v, warrior: 0.55 + 0.21 * v, dash: 0.62 + 0.23 * v, bruiser: 0.55 + 0.22 * v, charger: 0.45 + 0.16 * v, giga: 0.26 + 0.1 * v })[kind] || 1; }
 export const DUTY = 0.62;                // 한 걸음 주기 중 발이 땅을 딛는 비율
 export const STRIDE = 1.1;               // 한 주기(왼발·오른발 한 번씩)에 나아가는 거리(m) → 주기 = STRIDE / 속도

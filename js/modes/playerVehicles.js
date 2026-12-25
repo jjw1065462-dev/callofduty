@@ -35,7 +35,7 @@ export const PVEH = {
 };
 const ROLE = { drive: '운전석', pass: '승객석', hmg: '중기관총 사수', gunner: '포수석' };
 // 들이받을 때 상대 체급: 0 그냥 치임 · 1 하이 워커(차도 조금 다침) · 2~4 큰 놈 (차가 크게 다치고 튕겨 나옴)
-const MASS = { soldier: 0, walker: 0, hunter: 0, high: 1, bruiser: 2, charger: 3, giga: 4 };
+const MASS = { soldier: 0, walker: 0, hunter: 0, high: 1, armor: 0, warrior: 1, dash: 1, bruiser: 2, charger: 3, giga: 4 };
 const HEAVY_K = [0, 0, 0.55, 1.0, 1.6];
 const RAG_EYE = 0.45;   // 튕겨 나갈 때 카메라 중심 (몸통 위)
 

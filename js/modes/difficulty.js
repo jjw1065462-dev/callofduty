@@ -5,8 +5,9 @@
 //   giga: 기가 워커가 나오는 때 — 'none' 없음, 숫자 = 끝낸 목표 수
 export const DIFF_MAX = 10;
 const K = ['walker', 'hunter', 'bruiser', 'high', 'charger', 'giga'];
-export const KIND_NAME = { walker: '워커', hunter: '헌터', bruiser: '브루저', high: '하이 워커', charger: '차저', giga: '기가 워커' };
-const L = (n, name, t, k, mis, mods, tok, o) => ({ n, name, t, kinds: new Set(K.slice(0, k)), mis, mods, tok, giga: 'none', gigaN: 0, ...o });
+export const KIND_NAME = { walker: '워커', armor: '아머', hunter: '헌터', dash: '대시', high: '하이', warrior: '워리어', bruiser: '브루저', charger: '차저', giga: '기가' };
+const ALSO = { armor: 2, warrior: 3, dash: 4 };   // 덩치 섞기용 종류: 나오기 시작하는 난이도
+const L = (n, name, t, k, mis, mods, tok, o) => ({ n, name, t, kinds: new Set(K.slice(0, k).concat(Object.keys(ALSO).filter(x => n >= ALSO[x]))), mis, mods, tok, giga: 'none', gigaN: 0, ...o });
 export const DIFFS = [null,
   L(1, '정찰', 1, 1, 1, 0, [1], { sites: 2, en: 0.55, hp: 0.8, lives: 7, time: 25 * 60, exfil: 60, ruin: 0.32 }),
   L(2, '소탕', 1, 2, 1, 0, [2], { sites: 2, en: 0.7, hp: 0.85, lives: 7, time: 25 * 60, exfil: 65, ruin: 0.38 }),

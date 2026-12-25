@@ -1637,7 +1637,7 @@ export class StrikeOps {
   //   목표마다 잠든 떼(가까이 가거나 총소리에 깨어남) + 시간이 갈수록 늘어나는 떠도는 떼, 헌터 무리, 브루저 · 차저, 후반에 기가 워커 한 마리
   zStart() {
     const Zs = this.c.zombies; Zs.load(); Zs.on = true;
-    this.zt = { horde: 3, hunter: rnd(40, 60), high: rnd(16, 26), bruiser: rnd(25, 35), charger: rnd(160, 210), nest: 0 };
+    this.zt = { horde: 3, hunter: rnd(40, 60), high: rnd(16, 26), warrior: rnd(20, 32), dash: rnd(22, 36), bruiser: rnd(25, 35), charger: rnd(160, 210), nest: 0 };
     this.giga = null; this.nested = false; this.gigaSaid = {};
     // 기가: 손이 터지면 · 처음 던질 때 무전
     Zs.onGiga = (z, ev) => {
@@ -1659,13 +1659,16 @@ export class StrikeOps {
     this.lastHordeAt = p0;
     for (let i = 0; i < n && Zs.alive() < this.zAlive + 16; i++) {
       const q = (ZBIG[kind] ? p0.clone() : this.zSpot(p0, 3.5) || p0.clone());
-      const z = Zs.spawn(kind, q, this.yawTo(q) + rnd(-0.4, 0.4)); if (!z) break;
+      const z = Zs.spawn(this.zMix(kind), q, this.yawTo(q) + rnd(-0.4, 0.4)); if (!z) break;
       z.dormant = !!opts.dormant; k++;
     }
     return k;
   }
   has(kind) { return this.D.kinds.has(kind); }
+  // 워커 무리에 아머 워커를 조금 섞음 (난이도 2: 약 10% → 10: 약 24%)
+  zMix(kind) { return kind === 'walker' && this.has('armor') && this.c.zombies.ready('armor') && Math.random() < 0.065 + this.D.n * 0.0175 ? 'armor' : kind; }
   highCap(heat) { return Math.round((LITE ? 5 : 8) * this.D.en) + (heat > 0.5 ? 1 : 0) + (heat > 0.9 ? 1 : 0); }
+  midCap(heat) { return Math.round((LITE ? 3 : 5) * this.D.en) + (heat > 0.6 ? 1 : 0); }   // 워리어 · 대시: 종류마다 이만큼까지
   bruiserCap(heat) { return (LITE ? 3 : 5) + (heat > 0.4 ? 1 : 0) + (heat > 0.8 ? 1 : 0) + (this.D.t >= 4 ? 1 : 0) + (this.D.t >= 5 ? 2 : 0); }
   updateZombies(dt) {
     const Zs = this.c.zombies, { player, comms, camera } = this.c, T = this.zt, pp = player.position();
@@ -1674,10 +1677,11 @@ export class StrikeOps {
       this.nested = true;
       for (const s of this.sites.concat(this.outposts || [])) {
         const c = V(s.at[0], s.at[1], s.at[2]);
-        for (let i = 0; i < Math.round((LITE ? 9 : 15) * Math.min(1.45, this.D.en) * (s.outpost ? s.size * 0.45 : 1)); i++) { const q = this.zSpot(c, 16); if (q) { const z = Zs.spawn('walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
+        for (let i = 0; i < Math.round((LITE ? 9 : 15) * Math.min(1.45, this.D.en) * (s.outpost ? s.size * 0.45 : 1)); i++) { const q = this.zSpot(c, 16); if (q) { const z = Zs.spawn(this.zMix('walker'), q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         for (let i = 0, n = !this.has('bruiser') ? 0 : 1 + (rand01() < 0.35 + this.D.t * 0.1 ? 1 : 0); i < n; i++) { const q = this.zSpot(c, 12); if (q) { const z = Zs.spawn('bruiser', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         if (rand01() < 0.6) { const q = this.zSpot(c, 10); if (q) { const z = Zs.spawn(this.has('hunter') && rand01() < 0.5 ? 'hunter' : 'walker', q, rnd(0, 6.28)); if (z) z.dormant = true; } }
         for (let i = 0, n = !this.has('high') ? 0 : (rand01() < 0.5 + this.D.t * 0.1 ? 1 : 0) + (rand01() < 0.5 ? 1 : 0); i < n; i++) { const q = this.zSpot(c, 14); if (q) { const z = Zs.spawn('high', q, rnd(0, 6.28)); if (z) z.dormant = true; } }   // 하이 워커
+        for (const k of ['warrior', 'dash']) if (this.has(k) && Math.random() < 0.4 + this.D.t * 0.06) { const q = this.zSpot(c, 14), z = q && Zs.spawn(k, q, rnd(0, 6.28)); if (z) z.dormant = true; }
       }
       const bs = this.sites[Math.floor(rand01() * this.sites.length)], bq = bs && this.okSpot(bs.at[0] + rnd(-6, 6), 0, bs.at[2] + rnd(-6, 6));
       if (bq && this.has('bruiser')) { const z = Zs.spawn('bruiser', bq, rnd(0, 6.28)); if (z) z.dormant = true; }
@@ -1708,6 +1712,7 @@ export class StrikeOps {
     }
     if (T.hunter <= 0) { T.hunter = rnd(35, 55) * (1.2 - heat * 0.5); if (this.t > 40 && Zs.alive('hunter') < Math.round((LITE ? 4 : 6) * this.D.en)) { const n = this.zHorde(2 + (rand01() < heat ? 1 : 0), null, { kind: 'hunter', minD: 30, maxD: 70 }); if (n) comms.triggerRadioComms('TF-09 HQ', '빠른 놈들이 온다. 낮게 달려 오는 것들 조심해.', 3); } }
     if (T.high <= 0) { T.high = rnd(17, 27) * (1.2 - heat * 0.4); if (this.t > 18 && Zs.alive('high') < this.highCap(heat)) this.zHorde(Math.round(rnd(1, 2 + heat * 2)), null, { kind: 'high', minD: 30, maxD: 70 }); }
+    for (const k of ['warrior', 'dash']) if (T[k] <= 0) { T[k] = rnd(22, 36) * (1.2 - heat * 0.4); if (this.has(k) && this.t > 25 && Zs.alive(k) < this.midCap(heat)) this.zHorde(rand01() < 0.25 + heat * 0.4 ? 2 : 1, null, { kind: k, minD: 30, maxD: 70 }); }
     if (T.bruiser <= 0) { T.bruiser = rnd(22, 34) / Math.max(0.8, this.D.en); if (this.t > 35 && Zs.alive('bruiser') < this.bruiserCap(heat)) this.zHorde(1 + (rand01() < heat * 0.6 ? 1 : 0), null, { kind: 'bruiser', minD: 35, maxD: 75 }); }
     if (T.charger <= 0) { T.charger = rnd(150, 200) / (this.D.t >= 5 ? 1.6 : this.D.t >= 4 ? 1.25 : 1); if (this.has('charger') && this.t > 170 && Zs.alive('charger') < 1) this.zHorde(1, null, { kind: 'charger', minD: 45, maxD: 90 }); }
     // 기가 워커: 난이도별 (D.giga = 끝낸 목표 수 · 모두 D.gigaN 마리, 쓰러뜨리고 90초 뒤 다음 것)

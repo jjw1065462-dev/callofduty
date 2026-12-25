@@ -72,7 +72,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.45.0';
+export const VERSION = '0.46.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -299,7 +299,7 @@ async function boot() {
   const raidPlan = RAID ? new RaidPlan({ level, audio }) : null;
   const raid = new Raid({ level, player, camera, physics, hud, audio, weapons, effects, scene, lite: LITE, people, onNoise: (p, r) => { dummies.noise(p, r, 'loud'); people?.heard(p, r); }, onLight: (on) => $('tLight').classList.toggle('lit', on) });
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
-  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind) });
+  const zombies = new Zombies({ scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind), onSlime: () => { if ((zombies.slimeSaid = (zombies.slimeSaid | 0) + 1) <= 3) hud.toast('점액을 밟음 — 움직임이 느려지고 달릴 수 없음', 1.8); } });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
   // ───── 적 차량 (강습 작전 1번): 장갑차 · 전차 ─────
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });

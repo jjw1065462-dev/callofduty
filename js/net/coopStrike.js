@@ -88,7 +88,7 @@ export class CoopStrike {
     for (let i = 0; i < n; i++) {
       const z = L[i], P = z.root.position, vl = VAR_OF[z.kind] || [];
       dv.setUint16(o, z.nid); o += 2;
-      dv.setUint8(o++, Math.max(0, KINDS.indexOf(z.kind)) | ((z.variant ? vl.indexOf(z.variant) + 1 : 0) << 3));
+      dv.setUint8(o++, Math.max(0, KINDS.indexOf(z.kind)) | ((z.variant ? vl.indexOf(z.variant) + 1 : 0) << 4));   // 아래 4칸 종류(최대 16) · 위 4칸 변종
       dv.setInt16(o, I16(P.x * 20)); dv.setInt16(o + 2, I16(P.y * 50)); dv.setInt16(o + 4, I16(P.z * 20)); o += 6;
       dv.setUint8(o++, Math.round((((z.yaw % TAU) + TAU) % TAU) / TAU * 256) & 255);
       let m = z.dormant ? 5 : NET_MODE.indexOf(z.mode); if (z.mode === 'charge' && z.modeT < 0.6) m = 6; if (m < 0) m = 0;
@@ -118,7 +118,7 @@ export class CoopStrike {
       if (z && (z.nid !== nid || (!z.alive && !z.root.visible))) { this.byNid.delete(nid); z = null; }
       if (!z) {
         if (this.deadN.has(nid)) continue;
-        const kind = KINDS[kv & 7], vi = kv >> 3; if (!kind || !zombies.ready(kind)) continue;
+        const kind = KINDS[kv & 15], vi = kv >> 4; if (!kind || !zombies.ready(kind)) continue;
         z = zombies.spawn(kind, V(x, y, zz), yaw, { nid, variant: vi ? (VAR_OF[kind] || [])[vi - 1] || null : null });
         if (!z) continue;
         z.puppet = true; z.nb = []; this.byNid.set(nid, z);
@@ -164,6 +164,7 @@ export class CoopStrike {
   }
   zHand(z, sd) { if (this.host) this.send({ k: 'zg', id: z.nid, sd }); }
   zRock(z, p) { if (this.host) this.send({ k: 'zr', id: z.nid, sd: z.throwSide, p: [r2(p.x), r2(p.y), r2(p.z)] }); }
+  zSlime(p, r) { if (this.host) this.send({ k: 'zsl', p: [r2(p.x), r2(p.y), r2(p.z)], r: r2(r) }); }
   hurtRemote(slot, dmg, from, kind) { if (this.host) this.send({ k: 'hurt', d: Math.round(dmg * 10) / 10, f: [r2(from.x), r2(from.y), r2(from.z)], kd: kind || '' }, slot); }
   // 참가자의 총소리 · 폭발: 방장 쪽 잠든 좀비를 깨움 (0.4초에 한 번)
   noise(p, r) {
@@ -197,6 +198,7 @@ export class CoopStrike {
         z.throwSide = m.sd; const R = zombies.makeRock(z); zombies.throwRock(R, z, V(m.p[0], m.p[1], m.p[2]));
         return;
       }
+      case 'zsl': if (this.guest) zombies.addSlime(V(m.p[0], m.p[1], m.p[2]), m.r); return;
       case 'hurt': this.o.onHurt?.(m.d, V(m.f[0], m.f[1], m.f[2]), m.kd || undefined); return;
       case 'go': this.go = [m.x, m.z]; this.o.onGo?.(m.x, m.z); return;
       case 'rdy': if (this.host) { if (m.on) this.rdy.add(m.from); else this.rdy.delete(m.from); this.o.onReady?.(); } return;   // 참가자: 출격 준비 완료

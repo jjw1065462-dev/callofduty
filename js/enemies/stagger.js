@@ -7,6 +7,9 @@ export const POISE = {
   walker: { poise: 0, heavy: 2 },                  // 워커: 사람 크기 — 아무 총에나
   hunter: { poise: 0, heavy: 2 },                  // 헌터 워커: 사람 크기
   high: { poise: 2, heavy: 3 },                    // 하이 워커(1.5배): 소총·권총엔 버팀, 산탄총·지정사수부터 움찔, 기관총 이상 휘청
+  armor: { poise: 1, heavy: 3 },                   // 아머 워커: 방탄판 덕에 워커보다 덜 휘청
+  warrior: { poise: 2, heavy: 4 },                 // 워리어 워커(1.75배): 산탄총·지정사수부터 움찔, 저격·유탄부터 휘청
+  dash: { poise: 1, heavy: 3 },                    // 대시 워커(1.6배): 덩치만 크고 약함
   bruiser: { poise: 3, heavy: 4 },                 // 브루저 워커(사람 2배): 일반 총엔 꿈쩍 않음 — 기관총부터 움찔, 저격·유탄·로켓은 휘청
   charger: { poise: 3, heavy: 5, armor: ['plate'] },   // 차저 워커(4.5배): 장갑판에 맞으면 반응 없음, 맨살에 기관총부터 움찔
   giga: { poise: 4, heavy: 6 },                    // 기가 워커(7배): 저격·유탄·로켓에만 움찔, 휘청은 가까운 큰 폭발뿐
