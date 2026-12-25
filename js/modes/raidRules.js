@@ -1,6 +1,6 @@
 // 급습 규칙 (R4): 용의자 사기 · 항복 · 교전 규칙 · 점수의 숫자만 모음 (움직임은 raidPeople.js)
 //   처음 한 번 외쳤을 때 갈림: 따르면 항복, 안 따르면 바로 싸움(불응) → 그때부터 사살해도 정당
-//   사기(0~100): 싸우는 동안 섬광 · 문 부수기 · 부상 · 동료 체포로 내려가고, 바닥나면 싸우다가도 항복
+//   사기(0~100): 싸우는 동안 섬광 · 문 부수기 · 부상 · 동료 체포로 내려가고, 바닥나면 항복 (한 번이라도 쏜 용의자는 끝까지 항복 안 함)
 //   점수: 정당한 사살도 체포와 거의 같음. 부당한 무력 사용이 있으면 S 없음
 export const TRAITS = {
   // m: 처음 사기 범위, k: 사기가 깎이는 정도, obey: 처음 외쳤을 때 따를 확률, flee: 안 따를 때 싸우는 대신 달아날 확률, fake: 거짓 항복, hold: 숨긴 무기
@@ -24,7 +24,6 @@ export const HIDE_P = 0.65;      // 권총을 든 사복 용의자가 무기를 
 export const ROAM_P = 0.45;      // 방을 옮겨 다니는 용의자 비율
 // 방탄 (조끼를 입은 용의자만, 몸통에 맞을 때만): soft 권총탄 절반 / plate 처음 세 발은 모든 탄 30%, 깨진 뒤엔 85%
 export const SOAK = { soft: { pistol: 0.5, rifle: 1 }, plate: { hits: 3, k: 0.3, after: 0.85 } }, PLATE_P = { coward: 0.15, normal: 0.3, fanatic: 0.55 };
-export const FOE_R = 11;         // 적이 먼저 쏘면 이 거리 안(같은 층)의 용의자도 경고 없이 쏴도 됨 (외치기가 들리는 거리와 같음)
 export const THREAT_T = 2;       // 공격 행동 뒤 이만큼은 무력 사용 정당
 export const GRACE_T = 0.4;      // 막 항복 · 쓰러진 순간에 이미 날아간 총알은 봐줌
 export const INCAP_P = 0.3;      // 몸에 맞아 죽을 만큼 다쳤을 때 숨이 붙어 쓰러질 확률
@@ -32,16 +31,17 @@ export const CLEAR_T = 45;       // 모두 확보한 뒤 보고 · 무기 회수
 // 맵마다 다르게 (level.raid.cfg.foe): mix 성향 비율 [겁쟁이, 보통, 광신] · pistol 권총 비율 · hide 무기를 숨길 확률 · roam 돌아다니는 비율 · hall 복도에서 시작하는 수 · check 소리를 확인하러 오는 수 · plate 방탄판 확률 배율
 export const FOE0 = { mix: [0.35, 0.45, 0.2], pistol: PISTOL_P, hide: HIDE_P, roam: ROAM_P, hall: 2, check: PLAN.check, plate: 1 };
 
-// 교전 규칙. q: 맞기 직전 상태 { kind, st, armed, going, hot, warned, foe(이미 먼저 쏜 용의자 · 그 총격전 근처에 있던 용의자), threat(마지막 공격 행동 뒤 초), calm(항복 · 쓰러진 뒤 초) }
+// 교전 규칙. q: 맞기 직전 상태 { kind, st, armed, going, hot, warned, open(용의자 누구든 한 번이라도 발포함 — 맞았는지는 상관없음), threat(마지막 공격 행동 뒤 초), calm(항복 · 쓰러진 뒤 초) }
 //   정당하면 null, 부당하면 [이름, 다쳤을 때 감점, 죽었을 때 감점]
 export function judge(q) {
   if (q.kind !== 'sus') return ['민간인 사격', -20, -40];
   if (q.st === 'cuffed') return ['수갑 찬 용의자 사격', -20, -35];
+  if (q.open) return null;   // 교전 허가: 적이 발포한 뒤로는 항복 · 중상 · 비무장이어도 사살 인정 (수갑을 채운 사람만 보호)
   if (q.st === 'reach' || q.st === 'draw' || q.st === 'armed') return null;
   if (q.threat < THREAT_T) return null;
   if (q.st === 'comply' || q.st === 'incap') return q.calm < GRACE_T ? null : q.st === 'incap' ? ['쓰러진 용의자 사격', -12, -25] : ['항복한 용의자 사격', -15, -30];
   if (!q.armed) return q.going ? null : ['비무장 용의자 사격', -12, -25];
-  if (!q.hot && !q.warned && !q.foe) return ['경고 없이 사격', -8, -15];
+  if (!q.hot && !q.warned) return ['경고 없이 사격', -8, -15];
   return null;
 }
 

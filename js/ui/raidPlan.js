@@ -117,9 +117,9 @@ export class RaidPlan {
         <li>모든 사람 <b>보고</b> · 떨어진 <b>무기 회수</b> <i>하나에 5점 · 다 확보하면 ${this.R.cfg.clearT || CLEAR_T}초 여유</i></li></ul></section>
       <section><h4>교전 규칙</h4><ul class="rpObj">
         <li><b>처음 한 번 외치기</b> <i>따르면 수갑, 안 따르면 그때부터 사살해도 정당</i></li>
-        <li><b>적이 먼저 쏘면</b> 경고 없이 사살해도 됨 <i>쏜 뒤 숨거나 달아나도 · 곁에 있던 용의자도</i></li>
+        <li><b>적이 한 번이라도 발포하면</b> 모든 용의자 사살 가능 <i>빗나가도 · 항복했거나 중상이어도 · 수갑 찬 사람만 제외</i></li>
         <li><b>쏴도 됨</b>: 경고에 불응 · 총을 집으러 감 · 숨긴 무기를 꺼냄</li>
-        <li><b>쏘면 감점</b>: 경고 전 · 항복 · 비무장 · 중상 · 수갑 · 민간인 <i>다시 공격하면 감점 취소</i></li>
+        <li><b>쏘면 감점</b>: 수갑 찬 용의자 · 민간인 <i>적이 아직 안 쐈다면 경고 전 · 항복 · 비무장 · 중상도</i></li>
         ${I.kid ? '<li><b>어린이 사격 금지</b>: 다치지는 않지만 연달아 쏘면 <b>작전 실격</b></li>' : ''}
         <li><b>S 등급</b>: 부당 사격이 없어야 함</li></ul></section>
       <section><h4>위협 · 성향</h4><div class="rpBar"><span class="c" style="width:${tr.coward / tn * 100}%"></span><span class="n" style="width:${tr.normal / tn * 100}%"></span><span class="f" style="width:${tr.fanatic / tn * 100}%"></span></div>
