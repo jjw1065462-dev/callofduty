@@ -110,7 +110,7 @@ export function coinsFor(kind, r) {
 // 작전 완료 보너스 코인 (작전 안의 임무를 모두 깼을 때)
 export const opBonus = (diff) => Math.round(30 * DIFFS[diff].mis * DIFF_MUL[diff] / 5) * 5;
 
-const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, ops: {}, daily: null });
+const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, ops: {}, mo: {}, moN: {}, daily: null });
 
 export class Economy {
   constructor(account) { this.acc = account; this.onChange = null; }
@@ -165,6 +165,13 @@ export class Economy {
     const coins = full ? opBonus(m.diff) : 0;
     this.e.tokens += tok; this.e.coins += coins; this.save();
     return { k, n: S.n, tok, full, coins };
+  }
+  // ── 해방 전쟁 주요 명령 (war.js) ── moN: 그 명령 동안 반영된 내 임무 수 · mo: 보상을 받은 명령
+  joinOrder(id) { this.e.moN[id] = (this.e.moN[id] | 0) + 1; this.save(); }
+  claimOrders(hist) {
+    const got = hist.filter(h => h.ok && this.e.moN[h.id] && !this.e.mo[h.id]);
+    for (const h of got) { this.e.mo[h.id] = 1; this.e.tokens += h.r; }
+    if (got.length) this.save(); return got;
   }
   // ── 패스 ──
   tierOpen(P, t) { if (t === 0) return true; const T = P.tiers[t - 1]; return T.filter(it => this.ownsItem(it)).length >= Math.min(NEED_PER_TIER, T.length); }

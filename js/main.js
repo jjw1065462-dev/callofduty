@@ -60,6 +60,8 @@ import { val } from './meta/hangar.js';
 import { setupHangarUI } from './ui/hangarUI.js';
 import { missionById, missionUrl, missionPlace, MIS_NAME } from './meta/operations.js';
 import { setupWarMap } from './ui/warMap.js';
+import { setupWarNews, pc } from './ui/warNews.js';
+import { WarNet } from './meta/warNet.js';
 import { setupKit } from './ui/kitUI.js';
 import { setupGearUI } from './ui/gearUI.js';
 import { setupEconomyUI, curChip } from './ui/economyUI.js';
@@ -78,7 +80,7 @@ import { setupCoop } from './net/coopUI.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.48.0';
+export const VERSION = '0.49.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -108,6 +110,9 @@ const account = new Account();   // 계정 · 경험치 (로딩과 함께 로그
 const eco = new Economy(account);   // 재화 · 매일 미션 · 패스 · 해금 (account.prog.eco)
 stratLoadout.owns = (k) => eco.ownsStrat(k);
 account.ready = account.init().catch(e => console.warn(e));
+const war = new WarNet(account);   // 해방 전쟁: 모든 대원이 함께 쓰는 전선 (서버 문서 하나)
+war.onSent = (c) => { if (c.mo) eco.joinOrder(c.mo); };
+account.ready.then(() => war.sync(true));
 const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
 async function boot() {
@@ -535,10 +540,12 @@ async function boot() {
   const pveEnd = (res) => {
     const m = Math.floor(res.time / 60), sec = Math.floor(res.time % 60);
     const M = opRun?.m, coopOn = cs.on, mr = res.ok && M && !M.free && !awarded ? eco.missionDone(M, coopOn ? cs.op?.kth || 1 : 0) : null;
+    res.war = mr ? war.report({ st: M.st, diff: M.diff, k: mr.k, n: mr.n, z: { ...runK }, smp: res.samples | 0 }) : null;   // 해방 전쟁에 반영 (멀티는 저마다 자기 몫)
+    const wr = res.war, wl = !wr ? '' : wr.kind === 'none' ? '<span class="dWar">지금은 전선이 아닌 주라 해방도는 오르지 않았습니다.</span>' : `<span class="dWar">${wr.kind === 'def' ? '방어도' : '해방도'} <b>+${pc(wr.gain)}%</b> → ${pc(wr.after)}%${wr.freed ? ' · 해방!' : wr.held ? ' · 방어 성공' : ''}</span>`;
     $('deadTitle').textContent = !res.ok ? '임무 실패' : mr?.full ? `${M.op} 완료` : '임무 성공';
     const smp = res.samples ? ` · 샘플 ${res.samples} 확보` : res.samplesLost ? ` · 샘플 ${res.samplesLost} 잃음` : '';
     const opLine = !M || M.free ? '' : `${missionPlace(M)} · ${M.op}${mr ? ` ${mr.k}/${mr.n}` : ''}`;
-    $('deadText').innerHTML = (opLine ? `<b class="dOp">${opLine}</b>` : '') + (mr ? `<span class="dTok">${mr.n > 1 ? `${mr.k}번째 임무 ` : ''}보상 ${curChip('tokens', mr.tok, true)}${mr.coins ? `작전 완료 ${curChip('coins', mr.coins, true)}` : ''}</span>` : '')
+    $('deadText').innerHTML = (opLine ? `<b class="dOp">${opLine}</b>` : '') + (mr ? `<span class="dTok">${mr.n > 1 ? `${mr.k}번째 임무 ` : ''}보상 ${curChip('tokens', mr.tok, true)}${mr.coins ? `작전 완료 ${curChip('coins', mr.coins, true)}` : ''}</span>` : '') + wl
       + `${res.ok ? '탈출 완료.' : res.why}${mr && !mr.full ? ` 이 작전에 남은 임무 ${mr.n - mr.k}개 — 다음 임무는 토큰을 더 많이 줍니다.` : mr?.full ? ' 이 지역에 새 작전이 열렸습니다.' : !res.ok && opLine ? ' 진행도는 그대로입니다.' : ''}<br>거점 ${res.outposts}/${res.outpostsN}${smp} · 목표 ${res.done}/${res.total}${res.sideN ? ` (부가 ${res.side}/${res.sideN})` : ''} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
     $('deadNote').hidden = true; $('deadBtns').hidden = false; $('btnRetry').textContent = coopOn ? '방으로 돌아가기' : res.ok ? '다음 임무 고르기' : '다시 도전'; $('btnDeadMap').hidden = coopOn || res.ok || !ZONE;
     opEnd = res.ok ? 'won' : 'lost';
@@ -579,7 +586,7 @@ async function boot() {
     const got = { credits: ec.credits, coins: ec.coins + (r.mr?.coins | 0), tokens: ec.tokens + (r.mr?.tok | 0), samples: r.samples | 0 }, have = {};
     for (const k in got) have[k] = eco.e[k] | 0;
     AAR.set({ title: `${{ pve: '강습 작전', raid: '급습 작전', mission: '캠페인', range: '사격장' }[kind] || '작전'} 정산`, ok: kind === 'range' || win, lines: x.lines, cur: got, have,
-      res: x.total > 0 ? account.award(x.total, { kills: r.kills, heads: r.heads, win }) : null, mis: D0.filter(d => d.m.n > d.from) });
+      res: x.total > 0 ? account.award(x.total, { kills: r.kills, heads: r.heads, win }) : null, mis: D0.filter(d => d.m.n > d.from), war: r.war || null });
     showBest();
   };
   // 대원 능력치 → 플레이어 · 무기 · 적 AI (출격할 때 / 대원을 바꿀 때)
@@ -621,7 +628,15 @@ async function boot() {
     if (CUR_MIS && CUR_MIS.id === m.id && BUILT_DIFF === m.diff && SEED === m.seed && !MPMAP && !zoneRuns) { start('pvez', pt); return; }   // 이미 이 임무의 맵
     location.href = location.pathname + missionUrl(m) + goTail(pt);
   };
-  const warMap = setupWarMap({ eco, audio, onGo: goMission });
+  const warMap = setupWarMap({ eco, audio, onGo: goMission, war, onHelp: () => warNews.help(), onBack: () => warSoon() });
+  const warNews = setupWarNews({ war, eco, audio, openMap: (pt) => openWarMap({ pointer: pt }) });
+  // 처음 여는 사람에게는 해방 전쟁 안내부터
+  const openWarMap = (o) => { warMap.open(o); if (war.ready && !warNews.helped) warNews.help(); };
+  // 로비가 비어 있을 때 전황 보고 (바뀐 것이 있을 때만)
+  const warCheck = () => { if (bootDone && state === 'title' && menu.current === 'title' && !tutAsk && !AAR.open && !coop.isOpen() && !warMap.isOpen() && !prep.isOpen() && $('acct').hidden && !account.needsLogin && tutDone('basic')) warNews.brief(); };
+  const warSoon = () => setTimeout(warCheck, 500);
+  let warUser = account.id;
+  war.onChange = () => { warMap.refresh(); warNews.refresh(); warCheck(); };
   // 배치 seed 를 적어 두면 이어할 때 똑같이 다시 만들 수 있음
   let runSeed = 0;
   const strikeStart = (variant, diff, opts, seed = 0) => { runSeed = seed || 1 + Math.floor(Math.random() * 2e9); withSeed(runSeed, () => strike.start(variant, diff, opts)); };
@@ -679,7 +694,7 @@ async function boot() {
     if (cs.host) prep.note(readyN());
   };
   $('bmGo').addEventListener('click', planGo);
-  $('bmLobby').addEventListener('click', (e) => { if (state !== 'plan') return; const solo = !cs.on; closePlan(); planPick = null; opRun = null; quit(); if (solo) { zoneRuns = 0; warMap.open({ pointer: e.pointerType }); } });
+  $('bmLobby').addEventListener('click', (e) => { if (state !== 'plan') return; const solo = !cs.on; closePlan(); planPick = null; opRun = null; quit(); if (solo) { zoneRuns = 0; openWarMap({ pointer: e.pointerType }); } });
   addEventListener('keydown', e => { if (state === 'plan' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); planGo(null); } });
   // ───── 멀티 M2: 강습 작전 ② 좀비 협동 ─────
   const coopOff = () => cs.on ? ((coop.net?.slot || 0) - 1.5) * 3 : 0;   // 분대 순서대로 옆으로 3m 씩 떨어져 강하
@@ -853,7 +868,7 @@ async function boot() {
     tut.quit(); course?.dispose(); course = null; weapons.fixLoadout(null); gameMode = 'range'; return true;
   };
   const afterTut = () => {
-    const n = tutNext; tutNext = ''; if (n === 'later') { if (account.needsLogin) account.guest(); return; }
+    const n = tutNext; tutNext = ''; if (n === 'later') { if (account.needsLogin) account.guest(); warSoon(); return; }
     if (n === 'acct' || account.needsLogin) acctUI.open(n !== 'acct', n === 'login' ? 'in' : 'up');   // 닫기 · '게스트로 시작' 도 있음
   };
   // ───── 급습 튜토리얼 (modes/tutRaid.js · world/raid/train.js): 훈련 건물은 이 용도로만 불러옴 ─────
@@ -1051,6 +1066,7 @@ async function boot() {
     menu.show('title'); showBest(); lobbyPanel?.();
     if (AAR.pending) AAR.run('닫기', () => {});   // 방이 닫히는 등 정산을 못 보고 로비로 온 경우
     if (wasTut) afterTut();
+    war.sync(); warSoon();
   };
   // 전체화면: 지원하지 않는 브라우저(아이패드 Chrome 등)는 '홈 화면에 추가' 안내
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -1103,7 +1119,7 @@ async function boot() {
     else if (gameMode === 'pve') start(strike.variant === 'zombie' ? 'pvez' : 'pve', pt);
     else { retryRange = true; try { start('range', pt); } finally { retryRange = false; } }
   };
-  const toMap = (pt) => { quit(); warMap.open({ pointer: pt }); };
+  const toMap = (pt) => { quit(); openWarMap({ pointer: pt }); };
   $('btnDeadMap').addEventListener('click', (e) => { audio.init(); const pt = e.pointerType; leave('다른 임무 고르기', () => toMap(pt)); });
   const menu = new Menu({ action: (k, pt) => menuAct(k, pt), start, resume: play, retry: (pt) => leave($('btnRetry').textContent, () => retry(pt)), quit: () => { if (gameMode === 'range' && stats.kills) grant('range', stats); leave('로비로', quit); }, fullscreen,
     campaign: () => { location.href = location.pathname + '?map=campaign'; },
@@ -1124,7 +1140,7 @@ async function boot() {
     canZombie: () => MPMAP,
     mission: () => CUR_MIS && { ...CUR_MIS, place: missionPlace(CUR_MIS), name: MIS_NAME(CUR_MIS.key), dname: DIFFS[BUILT_DIFF].name, done: misDone(), url: missionUrl(CUR_MIS, true) },
     missionInfo: (op) => { const m = missionById(op?.mis, op?.diff); return m && { ...m, place: missionPlace(m), name: MIS_NAME(m.key), dname: DIFFS[m.diff].name }; },
-    urlOf: (m) => missionUrl(m, true), pickMission: (pt) => warMap.open({ room: true, pointer: pt }),
+    urlOf: (m) => missionUrl(m, true), pickMission: (pt) => openWarMap({ room: true, pointer: pt }),
     // 작전 종류 · 조건은 고른 임무 그대로 · kth: 방장 진행도로 몇 번째 임무인지 (모두 같은 토큰)
     prepOp: (mode) => { if (mode !== 'pvez') return {}; const m = CUR_MIS || freeMission(), q = CUR_MIS && eco.opState(m.st, m.diff, m.ar), k = q ? [0, 1, 2].filter(i => q.mask >> i & 1).length + 1 : 1; return { run: 1 + Math.floor(Math.random() * 2e9), key: m.key, mods: m.mods, diff: BUILT_DIFF, kth: k }; },
     toast: (m) => hud.toast(m, 2.5) });
@@ -1155,7 +1171,7 @@ async function boot() {
       <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${done}/${MISSIONS.length} 작전 완료</span></div>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
-  const acctUI = setupAccountUI(account, { onClose: () => showBest(), onState: () => showBest() });
+  const acctUI = setupAccountUI(account, { onClose: () => { showBest(); warSoon(); }, onState: () => showBest() });
   account.onChange = () => showBest();
   $('btnAcct').addEventListener('click', () => acctUI.open(false));
   $('clProfile').addEventListener('click', () => acctUI.open(false));
@@ -1203,6 +1219,7 @@ async function boot() {
     if (id === 'opr') { if (panel0 && panel0 !== 'opr') oprBackTo = panel0; renderOpr(); opStage.start(); } else opStage.stop();
     $('pCamp').hidden = id !== 'camp'; $('pOps').hidden = id !== 'ops'; $('pOpr').hidden = id !== 'opr'; $('pGear').hidden = id !== 'gear'; $('pPass').hidden = id !== 'pass'; $('pHangar').hidden = id !== 'hangar';
     if (id === 'hangar') hangar?.open();
+    warNews.card(id === 'ops');
     if (id === 'gear') gearUI.render(); if (id === 'pass') ecoUI?.renderPass();
     for (const c of document.querySelectorAll('.opCard[data-mode]')) c.classList.toggle('sel', c.dataset.mode === opSel);
     const sc = document.querySelector('.opCard.sel'), P = $('pOps');   // 방향키로 고른 카드가 보이게 (패널만 스크롤)
@@ -1260,7 +1277,7 @@ async function boot() {
     setGear: (t, k) => t === 'primary' ? weapons.setPrimary(k) : t === 'secondary' ? weapons.setSecondary(k) : weapons.setGrenade(k),
     operator: () => opById(settings.operator).id, setOperator: (id) => pickOp(id) });
   // 재화 UI: 스토어 (패스 · 스트라타젬 상점)
-  const refreshEco = () => { showBest(); if (panel) setPanel(panel); };
+  const refreshEco = () => { showBest(); if (panel) setPanel(panel); if (account.id !== warUser) { warUser = account.id; war.sync(true); } };
   ecoUI = setupEconomyUI(eco, { audio, onChange: () => refreshEco() });
   hangar = setupHangarUI(eco, { audio, onChange: () => showBest() });
   onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
@@ -1268,12 +1285,12 @@ async function boot() {
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
   const lobbyGo = (pt) => {
     if (panel === 'camp') { if (CAMP_LOCK) campLocked(); else if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
-    else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); warMap.open({ pointer: pt }); } else start(opSel, pt); }
+    else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); openWarMap({ pointer: pt }); } else start(opSel, pt); }
   };
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
   $('clStart').addEventListener('click', () => lobbyGo($('clStart').pt || 'mouse'));
   addEventListener('keydown', (e) => {
-    if (state !== 'title' || menu.current !== 'title' || e.repeat || coop.isOpen() || warMap.isOpen() || prep.isOpen()) return;
+    if (state !== 'title' || menu.current !== 'title' || e.repeat || coop.isOpen() || warMap.isOpen() || prep.isOpen() || warNews.open) return;
     if (panel === 'opr') {   // 대원 선택 화면: ↑↓(←→) 대원 · Esc 로비
       if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); setPanel(oprBackTo); }
       else if (/^Arrow(Up|Left)$/.test(e.code)) { e.preventDefault(); stepOp(-1); }
@@ -1886,7 +1903,7 @@ async function boot() {
   window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
-  account.ready.then(() => { showBest(); if (state !== 'title' || intro || tutAsk || firstTut) return; if (account.needsLogin) acctUI.open(true); else if (account.askUpgrade()) acctUI.move(); });
+  account.ready.then(() => { showBest(); if (state !== 'title' || intro || tutAsk || firstTut) return; if (account.needsLogin) acctUI.open(true); else if (account.askUpgrade()) acctUI.move(); else warSoon(); });
   requestAnimationFrame(frame);
   // 로비에서 고른 모드로 바로 (페이지를 옮겨 온 경우): 같은 작업 안에서 시작해 로비가 한 번도 보이지 않음
   //   하던 게임이 저장돼 있으면 (브라우저가 탭을 닫았거나 그래픽이 끊김): 같은 맵이면 바로 불러와 멈춰 두고, 아니면 물어봄
@@ -1901,7 +1918,7 @@ async function boot() {
       start(op, pt);
     } }
   if (firstTut) tutWelcome();
-  window.__game = { tut, get course() { return course; }, injuries, AAR, warMap, prep, goMission, get mission_() { return opRun?.m; }, resume, saveRun, raid, people, level, coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  window.__game = { war, warNews, eco, openWarMap, warCheck, tut, get course() { return course; }, injuries, AAR, warMap, prep, goMission, get mission_() { return opRun?.m; }, resume, saveRun, raid, people, level, coop, cs, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

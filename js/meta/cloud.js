@@ -100,5 +100,16 @@ export class Cloud {
     throw this._dbErr(r);
   }
   async del(uid) { const r = await this._db(`projects/${this.pid}/databases/(default)/documents:commit`, { writes: [{ delete: this._doc(uid) }] }); if (!r.ok) throw this._dbErr(r); }
+  // 여러 문서를 한 번에 읽기 (서버 시각 readTime 도 같이 옴). login 이 아니면 토큰 없이
+  async batchGet(names, login) {
+    const path = `projects/${this.pid}/databases/(default)/documents:batchGet`, body = { documents: names };
+    const r = login ? await this._db(path, body) : await call(`${this.h.db}/v1/${path}?key=${this.key}`, json(body));
+    if (r.ok && Array.isArray(r.j)) return r.j;
+    throw this._dbErr({ ...r, j: Array.isArray(r.j) ? r.j[0] : r.j });
+  }
+  async commitRaw(writes) {
+    const text = JSON.stringify({ writes }), r = await this._db(`projects/${this.pid}/databases/(default)/documents:commit`, { writes }, text.length < 40000 ? { keepalive: true } : {});
+    return { ok: r.ok, code: r.ok ? '' : r.status >= 500 || r.status === 429 ? 'offline' : r.j?.error?.status || String(r.status) };
+  }
   _dbErr(r) { return new CloudError(r.status >= 500 || r.status === 429 ? 'offline' : r.j?.error?.status || String(r.status), `저장소 ${r.j?.error?.status || r.status}`); }
 }

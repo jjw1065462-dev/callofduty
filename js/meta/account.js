@@ -130,7 +130,7 @@ export class Account {
       const r = await this.srv.signIn(u.email, pw);
       if (r.uid !== u.id) throw new Error('다른 계정입니다.');
       this._gone = true; clearTimeout(this._t);
-      try { await this._run; await this.srv.del(u.id); await this.srv.remove(); } finally { this._gone = false; }
+      try { await this._run; await this.srv.commitRaw([{ delete: this.srv._doc(u.id).replace('/players/', '/warriors/') }]).catch(() => {}); await this.srv.del(u.id); await this.srv.remove(); } finally { this._gone = false; }
     } else {
       if (!await this._localOk(u.email, pw)) throw new Error('비밀번호가 틀렸습니다.');
       const users = ls.get(K_USERS, {}); delete users[u.email]; ls.set(K_USERS, users);

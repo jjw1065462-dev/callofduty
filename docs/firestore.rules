@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // 대원 기록: 로그인한 본인 것만 읽고 쓸 수 있음. 나머지는 모두 막힘
+    // 대원 기록: 로그인한 본인 것만 읽고 쓸 수 있음
     match /players/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
@@ -10,6 +10,60 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 16
         && request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 80
         && request.resource.data.upd is int;
+    }
+
+    // 참전 기록 (js/meta/warNet.js): 본인 것만. 3분에 한 번 · 하루 60번까지만 고칠 수 있어 해방 전쟁 보고의 속도를 막음
+    match /warriors/{uid} {
+      function ok(d) {
+        return d.keys().hasOnly(['d', 'c', 'ids', 't']) && d.t == request.time && d.ids is list && d.ids.size() <= 8
+          && d.d is int && d.d * 86400000 - 32400000 <= request.time.toMillis() + 120000 && d.d * 86400000 + 54000000 >= request.time.toMillis() - 120000;
+      }
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid && request.time > resource.data.t + duration.value(180, 's');
+      allow create: if request.auth != null && request.auth.uid == uid && ok(request.resource.data) && request.resource.data.c == 1;
+      allow update: if request.auth != null && request.auth.uid == uid && ok(request.resource.data)
+        && request.time > resource.data.t + duration.value(180, 's')
+        && (request.resource.data.d == resource.data.d ? request.resource.data.c == resource.data.c + 1 && request.resource.data.c <= 60 : request.resource.data.c == 1);
+    }
+
+    // 해방 전쟁: 누구나 볼 수 있고, 로그인한 대원이 임무 하나를 보고할 때만 정해진 만큼 바뀜 (규칙 계산은 js/meta/war.js)
+    match /war/{id} {
+      function reported() { return request.auth != null && getAfter(/databases/$(db)/documents/warriors/$(request.auth.uid)).data.t == request.time; }
+      function shape(n) {
+        return n.keys().hasOnly(['v', 'w', 'at', 'win', 's', 'atk', 'mo', 'hist', 'log', 'day', 'tot', 'c']) && n.v == 1 && n.w is int && n.win is int
+          && n.at is int && n.at > request.time.toMillis() - 120000 && n.at < request.time.toMillis() + 120000
+          && n.s is map && n.s.size() <= 50 && n.log is list && n.log.size() <= 12 && n.hist is list && n.hist.size() <= 4
+          && n.atk.keys().hasOnly(['st', 'at', 'end', 'hp', 'v']) && n.mo.keys().hasOnly(['id', 'k', 'a', 'n', 'g', 'at', 'end', 'r'])
+          && n.mo.r is int && n.mo.r <= 60 && n.mo.end - n.mo.at <= 604800000 && n.day.size() == 4 && n.tot.size() == 2
+          && n.c.st is string && n.c.st.size() == 2 && n.c.a is int && n.c.a >= 0 && n.c.a <= 1300 && n.c.id.size() <= 24;
+      }
+      function pts(s, k) { return k in s ? s[k].v : 0; }
+      function mine(s, k) { return k in s && s[k].o == 1; }
+      // 임무를 한 주: 많아야 1300 만큼. 해방은 3000 넘게 쌓인 뒤에만
+      function gain(o, n, k) {
+        return !(k in n) || (n[k].keys().hasOnly(['o', 'v', 't', 'n', 'd']) && n[k].v is int && n[k].v >= 0 && n[k].v <= 6000
+          && n[k].v <= pts(o, k) + 1300 && (n[k].o == 0 || mine(o, k) || (n[k].o == 1 && n[k].v >= 3000)));
+      }
+      // 방어전을 놓친 주: 시간이 끝난 뒤에만 잃음
+      function fell(o, n) {
+        return !(o.atk.st in n.s) || n.s[o.atk.st] == o.s[o.atk.st] || (n.s[o.atk.st].o == 0 && request.time.toMillis() + 120000 > o.atk.end && n.s[o.atk.st].v <= 4300);
+      }
+      function orders(o, n) {
+        return n.id == o.id ? n.k == o.k && n.a == o.a && n.g == o.g && n.end == o.end && n.n >= o.n && n.n <= o.n + 3000 : n.id > o.id && n.id <= o.id + 400 && n.n <= n.g;
+      }
+      function step(o, n) {
+        return n.w == o.w
+          ? n.s.keys().hasAll(o.s.keys()) && n.s.diff(o.s).affectedKeys().hasOnly([n.c.st, o.atk.st])
+            && (n.c.st == o.atk.st || gain(o.s, n.s, n.c.st)) && fell(o, n) && orders(o.mo, n.mo)
+            && n.tot.m == o.tot.m + 1 && n.tot.k >= o.tot.k && n.tot.k <= o.tot.k + 3000
+            && (n.win == o.win || (o.win == 0 && n.s.size() >= 48))
+            && (n.atk.st == '' || n.atk.st == o.atk.st || (mine(n.s, n.atk.st) && n.atk.v == 0)) && (n.atk.st != o.atk.st || n.atk.st == '' || n.atk.v <= o.atk.v + 1300)
+          : n.w == o.w + 1 && o.win > 0 && request.time.toMillis() + 120000 > o.win + 259200000 && n.s.size() <= 1 && gain({}, n.s, n.c.st) && n.tot.m == 1;
+      }
+      allow get: if id == 'now';
+      allow create: if id == 'now' && reported() && shape(request.resource.data) && request.resource.data.w == 1 && request.resource.data.win == 0 && request.resource.data.tot.m == 1
+        && request.resource.data.s.keys().hasOnly([request.resource.data.c.st]) && gain({}, request.resource.data.s, request.resource.data.c.st);
+      allow update: if id == 'now' && reported() && shape(request.resource.data) && step(resource.data, request.resource.data);
     }
   }
 }

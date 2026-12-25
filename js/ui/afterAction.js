@@ -1,10 +1,12 @@
-// 판이 끝난 뒤 로비로 돌아가기 전 정산 화면: 경험치 → 레벨업 · 진급 → 보상 → 매일 미션을 한 장씩 보여 줌
+// 판이 끝난 뒤 로비로 돌아가기 전 정산 화면: 경험치 → 레벨업 · 진급 → 보상 → 해방 전쟁 기여 → 매일 미션을 한 장씩 보여 줌
 //   결과 창에서 나가는 단추(로비로 · 다시 · 다음 임무 …)를 누르면 먼저 이 화면을 거침. 보상은 이미 저장돼 있어 중간에 닫혀도 잃지 않음
 import { levelOf, need, MAX_LV } from '../meta/progress.js';
 import { CUR, missionText } from '../meta/economy.js';
 import { insignia, lvLine } from './accountUI.js';
 import { ICON } from './economyUI.js';
 import { SAMPLE_ICON } from './hangarUI.js';
+import { STATES } from '../meta/operations.js';
+import { orderText, pc } from './warNews.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => Math.round(n).toLocaleString();
@@ -38,7 +40,7 @@ export class AfterAction {
     const d = this.data; this.data = null; if (!d) { then(); return; }
     this.then = then; this.label = label;
     const up = d.res && d.res.after.lv > d.res.before.lv;
-    this.pages = [d.res && (() => this.pXp(d)), up && (() => this.pUp(d)), Object.values(d.cur).some(n => n > 0) && (() => this.pCur(d)), d.mis.length && (() => this.pMis(d))].filter(Boolean);
+    this.pages = [d.res && (() => this.pXp(d)), up && (() => this.pUp(d)), Object.values(d.cur).some(n => n > 0) && (() => this.pCur(d)), d.war && (d.war.kind !== 'none' || d.war.mo) && (() => this.pWar(d)), d.mis.length && (() => this.pMis(d))].filter(Boolean);
     if (!this.pages.length) { then(); return; }
     this.head.textContent = d.title; this.el.classList.toggle('lose', !d.ok); this.el.hidden = false; this.i = -1; this.next(true);
   }
@@ -97,7 +99,19 @@ export class AfterAction {
       });
     });
   }
-  // 4. 매일 미션: 이번 판에 나아간 만큼 막대가 참
+  // 4. 해방 전쟁: 이 주의 해방도가 내 임무만큼 오름 + 주요 명령
+  pWar({ war: w }) {
+    const def = w.kind === 'def', m = w.mo, end = w.held ? '방어 성공' : w.freed ? '해방!' : '';
+    this.body.innerHTML = `<div class="aaWar">${w.kind === 'none' ? '' : `<small>${def ? '방어전' : '해방 전선'}</small><h3>${STATES[w.st].n}</h3><strong><b></b><em>+${pc(w.gain)}%</em></strong><span class="aaBar"><i></i><u></u></span><p class="aaEnd"></p>`}
+      ${m ? `<div class="aaOrd"><small>${w.moDone ? '주요 명령 완수' : '주요 명령'}</small><b>${orderText(m)}</b>${m.k === 'lib' ? '' : `<span>${num(m.n - m.up)} → ${num(m.n)} / ${num(m.g)}</span>`}</div>` : ''}${w.sent ? '' : '<p class="aaNote">게스트 기록은 전선에 바로 반영되지 않습니다. 7일 안에 계정을 만들면 반영됩니다.</p>'}</div>`;
+    if (w.kind === 'none') { this.finish = null; return; }
+    const q = (s) => this.body.querySelector(s), n = q('strong b'), bar = q('.aaBar i'), add = q('.aaBar u'), e2 = q('.aaEnd'); bar.style.width = w.before + '%'; add.style.left = w.before + '%';
+    this.play(1.4, (k) => {
+      const e = 1 - Math.pow(1 - k, 3), v = w.before + w.gain * e; n.textContent = `${pc(v)}%`; add.style.width = (v - w.before) + '%';
+      if (k >= 1) { e2.textContent = end; if (end) this.audio.pickup?.(); }
+    });
+  }
+  // 5. 매일 미션: 이번 판에 나아간 만큼 막대가 참
   pMis({ mis }) {
     this.body.innerHTML = `<h3 class="aaT">매일 미션</h3><ul class="aaMis">${mis.map(({ m }) => `<li><b>${esc(missionText(m))}</b><em><i>${ICON.tokens}</i>+${m.tok}</em><small></small><span class="aaBar"><i></i></span></li>`).join('')}</ul>`;
     const li = [...this.body.querySelectorAll('li')]; let rang = false;
