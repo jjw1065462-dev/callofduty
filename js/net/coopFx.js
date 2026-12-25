@@ -15,7 +15,7 @@ const A3 = (v) => [r2(v.x), r2(v.y), r2(v.z)];
 const QUIET = new Set(['pistolSup']);
 
 export class CoopFx {
-  // o: { net(), ig(), avatars, effects, audio, camera, projectiles, grenades, fire, explode(type, pos, info), onBoom(type, pos) }
+  // o: { net(), ig(), avatars, effects, audio, camera, projectiles, grenades, fire, explode(type, pos, info), onBoom(type, pos), quiet(key) 소음기를 단 총 }
   constructor(o) { this.o = o; this.q = []; this.flushT = 0; this.t0 = 0; this.play = []; this.sent = { sh: 0, xp: 0 }; this.got = { sh: 0, xp: 0, pj: 0, gt: 0 }; }
   get on() { return !!(this.o.ig() && this.o.net()?.active); }
   send(m) { if (this.on) this.o.net().send(m); }
@@ -67,9 +67,10 @@ export class CoopFx {
     }
   }
   muzzleOf(slot) {
-    const a = this.o.avatars.list.get(slot); if (!a || !a.s.root.visible || !a.s.alive) return null;
+    const a = this.o.avatars.list.get(slot); if (a?.spec) return this.o.camera.localToWorld(V(0.12, -0.1, -0.5));   // 이 동료의 눈으로 관전 중
+    if (!a || !a.s.root.visible || !a.s.alive) return null;
     a.s.rifle.updateWorldMatrix(true, false);
-    return a.s.rifle.localToWorld(MUZZLE.clone());
+    return a.s.rifle.localToWorld(a.s.handgun ? V(0, 0.028, -0.16) : MUZZLE.clone());
   }
   pan(p) {
     const c = this.o.camera, e = c.matrixWorld.elements, right = V(e[0], 0, e[2]).normalize();
@@ -78,8 +79,9 @@ export class CoopFx {
   }
   sound(key, p) {
     const dist = p.distanceTo(this.o.camera.position);
-    if (QUIET.has(key) && dist < 30) this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.6 * 8 / (8 + dist), { pan: this.pan(p) });
-    else this.o.audio.enemyShot?.(QUIET.has(key) ? dist * 3 + 20 : dist, this.pan(p), WEAPONS[key]?.sound);
+    const quiet = QUIET.has(key) || !!this.o.quiet?.(key);
+    if (quiet && dist < 30) this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.6 * 8 / (8 + dist), { pan: this.pan(p) });
+    else this.o.audio.enemyShot?.(quiet ? dist * 3 + 20 : dist, this.pan(p), WEAPONS[key]?.sound);
   }
   draw(slot, e) {
     const [key, , ends, fdir] = e, W = WEAPONS[key]; if (!W) return;

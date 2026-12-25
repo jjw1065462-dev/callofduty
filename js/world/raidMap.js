@@ -348,7 +348,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   const openZ = [...(cfg.stairs || []).map(S => [S.x0 - 1.2, S.x1 + 1.2, Math.min(S.door, S.back) - 1.2, Math.max(S.door, S.back) + 1.2]), ...(cfg.open || [])];
   const shown = new Array(nF).fill(true);
   const cull = (p) => {   // p = 눈 위치. 반환: 바뀌었는지
-    const f = floorOf(p.y - 1.0), ins = inside(p), near = ins && openZ.some(r => inRect(p, r)); let ch = false;
+    const f = floorOf(p.y - 0.6), ins = inside(p), near = ins && openZ.some(r => inRect(p, r)); let ch = false;
     for (let i = 0; i < nF; i++) { const v = !ins ? i >= cfg.g : i === f || (near && Math.abs(i - f) <= 1); if (v !== shown[i]) { shown[i] = v; ch = true; const q = groups.get('f' + i); if (q) q.g.visible = v; } }
     return ch;
   };

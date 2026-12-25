@@ -15,6 +15,8 @@ export const M = { yell: 17, yellMore: 10, near: 5, brave: 0.45, flash: 45, brea
 // 처음 외쳤을 때 따를 확률. q: { trait, stunned, cold(눈치 못 챔), hot(이미 총격전), breach(방금 문이 터짐), morale }
 export const obeyP = (q) => q.stunned ? (q.trait === 'fanatic' ? 0.55 : 0.92) : Math.max(0.03, Math.min(0.95, (TRAITS[q.trait].obey + (q.cold ? 0.1 : 0) + (q.breach ? 0.12 : 0) + (q.morale < 40 ? 0.2 : 0)) * (q.hot ? 0.35 : 1)));
 export const RAID_HP = 65, RAID_ARMOR = 0.7, RAID_STIMS = 2, RAID_STIMS_MP = 1;   // 급습 대원: 체력 · 방탄 배율 · 주사기 (혼자 2개 · 같이 하면 한 사람에 1개, 주사기를 더 갖고 다니는 대원은 +1)
+// 같이 하기: 체력이 다하면 쓰러짐 → 동료가 일으키지 못하면 판 끝까지 관전. 쓰러질 때마다 버티는 시간이 줄어듦
+export const DOWN_T = [60, 40, 25], REVIVE_T = 4, REVIVE_HP = 0.4;   // 버티는 시간(초) · 일으키는 시간 · 일어났을 때 체력 비율
 export const PISTOL_P = 0.55;    // 권총을 든 용의자 비율 (나머지는 소총)
 // 용의자가 대원을 놓쳤을 때: flank 옆문으로 돌아올 확률 · back 다른 방으로 물러날 확률 (나머지는 매복). check: 소리를 확인하러 오는 사람 수
 export const PLAN = { coward: { flank: 0.05, back: 0.55 }, normal: { flank: 0.25, back: 0.2 }, fanatic: { flank: 0.5, back: 0.05 }, check: 2 };

@@ -29,7 +29,7 @@ const HANDGUN = { burst: [1, 3], gap: 0.26, rest: [0.7, 1.4], dmg: 11 };   // �
 
 export class Brain {
   constructor(soldier, world) {
-    this.s = soldier; this.w = world;   // world: { physics, player, camera, effects, audio, hud, flashTex, all(), onPlayerHit }
+    this.s = soldier; this.w = world;   // world: { physics, player, camera, effects, audio, hud, flashTex, all(), onPlayerHit } · 멀티 급습: pos(상대 몸 가운데) · ear(이 기기에서 듣는 자리)
     this.reset();
     // 총구 불꽃
     const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: world.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -402,7 +402,7 @@ export class Brain {
   }
 
   shot(dist) {
-    const w = this.w, D = diff(), p = w.player;
+    const w = this.w, D = diff(), p = w.player, me = this.s.root.position;
     const muzzle = this.s.rifle.localToWorld((this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE).clone());
     this.flash.position.copy(this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE); this.flash.position.z -= 0.05;
     this.flash.visible = true; this.flash.material.rotation = Math.random() * 6.28; this.flashT = 0.05;
@@ -416,7 +416,7 @@ export class Brain {
     if (this.s.down) acc *= 0.6;   // 다친 채로 앉아서 쏨
     const eye = w.camera.position;
     const hit = Math.random() < acc;
-    let end;
+    let end, wall = false;
     if (hit) {
       end = eye.clone().add(V(rand(-0.15, 0.15), rand(-0.5, -0.1), rand(-0.15, 0.15)));
     } else {
@@ -427,18 +427,18 @@ export class Brain {
       const d2 = miss.sub(muzzle).normalize();
       const h = w.physics.ray(muzzle, d2, 120, p.collider, PLAYER_QUERY);
       end = h ? V(h.point.x, h.point.y, h.point.z) : muzzle.clone().addScaledVector(d2, 120);
-      if (h) w.effects.impact(h.point, h.normal);
+      if (h) { wall = true; w.effects.impact(h.point, h.normal); }
       // 가까이 스쳐 가는 총알 소리
       if (dist > 6 && Math.random() < 0.6) w.audio.whiz?.(this.pan());
     }
     w.effects.tracer(muzzle, end);
-    w.audio.enemyShot?.(dist, this.pan());
-    this.s.onFire?.();
+    w.audio.enemyShot?.(w.ear ? me.distanceTo(w.ear.position) : dist, this.pan());
+    this.s.onFire?.(end, hit, wall);
     if (hit) w.onPlayerHit(((this.s.handgun ? HANDGUN : this.gun)?.dmg ?? D.dmg) * rand(0.85, 1.15), this.s.root.position, null, this.s.handgun ? 'pistol' : 'rifle');
   }
   // 소리 좌우 위치 (-1 왼쪽 ~ 1 오른쪽)
   pan() {
-    const c = this.w.camera, p = this.s.root.position;
+    const c = this.w.ear || this.w.camera, p = this.s.root.position;
     const e = c.matrixWorld.elements, right = V(e[0], 0, e[2]).normalize();
     const d = V(p.x - c.position.x, 0, p.z - c.position.z).normalize();
     return clamp(d.dot(right), -1, 1) * 0.8;

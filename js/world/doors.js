@@ -119,13 +119,14 @@ export class Doors {
     return d.broken ? 'break' : 'kick';
   }
   breakOpen(d) {
-    d.broken = true; d.locked = false;
+    d.broken = true; d.locked = false; this.onNet?.('brk', d);
     if (d.leafMesh && d.geoSet) d.leafMesh.geometry = (d.geoSet.broken ||= d.geoSet.make()).body;   // 손잡이 둘레가 갈라지고 램에 둥글게 찌그러진 그림
     if (d.g) { d.g.children[0].rotation.z = (this.rand() - 0.5) * 0.03; d.g.children[0].position.y = -0.012; }   // 부서진 문: 경첩이 헐거워져 살짝 처짐
     this.onBreak?.(d);
   }
-  go(d, target, speed) { d.target = target; d.speed = speed; this.moving.add(d); }
-  sound(kind, d) { this.onSound?.(kind, d, this.center(d)); }
+  // onNet(무엇, 문, …): 같이 하기에서 이 기기가 한 문 동작을 동료에게 알림 (net/coopRaid.js)
+  go(d, target, speed) { d.target = target; d.speed = speed; this.moving.add(d); this.onNet?.('go', d, target, speed); }
+  sound(kind, d) { this.onSound?.(kind, d, this.center(d)); this.onNet?.('snd', d, kind); }
   noise(d, r) { this.onNoise?.(this.center(d), r); }
 
   update(dt) {

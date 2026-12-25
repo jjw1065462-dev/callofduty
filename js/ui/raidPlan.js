@@ -3,6 +3,7 @@
 //   정찰로 아는 것만: 방 이름 · 전등 꺼진 방 · 바깥문 잠김 · 인질이 있는 층 · 사람 수와 성향 비율 (자리는 모름)
 import { PTS, PISTOL_P, RAID_HP } from '../modes/raidRules.js';
 import { RAID_MAPS } from '../world/raidMaps.js';
+import { SQUAD, tagOf } from '../net/net.js';
 
 const $ = (id) => document.getElementById(id);
 const CODE_A = ['IRON', 'SILENT', 'GREY', 'NORTH', 'GLASS', 'COLD', 'STEEL', 'QUIET', 'LOW', 'BRASS', 'PALE', 'DEEP'];
@@ -39,6 +40,7 @@ export class RaidPlan {
           <div class="rpLegend"><span><i class="lw"></i>나무 문</span><span><i class="lm"></i>철문</span><span><i class="lg"></i>유리문</span><span><i class="lk"></i>잠긴 문</span><span><i class="ld"></i>전등 꺼짐</span><span><i class="le"></i>진입구</span></div></div>
         <div class="rpSide" id="rpSide"></div>
       </div>
+      <div class="rpCrew" id="rpCrew" hidden></div>
       <footer class="rpFoot"><button class="btn" id="rpLobby">로비로</button><span class="rpHint" id="rpHint"></span><button class="btn primary" id="rpGo">진입</button></footer>
     </div>`;
     document.body.appendChild(el); this.el = el; this.cv = $('rpCv');
@@ -48,12 +50,12 @@ export class RaidPlan {
     $('rpSide').addEventListener('click', (e) => {
       const b = e.target.closest('[data-k]'); if (!b || b.disabled) return;
       this.kit[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'entry') { this.f = this.g; this.tabs(); }
-      this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1);
+      this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1); this.cb?.change?.(this.kit);
     });
     this.cv.addEventListener('click', (e) => {
       if (this.f !== this.g) return;
       const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      for (const E of this.R.entries) { const p = this.w2c(E.x, E.z); if (Math.hypot(p[0] - x, p[1] - y) < 22) { this.kit.entry = E.id; this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1); } }
+      for (const E of this.R.entries) { const p = this.w2c(E.x, E.z); if (Math.hypot(p[0] - x, p[1] - y) < 22) { this.kit.entry = E.id; this.save(); this.side(); this.draw(); o.audio?.hudBlip?.(1); this.cb?.change?.(this.kit); } }
     });
     $('rpGo').addEventListener('click', (e) => { if (!this.el.hidden) this.cb?.go(this.kit, e.pointerType || null); });
     $('rpLobby').addEventListener('click', () => { if (!this.el.hidden) this.cb?.lobby(); });
@@ -62,18 +64,32 @@ export class RaidPlan {
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify({ entry: this.kit.entry, armor: this.kit.armor, shield: this.kit.shield })); } catch (e) {} }
 
-  // info: { seed, intel, stims, best, touch }
+  // info: { seed, intel, stims, best, touch, mp: { host, run(이미 진입함), slot } }
   open(info, cb) {
-    this.info = info; this.cb = cb;
+    this.info = info; this.cb = cb; this.crewL = []; const mp = info.mp;
+    $('rpMaps').hidden = !!mp; $('rpCrew').hidden = !mp; $('rpCrew').innerHTML = ''; $('rpLobby').textContent = mp ? '방으로' : '로비로'; $('rpGo').classList.remove('wait');
     if (!SHIELD_KIT[this.kit.shield]) this.kit.shield = 'off';
     if (!this.R.entries.some(E => E.id === this.kit.entry)) this.kit.entry = this.R.entries[0].id;
     $('rpTitle').textContent = `작전 ${opName(info.seed)}`;
     const b = info.best; $('rpBest').innerHTML = b ? `최고 기록<b class="g${b.grade}">${b.grade}</b><span>${b.total}점 · ${fmtT(b.time)}</span>` : '<span>첫 급습</span>';
     $('rpHint').textContent = info.touch ? '진입구는 지도에서 눌러도 고를 수 있습니다' : '진입구는 지도에서 눌러도 고를 수 있습니다 · Enter 진입';
-    this.f = this.g; this.el.hidden = false; this.tabs(); this.side();
+    if (mp) $('rpHint').textContent = mp.run ? '분대가 이미 들어가 있습니다' : mp.host ? '진입을 누르면 모두 함께 들어갑니다' : '방장이 진입을 누르면 함께 들어갑니다';
+    this.goText(); this.f = this.g; this.el.hidden = false; this.tabs(); this.side();
     requestAnimationFrame(() => this.draw());
   }
   close() { this.el.hidden = true; this.cb = null; }
+  // 같이 하기: 분대원이 고른 것 [{ slot, name, e 진입구, a 방탄, s 방패, r 준비, me }]
+  crew(L) {
+    if (this.el.hidden || !this.info?.mp) return; this.crewL = L;
+    const en = (id) => this.R.entries.find(E => E.id === id)?.name || '고르는 중', esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $('rpCrew').innerHTML = L.map(m => `<div class="${m.r ? 'ok' : ''}${m.me ? ' me' : ''}"><i style="background:${SQUAD[m.slot % SQUAD.length].css}"></i><b>${esc(tagOf(m.name, m.slot))}</b><em>${esc(m.name)}</em><span>${m.e ? `${en(m.e)} · ${m.s === 'on' ? '방패' : '소총'} · 방탄 ${(ARMOR_KIT[m.a] || ARMOR_KIT.mid).name}` : '불러오는 중…'}</span><u>${m.slot === 0 ? '방장' : m.r ? '준비됨' : '준비 중'}</u></div>`).join('');
+    this.goText(); this.draw();
+  }
+  goText() {
+    const b = $('rpGo'), mp = this.info?.mp; if (!mp || mp.run) { b.textContent = '진입'; return; }
+    const G = this.crewL.filter(m => m.slot), me = this.crewL.find(m => m.me);
+    b.textContent = mp.host ? (G.length ? `진입 · 준비 ${G.filter(m => m.r).length}/${G.length}` : '진입') : me?.r ? '준비 취소' : '준비'; b.classList.toggle('wait', !mp.host && !!me?.r);
+  }
 
   tabs() {
     const hf = this.info?.intel.hosF;
@@ -213,6 +229,11 @@ export class RaidPlan {
       if ((E.dz < C.z0 + 0.1 || p[1] + 28 > H) && Math.abs(E.dx - E.x) < 1) { c.textAlign = 'left'; c.fillText(E.name, p[0] + 16, p[1]); c.textAlign = 'center'; }   // 하역장: 동그라미 오른쪽 (아래 자리가 없을 때도)
       else c.fillText(E.name, Math.max(hw, Math.min(W - hw, p[0])), E.up || E.dz > C.z1 - 0.1 ? p[1] + 22 : p[1] - 20);   // 비상계단: 바로 위 옆문 이름과 안 겹치게 아래에
     }
+    // 같이 하기: 분대원이 고른 진입구 (분대 색 점)
+    if (f === g && this.crewL?.length) for (const E of this.R.entries) {
+      const L = this.crewL.filter(m => m.e === E.id), p = P(E.x, E.z); p[1] = Math.max(15, Math.min(H - 15, p[1])); c.textAlign = 'center'; c.textBaseline = 'middle';
+      L.forEach((m, i) => { const a = (i - (L.length - 1) / 2) * 0.75 + (p[0] > W / 2 ? 0 : Math.PI), x = p[0] + Math.cos(a) * 21, y = p[1] + Math.sin(a) * 21; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fillStyle = SQUAD[m.slot % SQUAD.length].css; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#0b1217'; c.stroke(); c.fillStyle = '#0b1217'; c.font = '900 10px system-ui, sans-serif'; c.fillText(String(m.slot + 1), x, y + 0.5); });
+    }
     // 나침반 · 층 이름
     c.textAlign = 'left'; c.fillStyle = 'rgba(220,230,240,.8)'; c.font = '800 13px system-ui, sans-serif';
     if (H > 260) c.fillText(this.fl[f] + (this.info?.intel.hosF === f ? ' · 인질 추정 층' : ''), 10, 16);   // 낮은 화면(폰)은 진입구 표시와 겹침 → 위 층 단추로 충분
@@ -247,6 +268,6 @@ export function showRaidResult(r) {
   $('resBest').innerHTML = !r.ok ? (r.best ? `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : '건물을 확보해야 기록이 남습니다')
     : !r.best ? '<span class="newRec">첫 확보</span> 이 기록이 최고 기록으로 저장됐습니다'
       : r.isNew ? `<span class="newRec">신기록</span> 이전 최고 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}`;
-  $('btnResNext').hidden = true; $('btnResQuit').textContent = '로비로'; $('btnResRetry').textContent = '새 배치로 다시';
+  $('btnResNext').hidden = true; $('btnResQuit').textContent = '로비로'; $('btnResRetry').textContent = r.mp ? '방으로' : '새 배치로 다시';
   const el = $('result'); el.classList.add('raid'); el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
 }

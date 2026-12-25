@@ -22,6 +22,7 @@ export class Raid {
       this.doors.blockers.push(() => { const p = o.player.position(); return [{ x: p.x, y: o.player.feetY() + 1, z: p.z, r: 0.36 }]; });
       // 사람(용의자 · 민간인)도 문짝 길을 막음
       if (this.people) this.doors.blockers.push(() => this.people.list.filter(P => P.d.alive && P.d.root.visible).map(P => { const q = P.d.root.position; return { x: q.x, y: q.y + 1, z: q.z, r: 0.32 }; }));
+      if (this.people) this.doors.blockers.push(() => this.people.mp?.mateBlocks() || []);   // 같이 하기: 동료
       this.doors.onSound = (k, d, p) => this.doorSound(k, d, p);
       this.doors.onNoise = (p, r) => o.onNoise?.(p, r);
       this.doors.onBreak = (d) => { const c = this.doors.center(d); for (let i = 0; i < 14; i++) o.effects.emit(c.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, Math.random() * 0.8 - 0.3, (Math.random() - 0.5) * 0.6)), { vel: [(Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3], life: 0.9, size: [0.08, 0.5], tex: 'dust', color: 0x8a7a66, opacity: 0.6, drag: 2 }); };
@@ -65,6 +66,11 @@ export class Raid {
     this.people?.stop(); this.tgt = null; this.prog = null;
   }
 
+  // 쓰러짐 · 관전 중: 하던 행동을 놓고 몸을 바로
+  rest(dt) {
+    this.lean *= Math.max(0, 1 - dt * 9); if (Math.abs(this.lean) < 0.01) this.lean = 0;
+    this.aim = this.tgt = this.prog = null; this.people?.release(); if (this.f.door) this.doors.release(this.f.door); this.f = { down: false, t: 0, door: null, peek: false };
+  }
   // 입력 (handleActions 에서 매 프레임). 반환: 문을 겨누고 있으면 그 문
   handle(dt, input) {
     const { player, camera, hud } = this.o;
@@ -185,7 +191,7 @@ export class Raid {
   // HUD 안내 문구 (겨눈 문)
   prompt(touch) {
     if (!this.active) return null;
-    if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중', arm: '회수 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
+    if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중', arm: '회수 중', revive: '일으키는 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
     if (this.tgt) return this.people.label(this.tgt, touch);
     const d = this.aim;
     if (!d) return touch === 'btn' && this.people ? '외치기' : null;

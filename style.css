@@ -1574,3 +1574,28 @@ body.phone .wmWar { padding: 6px 14px 6px; } body.phone .wmWar p { margin-bottom
 body.phone .wmShut { padding: 11px 16px; } body.phone .wmShut p { font-size: 16.5px; margin-top: 5px; } body.phone .wmFronts { grid-template-columns: 1fr 1fr; } body.phone .wmFronts button { padding: 7px 11px 8px; } body.phone .wmFronts em { font-size: 17px; }
 body.phone #warCard { right: 24px; width: 236px; top: 126px; padding: 8px 12px 9px; gap: 7px; } body.phone #warCard small { font-size: 14.5px; } body.phone #warCard p { font-size: 14.5px; } body.phone .wcAll { grid-template-columns: auto 1fr; align-items: center; gap: 10px; } body.phone .wcAll b { font-size: 20px; } body.phone :is(.wcOrd, .wcDef) { padding-top: 7px; gap: 5px; } body.phone .wcNews { display: none; } body.phone #warCard header b { font-size: 18px; }
 @media (max-height: 520px) { #dead .panel { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; } #dead .panel h2 { margin-bottom: 6px; } #deadBtns:not([hidden]) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 8px; } #deadBtns .btn { margin: 0; } }
+
+/* ───────── 급습 같이 하기 (R4): 방의 건물 고르기 · 작전 화면 분대 · 쓰러짐 · 관전 ───────── */
+.coopOp.raid { flex-wrap: wrap; } .coopRm { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100% !important; }
+.coopRm button { flex: 1 1 auto; padding: 7px 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.18); border-radius: 5px; color: #d6d8db; font: 700 13px/1.2 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.coopRm button.on { border-color: #f2c230; background: rgba(242,194,48,.14); color: #fff; }
+.rpCrew { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; } .rpCrew[hidden], .rpMaps[hidden] { display: none; }
+.rpCrew > div { display: flex; align-items: center; gap: 7px; flex: 1 1 220px; min-width: 0; padding: 6px 10px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255,255,255,.03); }
+.rpCrew > div.ok { border-color: rgba(111,211,138,.5); background: rgba(111,211,138,.07); } .rpCrew .me b { color: var(--accent); }
+.rpCrew i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .rpCrew em { font-style: normal; color: var(--hud-dim); max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpCrew span { flex: 1; min-width: 0; color: #d8d6d0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rpCrew u { text-decoration: none; font-weight: 800; font-size: 11.5px; color: var(--hud-dim); } .rpCrew .ok u { color: #7fd69a; }
+.rpFoot .btn.primary.wait { background: transparent; color: #7fd69a; border: 1px solid #7fd69a; }
+body.phone .rpCrew { padding-top: 5px; gap: 4px; } body.phone .rpCrew > div { padding: 3px 7px; font-size: 11px; flex-basis: 170px; gap: 5px; } body.phone .rpCrew em { display: none; }
+#squadHud strong { font-weight: 800; font-size: 11.5px; color: #ff8a78; } #squadHud .dn { background: rgba(120,16,10,.6); } #squadHud .out { opacity: .6; } #squadHud .out strong { color: #b9bcc0; }
+#raidDown { position: absolute; left: 50%; bottom: calc(24% + var(--sab)); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: center; gap: 2px 12px; min-width: 260px; padding: 12px 20px; text-align: center; pointer-events: none; color: #f2f2ee; background: rgba(10,8,8,.72); border-top: 3px solid #e0604c; }
+#raidDown[hidden] { display: none; }
+#raidDown b { font-size: 22px; font-weight: 900; } #raidDown strong { font: 800 24px/1 ui-monospace, Menlo, monospace; color: #ff8a78; }
+#raidDown span { grid-column: 1 / -1; font-size: 13.5px; color: #d8d6d0; } #raidDown i { grid-column: 1 / -1; height: 4px; margin-top: 6px; background: rgba(255,255,255,.14); } #raidDown u { display: block; height: 100%; background: #e0604c; }
+#raidDown.help { border-top-color: #6fd38a; } #raidDown.help u { background: #6fd38a; } #raidDown.help strong { color: #7fd69a; }
+#raidDown.out { border-top-color: #9aa0a6; bottom: calc(12% + var(--sab)); padding: 9px 18px; } #raidDown.out b { font-size: 17px; grid-column: 1 / -1; } #raidDown.out :is(strong, i) { display: none; }
+body.phone #raidDown { transform: translateX(-50%) scale(.82); transform-origin: bottom center; } body.phone #raidDown.out { bottom: 30%; }
+:is(body.raidDowned, body.raidSpec) :is(#touch .tb:not(#tInteract), #joyZone, #crosshair, #weaponBox, #slots) { visibility: hidden; } body.raidSpec :is(#vitals, #vignette, #injBody) { visibility: hidden; }
+@media (max-height: 580px) { .coopP .coopRow:last-child { position: sticky; bottom: -12px; margin: 0 -16px -12px; padding: 8px 16px 10px; background: rgba(14,16,19,.97); } .coopOp.raid { gap: 6px 12px; } .coopOp.raid > div:first-child { display: flex; align-items: baseline; gap: 10px; } .coopRm button { padding: 5px 8px; font-size: 12px; } }
+body.raidDowned #hud::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(60,0,0,.12) 30%, rgba(50,0,0,.82) 100%); animation: rdPulse 1.8s ease-in-out infinite; }
+@keyframes rdPulse { 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { body.raidDowned #hud::before { animation: none; } }

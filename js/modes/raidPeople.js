@@ -2,6 +2,7 @@
 //   외치기(F, 겨눈 것이 없을 때) → 처음 외쳤을 때 따르거나(항복) 불응(교전 · 도주). 상태: 교전(free) · 도주(run) · 항복(comply) · 총 집기(reach) · 숨긴 무기 꺼내기(draw → armed) · 중상(incap) · 수갑(cuffed)
 //   F 길게: 수갑(+ 몸수색) · 무기 회수 · 인질 풀기 / F 톡: 보고(수갑 찬 사람 · 쓰러진 사람)
 //   규칙의 숫자 · 교전 규칙 · 점수: raidRules.js / 결과 화면: ui/raidPlan.js
+//   같이 하기(this.mp = net/coopRaid.js): 방장 기기가 판단하고, 사람마다 상대하는 대원(P.view)이 다름. 참가자 기기의 사람은 방장이 보낸 대로만 움직임
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
 import { PEOPLE } from '../enemies/people.js';
@@ -9,11 +10,14 @@ import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 import { RaidTactics } from './raidTactics.js';
-import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, obeyP, judge, scoreOf } from './raidRules.js';
+import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, REVIVE_T, obeyP, judge, scoreOf } from './raidRules.js';
 
 const now = () => performance.now() / 1000;
 const ACTIVE = new Set(['free', 'run', 'armed', 'reach', 'draw']);   // 아직 제압하지 못한 용의자
 const HOLD_N = { pistol: '권총', knife: '칼' };
+// 멀티로 보내는 사람 상태: 번호 · 켜짐 표시 한 묶음
+const STS = ['free', 'run', 'draw', 'armed', 'reach', 'comply', 'incap', 'cuffed', 'bound', 'free2', 'idle', 'cower', 'flee', 'dead'];
+const FLAGS = ['reported', 'cuffed', 'secured', 'incap', 'warned', 'foe', 'refused', 'killBad', 'faked'], HOLDF = ['out', 'dropped', 'collected', 'found'];
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -58,16 +62,25 @@ export class RaidPeople {
   constructor(o) {
     this.o = o; this.list = []; this.on = false;
     this.cuffs = 6; this.yellCd = 0; this.act = null; this.events = []; this.done = false; this.checkT = 0;
-    this.byD = new Map();
-    for (const d of o.dummies.list) { d.onHurt = (x, dmg, info) => this.hurt(x, dmg, info); d.mercy = (zone, info) => this.mercy(d, zone, info); d.onFire = () => { const P = this.byD.get(d); if (P) { this.attack(P); P.morale = Math.min(P.m0, P.morale + M.fire); } }; d.keep = true; }
+    this.byD = new Map(); this.mp = null; this.evN = 0;
+    this.me = { slot: 0, eye: o.camera.position, look: () => o.camera.getWorldDirection(V()), player: o.player };   // 혼자 할 때 모두가 상대하는 대원
+    for (const d of o.dummies.list) { d.onHurt = (x, dmg, info) => this.hurt(x, dmg, info); d.mercy = (zone, info) => this.mercy(d, zone, info); d.onFire = (end, hit, wall) => { const P = this.byD.get(d); if (P) { this.attack(P); P.morale = Math.min(P.m0, P.morale + M.fire); this.mp?.shotFx(P, 0, end, hit, wall); } }; d.keep = true; }
   }
+
+  // 이 사람이 지금 상대하는 대원 { slot, eye(눈 자리), look()(보는 방향), player(자세 · 움직임) }
+  who(P) { return this.mp?.host ? P?.view || this.mp.me : this.me; }
+  get guest() { return !!this.mp?.guest; }
+  // 모두에게 보이는 알림 · 한 사람에게만 보이는 알림
+  toast(msg, sec) { this.o.hud.toast(msg, sec); if (this.mp?.host) this.mp.toast(msg, sec); }
+  tell(by, msg, sec) { if (this.mp?.host && by != null && by !== this.mp.slot) this.mp.toast(msg, sec, by); else this.o.hud.toast(msg, sec); }
+  nameOf(by) { return this.mp && by !== this.mp.slot ? this.mp.nameOf(by) : ''; }
 
   // ───── 배치 (seed 마다 같은 자리) ─────
   setup(seed) {
     this.o.physics.world.step();   // 방금 만든 벽·가구를 충돌 검사에 반영 (안 하면 빈자리 검사가 모두 통과해 가구 위에 섬)
     const { level, dummies, civs, physics } = this.o, R = level.raid, rnd = mulberry((seed | 0) ^ 0x5eed);
     this.o.audio.loadVoice?.(this.op); this.o.audio.loadDoors?.();
-    this.on = true; this.done = false; this.cuffs = 6; this.events = []; this.act = null; for (const P of this.list) P.arm?.removeFromParent(); this.list = []; this.byD.clear(); this.time = 0; this.clearLeft = null;
+    this.on = true; this.done = false; this.cuffs = 6; this.events = []; this.evN++; this.act = null; for (const P of this.list) P.arm?.removeFromParent(); this.list = []; this.byD.clear(); this.time = 0; this.clearLeft = null;
     const rooms = R.rooms.filter(r => !/복도|욕실/.test(r.name) && r.name !== '로비'), g = R.cfg.g;
     const halls = R.rooms.filter(r => /복도/.test(r.name));
     const used = new Map();
@@ -89,7 +102,7 @@ export class RaidPeople {
     const pool = dummies.list.filter(d => !civs.includes(d)).map(d => [d, rnd()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 무장 조직원 차림과 사복을 섞음
     const sus = pool.slice(0, Math.min(pool.length, pick(N.sus))), nCiv = 1 + pick(N.civ);
     for (const d of pool) { d.soak = null; if (d.brain) d.brain.tac = null; if (!sus.includes(d)) dummies.hide(d); }
-    this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list }); this.tac.reset(); this.saidVest = this.saidFoe = false;
+    this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list, bodies: () => this.mp?.host ? this.mp.bodies() : null }); this.tac.reset(); this.saidVest = this.saidFoe = false;
     // 용의자
     sus.forEach((d, i) => {
       const hall = i >= sus.length - 2;                  // 두 명은 복도에서 시작
@@ -115,9 +128,76 @@ export class RaidPeople {
       d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false;
       this.add({ d, kind: hos ? 'hos' : 'civ', trait: 'civ', st: hos ? 'bound' : rnd() < 0.55 ? 'cower' : 'idle', room: r });
     });
-    if (this.list.some(P => P.hg)) skinMeshes('mpistol').then(g => { for (const P of this.list) if (P.hg && P.d.handgun && !P.d.hgMesh) P.d.setHandgun(true, g.clone()); }).catch(() => {});
-    for (const k of ['pistol', 'knife']) if (this.list.some(P => P.hold?.kind === k)) skinMeshes(k).then(g => { for (const P of this.list) if (P.hold?.kind === k && !P.arm) { P.arm = g.clone(); P.arm.visible = !!P.hold.out && !P.hold.collected; P.d.scene.add(P.arm); } }).catch(() => {});
+    this.loadArms();
     this.cuffs = 16;   // 모두 체포 · 확보할 수 있게 (전엔 6개 → 사람이 더 많아 끝낼 수 없었음)
+  }
+  // 권총 · 칼 겉모습은 필요한 사람 것만 받아 옴
+  loadArms() {
+    if (this.list.some(P => P.hg)) skinMeshes('mpistol').then(g => { for (const P of this.list) if (P.hg && P.d.handgun && !P.d.hgMesh) P.d.setHandgun(true, g.clone()); }).catch(() => {});
+    for (const k of ['pistol', 'knife']) if (this.list.some(P => P.hold?.kind === k)) skinMeshes(k).then(g => { for (const P of this.list) if (P.hold?.kind === k && !P.arm) { P.arm = g.clone(); P.arm.visible = (!!P.hold.out || !!P.armAt) && !P.hold.collected; if (P.armAt) { P.arm.position.copy(P.armAt); P.arm.rotation.set(0, P.d.root.rotation.y + 0.8, Math.PI / 2, 'YXZ'); } else if (P.hold.out) P.d.sideArm = P.arm; P.d.scene.add(P.arm); } }).catch(() => {});
+  }
+  // ───── 같이 하기: 방장 배치를 그대로 받아 놓음 (참가자) ─────
+  packSetup() {
+    const L = this.o.dummies.list, R = this.o.level.raid.rooms;
+    return { lay: this.list.map(P => [L.indexOf(P.d), P.kind, P.trait, P.hg ? 1 : 0, P.hold?.kind || 0, P.vest || 0, P.conceal | 0, R.indexOf(P.room)]), rec: this.list.map(P => this.pack(P)), run: this.saveRun(), host: R.indexOf(this.hostRoom) };
+  }
+  setupNet(m) {
+    const { dummies, civs, audio, level } = this.o, R = level.raid.rooms;
+    this.o.physics.world.step(); audio.loadVoice?.(this.op); audio.loadDoors?.();
+    this.on = true; this.done = false; this.act = null; for (const P of this.list) P.arm?.removeFromParent(); this.list = []; this.byD.clear(); this.clearLeft = null; this.saidVest = this.saidFoe = false; this.hostRoom = R[m.host] || null;
+    dummies.ai = false;   // 판단은 방장 기기에서
+    for (const d of dummies.list) { d.soak = null; d.netHit = null; if (d.brain) { d.brain.tac = null; d.brain.on = false; } dummies.hide(d); }
+    m.lay.forEach(([di, kind, trait, hg, hk, vest, conceal, ri], i) => {
+      const d = dummies.list[di], s = m.run.p[i], sus = kind === 'sus'; if (!d) return;
+      d.base.set(...s.at); d.patrol = null; d.yaw0 = s.y; d.reset(false); d.rise = 1; d.relaxed = false; d.ring.visible = false; d.hp = sus ? HP0 : 40;
+      if (sus) { d.rifle.visible = true; d.setHandgun(!!hg, null); d.brain.gun = hg ? null : RIFLE; } else { d.rifle.visible = false; d.noRifle = true; d.disarmed = true; }
+      this.add({ d, kind, trait, st: sus ? 'free' : 'idle', room: R[ri], m0: 50, morale: 50, hg: !!hg, hold: hk ? { kind: hk, out: false, collected: false } : null });
+      const P = this.byD.get(d); P.vest = vest || null; P.conceal = conceal; P.plateHit = 0; P.i = i;
+      if (s.up) { if (sus && s.wat) this.putGun(P, s); if (s.arm) P.armAt = V(...s.arm); if (s.wp === 2) this.takeGun(P); } else this.putDead(P, s);
+      if (d.alive) d.root.position.set(...s.at);
+      d.ctl = (dt) => this.mp ? this.mp.puppet(P, dt) : {}; d.netHit = (dmg, info) => this.mp ? this.mp.hitOut(P, dmg, info) : false;
+      this.unpack(P, m.rec[i], true);
+    });
+    this.loadArms(); this.cuffs = m.run.cuffs; this.time = m.run.time;
+  }
+  // 사람 하나의 상태 ↔ [상태 번호, 표시 묶음]
+  pack(P) {
+    const d = P.d, H = P.hold; let b = 0;
+    FLAGS.forEach((k, i) => { if (P[k]) b |= 1 << i; });
+    if (!d.alive) b |= 1 << 9; if (d.down) b |= 1 << 10 | (d.downSide === 'Right' ? 1 << 11 : 0); if (d.disarmed) b |= 1 << 12; if (P.weapon) b |= 1 << 13; if (P.weapon?.collected) b |= 1 << 14;
+    if (H) HOLDF.forEach((k, i) => { if (H[k]) b |= 1 << (15 + i); });
+    return [Math.max(0, STS.indexOf(P.st)), b | (P.conceal & 3) << 19];
+  }
+  // 달라진 것만 이 기기에서 같은 동작으로 (총 떨어뜨림 · 주저앉음 · 무기 꺼냄 …). quiet: 처음 맞출 때
+  unpack(P, [si, b], quiet = false) {
+    const d = P.d, H = P.hold, has = (n) => !!(b >> n & 1); P.st = STS[si] || 'free';
+    FLAGS.forEach((k, i) => { P[k] = has(i); });
+    if (has(9)) { if (d.alive) this.mp?.fall(P, null); P.st = 'dead'; }
+    if (d.alive) {
+      if (has(10) && !d.down) { d.collapse(has(11) ? 'Right' : 'Left'); if (quiet) d.downK = 1; }
+      if (P.kind === 'sus') {
+        if (has(12) && !d.disarmed) { if (!has(14)) { const y = d.root.rotation.y; d.dropRifle(V(-Math.sin(y) * 0.6 + (Math.random() - 0.5) * 0.4, 0, -Math.cos(y) * 0.6 + (Math.random() - 0.5) * 0.4), 0.7); } d.disarmed = true; }
+        else if (!has(12) && d.disarmed) { d.pickUp(); d.rifle.visible = true; }
+        P.conceal = b >> 19 & 3; d.relaxed = P.conceal === 1; if (!d.disarmed) d.rifle.visible = !P.conceal;
+      }
+    }
+    if (has(14)) { if (!P.weapon?.collected || d.rifleBody) this.takeGun(P); } else P.weapon = has(13) ? { collected: false } : null;
+    if (H) {
+      if (has(16) && !H.dropped) { if (quiet) { H.dropped = true; H.out = false; if (P.arm && P.armAt) P.arm.position.copy(P.armAt); } else this.dropArm(P); }
+      H.found = has(18); if (has(17) && !H.collected) { H.collected = true; if (P.arm) P.arm.visible = false; }
+      const out = has(15); if (out !== !!H.out && !H.dropped) { H.out = out; d.sideArm = out ? P.arm || null : null; if (P.arm) P.arm.visible = out; }
+    }
+    d.noAim = P.kind !== 'sus' || !ACTIVE.has(P.st) || P.st === 'reach';
+  }
+  // 떨어진 총을 적어 둔 자리에 · 이미 회수한 총 · 쓰러진 몸
+  putGun(P, s) {
+    const d = P.d; if (!d.disarmed) { d.dropRifle(V(0, 0, 1), 0); d.disarmed = true; }
+    const b = d.rifleBody; if (b && s.wat) { b.setTranslation({ x: s.wat[0], y: s.wat[1] + 0.05, z: s.wat[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+  }
+  takeGun(P) { const d = P.d; if (d.rifleBody) { d.physics.world.removeRigidBody(d.rifleBody); d.rifleBody = null; } if (d.alive) d.disarmed = true; d.rifle.visible = false; P.weapon = { collected: true }; }
+  putDead(P, s) {
+    const d = P.d, by = s.at[1]; d.root.position.set(...s.at); d.root.position.y = this.floorAt(s.at[0], s.at[2], by + 0.3) ?? by; d.hp = 0; d.alive = false; d.deathT = 0.01; d.ring.visible = false; d.pooled = true;
+    d.die({ dir: V(Math.sin(s.y), 0, Math.cos(s.y)), force: 0.4 }); P.st = 'dead'; P.deadAt = V(...s.at);
   }
   // ───── 급습 튜토리얼 (modes/tutRaid.js): 정한 자리에 한 사람씩. force: 외쳤을 때 'comply' 따름 · 'refuse' 불응 (그 전엔 가만히 서 있음) ─────
   startScript() {
@@ -152,7 +232,7 @@ export class RaidPeople {
     if (zone !== 'body' || info.blast || info.burn || info.melee || info.gun == null) return dmg;
     let k = 1;
     if (P.vest === 'plate') { k = P.plateHit < SOAK.plate.hits ? SOAK.plate.k : SOAK.plate.after; P.plateHit++; } else k = info.gun > 0 ? SOAK.soft.rifle : SOAK.soft.pistol;
-    if (k < 0.7) { this.o.audio.hitMetal?.(P.d.root.position.distanceTo(this.o.camera.position)); if (!this.saidVest) { this.saidVest = true; this.o.hud.toast('방탄조끼에 막힘 — 머리나 다리를 노리세요', 1.6); } }
+    if (k < 0.7) { this.o.audio.hitMetal?.(P.d.root.position.distanceTo(this.o.camera.position)); if (!this.saidVest) { this.saidVest = true; this.tell(info.by, '방탄조끼에 막힘 — 머리나 다리를 노리세요', 1.6); } }
     return dmg * k;
   }
   add(P) {
@@ -197,16 +277,13 @@ export class RaidPeople {
         if (P.hold && s.hold) Object.assign(P.hold, s.hold);
         d.root.position.set(...s.at); d.base.copy(d.root.position); d.root.rotation.y = d.yaw0 = s.y;
         if (s.wat || s.wp === 2 || s.dis && P.kind === 'sus') {   // 놓친 총: 바닥에 있던 자리로 · 회수했으면 없음
-          if (!d.disarmed) { d.dropRifle(V(0, 0, 1), 0); d.disarmed = true; }
-          const b = d.rifleBody;
-          if (b && s.wat) { b.setTranslation({ x: s.wat[0], y: s.wat[1] + 0.05, z: s.wat[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
-          if (s.wp === 2 || !s.wat) { if (b) { d.physics.world.removeRigidBody(b); d.rifleBody = null; } d.rifle.visible = false; }
+          this.putGun(P, s);
+          if (s.wp === 2 || !s.wat) this.takeGun(P);
           P.weapon = s.wp ? { collected: s.wp === 2 } : null;
         }
         if (P.hold?.dropped && s.arm) { P.armAt = V(...s.arm); P.hold.out = false; }
         if (!s.up) {   // 쓰러진 사람: 그 자리에서 다시 힘이 풀려 누움
-          const by = s.at[1]; d.root.position.y = this.floorAt(s.at[0], s.at[2], by + 0.3) ?? by; d.hp = 0; d.alive = false; d.deathT = 0.01; d.ring.visible = false; d.pooled = true;
-          d.die({ dir: V(Math.sin(s.y), 0, Math.cos(s.y)), force: 0.4 }); P.st = 'dead'; P.deadAt = V(...s.at); return;
+          this.putDead(P, s); return;
         }
         d.hp = s.hp; if (s.dn) d.collapse(s.dn);
         if (P.kind !== 'sus') { P.st = s.st === 'flee' ? 'cower' : s.st; if (P.st === 'comply') { d.pose = 'up'; d.poseK = 1; } else if (P.st === 'cuffed') { d.pose = 'back'; d.poseK = 1; P.kneel = KNEEL; } return; }
@@ -221,43 +298,53 @@ export class RaidPeople {
   }
   stop() {
     this.on = false; this.act = null;
-    for (const P of this.list) { P.arm?.removeFromParent(); P.d.sideArm = null; if (P.d.handgun) P.d.setHandgun(false); P.d.soak = null; if (P.d.brain) { P.d.brain.gun = null; P.d.brain.tac = null; } P.d.ctl = null; P.d.pose = null; P.d.noAim = false; }
+    for (const P of this.list) { P.arm?.removeFromParent(); P.d.netHit = null; P.view = null; P.d.sideArm = null; if (P.d.handgun) P.d.setHandgun(false); P.d.soak = null; if (P.d.brain) { P.d.brain.gun = null; P.d.brain.tac = null; } P.d.ctl = null; P.d.pose = null; P.d.noAim = false; }
   }
 
   // 대원 목소리 (고른 대원마다 한 목소리)
   get op() { return opById(settings.operator).id; }
-  scream(P, d) { const A = this.o.audio.at?.(d.root.position) || {}; this.o.audio.scream?.(A.pan ?? this.pan(d), !!d.woman, A.dist); }
+  scream(P, d) { if (this.mp?.host) this.mp.send({ k: 'rsc', i: this.list.indexOf(P) }); const A = this.o.audio.at?.(d.root.position) || {}; this.o.audio.scream?.(A.pan ?? this.pan(d), !!d.woman, A.dist); }
   say(key, o) { return this.o.audio.voice?.(this.op, key, o); }
 
   // ───── 외치기 ─────
   yell() {
     if (this.yellCd > 0) return;
     this.yellCd = 0.9;
-    const { camera, audio, hud, physics, player } = this.o;
-    const eye = camera.position, fwd = camera.getWorldDirection(V());
-    const hit = [];
-    for (const P of this.list) {
-      const d = P.d; if (!d.alive || !d.root.visible) continue;
-      const c = d.chest(V()), to = c.clone().sub(eye), dist = to.length(); to.divideScalar(dist);
-      const near = dist < 3.2, cone = to.dot(fwd);
-      if (P.kind === 'sus' && dist < 11 && Math.abs(to.y * dist) < 2.4) P.warned = true;   // 경고를 들음 (벽 너머라도)
-      // 외친 소리는 근처 용의자에게 들림 (못 보는 곳이면 확인하러 옴)
-      if (P.kind === 'sus' && P.st === 'free' && dist < 11 && d.brain?.state === 'patrol') d.brain.suspect(eye, 0.6);
-      if (dist > 14 || (!near && cone < 0.8) || (near && cone < 0.2)) continue;
-      if (physics.ray(eye, to, Math.max(0, dist - 0.35), player.collider, PLAYER_QUERY)) continue;
-      hit.push([P, dist]);
-    }
+    const { camera, audio, hud } = this.o, eye = camera.position, fwd = camera.getWorldDirection(V()), hit = this.earshot(eye, fwd);
     let line;
     if (hit.some(([P]) => P.kind === 'sus' && ACTIVE.has(P.st))) line = YELL_SUS;
     else { this.yellI = ((this.yellI ?? -1) + 1) % YELLS.length; line = YELLS[this.yellI]; }
     if (!this.say(line[0])) audio.shout?.();   // 목소리를 아직 못 받았으면 예전 소리
     hud.toast(line[1], 1.1);
-    for (const [P, dist] of hit) this.yelledAt(P, dist);
-    const n = hit.length;
-    return n;
+    this.mp?.yelled(eye, fwd, line[0]);   // 동료에게도 들림 · 참가자의 외침은 방장이 판정
+    if (!this.guest) this.yellFx(eye, hit, this.mp ? this.mp.slot : 0);
+    return hit.length;
   }
-  yelledAt(P, dist) {
-    const d = P.d, B = d.brain, eye = this.o.camera.position;
+  // 외친 말이 똑바로 닿은 사람들 [사람, 거리]
+  earshot(eye, fwd) {
+    const { physics, player } = this.o, hit = [];
+    for (const P of this.list) {
+      const d = P.d; if (!d.alive || !d.root.visible) continue;
+      const c = d.chest(V()), to = c.clone().sub(eye), dist = to.length(); to.divideScalar(dist);
+      const near = dist < 3.2, cone = to.dot(fwd);
+      if (dist > 14 || (!near && cone < 0.8) || (near && cone < 0.2)) continue;
+      if (physics.ray(eye, to, Math.max(0, dist - 0.35), player.collider, PLAYER_QUERY)) continue;
+      hit.push([P, dist]);
+    }
+    return hit;
+  }
+  // 외침의 효과 (방장 · 혼자). by: 외친 대원
+  yellFx(eye, hit, by) {
+    for (const P of this.list) {
+      const d = P.d; if (P.kind !== 'sus' || !d.alive || !d.root.visible) continue;
+      const c = d.chest(V()), dist = c.distanceTo(eye); if (dist >= 11) continue;
+      if (Math.abs(c.y - eye.y) < 2.4) P.warned = true;   // 경고를 들음 (벽 너머라도)
+      if (P.st === 'free' && d.brain?.state === 'patrol') d.brain.suspect(eye, 0.6);   // 외친 소리는 근처 용의자에게 들림 (못 보는 곳이면 확인하러 옴)
+    }
+    for (const [P, dist] of hit) { this.mp?.focus(P, by, 4); this.yelledAt(P, dist, eye); }
+  }
+  yelledAt(P, dist, eye) {
+    const d = P.d, B = d.brain;
     P.yells++;
     const stunned = d.stun > 0.05 || performance.now() / 1000 - P.flashT < 4;
     if (P.kind !== 'sus') {
@@ -270,7 +357,7 @@ export class RaidPeople {
     P.warned = true;
     if (P.st === 'comply') { P.t = Math.max(P.t, 1.2); P.fakeT += 2; this.shake(P, 6); if (P.morale < 6) P.fake = false; return; }   // 이미 항복: 무릎 꿇리고 딴생각을 누름
     if (!ACTIVE.has(P.st) || P.st === 'reach' || P.st === 'draw') return;
-    if (P.wait) { P.wait = false; d.relaxed = false; if (P.force === 'comply') this.comply(P); else { P.refused = true; this.fight(P, 0.9); this.o.hud.toast('불응 — 사격 허가', 1.6); } return; }
+    if (P.wait) { P.wait = false; d.relaxed = false; if (P.force === 'comply') this.comply(P); else { P.refused = true; this.fight(P, 0.9); this.toast('불응 — 사격 허가', 1.6); } return; }
     const cold = B && B.state !== 'combat' && P.st === 'free';   // 아직 눈치채지 못함 = 기습
     // 처음 한 번에 갈림: 따르거나, 안 따르고 싸움 (불응 → 사살해도 정당)
     if (!P.refused) {
@@ -286,9 +373,9 @@ export class RaidPeople {
   // 불응: 잠깐 뒤 총을 들어 쏘거나, 달아나 숨었다가 싸움
   refuse(P) {
     const d = P.d; P.refused = true;
-    if (!d.down && !d.disarmed && d.root.position.distanceTo(this.o.camera.position) > 3 && Math.random() < TRAITS[P.trait].flee) { this.take(P, 'run'); P.fleeT = 2 + Math.random() * 2; P.flee = null; }
+    if (!d.down && !d.disarmed && d.root.position.distanceTo(this.who(P).eye) > 3 && Math.random() < TRAITS[P.trait].flee) { this.take(P, 'run'); P.fleeT = 2 + Math.random() * 2; P.flee = null; }
     else this.fight(P, 0.35 + Math.random() * 0.45);
-    this.o.hud.toast('불응 — 사격 허가', 1.3);
+    this.toast('불응 — 사격 허가', 1.3);
   }
   // 사복 · 권총 일부: 눈치채기 전에는 총을 허리 뒤에 숨기고 민간인처럼 서 있음 → 싸우기로 하면 꺼냄 (꺼내는 동안은 못 쏨)
   hidden(P, dt) {
@@ -304,18 +391,18 @@ export class RaidPeople {
   // 사기 깎기 (성향마다 정도가 다름)
   shake(P, n) { if (P.kind === 'sus' && P.d.alive) P.morale = clamp(P.morale - n * TRAITS[P.trait].k, 0, 100); }
   shakeNear(p, r, n, skip) { for (const P of this.list) if (P !== skip && ACTIVE.has(P.st)) { const q = P.d.root.position; if (Math.abs(q.y - p.y) < 2.4 && q.distanceTo(p) < r) this.shake(P, n); } }
-  breach(p) { if (this.on) { this.tac?.loud(0.12); this.breachT = now(); this.shakeNear(p, 9, M.breach); } }
+  breach(p) { if (this.guest) { this.mp.send({ k: 'rbr', p: p.toArray() }, 0); return; } if (this.on) { this.tac?.loud(0.12); this.breachT = now(); this.shakeNear(p, 9, M.breach); } }
   // 공격 행동(사격 · 총 집기 · 숨긴 무기): 2초 동안 무력 사용 정당 + 그 사람에게 받은 감점(사망 제외) 취소
   aggress(P) {
     if (this.tac) this.tac.loud(0.03);
     P.threatT = now();
     const n = this.events.length; this.events = this.events.filter(e => e.P !== P || e.dead);
-    if (this.events.length < n) this.o.hud.toast('계속 공격함 — 감점 취소', 1.6);
+    if (this.events.length < n) { this.evN++; this.toast('계속 공격함 — 감점 취소', 1.6); }
   }
   // 먼저 쏨(찌름): 그 용의자와 그 총격전 근처의 용의자는 그 뒤로 숨거나 달아나도 경고 없이 사살해도 됨 (항복 · 비무장 · 중상 · 수갑은 그대로 보호)
   attack(P) {
     const p = P.d.root.position;
-    if (!P.foe && !P.warned && !this.saidFoe) { this.saidFoe = true; this.o.hud.toast('적이 먼저 발포 — 경고 없이 사격 가능', 1.8); }
+    if (!P.foe && !P.warned && !this.saidFoe) { this.saidFoe = true; this.toast('적이 먼저 발포 — 경고 없이 사격 가능', 1.8); }
     for (const Q of this.list) if (Q.kind === 'sus' && !Q.foe) { const q = Q.d.root.position; if (Q === P || Math.abs(q.y - p.y) < 2.4 && q.distanceTo(p) < FOE_R) Q.foe = true; }
     this.aggress(P);
   }
@@ -323,29 +410,29 @@ export class RaidPeople {
   // 다시 싸움: AI 에게 돌려줌
   fight(P, react = 0.35) {
     const d = P.d, B = d.brain; d.ctl = null; d.pose = null; d.noAim = false; P.st = 'free'; P.kneel = 0;
-    B.alert(this.o.camera.position, false); B.state = 'combat'; B.reactT = react; if (B.mode === 'hide') B.mode = 'pick';
+    B.alert(this.who(P).eye, false); B.state = 'combat'; B.reactT = react; if (B.mode === 'hide') B.mode = 'pick';
   }
   comply(P) {
     const d = P.d;
-    if (P.kind !== 'sus') { P.st = 'comply'; P.t = 0; d.noAim = true; d.pose = 'up'; this.o.hud.toast('민간인 따름', 0.9); return; }
+    if (P.kind !== 'sus') { P.st = 'comply'; P.t = 0; d.noAim = true; d.pose = 'up'; this.toast('민간인 따름', 0.9); return; }
     if (!d.disarmed) { const f = V(-Math.sin(d.root.rotation.y), 0, -Math.cos(d.root.rotation.y)); d.dropRifle(f.multiplyScalar(0.6).add(V((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4)), 0.7); d.disarmed = true; }
     if (P.hold?.out) this.dropArm(P);
     this.take(P, 'comply'); P.calmT = now();
     P.fake = !this.scripted && !P.faked && Math.random() < TRAITS[P.trait].fake * (P.morale < 8 ? 0.4 : 1);
     P.fakeT = 3.5 + Math.random() * 5;
     if (d.brain) { d.brain.fetchT = 0; d.brain.pickT = 0; }
-    d.pose = 'up'; this.o.hud.toast('용의자 항복 — 수갑', 1);
+    d.pose = 'up'; this.toast('용의자 항복 — 수갑', 1);
     this.shakeNear(d.root.position, 10, M.friend, P);
   }
   // 몸에 맞아 죽을 만큼 다침 → 가끔 숨이 붙은 채 쓰러짐 (총을 놓침 · 수갑을 채워야 함). 참이면 hit() 이 살려 둠
   mercy(d, zone, info) {
     const P = this.byD.get(d);
-    if (!this.on || this.scripted || !P || P.kind !== 'sus' || P.incap || P.killBad || P.st === 'cuffed' || zone === 'head' || info.blast || info.burn || Math.random() > INCAP_P) return false;
+    if (!this.on || this.guest || this.scripted || !P || P.kind !== 'sus' || P.incap || P.killBad || P.st === 'cuffed' || zone === 'head' || info.blast || info.burn || Math.random() > INCAP_P) return false;
     if (!d.disarmed) d.disarm(info.dir ? V(info.dir.x, 0, info.dir.z) : null);
     if (P.hold?.out) this.dropArm(P);
     P.incap = true; this.take(P, 'incap'); P.calmT = now(); d.collapse(Math.random() < 0.5 ? 'Left' : 'Right');
     P.fake = P.hold?.kind === 'pistol' && !P.hold.collected && !P.hold.dropped && Math.random() < 0.5; P.fakeT = 4 + Math.random() * 5;
-    this.o.hud.toast('용의자 중상 — 수갑 필요', 1.3); this.shakeNear(d.root.position, 10, M.friend, P);
+    this.toast('용의자 중상 — 수갑 필요', 1.3); this.shakeNear(d.root.position, 10, M.friend, P);
     return true;
   }
   // 손에 든 숨긴 무기를 바닥에 떨어뜨림
@@ -362,11 +449,11 @@ export class RaidPeople {
 
   // ───── 조종: 항복한 용의자 ─────
   susCtl(P, dt) {
-    const d = P.d, eye = this.o.camera.position, me = d.root.position;
+    const d = P.d, W = this.who(P), eye = W.eye, me = d.root.position;
     const face = Math.atan2(-(eye.x - me.x), -(eye.z - me.z));
     P.t += dt;
     if (P.st === 'cuffed') { P.kneel += (KNEEL - P.kneel) * Math.min(1, dt * 3); d.pose = 'back'; d.poseK = Math.min(1, d.poseK + dt * 3); return { crouch: P.kneel }; }
-    const D = this.o.camera.getWorldDirection(V()), to = V(me.x - eye.x, me.y + 1.1 - eye.y, me.z - eye.z), dist = to.length(), look = D.dot(to.divideScalar(dist || 1));
+    const dist = Math.hypot(me.x - eye.x, me.y + 1.1 - eye.y, me.z - eye.z);
     if (P.st === 'run') {   // 총을 든 채 다른 곳으로 달아나 숨었다가 다시 싸움
       P.fleeT -= dt;
       if (!P.flee || this.moveTo(d, P.flee, 3.6, dt, P)) P.flee = this.fleePoint(d, eye);
@@ -375,18 +462,18 @@ export class RaidPeople {
     }
     if (P.st === 'draw') {   // 허리춤에 손을 넣음 → 권총 · 칼
       d.pose = 'waist'; d.poseK = 1; P.kneel *= Math.max(0, 1 - dt * 3);
-      if (P.t > 0.75) { P.hold.out = true; P.st = 'armed'; P.t = 0; P.shotT = 0.15; d.sideArm = P.arm || null; if (P.arm) P.arm.visible = true; this.aggress(P); this.o.hud.toast(`${HOLD_N[P.hold.kind]}을 꺼냄!`, 1.2); }
+      if (P.t > 0.75) { P.hold.out = true; P.st = 'armed'; P.t = 0; P.shotT = 0.15; d.sideArm = P.arm || null; if (P.arm) P.arm.visible = true; this.aggress(P); this.toast(`${HOLD_N[P.hold.kind]}을 꺼냄!`, 1.2); }
       return { face, crouch: P.kneel };
     }
     if (P.st === 'armed') {
-      const sees = this.sees(d), dead = this.o.player.dead; P.shotT -= dt; d.aimPitch = Math.atan2(eye.y - 0.25 - (me.y + (d.down ? 0.75 : 1.4)), Math.max(0.5, Math.hypot(eye.x - me.x, eye.z - me.z)));
+      const sees = this.sees(d, eye), dead = W.player.dead; P.shotT -= dt; d.aimPitch = Math.atan2(eye.y - 0.25 - (me.y + (d.down ? 0.75 : 1.4)), Math.max(0.5, Math.hypot(eye.x - me.x, eye.z - me.z)));
       if (P.hold.kind === 'pistol') {
         d.pose = 'point'; d.poseK = 1;
         if (P.shotT <= 0 && sees && !dead && d.stun <= 0) {
           P.shotT = 0.45 + Math.random() * 0.35; this.attack(P);
-          const hit = Math.random() < clamp(0.62 - dist * 0.03, 0.2, 0.55) * (this.o.player.sprinting ? 0.6 : 1), mz = d.b.RightHand.getWorldPosition(V());
+          const hit = Math.random() < clamp(0.62 - dist * 0.03, 0.2, 0.55) * (W.player.sprinting ? 0.6 : 1), mz = d.b.RightHand.getWorldPosition(V());
           const end = hit ? eye.clone().add(V(0, -0.25, 0)) : eye.clone().add(V((Math.random() - 0.5) * 1.6, 0.35, (Math.random() - 0.5) * 1.6));
-          this.o.effects.tracer?.(mz, end); this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.95 * 8 / (6 + dist), { pan: this.pan(d) });
+          this.o.effects.tracer?.(mz, end); this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.95 * 8 / (6 + mz.distanceTo(this.o.camera.position)), { pan: this.pan(d) }); this.mp?.shotFx(P, 1, end, hit);
           if (hit) d.brain.w.onPlayerHit(13, me, null, 'pistol');
         }
         return { face, crouch: 0 };
@@ -394,7 +481,7 @@ export class RaidPeople {
       d.pose = 'stab'; d.poseK = 1; d.stabK = Math.max(0, (d.stabK || 0) - dt * 3.2);
       const t = V(eye.x, me.y, eye.z), dd = t.distanceTo(me);
       if (dd > 1.15 && !d.down && d.stun <= 0) { this.moveTo(d, t, 3.5, dt, P); return { speed: 3.5, run: true, face }; }
-      if (dd < 1.6 && P.shotT <= 0 && sees && !dead && d.stun <= 0) { P.shotT = 0.95; d.stabK = 1; this.attack(P); this.o.audio.swish?.(); d.brain.w.onPlayerHit(24, me, null, 'knife'); }
+      if (dd < 1.6 && P.shotT <= 0 && sees && !dead && d.stun <= 0) { P.shotT = 0.95; d.stabK = 1; this.attack(P); this.o.audio.swish?.(); this.mp?.shotFx(P, 2, eye, true); d.brain.w.onPlayerHit(24, me, null, 'knife'); }
       return { face };
     }
     if (P.st === 'reach') {   // 거짓 항복: 떨어진 총으로 몸을 날림
@@ -405,21 +492,21 @@ export class RaidPeople {
       P.pickT = (P.pickT || 0) + dt;
       if (P.pickT > 0.45) {   // 총을 집고 교전
         d.pickUp(); P.weapon = null; this.aggress(P); this.fight(P, 0.25); d.brain.mode = 'close';
-        this.o.hud.toast('거짓 항복!', 1.2);
+        this.toast('거짓 항복!', 1.2);
       }
       return { crouch: 1, face };
     }
-    const hidden = P.hold && !P.hold.collected && !P.hold.dropped, away = look < 0.85 || dist > 6;
+    const hidden = P.hold && !P.hold.collected && !P.hold.dropped, away = !this.watched(P), busy = this.act?.P === P || !!this.mp?.busy(P);
     if (P.st === 'incap') {   // 중상: 주저앉아 신음. 숨긴 권총이 있으면 한눈팔 때 꺼냄
       d.pose = 'side'; d.poseK = Math.min(1, d.poseK + dt * 3);
-      if (P.fake && hidden && (P.fakeT -= dt) <= 0 && away && dist < 12 && !(this.act?.P === P)) { P.faked = true; P.fake = false; this.take(P, 'draw'); this.aggress(P); }
+      if (P.fake && hidden && (P.fakeT -= dt) <= 0 && away && dist < 12 && !busy) { P.faked = true; P.fake = false; this.take(P, 'draw'); this.aggress(P); }
       return {};
     }
     // 항복: 손 들기 → 잠시 뒤 무릎
     d.pose = 'up'; d.poseK = Math.min(1, d.poseK + dt * 3.5);
     if (P.t > 1.6) P.kneel += (KNEEL - P.kneel) * Math.min(1, dt * 2.5);
     // 거짓 항복: 플레이어가 멀어지거나 다른 데를 보면 숨긴 무기를 꺼내거나, 회수하지 않은 총을 다시 집음
-    if (P.fake && (P.fakeT -= dt) <= 0 && !(this.act?.P === P)) {
+    if (P.fake && (P.fakeT -= dt) <= 0 && !busy) {
       const rp = d.rifleSpot(), gun = rp && !P.weapon?.collected && !d.down && rp.distanceTo(me) < 3.2 && Math.abs(rp.y - me.y) < 0.8;
       const go = (st) => { P.faked = true; P.fake = false; this.take(P, st); d.noAim = false; P.pickT = 0; this.aggress(P); if (st === 'reach') P.kneel = 0; else this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.5, { pan: this.pan(d) }); };
       if (hidden && (away || (P.trait === 'fanatic' && dist < 3.5))) go('draw');
@@ -430,7 +517,7 @@ export class RaidPeople {
 
   // ───── 조종: 민간인 · 인질 ─────
   civCtl(P, dt) {
-    const d = P.d, eye = this.o.camera.position, me = d.root.position;
+    const d = P.d, eye = this.who(P).eye, me = d.root.position;
     const face = Math.atan2(-(eye.x - me.x), -(eye.z - me.z));
     P.t += dt;
     const ease = (want, rate = 3) => { d.poseK += ((want ? 1 : 0) - d.poseK) * Math.min(1, dt * rate); };
@@ -439,7 +526,7 @@ export class RaidPeople {
     if (P.st === 'comply') { d.pose = 'up'; ease(true, 4); P.kneel += (KNEEL - P.kneel) * Math.min(1, dt * 2.5); return { crouch: P.kneel, face }; }
     // 총소리 · 문 차는 소리를 들었거나 눈앞에 대원이 나타나면 웅크림 (일부는 달아남)
     const now = performance.now() / 1000, dist = Math.hypot(eye.x - me.x, eye.z - me.z);
-    if (P.st === 'idle' && (now - P.heardT < 0.3 || (dist < 6 && Math.abs(eye.y - me.y - 1.5) < 1.5 && this.sees(d)))) {
+    if (P.st === 'idle' && (now - P.heardT < 0.3 || (dist < 6 && Math.abs(eye.y - me.y - 1.5) < 1.5 && this.sees(d, eye)))) {
       if (!this.scripted && Math.random() < 0.35) this.startFlee(P); else P.st = 'cower';
       this.scream(P, d);
     }
@@ -453,8 +540,13 @@ export class RaidPeople {
     if (P.st === 'cower') { d.pose = 'head'; ease(true, 4); P.kneel += (1.0 - P.kneel) * Math.min(1, dt * 3); return { crouch: P.kneel, face: dist < 8 ? face + Math.PI * 0.75 : null }; }
     d.pose = 'side'; ease(true); return { crouch: 0 };
   }
-  sees(d) {
-    const h = d.head(V()), eye = this.o.camera.position, to = eye.clone().sub(h), l = to.length(); to.divideScalar(l);
+  // 누군가 6m 안에서 이 사람을 보고 있음 (한눈팔면 거짓 항복 · 숨긴 무기)
+  watched(P) {
+    const c = P.d.root.position;
+    return (this.mp?.host ? this.mp.ups() : [this.me]).some(W => { const x = c.x - W.eye.x, y = c.y + 1.1 - W.eye.y, z = c.z - W.eye.z, l = Math.hypot(x, y, z), D = W.look(); return l <= 6 && (D.x * x + D.y * y + D.z * z) / (l || 1) >= 0.85; });
+  }
+  sees(d, eye) {
+    const h = d.head(V()), to = eye.clone().sub(h), l = to.length(); to.divideScalar(l);
     return !this.o.physics.ray(h, to, Math.max(0, l - 0.3), this.o.player.collider, PLAYER_QUERY);
   }
   floorAt(x, z, y0) { const h = this.o.physics.ray({ x, y: y0 + 1.6, z }, DOWN, 2.4, this.o.player.collider, PLAYER_QUERY); return h && h.normal.y > 0.7 ? h.point.y : null; }
@@ -478,30 +570,37 @@ export class RaidPeople {
     return null;
   }
   heard(pos, r) {
-    if (!this.on) return;
+    if (!this.on || this.guest) return;
     if (r > 10) this.tac?.loud(r > 20 ? 0.06 : 0.04);   // 총소리가 이어질수록 용의자가 덜 머뭇거림
     const now = performance.now() / 1000;
     for (const P of this.list) if (P.d.alive && P.d.root.position.distanceTo(pos) < r) { P.heardT = now; if (ACTIVE.has(P.st) && P.supp < 24 && r > 10) { P.supp += M.shots; this.shake(P, M.shots * 0.6); } }   // 총소리: 용의자는 조금씩 위축
   }
-  flashed() { const t = now(); for (const P of this.list) if (P.d.stun > 0.5) { if (t - P.flashT > 2) this.shake(P, M.flash); P.flashT = t; } }
+  flashed() { if (this.guest) return; const t = now(); for (const P of this.list) if (P.d.stun > 0.5) { if (t - P.flashT > 2) this.shake(P, M.flash); P.flashT = t; } }
 
+  // 지금 쏘면 부당한가 → 정당하면 null
+  verdict(P) {
+    const d = P.d, t = now(), rp = d.disarmed ? d.rifleSpot() : null, going = !!(rp && d.brain?.fetchT > 0 && rp.distanceTo(d.root.position) < 8);
+    return judge({ kind: P.kind, st: P.st, armed: !d.disarmed, going, hot: P.hot, warned: P.warned, foe: P.foe, threat: t - P.threatT, calm: t - P.calmT });
+  }
   // ───── 교전 규칙: 맞기 직전 상태로 판정 ─────
   hurt(d, dmg, info) {
-    const P = this.byD.get(d); if (!P || !this.on) return;
+    const P = this.byD.get(d); if (!P || !this.on || this.guest) return;
+    const by = info.by ?? this.mp?.slot ?? 0; this.mp?.focus(P, by, 3);
     const t = now(), dead = d.hp - dmg <= 0 || (info.zone || info.proxy?.userData.zone) === 'head';
-    const rp = d.disarmed ? d.rifleSpot() : null, going = !!(rp && d.brain?.fetchT > 0 && rp.distanceTo(d.root.position) < 8);
-    let bad = judge({ kind: P.kind, st: P.st, armed: !d.disarmed, going, hot: P.hot, warned: P.warned, foe: P.foe, threat: t - P.threatT, calm: t - P.calmT });
+    let bad = this.verdict(P);
     if (!bad && P.badE && t - P.hurtT < 1.2 && t - P.threatT > 2) bad = P.badE;   // 부당한 연사의 남은 총알
+    if (info.seen === 1) bad = null;   // 멀티: 쏜 사람 화면에서는 쏴도 되는 상태였음 (전송 지연만큼 봐줌)
     if (P.kind === 'sus') this.shake(P, M.wound);
     if (!bad) return;
     if (t - P.hurtT < 1.2 && !(dead && !P.killBad)) return;   // 한 번의 연사는 한 번만
     P.hurtT = t; P.badE = bad; const pts = dead ? bad[2] : bad[1];
     if (dead) { P.killBad = true; this.events = this.events.filter(e => e.P !== P); }   // 죽으면 다쳤을 때 감점 대신
-    this.events.push({ t: this.time || 0, label: bad[0] + (dead ? ' (사망)' : ''), pts, P, dead });
-    this.o.hud.toast(`부당한 무력 사용 — ${bad[0]} (${pts})`, 2.2);
-    this.o.audio.detect?.(true);
+    this.events.push({ t: this.time || 0, label: bad[0] + (dead ? ' (사망)' : ''), pts, P, dead, by }); this.evN++;
+    if (this.mp) this.mp.foul(bad[0], pts, by); else this.foul(bad[0], pts);
     this.onBad?.(P, bad, dead, pts); if (P.wait && !dead) { P.wait = false; d.relaxed = false; if (P.force === 'comply') this.comply(P); else { P.refused = true; this.fight(P, 0.5); } }
   }
+
+  foul(name, pts, who = '') { this.o.hud.toast(`${who ? who + ' · ' : ''}부당한 무력 사용 — ${name} (${pts})`, 2.2); this.o.audio.detect?.(true); }
 
   // ───── F 행동 대상: 수갑 · 보고 · 회수 · 인질 풀기 ─────
   target(eye, fwd) {
@@ -519,8 +618,9 @@ export class RaidPeople {
       const s = den > 1e-4 ? clamp((b * e - dd) / den, 0, L) : 0;
       return a.addScaledVector(u, s);
     };
+    const T = performance.now();
     for (const P of this.list) {
-      const d = P.d;
+      const d = P.d; if (P.askT > T - 700) continue;   // 방장에게 부탁하고 답을 기다리는 중
       if (d.alive && d.root.visible) {
         const c = onBody(d);
         if (P.st === 'comply' || P.st === 'incap') consider(P, 'cuff', c, 2.3, 0.9);
@@ -530,10 +630,12 @@ export class RaidPeople {
       if (P.kind === 'sus' && d.rifleBody && !P.weapon?.collected && P.st !== 'reach') { const rp = d.rifleSpot(); if (rp) consider(P, 'collect', rp, 2.6, 0.8); }
       if (P.armAt && !P.hold.collected) consider(P, 'arm', P.armAt, 2.6, 0.8);
     }
+    for (const m of this.mp?.downs() || []) consider(m, 'revive', V(m.feet.x, m.feet.y + 0.35, m.feet.z), 2.4, 0.75);   // 쓰러진 동료
     return best;
   }
   label(t, touch) {
     if (!t) return null;
+    if (t.kind === 'revive') return touch === 'btn' ? '일으키기' : `${t.P.name} 일으키기 · ${touch ? '버튼' : 'F'} 길게`;
     const who = t.P.kind === 'sus' ? '용의자' : t.P.kind === 'hos' ? '인질' : '민간인';
     if (touch === 'btn') return { cuff: '수갑', free: '풀기', report: '보고', collect: '회수', arm: '회수' }[t.kind];
     const k = touch ? '버튼' : 'F';
@@ -544,13 +646,18 @@ export class RaidPeople {
     if (!t) return null;
     if (t.kind === 'report') { this.report(t.P); return null; }
     if (t.kind === 'cuff' && this.cuffs <= 0) { this.o.hud.toast('수갑이 없습니다', 1); return null; }
-    this.act = { ...t, k: 0, need: t.kind === 'collect' || t.kind === 'arm' ? COLLECT_T : t.kind === 'free' ? FREE_T : CUFF_T };
-    if (t.kind === 'cuff') this.o.audio.cuff?.(0); else if (t.kind === 'free') this.o.audio.click?.(0, 1500);
+    this.act = { ...t, k: 0, need: t.kind === 'collect' || t.kind === 'arm' ? COLLECT_T : t.kind === 'free' ? FREE_T : t.kind === 'revive' ? REVIVE_T : CUFF_T };
+    if (t.kind === 'revive') this.o.audio.one?.(['act/cloth1', 'act/cloth2'], 0.6); else if (t.kind === 'cuff') this.o.audio.cuff?.(0); else if (t.kind === 'free') this.o.audio.click?.(0, 1500);
     return 0;
   }
   // 누르는 동안: 조준이 조금 흔들려도 끊기지 않게 대상 상태 · 거리만 확인
   hold(dt) {
     const A = this.act; if (!A) return null;
+    if (A.kind === 'revive') {
+      if (A.P.st !== 'down' || Math.hypot(A.P.feet.x - this.o.camera.position.x, A.P.feet.z - this.o.camera.position.z) > 2.5) { this.act = null; return null; }
+      if ((A.k += dt / A.need) < 1) return A.k;
+      this.act = null; this.mp?.raise(A.P.slot); return 1;
+    }
     const d = A.P.d, eye = this.o.camera.position;
     const item = A.kind === 'collect' || A.kind === 'arm', pt = A.kind === 'collect' ? d.rifleSpot() : A.kind === 'arm' ? A.P.armAt : d.alive ? d.chest(V()) : null;
     const ok = pt && pt.distanceTo(eye) < (item ? 2.6 : 2.7) && (A.kind === 'collect' ? !!d.rifleBody : A.kind === 'arm' ? !A.P.hold.collected : A.kind === 'cuff' ? A.P.st === 'comply' || A.P.st === 'incap' : A.P.st === 'bound');
@@ -560,38 +667,50 @@ export class RaidPeople {
     return A.k;
   }
   release() { this.act = null; }
-  finish(A) {
-    const P = A.P, d = P.d, { audio, hud } = this.o;
-    if (A.kind === 'cuff') {
+  // 다 누름: 참가자는 방장에게 부탁하고, 방장이 한 일을 모두에게 알리면 화면 · 소리(show)가 나옴
+  finish(A) { if (this.guest) this.mp.ask(A.kind, A.P); else this.apply(A.kind, A.P, this.mp ? this.mp.slot : 0); }
+  report(P) { if (P.reported) return; if (this.guest) this.mp.ask('report', P); else this.apply('report', P, this.mp ? this.mp.slot : 0); }
+  // 한 일을 상태에 반영 (방장 · 혼자). by: 한 대원 · 이미 끝난 일이면 무시 (두 사람이 동시에 누름)
+  apply(kind, P, by) {
+    const d = P.d; let x = '';
+    if (kind === 'cuff') {
+      if (P.st !== 'comply' && P.st !== 'incap' || this.cuffs <= 0) return;
       this.cuffs--; P.st = 'cuffed'; P.cuffed = true; P.secured = P.kind !== 'sus'; d.poseK = 0.2;
       if (P.kind === 'sus') d.ctl = (dt) => this.susCtl(P, dt);
-      audio.cuff?.(1);
-      let found = '';
-      if (P.hold && !P.hold.collected && !P.hold.dropped) { P.hold.collected = P.hold.found = true; found = ` · 몸수색: ${HOLD_N[P.hold.kind]}`; audio.one?.(['act/cloth1'], 0.6, { delay: 0.25 }); }
-      hud.toast(`${P.kind === 'sus' ? (P.incap ? '중상 용의자 체포' : '용의자 체포') : '민간인 안전 확보'}${found} · 남은 수갑 ${this.cuffs}`, 1.5);
-      if (P.kind === 'sus') this.shakeNear(d.root.position, 10, M.friend, P); this.say('c2', { delay: 0.1 });
-    } else if (A.kind === 'free') {
-      P.st = 'free2'; P.secured = true; audio.click?.(0, 2200); hud.toast('인질 확보', 1.3);
-    } else if (A.kind === 'arm') {
-      P.hold.collected = true; if (P.arm) P.arm.visible = false;
-      audio.pickup?.(); hud.toast('숨긴 무기 회수', 0.9); this.say('w1', { delay: 0.15 });
-    } else if (A.kind === 'collect') {
-      if (d.rifleBody) { d.physics.world.removeRigidBody(d.rifleBody); d.rifleBody = null; }
-      d.rifle.visible = false; P.weapon = { collected: true };
-      audio.pickup?.(); hud.toast('무기 회수', 0.9); this.say('w1', { delay: 0.15 });
-    }
+      if (P.hold && !P.hold.collected && !P.hold.dropped) { P.hold.collected = P.hold.found = true; x = P.hold.kind; }
+      if (P.kind === 'sus') this.shakeNear(d.root.position, 10, M.friend, P);
+    } else if (kind === 'free') { if (P.st !== 'bound') return; P.st = 'free2'; P.secured = true; }
+    else if (kind === 'arm') { if (!P.hold || P.hold.collected) return; P.hold.collected = true; if (P.arm) P.arm.visible = false; }
+    else if (kind === 'collect') { if (P.weapon?.collected || !d.rifleBody) return; this.takeGun(P); }
+    else if (kind === 'report') { if (P.reported || !(P.st === 'cuffed' || P.st === 'free2' || !d.alive)) return; P.reported = true; }
+    else return;
+    this.mp?.did(kind, P, by, x);
+    this.show(kind, P, by, x);
   }
-  report(P) {
-    if (P.reported) return;
-    P.reported = true;
-    const what = !P.d.alive ? (P.kind === 'sus' ? '용의자 사망' : P.kind === 'hos' ? '인질 사망' : '민간인 사망') : P.kind === 'sus' ? '용의자 체포' : P.kind === 'hos' ? '인질 확보' : '민간인 확보';
-    this.o.audio.radio?.(); this.o.hud.toast(`본부, ${what} 보고`, 1.3);
-    this.say(!P.d.alive ? (P.kind === 'sus' ? 'rd' : 'rx') : P.kind === 'sus' ? 'rs' : P.kind === 'hos' ? 'rh' : 'rc', { delay: 0.25 });
+  // 한 일의 소리 · 알림 · 말. 동료가 한 일은 이름을 붙이고 작게
+  show(kind, P, by, x) {
+    const { audio, hud } = this.o, who = this.nameOf(by), pre = who ? who + ' · ' : '', far = who ? P.d.root.position.distanceTo(this.o.camera.position) : 0, near = far < 12;
+    const line = (key, o) => who ? this.mp.voice(by, key, o) : this.say(key, o);
+    if (kind === 'cuff') {
+      if (near) audio.cuff?.(1); if (x && near) audio.one?.(['act/cloth1'], 0.6, { delay: 0.25 });
+      hud.toast(`${pre}${P.kind === 'sus' ? (P.incap ? '중상 용의자 체포' : '용의자 체포') : '민간인 안전 확보'}${x ? ` · 몸수색: ${HOLD_N[x]}` : ''} · 남은 수갑 ${this.cuffs}`, 1.5); line('c2', { delay: 0.1 });
+    } else if (kind === 'free') { if (near) audio.click?.(0, 2200); hud.toast(pre + '인질 확보', 1.3); }
+    else if (kind === 'arm' || kind === 'collect') { if (near) audio.pickup?.(); hud.toast(pre + (kind === 'arm' ? '숨긴 무기 회수' : '무기 회수'), 0.9); line('w1', { delay: 0.15 }); }
+    else if (kind === 'report') {
+      const up = P.d.alive, what = !up ? (P.kind === 'sus' ? '용의자 사망' : P.kind === 'hos' ? '인질 사망' : '민간인 사망') : P.kind === 'sus' ? '용의자 체포' : P.kind === 'hos' ? '인질 확보' : '민간인 확보';
+      audio.radio?.(); hud.toast(`${pre}본부, ${what} 보고`, 1.3);
+      line(!up ? (P.kind === 'sus' ? 'rd' : 'rx') : P.kind === 'sus' ? 'rs' : P.kind === 'hos' ? 'rh' : 'rc', { delay: 0.25 });
+    }
   }
 
   // ───── 매 프레임 ─────
   update(dt) {
     if (!this.on) return;
+    if (this.guest) {   // 참가자: 시간과 쓰러진 자리만 (나머지는 방장이 보냄)
+      this.yellCd -= dt; if (!this.done) this.time += dt;
+      for (const { d, P } of this.list.map(P => ({ d: P.d, P }))) if (!d.alive && d.root.visible && d.deathT > 0) { if (!P.deadAt) P.deadAt = d.ragdoll ? d.ragdoll.center().clone() : d.chest(V()); else if (d.ragdoll && d.deathT < 4) P.deadAt.copy(d.ragdoll.center()); }
+      return;
+    }
     this.tac?.tick(dt); this.yellCd -= dt; if (!this.done) this.time += dt;
     for (const P of this.list) {
       const d = P.d;
@@ -618,12 +737,12 @@ export class RaidPeople {
   }
   tick() {
     // 사기가 바닥나면 외치지 않아도 스스로 항복 (대원이 보일 때)
-    const eye = this.o.camera.position;
-    for (const P of this.list) if (P.st === 'free' && P.kind === 'sus' && P.d.alive && P.morale < M.self && P.d.root.position.distanceTo(eye) < 14 && this.sees(P.d)) this.comply(P);
+    const eyes = (this.mp?.host ? this.mp.ups() : [this.me]).map(W => W.eye);
+    for (const P of this.list) if (P.st === 'free' && P.kind === 'sus' && P.d.alive && P.morale < M.self && eyes.some(e => P.d.root.position.distanceTo(e) < 14 && this.sees(P.d, e))) this.comply(P);
     if (!this.cleared()) { this.clearLeft = null; return; }
     // 모두 확보: 남은 보고 · 무기 회수를 마칠 시간을 준 뒤 끝 (다 마치면 바로)
     const L = this.left();
-    if (this.clearLeft === null) { this.clearLeft = CLEAR_T; if (L.rep + L.wep) this.o.hud.toast(`건물 확보 · 남은 보고 ${L.rep} · 무기 ${L.wep}`, 3); }
+    if (this.clearLeft === null) { this.clearLeft = CLEAR_T; if (L.rep + L.wep) this.toast(`건물 확보 · 남은 보고 ${L.rep} · 무기 ${L.wep}`, 3); }
     else this.clearLeft -= 0.5;
     if (L.rep + L.wep === 0 || this.clearLeft <= 0) this.finishRaid();
   }
@@ -675,10 +794,13 @@ export class RaidPeople {
   }
   finishRaid() {
     this.done = true;
-    const s = this.score();
-    this.o.hud.waveBanner?.(`건물 확보 · 등급 ${s.grade}`, true);
-    this.o.audio.radio?.(); this.say('ok', { delay: 0.3 });
+    const s = this.score(); this.mp?.send({ k: 'rok', g: s.grade });
+    this.doneFx(s.grade);
     this.o.onFinish?.(s);   // 결과 화면 · 보상은 main 에서 (조금 뒤)
+  }
+  doneFx(grade) {
+    this.done = true; this.o.hud.waveBanner?.(`건물 확보 · 등급 ${grade}`, true);
+    this.o.audio.radio?.(); this.say('ok', { delay: 0.3 });
   }
   pan(d) { const c = this.o.camera, e = c.matrixWorld.elements, r = V(e[0], 0, e[2]).normalize(), p = d.root.position; return clamp(V(p.x - c.position.x, 0, p.z - c.position.z).normalize().dot(r), -1, 1) * 0.8; }
 }

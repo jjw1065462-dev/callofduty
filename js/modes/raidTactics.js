@@ -5,6 +5,7 @@ import { RaidNav } from './raidNav.js';
 import { PLAN } from './raidRules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rand = (a, b) => a + Math.random() * (b - a);
+const FAR = V(1e4, 1e4, 1e4);
 const WALK = 1.35, HURRY = 2.7, OPEN_A = 1.75;
 
 export class RaidTactics {
@@ -33,7 +34,7 @@ export class RaidTactics {
     const w = W[0], D = this.o.doors, d0 = Math.hypot(w.x - me.x, w.z - me.z);
     if (d0 > 0.16) {
       // 길은 이미 빈 칸으로 골랐으니 그대로 걸음 (다른 사람이 길을 막으면 잠깐 섬)
-      const st = Math.min(d0, speed * dt), nx = me.x + (w.x - me.x) / d0 * st, nz = me.z + (w.z - me.z) / d0 * st, e = this.o.player.position(), q = Math.hypot(nx - e.x, nz - e.z);
+      const st = Math.min(d0, speed * dt), nx = me.x + (w.x - me.x) / d0 * st, nz = me.z + (w.z - me.z) / d0 * st, all = this.o.bodies?.() || [this.o.player.position()], e = all.length < 2 ? all[0] || FAR : all.reduce((a, c) => Math.hypot(nx - a.x, nz - a.z) + Math.abs(a.y - me.y) <= Math.hypot(nx - c.x, nz - c.z) + Math.abs(c.y - me.y) ? a : c), q = Math.hypot(nx - e.x, nz - e.z);
       b.faceYaw = Math.atan2(-(w.x - me.x), -(w.z - me.z));
       if (q < 0.62 && q < Math.hypot(me.x - e.x, me.z - e.z) && Math.abs(e.y - me.y) < 2) { if ((T.stuck = (T.stuck || 0) + dt) > 0.8) { T.way = null; return 'fail'; } return 'go'; }
       me.x = nx; me.z = nz; b.speed = speed; b.run = speed > 2; T.stuck = 0;

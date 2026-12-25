@@ -130,13 +130,14 @@ export class Audio {
       .then(b => { if (b) V.b[k] = b; }).catch(() => {})));
     return V.ready;
   }
-  // 말하기: 하던 말은 끊고 새 말 (겹치면 웅얼거림). 없으면 false (불러오는 중)
-  voice(op, key, { vol = 0.85, delay = 0 } = {}) {
+  // 말하기: 하던 말은 끊고 새 말 (겹치면 웅얼거림). 없으면 false (불러오는 중). ch: 말하는 사람 (멀티 동료는 자리 번호) · pan: 좌우
+  voice(op, key, { vol = 0.85, delay = 0, pan = 0, ch = 'me' } = {}) {
     const b = this.vbuf?.[op]?.b[key]; if (!b || !this.ok) return false;
-    try { this.talk?.s.stop(); } catch (e) {}
+    const T = this.talk ??= {}; try { T[ch]?.stop(); } catch (e) {}
     const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), g = c.createGain();
-    s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(this.master); s.start(t);
-    this.talk = { s }; s.onended = () => { if (this.talk?.s === s) this.talk = null; };
+    s.buffer = b; g.gain.value = vol; s.connect(g);
+    if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    s.start(t); T[ch] = s; s.onended = () => { if (T[ch] === s) T[ch] = null; };
     return true;
   }
   // 소리 켜기: 브라우저는 사용자의 탭·클릭·키 입력 안에서만 소리를 허용 → 입력마다 불러도 됨 (이미 켜져 있으면 바로 끝)

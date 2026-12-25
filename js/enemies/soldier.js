@@ -202,6 +202,7 @@ export class Soldier {
   // 추가 info: zone/part(대거처럼 판정 메시 없이 부위를 알 때), k(폭발에 가까운 정도 0~1), melee
   hit(dmg, info = {}) {
     if (!this.alive) { this.corpseHit(dmg, info); return false; }
+    if (this.netHit) return this.netHit(dmg, info);   // 멀티 급습 참가자: 판정은 방장이
     if (this.soak) dmg = this.soak(dmg, info.zone || info.proxy?.userData.zone, info);   // 급습: 방탄조끼
     this.onHurt?.(this, dmg, info);   // 급습: 맞기 직전 상태로 교전 규칙 판정
     const hp0 = this.hp;
@@ -210,16 +211,7 @@ export class Soldier {
     this.hp -= dmg;
     if (this.hp <= 0 && this.mercy?.(zone, info)) this.hp = 6;   // 급습: 숨이 붙은 채 쓰러짐
     // 피격 반응 (stagger.js): 무기 충격 vs 버팀. 움찔 = 맞은 방향으로 윗몸이 젖혀짐, 휘청 = 잠깐 멈칫(조준·이동 중단)
-    const lv = reaction(this.kind || 'soldier', info.blast ? blastPower(info.k || 0) : (info.stagger ?? 1), zone);
-    if (lv > 0 && this.hp > 0) {
-      this.flinchT = 0; this.flinchK = lv === 2 ? 1.5 : 1;
-      const d = info.dir || (info.blast ? this.root.position.clone().sub(info.blast) : null);
-      if (d) {   // 몸 기준 방향: fx > 0 이면 뒤에서 맞음(앞으로 숙음), sx 옆
-        const yaw = this.root.rotation.y, fwx = -Math.sin(yaw), fwz = -Math.cos(yaw), l = Math.hypot(d.x, d.z) || 1;
-        this.flinchF = (d.x * fwx + d.z * fwz) / l; this.flinchS = (d.x * -fwz + d.z * fwx) / l;
-      } else { this.flinchF = -1; this.flinchS = 0; }
-      if (lv === 2) this.stun = Math.max(this.stun, 0.45);
-    }
+    if (this.hp > 0) this.react(info, zone);
     // 살아남으면 쏜 쪽으로 교전 (한 번에 쓰러지면 소리칠 틈이 없음 → 본 동료만 의심)
     if (this.brain?.on && this.hp > 0) this.brain.shotBy(this.brain.w.camera.position);
     if (info.point && info.proxy && info.dir) { const w = this.wound(info); if (w) { info.surf = w.entry; info.exit = w.exit; } }
@@ -229,13 +221,26 @@ export class Soldier {
     if (this.hp <= 0) {
       this.alive = false; this.deathT = 0; this.ring.visible = false; this.held = false;
       this.fallDir = Math.random() < 0.5 ? -1 : 1;
+      this.onStruck?.(this, dmg, info, true);   // 멀티 급습 방장: 참가자에게도 알림 (몸이 무너지기 전 자세로)
       this.die(info);
       this.onDown?.(this);
       voiceHook.fn?.(this, zone === 'head' ? 'quiet' : 'dead');
       return true;
     }
+    this.onStruck?.(this, dmg, info, false);
     if (hp0 > this.hp && !(info.burn && Math.random() > 0.06)) voiceHook.fn?.(this, 'hurt');
     return false;
+  }
+  // 움찔 · 휘청
+  react(info, zone) {
+    const lv = reaction(this.kind || 'soldier', info.blast ? blastPower(info.k || 0) : (info.stagger ?? 1), zone); if (lv <= 0) return;
+    this.flinchT = 0; this.flinchK = lv === 2 ? 1.5 : 1;
+    const d = info.dir || (info.blast ? this.root.position.clone().sub(info.blast) : null);
+    if (d) {   // 몸 기준 방향: fx > 0 이면 뒤에서 맞음(앞으로 숙음), sx 옆
+      const yaw = this.root.rotation.y, fwx = -Math.sin(yaw), fwz = -Math.cos(yaw), l = Math.hypot(d.x, d.z) || 1;
+      this.flinchF = (d.x * fwx + d.z * fwz) / l; this.flinchS = (d.x * -fwz + d.z * fwx) / l;
+    } else { this.flinchF = -1; this.flinchS = 0; }
+    if (lv === 2) this.stun = Math.max(this.stun, 0.45);
   }
 
   // 가까운 폭발: 팔다리가 떨어져 나감 (폭발에 가까운 쪽부터, 가까울수록 여러 곳 · 무릎·팔꿈치 위에서 잘리기도)
@@ -699,14 +704,15 @@ export class Soldier {
       this.body.rotation.z = Math.sin(performance.now() * 0.025) * 0.04;   // 버둥거림
     } else if (this.ctl) {
       // 급습: 항복 · 수갑 · 민간인처럼 밖에서 조종 (raidPeople). { speed, run, crouch, face }
-      const c = this.ctl(dt, playerPos) || {};
+      const c = this.netC = this.ctl(dt, playerPos) || {};
       speed = c.speed || 0; run = !!c.run; crouch = c.crouch || 0;
       if (this.down) { speed = 0; run = false; crouch = 0; }
       if (c.face != null) {
         let d = c.face - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
         this.root.rotation.y += d * Math.min(1, dt * (run ? 9 : 4));
       }
-      this.aimT += (0 - this.aimT) * Math.min(1, dt * 6);
+      if (c.aim != null) { this.aimT = c.aim; this.pitch = c.pitch; }   // 멀티 급습 참가자: 방장이 보낸 조준 그대로
+      else this.aimT += (0 - this.aimT) * Math.min(1, dt * 6);
     } else if (this.brain?.on) {
       // 교전 모드: AI가 위치·방향·자세를 정함
       const B = this.brain;
@@ -718,8 +724,8 @@ export class Soldier {
         this.root.rotation.y += d * Math.min(1, dt * (run ? 9 : 6));
       }
       this.aimT = B.aim;
-      const dx = playerPos.x - this.root.position.x, dz = playerPos.z - this.root.position.z;
-      const dy = (playerPos.y + 0.45) - (this.root.position.y + 1.45 - 0.42 * crouch - 0.62 * this.downK);   // playerPos = 플레이어 몸 중심 → 가슴 높이를 겨눔
+      const tp = B.w?.pos || playerPos, dx = tp.x - this.root.position.x, dz = tp.z - this.root.position.z;   // pos: 멀티 급습에서 이 용의자가 상대하는 대원
+      const dy = (tp.y + 0.45) - (this.root.position.y + 1.45 - 0.42 * crouch - 0.62 * this.downK);   // playerPos = 플레이어 몸 중심 → 가슴 높이를 겨눔
       const wantP = B.aim > 0.5 ? clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.5) : 0;
       this.pitch += (wantP - this.pitch) * Math.min(1, dt * 4);
     } else if (this.stun <= 0) {
@@ -808,6 +814,7 @@ export class Soldier {
         const cy = Math.cos(this.aimPitch || 0), sy = Math.sin(this.aimPitch || 0);
         t = this.b.Neck.getWorldPosition(V()).addScaledVector(fwd, 0.46 * cy).addScaledVector(up, 0.46 * sy - 0.02).addScaledVector(right, sx > 0 ? 0.035 : -0.03);
         if (sx < 0) t.addScaledVector(up, -0.035);
+        if (sx < 0 && this.shieldArm) t = this.b.Neck.getWorldPosition(V()).addScaledVector(fwd, 0.36).addScaledVector(up, -0.3).addScaledVector(right, -0.17);   // 동료 아바타: 왼손은 방패를 쥠
         pole = sp.clone().addScaledVector(right, sx * 0.35).addScaledVector(up, -0.4);
       } else if (kind === 'stab') {   // 칼: 오른손을 들었다가 앞으로 찌름
         const q = this.stabK || 0;
