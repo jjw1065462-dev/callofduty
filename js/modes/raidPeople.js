@@ -9,7 +9,7 @@ import { settings } from '../settings.js';
 import { opById } from '../meta/operators.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 import { RaidTactics } from './raidTactics.js';
-import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, obeyP, judge, scoreOf } from './raidRules.js';
+import { TRAITS, TRAIT_N, M, INCAP_P, CLEAR_T, FOE_R, PISTOL_P, ROAM_P, HIDE_P, SOAK, PLATE_P, obeyP, judge, scoreOf } from './raidRules.js';
 
 const now = () => performance.now() / 1000;
 const ACTIVE = new Set(['free', 'run', 'armed', 'reach', 'draw']);   // 아직 제압하지 못한 용의자
@@ -59,7 +59,7 @@ export class RaidPeople {
     this.o = o; this.list = []; this.on = false;
     this.cuffs = 6; this.yellCd = 0; this.act = null; this.events = []; this.done = false; this.checkT = 0;
     this.byD = new Map();
-    for (const d of o.dummies.list) { d.onHurt = (x, dmg, info) => this.hurt(x, dmg, info); d.mercy = (zone, info) => this.mercy(d, zone, info); d.onFire = () => { const P = this.byD.get(d); if (P) { this.aggress(P); P.morale = Math.min(P.m0, P.morale + M.fire); } }; d.keep = true; }
+    for (const d of o.dummies.list) { d.onHurt = (x, dmg, info) => this.hurt(x, dmg, info); d.mercy = (zone, info) => this.mercy(d, zone, info); d.onFire = () => { const P = this.byD.get(d); if (P) { this.attack(P); P.morale = Math.min(P.m0, P.morale + M.fire); } }; d.keep = true; }
   }
 
   // ───── 배치 (seed 마다 같은 자리) ─────
@@ -89,7 +89,7 @@ export class RaidPeople {
     const pool = dummies.list.filter(d => !civs.includes(d)).map(d => [d, rnd()]).sort((a, b) => a[1] - b[1]).map(e => e[0]);   // 무장 조직원 차림과 사복을 섞음
     const sus = pool.slice(0, Math.min(pool.length, pick(N.sus))), nCiv = 1 + pick(N.civ);
     for (const d of pool) { d.soak = null; if (d.brain) d.brain.tac = null; if (!sus.includes(d)) dummies.hide(d); }
-    this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list }); this.tac.reset(); this.saidVest = false;
+    this.tac ??= new RaidTactics({ physics, level, player: this.o.player, doors: R.doors, list: () => this.list }); this.tac.reset(); this.saidVest = this.saidFoe = false;
     // 용의자
     sus.forEach((d, i) => {
       const hall = i >= sus.length - 2;                  // 두 명은 복도에서 시작
@@ -123,7 +123,7 @@ export class RaidPeople {
   startScript() {
     this.o.physics.world.step(); this.o.audio.loadVoice?.(this.op); this.o.audio.loadDoors?.();
     this.on = true; this.scripted = true; this.done = false; this.cuffs = 16; this.events = []; this.act = null; this.list = []; this.byD.clear(); this.time = 0; this.clearLeft = null; this.hostRoom = null;
-    const { physics, level, player, dummies } = this.o; this.tac ??= new RaidTactics({ physics, level, player, doors: level.raid.doors, list: () => this.list }); this.tac.reset(); this.saidVest = true;
+    const { physics, level, player, dummies } = this.o; this.tac ??= new RaidTactics({ physics, level, player, doors: level.raid.doors, list: () => this.list }); this.tac.reset(); this.saidVest = this.saidFoe = true;
     for (const d of dummies.list) { d.soak = null; if (d.brain) d.brain.tac = null; dummies.hide(d); }
   }
   // kind: 'civ' 민간인 · 'plain' 사복 용의자 · 'armed' 무장 조직원 차림
@@ -156,7 +156,7 @@ export class RaidPeople {
     return dmg * k;
   }
   add(P) {
-    Object.assign(P, { t: 0, yells: 0, reported: false, cuffed: false, secured: false, hurtT: -9, fake: false, fakeT: 0, weapon: null, deadAt: null, flashT: -9, kneel: 0, poseK: 0, heardT: -9, fleeT: 0, flee: null, stubT: 0, threatT: -9, calmT: -9, hot: false, warned: false, unseenT: 0, supp: 0, incap: false, armAt: null });
+    Object.assign(P, { t: 0, yells: 0, reported: false, cuffed: false, secured: false, hurtT: -9, fake: false, fakeT: 0, weapon: null, deadAt: null, flashT: -9, kneel: 0, poseK: 0, heardT: -9, fleeT: 0, flee: null, stubT: 0, threatT: -9, calmT: -9, hot: false, warned: false, foe: false, unseenT: 0, supp: 0, incap: false, armAt: null });
     P.d.sideArm = null;
     const d = P.d; d.ctl = P.kind === 'sus' ? null : (dt) => this.civCtl(P, dt); d.noAim = P.kind !== 'sus';
     d.pose = P.kind === 'sus' ? null : 'side'; d.poseK = 0;
@@ -182,7 +182,7 @@ export class RaidPeople {
         const d = P.d, up = d.alive, busy = P.st === 'run' || P.st === 'free' && d.brain?.state === 'combat';
         return { k: P.kind, st: P.st, up: up ? 1 : 0, at: v3(up ? d.root.position : P.deadAt || d.root.position), y: n(d.root.rotation.y), hp: Math.round(d.hp), dn: d.down ? d.downSide : 0, dis: d.disarmed ? 1 : 0, m: n(P.morale ?? 0), busy: busy ? 1 : 0,
           wp: P.weapon ? (P.weapon.collected ? 2 : 1) : 0, wat: d.rifleBody ? v3(d.rifleBody.translation()) : null, hold: P.hold ? { ...P.hold } : null, arm: v3(P.armAt),
-          f: ['reported', 'cuffed', 'secured', 'incap', 'fake', 'faked', 'refused', 'warned', 'killBad'].filter(k => P[k]), ph: P.plateHit | 0, yl: P.yells | 0, cn: P.conceal ? 1 : 0 };
+          f: ['reported', 'cuffed', 'secured', 'incap', 'fake', 'faked', 'refused', 'warned', 'foe', 'killBad'].filter(k => P[k]), ph: P.plateHit | 0, yl: P.yells | 0, cn: P.conceal ? 1 : 0 };
       }) };
   }
   loadRun(m) {
@@ -312,6 +312,13 @@ export class RaidPeople {
     const n = this.events.length; this.events = this.events.filter(e => e.P !== P || e.dead);
     if (this.events.length < n) this.o.hud.toast('계속 공격함 — 감점 취소', 1.6);
   }
+  // 먼저 쏨(찌름): 그 용의자와 그 총격전 근처의 용의자는 그 뒤로 숨거나 달아나도 경고 없이 사살해도 됨 (항복 · 비무장 · 중상 · 수갑은 그대로 보호)
+  attack(P) {
+    const p = P.d.root.position;
+    if (!P.foe && !P.warned && !this.saidFoe) { this.saidFoe = true; this.o.hud.toast('적이 먼저 발포 — 경고 없이 사격 가능', 1.8); }
+    for (const Q of this.list) if (Q.kind === 'sus' && !Q.foe) { const q = Q.d.root.position; if (Q === P || Math.abs(q.y - p.y) < 2.4 && q.distanceTo(p) < FOE_R) Q.foe = true; }
+    this.aggress(P);
+  }
   take(P, st) { P.st = st; P.t = 0; P.d.noAim = st !== 'run' && st !== 'draw'; P.d.ctl = (dt) => this.susCtl(P, dt); }
   // 다시 싸움: AI 에게 돌려줌
   fight(P, react = 0.35) {
@@ -376,7 +383,7 @@ export class RaidPeople {
       if (P.hold.kind === 'pistol') {
         d.pose = 'point'; d.poseK = 1;
         if (P.shotT <= 0 && sees && !dead && d.stun <= 0) {
-          P.shotT = 0.45 + Math.random() * 0.35; this.aggress(P);
+          P.shotT = 0.45 + Math.random() * 0.35; this.attack(P);
           const hit = Math.random() < clamp(0.62 - dist * 0.03, 0.2, 0.55) * (this.o.player.sprinting ? 0.6 : 1), mz = d.b.RightHand.getWorldPosition(V());
           const end = hit ? eye.clone().add(V(0, -0.25, 0)) : eye.clone().add(V((Math.random() - 0.5) * 1.6, 0.35, (Math.random() - 0.5) * 1.6));
           this.o.effects.tracer?.(mz, end); this.o.audio.one?.(['gun/sup1', 'gun/sup2', 'gun/sup3'], 0.95 * 8 / (6 + dist), { pan: this.pan(d) });
@@ -387,7 +394,7 @@ export class RaidPeople {
       d.pose = 'stab'; d.poseK = 1; d.stabK = Math.max(0, (d.stabK || 0) - dt * 3.2);
       const t = V(eye.x, me.y, eye.z), dd = t.distanceTo(me);
       if (dd > 1.15 && !d.down && d.stun <= 0) { this.moveTo(d, t, 3.5, dt, P); return { speed: 3.5, run: true, face }; }
-      if (dd < 1.6 && P.shotT <= 0 && sees && !dead && d.stun <= 0) { P.shotT = 0.95; d.stabK = 1; this.aggress(P); this.o.audio.swish?.(); d.brain.w.onPlayerHit(24, me, null, 'knife'); }
+      if (dd < 1.6 && P.shotT <= 0 && sees && !dead && d.stun <= 0) { P.shotT = 0.95; d.stabK = 1; this.attack(P); this.o.audio.swish?.(); d.brain.w.onPlayerHit(24, me, null, 'knife'); }
       return { face };
     }
     if (P.st === 'reach') {   // 거짓 항복: 떨어진 총으로 몸을 날림
@@ -483,7 +490,7 @@ export class RaidPeople {
     const P = this.byD.get(d); if (!P || !this.on) return;
     const t = now(), dead = d.hp - dmg <= 0 || (info.zone || info.proxy?.userData.zone) === 'head';
     const rp = d.disarmed ? d.rifleSpot() : null, going = !!(rp && d.brain?.fetchT > 0 && rp.distanceTo(d.root.position) < 8);
-    let bad = judge({ kind: P.kind, st: P.st, armed: !d.disarmed, going, hot: P.hot, warned: P.warned, threat: t - P.threatT, calm: t - P.calmT });
+    let bad = judge({ kind: P.kind, st: P.st, armed: !d.disarmed, going, hot: P.hot, warned: P.warned, foe: P.foe, threat: t - P.threatT, calm: t - P.calmT });
     if (!bad && P.badE && t - P.hurtT < 1.2 && t - P.threatT > 2) bad = P.badE;   // 부당한 연사의 남은 총알
     if (P.kind === 'sus') this.shake(P, M.wound);
     if (!bad) return;

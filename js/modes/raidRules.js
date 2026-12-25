@@ -22,12 +22,13 @@ export const HIDE_P = 0.65;      // 권총을 든 사복 용의자가 무기를 
 export const ROAM_P = 0.45;      // 방을 옮겨 다니는 용의자 비율
 // 방탄 (조끼를 입은 용의자만, 몸통에 맞을 때만): soft 권총탄 절반 / plate 처음 세 발은 모든 탄 30%, 깨진 뒤엔 85%
 export const SOAK = { soft: { pistol: 0.5, rifle: 1 }, plate: { hits: 3, k: 0.3, after: 0.85 } }, PLATE_P = { coward: 0.15, normal: 0.3, fanatic: 0.55 };
+export const FOE_R = 11;         // 적이 먼저 쏘면 이 거리 안(같은 층)의 용의자도 경고 없이 쏴도 됨 (외치기가 들리는 거리와 같음)
 export const THREAT_T = 2;       // 공격 행동 뒤 이만큼은 무력 사용 정당
 export const GRACE_T = 0.4;      // 막 항복 · 쓰러진 순간에 이미 날아간 총알은 봐줌
 export const INCAP_P = 0.3;      // 몸에 맞아 죽을 만큼 다쳤을 때 숨이 붙어 쓰러질 확률
 export const CLEAR_T = 45;       // 모두 확보한 뒤 보고 · 무기 회수를 마칠 시간
 
-// 교전 규칙. q: 맞기 직전 상태 { kind, st, armed, going, hot, warned, threat(마지막 공격 행동 뒤 초), calm(항복 · 쓰러진 뒤 초) }
+// 교전 규칙. q: 맞기 직전 상태 { kind, st, armed, going, hot, warned, foe(이미 먼저 쏜 용의자 · 그 총격전 근처에 있던 용의자), threat(마지막 공격 행동 뒤 초), calm(항복 · 쓰러진 뒤 초) }
 //   정당하면 null, 부당하면 [이름, 다쳤을 때 감점, 죽었을 때 감점]
 export function judge(q) {
   if (q.kind !== 'sus') return ['민간인 사격', -20, -40];
@@ -36,7 +37,7 @@ export function judge(q) {
   if (q.threat < THREAT_T) return null;
   if (q.st === 'comply' || q.st === 'incap') return q.calm < GRACE_T ? null : q.st === 'incap' ? ['쓰러진 용의자 사격', -12, -25] : ['항복한 용의자 사격', -15, -30];
   if (!q.armed) return q.going ? null : ['비무장 용의자 사격', -12, -25];
-  if (!q.hot && !q.warned) return ['경고 없이 사격', -8, -15];
+  if (!q.hot && !q.warned && !q.foe) return ['경고 없이 사격', -8, -15];
   return null;
 }
 
