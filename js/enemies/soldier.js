@@ -22,6 +22,7 @@ const HP = 65;   // 몸통 소총 3발 · 권총 2발, 머리는 무조건 한 �
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const _a = V(), _b = V(), _c = V(), _t = V(), _m = V(), _e = V();
+const _pk = V(0.115, 0.1, -0.13);   // 개머리판 자리 (Spine2 기준) — 대원 모델은 체형마다 다름 (tpl.pocket)
 const _pf = V(), _pr = V(), _pu = V();   // posePerson (twoBoneIK 가 _a~_e 를 씀)
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _mat = new THREE.Matrix4(), _mat2 = new THREE.Matrix4();
@@ -130,7 +131,7 @@ export class Soldier {
     this.mixer.update(idx * 0.37);
 
     this.rifle = tpl.rifle.clone(); this.body.add(this.rifle);
-    this.lod = 0; this.lodN = tpl.uniform ? wornLodCount(this.model) : 1;
+    this.lod = 0; this.lodN = tpl.uniform || tpl.lods ? wornLodCount(this.model) : 1;
 
     this.hitMeshes = [];
     this.model.traverse(o => { if (o.name === 'hit') { o.userData.dummy = this; this.hitMeshes.push(o); } });
@@ -460,20 +461,22 @@ export class Soldier {
       g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(q.x, q.y, q.z, q.w);
     }
   }
-  // 주저앉은 자세: 엉덩이를 바닥에 대고 다리를 앞으로 뻗음 (다친 쪽 다리는 덜 굽힘)
+  // 주저앉은 자세: 엉덩이를 바닥에 대고, 다친 다리는 바닥에 뻗고 다른 다리는 무릎을 세워 발을 디딤 (두 발 모두 바닥 높이에 맞춤)
   sitPose(k) {
-    const n = this.nodes;
+    const n = this.nodes, y0 = this.root.position.y;
     this.root.updateMatrixWorld(true);
-    const right = V(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()));
-    const hipsY = n.Hips.getWorldPosition(V()).y - this.root.position.y;
-    for (const sd of ['Left', 'Right']) {
-      const hurt = sd === this.downSide;
-      _q.setFromAxisAngle(right, (hurt ? 1.42 : 1.2) * k); rotateWorld(n[sd + 'UpLeg'], _q);
-      _q.setFromAxisAngle(right, -(hurt ? 0.15 : 0.95) * k); rotateWorld(n[sd + 'Leg'], _q);
-      _q.setFromAxisAngle(right, -0.3 * k); rotateWorld(n[sd + 'Foot'], _q);
-    }
-    this.body.position.y = -Math.max(0, hipsY - 0.17) * k;
+    const bq = this.body.getWorldQuaternion(new THREE.Quaternion()), right = V(1, 0, 0).applyQuaternion(bq), fwd = V(0, 0, -1).applyQuaternion(bq);
+    this.body.position.y = -Math.max(0, n.Hips.getWorldPosition(V()).y - y0 - (this.tpl.sit || (this.look?.person ? 0.1 : 0.19))) * k;
     this.body.updateMatrixWorld(true);
+    for (const sd of ['Left', 'Right']) {
+      const hurt = sd === this.downSide, x = sd === 'Left' ? -1 : 1, a = n[sd + 'UpLeg'].getWorldPosition(V()), f0 = n[sd + 'Foot'].getWorldPosition(V()), kn = n[sd + 'Leg'].getWorldPosition(V());
+      const L = a.distanceTo(kn) + kn.distanceTo(f0), fd = V().subVectors(f0, kn).normalize();
+      const to = a.clone().addScaledVector(fwd, L * (hurt ? 0.96 : 0.56)).addScaledVector(right, x * (hurt ? 0.1 : 0.05)); to.y = y0 + (hurt ? 0.1 : 0.115) * (this.tpl.hk || 1);
+      twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], f0.lerp(to, k), a.clone().addScaledVector(fwd, 0.6 * L).addScaledVector(right, x * (hurt ? 0.25 : 0.1)).add(V(0, 0.8, 0)));
+      n[sd + 'UpLeg'].updateMatrixWorld(true);
+      if (!hurt) { const d = n[sd + 'Foot'].getWorldPosition(V()).sub(n[sd + 'Leg'].getWorldPosition(V())).normalize(); _q.setFromUnitVectors(d, fd); rotateWorld(n[sd + 'Foot'], _q); }   // 디딘 발은 바닥과 나란히
+      else { _q.setFromAxisAngle(right, -0.25 * k); rotateWorld(n[sd + 'Foot'], _q); }
+    }
     this.b.Spine.rotateX(0.14 * k); this.b.Spine.updateMatrixWorld(true);
   }
 
@@ -541,7 +544,7 @@ export class Soldier {
     this.root.updateMatrixWorld(true);
     const ref = this.root.getWorldQuaternion(new THREE.Quaternion());
     const n = this.nodes, w = V();
-    this.ragdoll = new Ragdoll(this.physics.world, (k) => n[k].getWorldPosition(w), ref, { skip: this.cut, vel: this.vel, vmax: info.blast ? 6.5 : 4 });
+    this.ragdoll = new Ragdoll(this.physics.world, (k) => n[k].getWorldPosition(w), ref, { skip: this.cut, vel: this.vel, vmax: info.blast ? 6.5 : 4, s: this.tpl.hk || 1 });
     this.ragBind = new RagBind(this.ragdoll, Object.fromEntries(RAG_BONES.map(([p, b]) => [p, n[b]])));
     const dir = info.dir ? V(info.dir.x, info.dir.y, info.dir.z).normalize() : V(0, 0, 1).applyQuaternion(ref);
     if (info.blast) this.ragdoll.blast(info.blast, info.force || 3, 0.3);   // 폭발: 가까운 부위일수록 세게 밀려 쓸려 넘어짐
@@ -577,7 +580,7 @@ export class Soldier {
   placeRifle(aim, pitch) {
     const inv = _mat2.copy(this.body.matrixWorld).invert();
     const chest = this.b.Spine2.getWorldPosition(V()).applyMatrix4(inv);
-    const pocket = chest.add(V(0.115, 0.1, -0.13));
+    const pocket = chest.add(this.tpl.pocket || _pk);
     const butt = V(0, -0.018, 0.334);
     const down = (1 - aim) * 0.62;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch - down, 0.06 + (1 - aim) * 0.35, (1 - aim) * 0.25, 'YXZ'));
@@ -645,7 +648,7 @@ export class Soldier {
     const n = this.nodes;
     this.root.updateMatrixWorld(true);
     const feet = ['Left', 'Right'].map(sd => ({ sd, p: n[sd + 'Foot'].getWorldPosition(V()), q: n[sd + 'Foot'].getWorldQuaternion(new THREE.Quaternion()) }));
-    this.body.position.y = -0.42 * c;
+    this.body.position.y = -0.42 * c * (this.tpl.hk || 1);
     this.body.updateMatrixWorld(true);
     this.b.Spine.rotateX(0.18 * c);
     this.b.Spine.updateMatrixWorld(true);
@@ -674,8 +677,9 @@ export class Soldier {
   }
 
   update(dt, playerPos, alpha = null) {
-    if (this.lodN > 1 && playerPos) {   // 사진 장비: 거리별 면 수 단계 (가까이 원래 · n1~ 30% · n2~ 8%, 그래픽 품질별), 경계에서 깜빡이지 않게 1.5m 여유
-      const d = Math.hypot(this.root.position.x - playerPos.x, this.root.position.z - playerPos.z), cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
+    const eye = this.lodEye || playerPos;   // lodEye: 겨누는 점과 보는 눈이 다를 때 (동료 · 로비 대원)
+    if (this.lodN > 1 && eye) {   // 사진 장비: 거리별 면 수 단계 (가까이 원래 · n1~ 30% · n2~ 8%, 그래픽 품질별), 경계에서 깜빡이지 않게 1.5m 여유
+      const d = Math.hypot(this.root.position.x - eye.x, this.root.position.z - eye.z), cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
       let l = d < n1 ? 0 : d < n2 ? 1 : 2;
       if (l !== cur && Math.abs(d - (Math.max(l, cur) === 1 ? n1 : n2)) < 1.5) l = cur;
       if (l !== cur) { this.lod = l; setWornLod(this.model, l); }
@@ -802,13 +806,29 @@ export class Soldier {
     this.root.updateMatrixWorld(true);
     if (this.pose && this.poseK > 0.01) this.posePerson(this.pose, this.poseK);
     else if (!this.disarmed && this.handgun) {   // 권총: 두 손으로 겨눔 · 경계 중엔 아래로 내림
-      this.aimPitch = this.pitch - (1 - this.aimT) * 0.85; this.posePerson('point', 1);
+      this.aimPitch = this.pitch - (1 - this.aimT) * 0.85; const G = this.tpl.pgrip;
+      if (G) this.posePistol(G); else {
+      this.posePerson('point', 1);
       const h = this.b.RightHand.getWorldPosition(V()), y = this.root.rotation.y, p = this.aimPitch, c = Math.cos(p);
       h.x -= Math.sin(y) * c * 0.07; h.z -= Math.cos(y) * c * 0.07; h.y += 0.03 + Math.sin(p) * 0.07;
       this.rifle.position.copy(this.body.worldToLocal(h)); this.rifle.rotation.set(p, 0, 0);
+      }
     } else if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);
     if (this.anat && this.root.visible) this.anat.update();
+  }
+
+  // 권총을 쥔 두 손: 총을 먼저 놓고, 총 표면에 맞춰 둔 자세(tpl.pgrip)로 손목 · 손 · 손가락을 붙임. 방패를 들면 왼손은 방패 손잡이로
+  posePistol(G) {
+    const R = this.rifle, h = this.tpl.hk || 1, p = this.aimPitch, sh = this.shieldArm && this.shieldG, t = this.body.worldToLocal(this.b.Neck.getWorldPosition(V()));
+    R.position.set(t.x * 0.5 + (sh ? 0.13 : 0.012), t.y + 0.03 + Math.sin(p) * 0.5 * h, t.z - Math.cos(p) * 0.5 * h); R.rotation.set(p, 0, 0); R.updateMatrixWorld(true);
+    for (const s of ['Right', 'Left']) {
+      const by = s === 'Left' && sh ? sh : R, g = by === sh ? G.Shield : G[s]; if (by === sh) by.updateWorldMatrix(true, false);
+      const pole = this.b[s + 'Arm'].getWorldPosition(V()).add(V(s === 'Left' ? -0.35 : 0.35, -0.4, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion())));
+      twoBoneIK(this.b[s + 'Arm'], this.b[s + 'ForeArm'], this.b[s + 'Hand'], by.localToWorld(g.p.clone()), pole);
+      setWorldQuat(this.b[s + 'Hand'], by.getWorldQuaternion(new THREE.Quaternion()).multiply(g.q));
+      this.b[s + 'Fingers'].flat().concat(this.b[s + 'Thumb']).forEach((b, i) => b.quaternion.copy(g.f[i])); this.b[s + 'Hand'].updateMatrixWorld(true);
+    }
   }
 
   // 사람 팔 자세 (급습): up = 두 손 들기, head = 머리 감싸기(웅크림), back = 뒷짐(수갑), side = 팔 내림
@@ -895,9 +915,12 @@ export function seatedFigure(scene, tpl, pose = 'seat') {
     const sh = at(s.b.RightArm).sub(at(s.b.LeftArm)); rotateWorld(s.b.Spine, _q.setFromAxisAngle(V(0, 1, 0), Math.atan2(sh.z, sh.x))); s.root.updateMatrixWorld(true);
     const e = at(s.b.Head).sub(at(n.Hips)); rotateWorld(s.b.Spine, _q.setFromAxisAngle(V(0, 0, 1), Math.atan2(e.x, e.y))); s.root.updateMatrixWorld(true);
   }
-  const hip = at(n.Hips), eye = at(s.b.Head).add(V(0, 0.08, -0.06));
+  const eyeAt = () => at(s.b.Head).add(tpl.op ? V(0, tpl.headOff, -0.1) : V(0, 0.08, -0.06));
+  // 원점 = 좌석의 눈 자리 (엉덩이에서 잰 기본 병사의 값). 키 큰 대원은 엉덩이 · 손 자리를 그대로 두고 허리를 조금 더 숙임 → 남는 만큼 머리가 원점보다 높음 (userData.eye)
+  const hip = at(n.Hips), H0 = bike ? V(0, 0.616, -0.267) : V(0, 0.661, -0.131), eye = tpl.op ? hip.clone().add(H0) : eyeAt();
+  if (tpl.op) for (let i = 0; i < (bike ? 14 : 8) && eyeAt().y > eye.y + 0.03; i++) { rotateWorld(s.b.Spine, _q.setFromAxisAngle(V(1, 0, 0), -0.02)); rotateWorld(s.b.Neck, _q.setFromAxisAngle(V(1, 0, 0), 0.014)); s.root.updateMatrixWorld(true); }
   for (const [sd, x] of [['Left', -1], ['Right', 1]]) {   // yaw 0: 앞 = -z, 오른쪽 = +x
-    twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], hip.clone().add(bike ? V(x * 0.2, -0.56, -0.16) : V(x * 0.15, -0.4, -0.62)), hip.clone().add(bike ? V(x * 0.42, 0.3, -1.1) : V(x * 0.3, 0.9, -0.5)));
+    twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], hip.clone().add(bike ? V(x * 0.2, -0.56, -0.16) : V(x * 0.15, -0.3, -0.7)), hip.clone().add(bike ? V(x * 0.42, 0.3, -1.1) : V(x * 0.3, 0.9, -0.5)));
     s.root.updateMatrixWorld(true);
     twoBoneIK(s.b[sd + 'Arm'], s.b[sd + 'ForeArm'], s.b[sd + 'Hand'], bike ? eye.clone().add(V(x * BIKE_WRIST[0], BIKE_WRIST[1], BIKE_WRIST[2])) : eye.clone().add(V(x * 0.17, -0.42, -0.46)), eye.clone().add(bike ? V(x * 0.95, -0.55, 0.05) : V(x * 0.7, -0.75, 0.1)));
     s.root.updateMatrixWorld(true);
@@ -908,6 +931,7 @@ export function seatedFigure(scene, tpl, pose = 'seat') {
   const c = freezeCorpse(s, 12), g = new THREE.Group(), turn = new THREE.Group(), off = new THREE.Group();
   off.position.copy(eye).negate(); off.add(c.group); turn.rotation.y = Math.PI; turn.add(off); g.add(turn);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (tpl.op) { const d = eyeAt().sub(eye); g.userData.eye = V(-d.x, d.y, -d.z); }
   g.userData.hip = eye.sub(hip); g.userData.arms = chain;   // 눈 - 엉덩이 (자리 맞추기용)
   scene.remove(s.root); s.mixer?.stopAllAction();
   return g;
@@ -1034,7 +1058,7 @@ export class Soldiers {
     const n = this.nodes;
     this.root.updateMatrixWorld(true);
     const feet = ['Left', 'Right'].map(sd => ({ sd, p: n[sd + 'Foot'].getWorldPosition(V()), q: n[sd + 'Foot'].getWorldQuaternion(new THREE.Quaternion()) }));
-    this.body.position.y = -0.42 * c;
+    this.body.position.y = -0.42 * c * (this.tpl.hk || 1);
     this.body.updateMatrixWorld(true);
     this.b.Spine.rotateX(0.18 * c);
     this.b.Spine.updateMatrixWorld(true);

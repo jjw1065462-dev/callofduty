@@ -76,13 +76,14 @@ import { AfterAction } from './ui/afterAction.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
 import { Avatars } from './net/avatars.js';
+import { loadOperator, operatorNow, preloadOperator } from './enemies/operatorModel.js';
 import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
 import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.60.2';
+export const VERSION = '0.61.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -216,11 +217,19 @@ async function boot() {
   soldierSet.goreReady?.then(() => setTimeout(() => dummies.list.find(d => d.gore?.ready)?.gore.prewarm(renderer, camera, scene), 1500));
   // 플레이어 대원 (타이틀 화면용, 플레이어 참고 시트: 어두운 멀티캠 + 검은 장비)
   mark('대원 모델');
+  preloadOperator(settings.operator);
   const operatorTpl = await loadSoldierTemplate(kit, pbr, { variant: 'player' });
+  await Promise.race([loadOperator(settings.operator, operatorTpl).catch(e => console.warn('operator body', e)), new Promise(r => setTimeout(r, 4000))]);   // 고른 대원의 몸 (늦으면 기본 병사로 시작하고 받는 대로 바꿈)
+  const ownTpl = () => operatorNow(settings.operator) || operatorTpl;
   const OP = ZONE ? { x: 3, z: 30 } : level.campaign?.bt ? { x: level.campaign.bt.BT.rib.x + 3.4, z: -33.4 } : { x: 1.2, z: 35 };   // 캠페인 맵: 서쪽 외곽 부두, 계류된 고무보트 옆
   OP.y = level.terrain ? level.ground(OP.x, OP.z) : 0;
-  const operator = new Soldier(scene, operatorTpl, { p: [OP.x, OP.y, OP.z], yaw: Math.PI }, 3);
-  operator.ring.visible = false; operator.hitMeshes.length = 0;
+  let operator = null;
+  const setOperator = (t) => {   // 로비에 서 있는 대원: 고른 사람으로
+    if (operator?.tpl === t) return; const o = operator;
+    operator = new Soldier(scene, t, { p: [OP.x, OP.y, OP.z], yaw: Math.PI }, 3); operator.ring.visible = false; operator.hitMeshes.length = 0; operator.lodEye = camera.position;
+    if (o) { operator.root.visible = o.root.visible; o.mixer.stopAllAction(); scene.remove(o.root); o.model.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); }
+  };
+  setOperator(ownTpl());
   const avatars = new Avatars(scene, operatorTpl, physics);   // 멀티: 동료 대원 (같은 플레이어 모델)
   const effects = new Effects(scene, kit.vfx.textures); effects.view = camera;
   effects.physics = physics;
@@ -352,10 +361,10 @@ async function boot() {
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
   strike.c.vehicles = vehicles; ctx.vehicles = vehicles;
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
-  const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 자세마다 한 번 만듦)
+  const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 대원 · 자세마다 한 번 만듦)
   let riderS = null;   // 튕겨 나갈 때의 내 몸 (래그돌)
-  const pveh = new PlayerVehicles({ lib: kit.lib, ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
-    rider: () => { if (!riderS) { riderS = new Soldier(scene, operatorTpl, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
+  const pveh = new PlayerVehicles({ lib: kit.lib, ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { const t = ownTpl(), k = pose + (t.op || ''), c = crewTpl[k] ??= seatedFigure(scene, t, pose), f = c.clone(); f.userData.hip = c.userData.hip; f.userData.eye = c.userData.eye; return f; },
+    rider: () => { const t = ownTpl(); if (riderS && riderS.tpl !== t && riderS.alive) { scene.remove(riderS.root); riderS = null; } if (!riderS) { riderS = new Soldier(scene, t, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false), onShotFx: (...a) => cfx.shot(...a) });
   strike.c.pveh = pveh; pveh.net = strike; cfx.o.postMuzzle = (slot) => pveh.postMuzzle(slot); player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);
@@ -1277,6 +1286,7 @@ async function boot() {
     prepOp: (mode) => { if (mode !== 'pvez') return {}; const m = CUR_MIS || freeMission(), q = CUR_MIS && eco.opState(m.st, m.diff, m.ar), k = q ? [0, 1, 2].filter(i => q.mask >> i & 1).length + 1 : 1; return { run: 1 + Math.floor(Math.random() * 2e9), key: m.key, mods: m.mods, diff: BUILT_DIFF, kth: k }; },
     toast: (m) => hud.toast(m, 2.5) });
   coop.setDist((slot) => avatars.dist(slot, camera));
+  loadOperator(settings.operator, operatorTpl).then(() => setOperator(ownTpl())).catch(() => {});
   coop.setState((slot) => { const m = cr.on && cr.phase === 'run' && cr.mem.get(slot); return !m || (m.st === 'up' && m.here) ? null : m.st === 'down' ? { t: `쓰러짐 ${Math.ceil(m.bleed)}`, c: 'dn' } : m.st === 'out' ? { t: '전투 불능', c: 'out' } : { t: '신호 없음', c: 'out' }; });
   // 터치는 click 이 늦거나 안 오는 경우가 있어 누르는 즉시 일시정지
   $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pause(); });
@@ -1374,7 +1384,7 @@ async function boot() {
   const opStage = createOperatorStage($('oprStage'));
   const opKey = (id = settings.operator) => `${opById(id).id}_off`;   // 선택 화면은 헬멧 벗은 모습
   // 키 표시: 머리 꼭대기 높이에 점선 + 키 (선택 화면 캔버스 위치 기준)
-  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); applyOpStats(); if (panel === 'opr') renderOpr(dir); coop.opChanged(); };
+  const pickOp = (id, dir = 0) => { audio.init(); audio.swap?.(); setSetting('operator', id); applyOperatorArms(id).catch(() => {}); loadOperator(id, operatorTpl).then(() => setOperator(ownTpl())).catch(e => console.warn('operator body', e)); applyOpStats(); if (panel === 'opr') renderOpr(dir); coop.opChanged(); };
   const stepOp = (d) => { const i = OPERATORS.findIndex(o => o.id === opById(settings.operator).id); pickOp(OPERATORS[(i + d + OPERATORS.length) % OPERATORS.length].id, d); };
   function renderOpr(dir = 0) {
     const L = $('oprList');
@@ -1958,6 +1968,7 @@ async function boot() {
       igNow = ig; cfx.update(dt);
       coop.net.tick(dt, ig ? myNetState() : null); cs.tick(dt); cr.tick(dt); if (cr.on) { raidDownHud(); if (state === 'paused' && cr.phase === 'run') raidBg(dt, now); } avatars.update(dt, ig ? coop.net : null, camera, player.collider, PLAYER_QUERY); coop.update(dt);
     } else { igNow = false; if (avatars.list.size) avatars.clear(); }
+    if (coop.net?.active && !coop.net.playing) avatars.preload(coop.net.roster);
     if (bigMap.open) { if (state === 'playing' || state === 'plan') bigMap.update(dt); else mapShow(false); }
     else if (state === 'title' && !window.__camHold) titleCamera(dt);
     else if (state === 'intro') cineFrame(dt);

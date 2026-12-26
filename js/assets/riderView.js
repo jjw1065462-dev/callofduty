@@ -49,8 +49,9 @@ const seg = (p, a, b, u = V()) => { u.subVectors(b, a); const t = Math.min(1, Ma
 
 export function riderView(fig, seat, lib) {
   const src = fig.clone(), g = new THREE.Group(), chain = fig.userData.arms?.map(c => c.map(q => V(...q))) || [];
+  const eo = fig.userData.eye || V(0, 0, 0); for (const c of chain) for (const q of c) q.sub(eo);   // 키 큰 대원: 실제 눈이 원점에 오도록 몸을 옮겨서 봄
   for (const c of chain) c[3] = c[2].clone().add(c[2].clone().sub(c[1]).setLength(0.2));   // 손끝까지
-  src.visible = true; src.position.set(0, 0, 0); src.updateMatrixWorld(true); g.name = 'riderView';
+  src.visible = true; src.position.set(-eo.x, -eo.y, -eo.z); src.updateMatrixWorld(true); g.name = 'riderView';
   const list = []; src.traverse(o => { if (o.isLOD) o.levels.forEach((l, i) => { l.object.visible = i === 0; }); });
   src.traverse(o => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (!p.visible) return; list.push(o); });
   for (const o of list) {

@@ -176,13 +176,20 @@ function fitHands(root, L) {
     out[s] = { glove: part(0) };
     // 소총을 쥔 자세: 1인칭에서 총 표면에 맞춘 손 (gripPoses.js 'rifle.r' / 'rifle.l') 을 병사 손뼈 회전으로 옮김
     //   p = 소총 기준 손목 위치, q = 소총 기준 손 회전, f = 손가락 뼈 회전 (검지 → 새끼, 엄지, 부모 기준)
-    const G = GRIPS[-ts > 0 ? 'rifle.r' : 'rifle.l'], qh = new THREE.Quaternion().fromArray(G.q).normalize(), Ri = new THREE.Quaternion().setFromRotationMatrix(R).invert();
-    const pj = [...ud.fingers.flatMap(f => f.joints), ...ud.thumb.joints], wq = (o) => o.getWorldQuaternion(new THREE.Quaternion());
-    const q0 = pj.map(wq); arm.setPose(G); arm.group.updateMatrixWorld(true);
-    const bones2 = [...FN, 'Thumb'].flatMap(f => [1, 2, 3].map(n => nodes[s + 'Hand' + f + n]));
-    const gh = qh.clone().multiply(Ri).multiply(wq(nodes[s + 'Hand'])), gj = pj.map((o, i) => qh.clone().multiply(wq(o)).multiply(q0[i].invert()).multiply(Ri).multiply(wq(bones2[i])));
-    const C = V(0, -0.02, -0.045);
-    (out.grip ??= {})[s] = { p: C.clone().add(wrist.clone().sub(C).multiplyScalar(k)).applyQuaternion(qh).add(V(...G.p)), q: gh, f: gj.map((g, i) => (i % 3 ? gj[i - 1] : gh).clone().invert().multiply(g)) };
+    const Ri = new THREE.Quaternion().setFromRotationMatrix(R).invert(), wq = (o) => o.getWorldQuaternion(new THREE.Quaternion());
+    const pj = [...ud.fingers.flatMap(f => f.joints), ...ud.thumb.joints], q0 = pj.map(wq);
+    const bones2 = [...FN, 'Thumb'].flatMap(f => [1, 2, 3].map(n => nodes[s + 'Hand' + f + n])), C = V(0, -0.02, -0.045);
+    const grab = (G) => {
+      const qh = new THREE.Quaternion().fromArray(G.q).normalize(); arm.setPose(G); arm.group.updateMatrixWorld(true);
+      const gh = qh.clone().multiply(Ri).multiply(wq(nodes[s + 'Hand'])), gj = pj.map((o, i) => qh.clone().multiply(wq(o)).multiply(q0[i].clone().invert()).multiply(Ri).multiply(wq(bones2[i])));
+      return { p: C.clone().add(wrist.clone().sub(C).multiplyScalar(k)).applyQuaternion(qh).add(V(...G.p)), q: gh, f: gj.map((g, i) => (i % 3 ? gj[i - 1] : gh).clone().invert().multiply(g)) };
+    };
+    const lr = -ts > 0 ? '.r' : '.l';
+    (out.grip ??= {})[s] = grab(GRIPS['rifle' + lr]); (out.pgrip ??= {})[s] = grab(GRIPS['mpistol' + lr]);
+    if (s === 'Left') {   // 진압 방패의 세로 손잡이 (방패 기준)
+      arm.elbow.set(-0.2, -0.27, 0.33); arm.grasp(V(0.095, -0.155, 0.088), V(0, 1, 0), V(-0.25, 0, -1), 0.0155, { thumb: [18, 34, 22] });
+      const G = { ...arm.pose, p: arm.hand.position.toArray(), q: arm.hand.quaternion.toArray() }; arm.hand.position.set(0, 0, 0); arm.hand.quaternion.identity(); out.pgrip.Shield = grab(G);
+    }
   }
   root.updateMatrixWorld(true);
   return out;
@@ -795,8 +802,8 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
   const layerCtx = anat ? { P, K, B, anat, zc, kw, kd, hc: hc0, skeleton, root, bindMatrix: body.children[0].bindMatrix.clone() } : null;
   const ck = HD ? 'hd' : 'legacy';
   const headOff = 0.1 + (HD ? NECK_X : 0) - (P.Head.y - head0.y);   // 머리 회전점 + 이만큼 위 = 눈높이 근처
-  if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
-  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
+  if (!wantRifle && !rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: null, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip, pgrip: hands?.pgrip };
+  if (rifleCache[ck]) return { scene: root, clips: Object.fromEntries(gltf.animations.map(a => [a.name, a])), rifle: rifleCache[ck], P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip, pgrip: hands?.pgrip };
   const vm = kit.viewmodel({ wear: HD }).rifle;   // 모양은 그대로, 재질은 1인칭 소총과 같은 마모 재질
   for (const a of Object.values(vm.arms)) vm.group.remove(a.group);
   const drop = []; vm.group.traverse(o => { if (o.isMesh && o.material.transparent) drop.push(o); });
@@ -813,7 +820,7 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
     for (const part of mergeByMaterial(vm.group, swap)) rifle.add(new THREE.Mesh(part.geometry, part.material));
     // 실사 소총(가벼운 판) + 조준기. 못 받으면 위의 절차 생성 모델 그대로
     try {
-      const real = await skinMeshes('rifle', ['lod']); vm.sight.position.y -= 0.02; vm.sight.updateMatrixWorld(true);
+      const real = await skinMeshes('rifle', ['lod']); vm.sight.position.y -= 0.0355; vm.sight.updateMatrixWorld(true);
       const sg = new THREE.Group(); sg.add(vm.sight); for (const part of mergeByMaterial(sg, swap)) real.add(new THREE.Mesh(part.geometry, part.material)); rifle = real;
     } catch (e) { console.warn('적 소총 모델', e); }
   } else rifle = flatMerged(vm.group);
@@ -821,5 +828,5 @@ export async function loadSoldierTemplate(kit, pbr, { variant = 'enemy', legacy 
 
   rifleCache[ck] = rifle;
   const clips = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
-  return { scene: root, clips, rifle, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip };
+  return { scene: root, clips, rifle, P, materials: mat, build, anatomy: anat, headOff, layerCtx, grip: hands?.grip, pgrip: hands?.pgrip };
 }

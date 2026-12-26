@@ -1,12 +1,12 @@
 // 동료 아바타 (M1): 다른 플레이어를 3인칭 대원으로 그림
-//   몸: 타이틀 화면 대원과 같은 'player' 병사 모델 (어두운 멀티캠 · 검은 장비) — 적(밝은 멀티캠 · 복면)과 실루엣으로 구분
-//   대원 3종: 키 · 덩치 배율 (레이스 180cm 보통 / 베어 190cm 넓게 / 불워크 205cm 거구)
+//   몸: 고른 대원의 실사 모델 (레이스 180cm / 베어 190cm / 불워크 205cm, enemies/operatorModel.js). 다 받기 전이나 못 받으면 기본 'player' 병사를 키 · 덩치만 바꿔서 세움
 //   움직임: 받은 상태를 100ms 뒤에서 앞뒤 두 개 사이 보간 (늦으면 200ms 까지만 앞으로 예측, 3m 넘게 어긋나면 순간이동)
 //   하체: 이동 속도로 대기 · 걷기 · 달리기 섞기 (뒷걸음은 걷기를 거꾸로) · 앉기/엎드리기 → 앉은 자세
 //   상체: 받은 시선 pitch 로 총을 겨눔
 //   이름표: 분대 색 점 + 이름 첫 글자 + 번호(방장 1), 120m 넘거나 벽 뒤면 분대 색 마름모 + 같은 표시
 import * as THREE from 'three';
 import { Soldier } from '../enemies/soldier.js';
+import { loadOperator, operatorNow, preloadOperator } from '../enemies/operatorModel.js';
 import { SQUAD, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
 import { canopyModel } from '../modes/insertion.js';
@@ -15,7 +15,8 @@ import { PACKS } from '../weapons/config.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 
 const DELAY = 100, MAX_EXTRA = 200, SNAP = 3, GONE = 6000;   // GONE: 급습에서 이만큼 소식이 없으면 감춤 (멈춘 몸이 남지 않게)
-const BUILD = { base: [1, 1], heavy: [1.055, 1.1], colossal: [1.14, 1.24] };   // [키, 너비]
+const BUILD = { base: [1, 1], heavy: [1.055, 1.1], colossal: [1.14, 1.24] };   // [키, 너비] (너비는 기본 병사로 대신 세울 때만)
+const GEAR = { base: [-0.285, -0.44], heavy: [-0.28, -0.46], colossal: [-0.31, -0.51] };   // [배낭, 방패] 앞뒤 자리: 등판 · 가슴 두께만큼 물림
 const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 function plateTex(tag, color) {   // 분대 색 점 + 짧은 표시 (첫 글자 + 번호)
@@ -50,20 +51,35 @@ class NetBrain {
 
 export class Avatar {
   constructor(scene, tpl, slot, info, physics) {
-    this.slot = slot; this.scene = scene;
-    this.s = new Soldier(scene, tpl, { p: [0, -50, 0], yaw: 0 }, 10 + slot, { physics });   // physics: 쓰러질 때 래그돌 · 총 떨어뜨리기에만
-    this.s.ring.visible = false; this.s.hitMeshes.length = 0;
-    this.s.brain = new NetBrain(); this.s.manual = true;
+    this.slot = slot; this.scene = scene; this.base = tpl; this.physics = physics; this.eye = null;   // eye: 보는 카메라 자리 (거리별 면 수)
+    this.makeBody(operatorNow(opById(info.op).id) || tpl);
     this.target = new THREE.Vector3();
     this.cur = null; this.crouchK = 0;
     this.plate = sprite(null); this.dia = sprite(null); scene.add(this.plate, this.dia);
     this.setInfo(info);
   }
+  // 몸 만들기 · 바꾸기 (자리와 상태는 그대로 이어 감)
+  makeBody(tpl) {
+    const o = this.s, s = this.s = new Soldier(this.scene, tpl, { p: [0, -50, 0], yaw: 0 }, 10 + this.slot, { physics: this.physics });   // physics: 쓰러질 때 래그돌 · 총 떨어뜨리기에만
+    s.ring.visible = false; s.hitMeshes.length = 0; s.brain = o?.brain || new NetBrain(); s.manual = true; s.lodEye = this.eye; this.next = null;
+    if (!o) return;
+    s.root.position.copy(o.root.position); s.root.rotation.copy(o.root.rotation); s.root.visible = o.root.visible; s.rifle.visible = o.rifle.visible;
+    s.down = o.down; s.downSide = o.downSide; s.downK = o.downK; if (this.shG) { s.body.add(this.shG); s.shieldG = this.shG; }
+    this.packG = null; this.packK = undefined; this.dropBody(o);
+  }
+  dropBody(o) { if (!o.alive) o.reset?.(false); o.mixer.stopAllAction(); this.scene.remove(o.root); o.model.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); }
+  // 고른 대원의 몸: 받아 둔 것이 있으면 바로, 없으면 받는 대로 (쓰러져 있는 동안은 일어선 뒤에 바꿈)
+  wear(id) {
+    const t = operatorNow(id); if (t) { if (this.s.tpl !== t) this.next = t; return; }
+    loadOperator(id, this.base).then(t => { if (!this.gone && opById(this.info.op).id === id && this.s.tpl !== t) this.next = t; }).catch(e => console.warn('operator body', e));
+  }
+  swap() { if (this.next && this.s.alive) { this.makeBody(this.next); this.fit(); } }
+  fit() { const b = BUILD[opById(this.info.op).id] || BUILD.base, own = !!this.s.tpl.op; this.h = b[0]; if (own) this.s.body.scale.set(1, 1, 1); else this.s.body.scale.set(b[1], b[0], b[1]); }
   setInfo(info) {
     const key = info.name + '|' + info.op;
     if (key === this.key) return; this.key = key; this.info = info;
     const op = opById(info.op), col = SQUAD[this.slot % SQUAD.length].css;
-    const [h, w] = BUILD[op.id] || BUILD.base; this.s.body.scale.set(w, h, w); this.h = h;
+    this.wear(op.id); this.swap(); this.fit();
     this.tag = info.tag || tagOf(info.name, this.slot);
     this.plate.material.map?.dispose(); this.plate.material.map = plateTex(this.tag, col); this.plate.material.needsUpdate = true;
     this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col, this.tag); this.dia.material.needsUpdate = true;
@@ -74,15 +90,15 @@ export class Avatar {
     this.packK = key; this.packN = n; this.packG?.removeFromParent(); this.packG = null;
     const bone = this.s.nodes.Spine2 || this.s.nodes.Spine1; if (!key || !PACKS[key] || !bone) return;
     const g = this.packG = new THREE.Group(), m = this.packM = packMesh(key, n); bone.updateWorldMatrix(true, false);
-    g.scale.setScalar(1 / bone.getWorldScale(new THREE.Vector3()).x); m.position.set(0, 0.02, -0.27); m.rotation.y = Math.PI; g.add(m); bone.add(g);
+    g.scale.setScalar(1 / bone.getWorldScale(new THREE.Vector3()).x); m.position.set(0, 0.02, this.s.tpl.op ? GEAR[this.s.tpl.op][0] : -0.27); m.rotation.y = Math.PI; g.add(m); bone.add(g);
   }
   // 급습: 권총 · 진압 방패 · 총 손전등 (q = 받은 상태, shield() 방패 모델)
   setGear(q, shield) {
     const s = this.s, hg = !!(q.pi || q.sh);
     if (hg !== !!s.handgun) { s.setHandgun(hg, null); if (hg) skinMeshes('mpistol').then(g => { if (s.handgun && !s.hgMesh) s.setHandgun(true, g.clone()); }).catch(() => {}); }
-    if (q.sh && !this.shG) { const g = shield?.(); if (g) { this.shG = new THREE.Group(); this.shG.add(g); s.body.add(this.shG); } }
+    if (q.sh && !this.shG) { const g = shield?.(); if (g) { this.shG = new THREE.Group(); this.shG.add(g); s.body.add(this.shG); s.shieldG = this.shG; } }
     s.shieldArm = !!q.sh && !q.dn;
-    if (this.shG) { this.shG.visible = s.shieldArm; this.shG.position.set(-0.16, 1.44 - 0.5 * this.crouchK, -0.5); this.shG.rotation.x = -s.pitch * 0.4; }
+    if (this.shG) { this.shG.visible = s.shieldArm; const op = s.tpl.op; this.shG.position.set(-0.16, (1.44 - 0.5 * this.crouchK) * (op ? this.h : 1), op ? GEAR[op][1] : -0.5); this.shG.rotation.x = -s.pitch * 0.4; }
   }
   // 손전등 불빛 덩어리: 나를 비출수록 눈부심. 반환: 총구 자리
   torch(on, dir, camera) {
@@ -106,15 +122,16 @@ export class Avatar {
     let dy = yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 1.5);
   }
   dispose() {
-    if (!this.s.alive) this.s.reset?.(false);   // 래그돌 · 떨어진 총 물리 몸체 치우기
+    this.gone = true; this.dropBody(this.s);   // 래그돌 · 떨어진 총 물리 몸체도 치움
     if (this.can) this.scene.remove(this.can.g);
-    this.scene.remove(this.s.root, this.plate, this.dia); if (this.glow) { this.scene.remove(this.glow); this.glow.material.dispose(); }
+    this.scene.remove(this.plate, this.dia); if (this.glow) { this.scene.remove(this.glow); this.glow.material.dispose(); }
     this.plate.material.map?.dispose(); this.dia.material.map?.dispose();
   }
 }
 
 export class Avatars {
-  constructor(scene, tpl, physics) { this.scene = scene; this.tpl = tpl; this.physics = physics; this.list = new Map(); this.offs = new Map(); this.losT = 0; this.shield = null; this.spec = -1; this.light = null; }   // shield(): 방패 모델 · spec: 눈으로 관전 중인 동료 자리
+  constructor(scene, tpl, physics) { this.scene = scene; this.tpl = tpl; this.physics = physics; this.list = new Map(); this.offs = new Map(); this.pre = new Set(); this.losT = 0; this.shield = null; this.spec = -1; this.light = null; }   // shield(): 방패 모델 · spec: 눈으로 관전 중인 동료 자리
+  preload(list) { for (const r of list) { const id = opById(r.op).id; if (!this.pre.has(id)) { this.pre.add(id); preloadOperator(id); } } }   // 방 명단의 대원 몸을 미리 받아 둠
   clear() { for (const a of this.list.values()) a.dispose(); this.list.clear(); this.offs.clear(); if (this.light) this.light.intensity = 0; }
   // 급습(PC): 가장 가까운 동료의 손전등은 진짜로 비춤 (하나만 · 급습 같이 하기를 시작할 때 한 번 만듦)
   makeLight() {
@@ -152,6 +169,7 @@ export class Avatars {
     const doLos = (this.losT -= dt) <= 0; if (doLos) this.losT = 0.25;
     let lit = null, litD = 1e9;
     for (const [s, a] of this.list) {
+      a.eye = a.s.lodEye = camera.position; if (a.next) a.swap();
       const buf = net.remote.get(s) || [], S0 = this.sample(s, buf, now), RD = S0?.s.eh != null, S = RD && now - buf[buf.length - 1].t > GONE ? null : S0, root = a.s.root;   // RD: 급습
       if (S && RD && S.s.dn === 2) S.dead = 1;   // 전투 불능: 쓰러진 몸
       a.spec = s === this.spec; if (!S || S.dead) a.torch(false);

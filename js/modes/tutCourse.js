@@ -206,6 +206,7 @@ export class CampCourse {
   // ───── 사람 ─────
   person([x, z], yaw, slot, info) { const a = new Avatar(this.c.scene, this.c.tpl, slot, info, this.c.physics); a.dia.visible = false; const y = this.gy(x, z), M = { x, y, z, yaw, st: 'up', v: 0, look: false }; a.s.root.position.set(x, y, z); a.M = M; this.updatePerson(a, 0.016); return a; }
   updatePerson(a, dt) {
+    if (a.next && a.M.st !== 'down') a.swap(); a.eye = a.s.lodEye = this.c.camera.position;
     const M = a.M, s = a.s, B = s.brain, P = s.root.position, top = 1.95 * a.h, q = this.c.player.position(), dist = Math.hypot(q.x - M.x, q.z - M.z);
     if (M.st === 'down') { a.plate.visible = false; s.update(dt, a.target); return; }
     if (M.st === 'drop') { M.v = Math.max(-6.2, M.v - 14 * dt); M.y += M.v * dt; const g = this.gy(M.x, M.z) + (M.dy || 0); if (M.y <= g) { M.y = g; M.st = 'up'; a.chute(false); this.c.audio.land?.(0.8); this.onLand?.(); } }
