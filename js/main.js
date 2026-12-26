@@ -83,7 +83,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.58.0';
+export const VERSION = '0.58.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -635,9 +635,9 @@ async function boot() {
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
-    for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade; }   // 수류탄 + 수류탄 주머니
+    for (const k in G_BASE) { WEAPONS[k].count = G_BASE[k].count + b.grenade; WEAPONS[k].max = G_BASE[k].max + b.grenade + b.gmax; }   // 수류탄 + 수류탄 주머니
     weapons.fire.dmgMul = 1 + b.burn; weapons.fire.timeMul = 1 + b.burnt; weapons.fuelMul = 1 + b.fuel;   // Volume 3 증강: 화염 숙련 · 잔불 · 연료 압축
-    weapons.recoilMul = 1 - b.recoil; weapons.meleeMul = 1 + b.melee; weapons.magBonus = b.mags; weapons.swapMul = 1 - b.swap; weapons.gripK = 1 - b.grip; weapons.ammoMul = 1 + b.ammo; strike.airMul = 1 - b.aircd;   // Volume 4 증강: 반동 제어 · 근접 숙련 · 탄약 조끼 · 빠른 손놀림 · 중화기 단련 · 급탄 배낭 · 공중 지원 연계
+    weapons.recoilMul = 1 - b.recoil; weapons.meleeMul = 1 + b.melee; weapons.magBonus = b.mags; weapons.magBonus2 = b.smags; weapons.swapMul = 1 - b.swap; weapons.gripK = 1 - b.grip; weapons.ammoMul = 1 + b.ammo; strike.airMul = 1 - b.aircd;   // Volume 4 증강: 반동 제어 · 근접 숙련 · 탄약 조끼 · 빠른 손놀림 · 중화기 단련 · 급탄 배낭 · 공중 지원 연계
     for (const k of SLOT_ORDER.slice(0, 2)) if (weapons.state[k]) weapons.state[k].reserve = Math.max(weapons.state[k].reserve, weapons.maxReserve(k));
     player.blastMul *= 1 - b.blast; runBoom = b.boom;   // Volume 1 증강: 폭발 방호 · 폭파 숙련
     strike.up = eco.upLevels(); weapons.supBonus = val(strike.up, 'mag');   // 격납고 강화 (수송기 · 공격기)
@@ -1659,10 +1659,11 @@ async function boot() {
       if ((input.hit('KeyT') || input.tap.has('seat'))) pveh.switchSeat();
       if (interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.exit(); }
       player.jumpQueued = false; player.diveQueued = false; player.stanceQueued = -1;
-      if ($('tSeat').hidden) { $('tSeat').hidden = false; document.body.classList.add('riding'); document.body.classList.toggle('posted', !!pveh.ride?.v.post); }
+      if ($('tSeat').hidden) { $('tSeat').hidden = false; document.body.classList.add('riding'); document.body.classList.toggle('posted', !!pveh.ride?.v.post); document.body.classList.toggle('biking', pveh.ride.v.kind === 'bike'); const nm = pveh.ride.v.kind === 'bike' ? '시점' : '좌석'; if ($('tSeat').firstChild.nodeValue !== nm) $('tSeat').firstChild.nodeValue = nm; }
+      const jn = pveh.ride.role === 'drive' ? '제동' : '점프'; if ($('tJump').firstChild.nodeValue !== jn) $('tJump').firstChild.nodeValue = jn;
       return null;
     }
-    if (!$('tSeat').hidden) { $('tSeat').hidden = true; document.body.classList.remove('riding'); }
+    if (!$('tSeat').hidden) { $('tSeat').hidden = true; $('tJump').firstChild.nodeValue = '점프'; document.body.classList.remove('riding'); }
     if (pveh.fly) { player.jumpQueued = false; player.diveQueued = false; player.stanceQueued = -1; return null; }   // 튕겨 나가는 중: 조작 불가
     const it = tdTarget ? null : nearbyInteract();
     if (!it && vPrompt && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.enter(); }
@@ -1869,7 +1870,7 @@ async function boot() {
     strike.ins.applyCam(camera);   // 낙하산 강하: 수송기 안 시점 · 뛰어내릴 때 쏠림 · 낙하 흔들림
     if (pveh.applyCam(camera, alpha)) camera.rotation.z += (Math.random() - .5) * sh * 0.5;   // 운전석 · 전차 포수: 3인칭
     const w = WEAPONS[weapons.current];
-    const baseFov = settings.fov + (player.sprinting ? 4 : 0) + (strike.ins.on ? strike.ins.fovAdd : 0);
+    const baseFov = settings.fov + (player.sprinting ? 4 : 0) + (strike.ins.on ? strike.ins.fovAdd : 0) + (pveh.fovAdd || 0);
     const zoomFov = (w.adsFov || settings.fov) * settings.fov / 75;
     // 조준경 무기: 화면은 살짝만 당기고, 확대는 가운데 렌즈 안에서만 (렌즈 밖 주변 · 버튼이 보임)
     const adsFov = w.scope ? baseFov * 0.84 : zoomFov;

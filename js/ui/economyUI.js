@@ -12,7 +12,7 @@ export const ICON = {
 };
 export const curChip = (k, n, plus = false) => `<span class="cur ${k}"><i>${ICON[k]}</i>${plus && n > 0 ? '+' : ''}${(n | 0).toLocaleString()}<small>${CUR[k]}</small></span>`;
 const grade = (P) => `<span class="gr ${P.grade}">${GRADES[P.grade].name}</span>`;
-const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', melee: '근접 무기', strat: '지원 무기', boost: '능력치 증강' };
+const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', melee: '근접 무기', strat: '지원 무기', boost: '능력치 증강', credit: '킬 크레딧' };
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
 // 패스마다 표지 그림 · 대표 색 · 한 줄 소개
 const LOOK = {
@@ -46,7 +46,8 @@ const BST = {
   aircd: ['공중 지원 대기 시간', '−', '<path d="M12 1l1.600 3.500.4 4L22.500 13v2l-8.700-1.500-.4 4.500 3 2v1.500L12 20.500l-4.400 1V20l3-2-.4-4.500L1.500 15v-2L10 8.500l.4-4z"/>'],
   vcd: ['차량 대기 시간', '−', '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1.3 2.5h2.600v4l3 2.3-1.600 2-4-3.1z"/>'],
 };
-const bVal = (k, v) => k === 'grenade' || k === 'mags' ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
+BST.gmax = ['수류탄 보유 한도', '+', BST.grenade[2]]; BST.smags = ['보조무기 예비 탄창', '+', BST.mags[2]]; BST.mags[0] = '주무기 예비 탄창';
+const bVal = (k, v) => ['grenade', 'mags', 'gmax', 'smags'].includes(k) ? `+${v}개` : `${BST[k][1]}${Math.round(v * 100)}%`;
 const bIcon = (k) => `<svg class="bi" viewBox="0 0 24 24">${BST[k][2]}</svg>`;
 const hhmm = (ms) => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}시간 ${m % 60}분`; };
 
@@ -64,7 +65,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   const price = (k, n, have) => `<span class="pr ${k}${have < n ? ' short' : ''}"><i>${ICON[k]}</i>${n.toLocaleString()}</span>`;
   // 처음 열 페이지: 아직 살 것이 남은 열린 단계
   const firstPage = (P) => { let last = 0; for (let t = 0; t < P.tiers.length; t++) { if (!eco.tierOpen(P, t)) break; last = t; if (P.tiers[t].some(it => !eco.ownsItem(it))) return t; } return last; };
-  const order = (T) => [...T.filter(it => it.type !== 'boost'), ...T.filter(it => it.type === 'boost')];
+  const order = (T) => [...T.filter(it => it.type !== 'boost' && it.type !== 'credit'), ...T.filter(it => it.type === 'credit'), ...T.filter(it => it.type === 'boost')];
   function openPage(p) {
     const P = passOf(view), n = P.tiers.length, i = page === 'daily' ? n : page, j = p === 'daily' ? n : p;
     slide = Math.sign(j - i); page = p;
@@ -116,6 +117,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
 
   // 상세 칸: 능력치 표
   function statsHtml(it) {
+    if (it.type === 'credit') return specHtml([['받는 킬 크레딧', '+' + it.v.toLocaleString(), 1], ['에픽 패스 값', GRADES.epic.price.toLocaleString(), 1]]);
     if (it.type !== 'boost') return specHtml(specRows(it.key));
     const now = eco.boosts()[it.key] || 0, own = eco.ownsItem(it) && eco.ownsPass(view);
     return specHtml([[BST[it.key][0], bVal(it.key, it.v), 1], [own ? '지금 합계' : '산 뒤 합계', (own || !now ? '' : `<s>${bVal(it.key, now)}</s> `) + bVal(it.key, own ? now : now + it.v), 1]]);
@@ -129,8 +131,8 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     } else {
       const it = P.tiers[page].find(x => x.id === pick) || order(P.tiers[page])[0], has = own && eco.ownsItem(it), open = eco.tierOpen(P, page);
       st = it.type === 'strat';
-      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}${it.type === 'boost' ? '' : wtTag(it.key)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'boost' ? it.desc || '' : gearDesc(it.key))}</p>${statsHtml(it)}`;
-      if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 출격 준비에서 고르기'}</div>`;
+      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : it.type === 'credit' ? `<span class="bigB cr"><i>${ICON.credits}</i><b>+${it.v}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}${it.type === 'boost' || it.type === 'credit' ? '' : wtTag(it.key)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'boost' || it.type === 'credit' ? it.desc || '' : gearDesc(it.key))}</p>${statsHtml(it)}`;
+      if (has) act = `<div class="dtHave">${CHECK}${it.type === 'credit' ? '받음' : '보유 중'}${it.type === 'boost' ? ' · 항상 적용' : it.type === 'credit' ? '' : ' · 출격 준비에서 고르기'}</div>`;
       else if (!own) act = '';
       else if (!open) act = `<div class="dtLock">${LOCK}${page}단계 보상을 더 사면 열립니다</div>`;
       else { const can = e.tokens >= it.cost; act = `<button class="dtBuy${can ? '' : ' no'}" data-item="${it.id}">${price('tokens', it.cost, e.tokens)}<span>${can ? '구매' : `토큰 ${it.cost - e.tokens}개 모자람`}</span></button>`; }
@@ -140,10 +142,10 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   }
   function pageHtml(P) {
     if (page === 'daily') return `<div class="psPage daily${slide ? slide > 0 ? ' inR' : ' inL' : ''}">${dailyHtml()}</div>`;
-    const own = eco.ownsPass(P.id), open = eco.tierOpen(P, page), T = order(P.tiers[page]), w = T.filter(it => it.type !== 'boost').length, e = eco.e;
+    const own = eco.ownsPass(P.id), open = eco.tierOpen(P, page), T = order(P.tiers[page]), w = T.filter(it => it.type !== 'boost' && it.type !== 'credit').length, e = eco.e;
     const have = P.tiers[page].filter(it => eco.ownsItem(it)).length, need = Math.max(0, NEED_PER_TIER - have), last = page === P.tiers.length - 1;
-    const tiles = T.map(it => { const has = own && eco.ownsItem(it), can = own && open && !has && e.tokens >= it.cost, B = it.type === 'boost';
-      return `<button class="tile ${B ? 'bst' : 'wpn'}${has ? ' own' : ''}${can ? ' can' : ''}${it.id === pick ? ' sel' : ''}${it.id === got ? ' got' : ''}" data-tile="${it.id}">${B ? bIcon(it.key) : art(it.key)}<i>${typeOf(it)}</i>${B ? `<strong>${bVal(it.key, it.v)}</strong>` : ''}<b>${esc(it.name)}</b>${has ? `<em class="have">${CHECK}보유</em>` : price('tokens', it.cost, own ? e.tokens : Infinity)}</button>`; }).join('');
+    const tiles = T.map(it => { const has = own && eco.ownsItem(it), can = own && open && !has && e.tokens >= it.cost, B = it.type === 'boost', C = it.type === 'credit';
+      return `<button class="tile ${B ? 'bst' : C ? 'bst crd' : 'wpn'}${has ? ' own' : ''}${can ? ' can' : ''}${it.id === pick ? ' sel' : ''}${it.id === got ? ' got' : ''}" data-tile="${it.id}">${B ? bIcon(it.key) : C ? `<span class="bi cr">${ICON.credits}</span>` : art(it.key)}<i>${typeOf(it)}</i>${B ? `<strong>${bVal(it.key, it.v)}</strong>` : C ? `<strong>+${it.v}</strong>` : ''}<b>${C ? '즉시 지급' : esc(it.name)}</b>${has ? `<em class="have">${CHECK}${C ? '받음' : '보유'}</em>` : price('tokens', it.cost, own ? e.tokens : Infinity)}</button>`; }).join('');
     const note = !own ? '미리 보기 · 패스를 열어야 살 수 있습니다' : !open ? `${LOCK}${page}단계에서 ${NEED_PER_TIER}개를 사면 열립니다` : have === T.length ? '이 단계를 모두 모았습니다' : last ? '마지막 단계입니다' : need ? `${need}개 더 사면 ${page + 2}단계가 열립니다` : `${page + 2}단계가 열렸습니다`;
     return `<div class="psPage${slide ? slide > 0 ? ' inR' : ' inL' : ''}${own && open ? '' : ' shut'}"><div class="tiles w${w} n${T.length}">${tiles}</div><div class="psFoot"><button data-pg="${page - 1}" ${page ? '' : 'disabled'} aria-label="앞 단계">${CHEV(-1)}</button><div>${last || !own || !open ? '' : `<span class="pips">${Array.from({ length: NEED_PER_TIER }, (_, i) => `<u class="${i < have ? 'on' : ''}"></u>`).join('')}</span>`}${note}</div><button data-pg="${page + 1}" ${last ? 'disabled' : ''} aria-label="다음 단계">${CHEV(1)}</button></div></div>`;
   }

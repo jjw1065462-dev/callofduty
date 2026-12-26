@@ -23,7 +23,9 @@ export const defaults = {
   aimAssist: 0.6,
   autoFire: false,
   fireAds: false,
-  unlockAll: false,           // 테스트: 잠긴 무기·스트라타젬도 전부 사용
+  bike3p: false,              // 오토바이를 3인칭으로 (끄면 1인칭 · 타는 중 T 로도 바뀜)
+  unlockAll: false,           // 테스트 모드: 잠긴 무기·스트라타젬도 전부 사용 (암호 코드를 넣어야 켜짐)
+  testKey: 0,                 // 암호 코드를 맞게 넣은 표시
   operator: 'base',           // 고른 대원: base | heavy | colossal (1인칭 팔 모습)
   joystick: 'floating',       // floating | fixed
   buttonScale: 1,
@@ -32,8 +34,7 @@ export const defaults = {
   fov: 75,
   crosshair: 0,
   showFps: false,
-  strongRecoil: false,
-  difficulty: isTouch ? 'easy' : 'normal',   // 교전 모드 적 난이도: easy | normal | hard        // 반동 강화 (끄면 기본 반동)
+  difficulty: isTouch ? 'easy' : 'normal',   // 교전 모드 적 난이도: easy | normal | hard
   volume: 0.7,
 };
 
@@ -48,6 +49,12 @@ const forceLow = (() => { try { return sessionStorage.getItem('cityfront.forceLo
 const savedQ = settings.quality;
 if (forceLow) settings.quality = 'low';
 export const sessionLow = forceLow;
+
+// 테스트 모드 암호 코드: 맞게 넣은 기기에서만 켜 둘 수 있음 (예전에 켜 둔 것도 다시 넣어야 함)
+const TEST_KEY = 2347997513, codeHash = (s) => { let h = 2166136261; for (const c of 'cf.test.' + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return h >>> 0; };
+if (settings.testKey !== TEST_KEY) settings.unlockAll = false;
+export function enterTest(code) { if (codeHash(String(code)) !== TEST_KEY) return false; settings.testKey = TEST_KEY; setSetting('unlockAll', true); return true; }
+delete settings.strongRecoil;   // v0.58.1: 반동을 줄이는 설정을 없앰 (모두 같은 반동)
 
 const subs = new Set();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(forceLow && settings.quality === 'low' ? { ...settings, quality: savedQ } : settings)); } catch (e) {} }

@@ -32,7 +32,8 @@ const NOATK = { st: '', at: 0, end: 0, hp: 0, v: 0 };
 
 // 오늘 · 어제 참전한 대원 수 (많은 쪽)
 export function fighters(W, t) { const d = dayOf(t), D = W.day; return Math.max(1, D.d === d ? Math.max(D.n, D.y) : D.d === d - 1 ? D.n : 0); }
-export const share = (n) => 2 / (1 + 0.3 * (n - 1));   // 한 사람 몫
+export const share = (n) => 1.1 / (1 + 0.3 * (n - 1));   // 한 사람 몫 (v0.58.1: 한 판에 오르는 해방도를 거의 절반으로)
+export const DEF_K = 1.8;   // 방어전은 시간이 정해져 있어 예전과 같은 빠르기로
 export const impact = (diff, last) => (IMP[diff] || 0) + (last ? IMP_OP[diff] || 0 : 0);
 export const owned = (W, st) => HOME.includes(st) || !!W.s[st]?.o;
 
@@ -96,7 +97,7 @@ export function apply(W0, c, now, isNew = false) {
   const out = { st: c.st, a: 0, kind: 'none', before: L.pct, after: L.pct, gain: 0, freed: false, held: false, N, mo: null, moDone: false };
   const put = (o) => { const e = W.s[c.st], t = e?.d?.[0] === d ? e.d[1] : 0; W.s[c.st] = { o: 0, v: 0, t: now, n: (e?.n || 0) + 1, d: [d, t + out.a], ...o }; };
   if (L.atk) {   // 방어전
-    out.kind = 'def'; out.a = a; out.before = L.atk.pct; W.atk.v = Math.min(W.atk.hp, W.atk.v + a); out.after = W.atk.v / W.atk.hp * 100;
+    const g = Math.min(IMP_MAX, Math.round(a * DEF_K)); out.kind = 'def'; out.a = g; out.before = L.atk.pct; W.atk.v = Math.min(W.atk.hp, W.atk.v + g); out.after = W.atk.v / W.atk.hp * 100;
     if (W.atk.v >= W.atk.hp) { out.held = true; W.atk = { ...NOATK, end: now }; news(W, 'def', now, c.st); }
   } else if (L.front) {
     out.kind = 'lib'; out.a = a; const v = Math.min(L.hp, L.v + a); out.after = v / L.hp * 100; out.freed = v >= L.hp;

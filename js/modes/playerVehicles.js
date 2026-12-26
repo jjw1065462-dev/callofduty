@@ -14,6 +14,8 @@ import { R, STAND_QUERY, quatY } from '../physics.js';
 import { buggyModel, bikeModel, lightTankModel, platformModel, canopyModel, crewFigure } from '../assets/playerVehicles.js';
 import { planeModel } from '../assets/aircraft.js';
 import { SKIN, JEEP_SEATS, BIKE_SEAT } from '../assets/vehicleSkins.js';
+import { riderView } from '../assets/riderView.js';
+import { settings, setSetting } from '../settings.js';
 import { WEAPONS } from '../weapons/config.js';
 import { POST_VEH, postMethods } from './emplacement.js';
 
@@ -23,6 +25,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 // 좌석: p = 앉았을 때 눈 위치 (차량 좌표, 앞 +z) · role: drive 운전 · pass 승객 · hmg 중기관총 사수 · gunner 전차 포수
+const BIKE_PITCH = -0.2;   // 오토바이 1인칭: 타자마자 핸들이 아래에 보이는 각도
 export const PVEH = {
   // light: 가벼움 (좀비를 치어도 다침 · 들이받는 힘 약함) · eject: 이 속도(m/s)보다 세게 박으면 탑승자가 튕겨 나감 · steerV: 빠를수록 덜 꺾이는 정도
   bike: { name: '경량 오토바이', short: '오토바이', hp: 320, armor: 0, len: 2.1, wid: 0.8, hgt: 1.15, maxF: 34, maxR: 4, acc: 14, brake: 18, wb: 1.38, steer: 0.5, steerV: 6.5, light: true, eject: 13, mass: 260, boom: 'bikeboom', open: true, chutes: 1, camD: 5.2, camH: 1.75,
@@ -196,6 +199,7 @@ export class PlayerVehicles {
       tank: kind === 'ltank' ? { sel: 0, main: 24, coax: 400, coaxMags: 4, mainCd: 0, coaxCd: 0, coaxReload: 0, tyaw: 0, gpitch: 0 } : null };
     if (kind === 'bike') this.c.rider?.();   // 튕겨 나갈 몸을 미리 만들어 둠 (그 순간 끊기지 않게)
     v.crew = this.c.figure?.(kind === 'bike' ? 'bike' : 'seat') || crewFigure(); v.crew.visible = false; (kind === 'ltank' ? m.turret : m.g).add(v.crew);
+    if (kind === 'bike' && v.crew.userData.hip) { v.crewFp = riderView(v.crew, BIKE_SEAT); v.crewFp.visible = false; v.crewFp.position.set(...BIKE_SEAT); m.g.add(v.crewFp); }   // 1인칭에서 보이는 내 몸과 손
     this.list.push(v); this.place(v, 1);
     return v;
   }
@@ -354,7 +358,7 @@ export class PlayerVehicles {
   prompt() {
     const { player } = this.c;
     if (this.ride?.v.post) return '놓기';
-    if (this.ride) return this.ride.v.seats.length > 1 ? `내리기 · T 좌석 바꾸기` : '내리기';
+    if (this.ride) return this.ride.v.seats.length > 1 ? `내리기 · T 좌석 바꾸기` : this.ride.v.kind === 'bike' ? `내리기 · T ${settings.bike3p ? '1인칭' : '3인칭'}` : '내리기';
     if (this.fly || player.dead || player.carrying) return null;
     const v = this.nearest(player.position());
     if (!v) return null;
@@ -372,14 +376,15 @@ export class PlayerVehicles {
     v.seats[i] = 'me'; this.ride = { v, i, role: v.D.seats[i].role, look: 0 };
     player.ride = this.ride; player.collider.setCollisionGroups(0);
     // 시선: 차 앞쪽 기준 그대로 (운전석은 차 앞을 보게)
-    if (this.ride.role === 'drive') { player.yaw = v.yaw + Math.PI; player.pitch = -0.12; }
+    if (this.ride.role === 'drive') { player.yaw = v.yaw + Math.PI; player.pitch = this.bikeFp() ? BIKE_PITCH : -0.12; }
     if (v.post) { player.yaw = wrap(v.yaw + v.post.rot + v.post.gy - Math.PI); player.pitch = v.post.gp; v.post.tx = 0; v.post.net = null; }
     this.applySeatWeapons(); this.seatPlayer(0, true); this.crew();
-    audio.pickup?.(); hud.toast(v.post ? `${v.D.name} · 탄 ${v.post.ammo}발 · 옆을 보면 받침대가 천천히 돎` : `${v.D.name} — ${ROLE[this.ride.role]}${this.ride.role === 'drive' ? ' · W/S 가속·후진 · A/D 조향 · Space 제동' : ''}`, 2.4);
+    audio.pickup?.(); hud.toast(v.post ? `${v.D.name} · 탄 ${v.post.ammo}발 · 옆을 보면 받침대가 천천히 돎` : `${v.D.name} — ${ROLE[this.ride.role]}${this.ride.role !== 'drive' ? '' : document.body.classList.contains('touchUI') ? ' · 조이스틱으로 운전' : ' · W/S 가속·후진 · A/D 조향 · Space 제동'}${v.kind === 'bike' ? ' · T 시점' : ''}`, 2.4);
     return true;
   }
   switchSeat() {
     const R0 = this.ride; if (!R0) return;
+    if (R0.v.kind === 'bike') { this.toggleView(); return; }
     const v = R0.v, n = v.seats.length;
     for (let k = 1; k < n; k++) {
       const j = (R0.i + k) % n; if (v.seats[j]) continue;
@@ -388,6 +393,12 @@ export class PlayerVehicles {
       this.c.hud.toast(`${ROLE[R0.role]}${R0.role === 'gunner' ? ' · 사격: 주포 / Q·1·2: 주포 ↔ 동축 기관총' : R0.role === 'hmg' ? ' · 사격 · R 재장전' : ''}`, 1.8);
       this.c.audio.pickup?.(); return;
     }
+  }
+  // 오토바이: 1인칭(기본) ↔ 3인칭. 고른 시점은 다음에도 그대로
+  toggleView() {
+    const r = this.ride; if (!r) return;
+    setSetting('bike3p', !settings.bike3p); this.crew(); r.idle = 9; this.c.player.pitch = settings.bike3p ? -0.12 : BIKE_PITCH;
+    this.c.hud.toast(settings.bike3p ? '3인칭 시점' : '1인칭 시점', 1); this.c.audio.pickup?.();
   }
   exit(force = false) {
     const R0 = this.ride; if (!R0) return false;
@@ -408,7 +419,7 @@ export class PlayerVehicles {
       spot = V(h.point.x, h.point.y, h.point.z); break;
     }
     if (!spot) spot = v.curr.clone().setY(v.curr.y + v.D.hgt + 0.1);
-    v.seats[R0.i] = null; this.ride = null; player.ride = null; v.crew.visible = false; if (v.post && !v.dead) this.postTx(v, 'off');
+    v.seats[R0.i] = null; this.ride = null; player.ride = null; v.crew.visible = false; if (v.crewFp) v.crewFp.visible = false; if (v.post && !v.dead) this.postTx(v, 'off');
     this.restoreGroups();
     const p = { x: spot.x, y: spot.y + player.hh + 0.35 + 0.05, z: spot.z };
     player.body.setTranslation(p, true); player.body.setNextKinematicTranslation(p);
@@ -422,6 +433,7 @@ export class PlayerVehicles {
     const r = this.ride; if (!r) return;
     const v = r.v, C = v.crew, p = v.D.seats[r.i].p;
     C.visible = this.thirdPerson() && !(v.kind === 'ltank' && r.role === 'drive');
+    if (v.crewFp) v.crewFp.visible = this.bikeFp();
     if (v.kind === 'ltank') C.position.set(0.55, 1.12, -0.45); else C.position.set(p[0], p[1] - 0.02, p[2]);
   }
   restoreGroups() { this.c.player.collider.setCollisionGroups(this.c.playerGroups); }
@@ -434,6 +446,11 @@ export class PlayerVehicles {
   seatPlayer(dt, snap = false) {
     const R0 = this.ride, v = R0.v, { player } = this.c;
     player.yaw = wrap(player.yaw + (v.yaw - v.prevYaw));
+    if (this.bikeFp()) {   // 1인칭: 고개는 옆까지만 돌아가고, 달리는 중에 잠시 손대지 않으면 앞을 봄
+      let d = wrap(player.yaw - v.yaw - Math.PI); if (Math.abs(d - (R0.lookD ?? d)) > 0.002) R0.idle = 0; else R0.idle = (R0.idle || 0) + dt;
+      if (R0.idle > 1.4 && Math.abs(v.spd) > 3) d -= d * Math.min(1, dt * 3.2);
+      d = clamp(d, -2.2, 2.2); R0.lookD = d; player.yaw = wrap(v.yaw + Math.PI + d);
+    }
     const e = this.seatEye(v, R0.i, v.curr, v.yaw);
     player.currEye.copy(e); if (snap) player.prevEye.copy(e);
     const p = { x: e.x, y: e.y - player.eyeH + player.hh + 0.35, z: e.z };
@@ -448,7 +465,8 @@ export class PlayerVehicles {
   }
   ridden() { return this.ride?.v || null; }
   riddenBody() { return this.ride?.v.body || null; }
-  thirdPerson() { const r = this.ride; return !!this.fly || !!r && (r.role === 'drive' || r.role === 'gunner'); }
+  bikeFp() { const r = this.ride; return !!r && r.v.kind === 'bike' && !!r.v.crewFp && !settings.bike3p; }
+  thirdPerson() { const r = this.ride; return !!this.fly || !!r && (r.role === 'drive' || r.role === 'gunner') && !this.bikeFp(); }
 
   // 탑승 중에 받은 피해 → 차량과 나누기 (player.damage 가 부름). 돌려준 값만 내 몸에
   riderHit(amount, kind) {
@@ -555,7 +573,7 @@ export class PlayerVehicles {
       if (m.steer) m.steer.rotation.z = -v.steerA * 2.2;
       if (m.fork) {   // 오토바이: 조향축을 돌리고, 도는 쪽으로 몸을 기울임 · 세워 두면 옆 받침대로 살짝 기욺
         m.fork.rotation.y = v.steerA * 1.5; const man = v.seats.some(Boolean);
-        v.lean = (v.lean || 0) + ((man ? -clamp(Math.atan((v.yawRate || 0) * v.spd / 9.8) * 0.85, -0.8, 0.8) : -0.16) - (v.lean || 0)) * Math.min(1, dt * 7); v.roll = v.lean;
+        v.lean = (v.lean || 0) + ((man ? -clamp(Math.atan((v.yawRate || 0) * v.spd / 9.8) * 0.85, -0.8, 0.8) : -0.16) - (v.lean || 0)) * Math.min(1, dt * 7); v.roll = v.lean * (this.ride?.v === v && this.bikeFp() ? 0.6 : 1);   // 1인칭은 화면이 덜 기울게
       }
       // 가속할 때 앞이 살짝 들리고 제동하면 숙임
       const a = (v.spd - (v.lastSpd ?? v.spd)) / dt; v.lastSpd = v.spd; v.squat = (v.squat || 0) + (clamp(-a * 0.006, -0.05, 0.05) - (v.squat || 0)) * Math.min(1, dt * 5);
@@ -677,13 +695,14 @@ export class PlayerVehicles {
     if (v.post) { ammo = `탄 ${v.post.ammo} / ${v.post.max}`; help = '사격 · 재장전 없음 · E 놓기'; }
     else if (r.role === 'hmg') { const H = v.hmg; ammo = H.reloadT > 0 ? '재장전…' : `중기관총 ${H.ammo} / 예비 ${H.mags}`; help = '사격 · R 재장전 · T 좌석 · E 내리기'; }
     else if (r.role === 'gunner') { const T = v.tank; ammo = T.sel === 0 ? `▶ 주포 ${T.main}발 · 기관총 ${T.coax}` : `주포 ${T.main}발 · ▶ 기관총 ${T.coaxReload > 0 ? '재장전…' : T.coax + ' / 예비 ' + T.coaxMags}`; help = '사격 · Q 주포↔기관총 · T 좌석 · E 내리기'; }
-    else if (r.role === 'drive') help = `W/S 가속·후진 · A/D 조향 · Space 제동${v.seats.length > 1 ? ' · T 좌석' : ''} · E 내리기`;
+    else if (r.role === 'drive') help = `W/S 가속·후진 · A/D 조향 · Space 제동${v.seats.length > 1 ? ' · T 좌석' : v.kind === 'bike' ? ' · T 시점' : ''} · E 내리기`;
     else help = '자기 무기 사용 · T 좌석 · E 내리기';
     if (U.ammo.textContent !== ammo) U.ammo.textContent = ammo;
     if (U.help.textContent !== help) U.help.textContent = help;
   }
   // 3인칭 카메라 (운전석 · 전차 포수): 차 뒤 위에서 내 시선 방향으로
   applyCam(camera, alpha) {
+    this.fovAdd = 0;
     if (this.fly) {   // 튕겨 나가는 중: 내 몸을 따라가는 3인칭
       const F = this.fly, p = F.s.ragdoll ? V().lerpVectors(F.p0, F.p1, alpha) : F.p1.clone(), { player, physics } = this.c; p.y += RAG_EYE;
       const pitch = clamp(player.pitch - 0.22, -1.1, 0.5), back = V(Math.sin(player.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(player.yaw) * Math.cos(pitch));
@@ -692,6 +711,14 @@ export class PlayerVehicles {
     }
     const r = this.ride; if (!r) return false;
     const v = r.v, D = v.D;
+    if (this.bikeFp()) {   // 오토바이 1인칭: 눈 자리에서 핸들 너머로 · 기울고 들썩이는 차체를 조금 덜어서 따라감
+      const { player } = this.c, d = wrap(player.yaw - v.yaw - Math.PI), c = Math.cos(d), s = Math.sin(d), k = Math.min(1, Math.abs(v.spd) / D.maxF), t = performance.now() / 1000;
+      v.crewFp.userData.steer(v.steerA * 1.5); v.m.g.updateMatrixWorld();
+      v.m.g.localToWorld(camera.position.set(BIKE_SEAT[0], BIKE_SEAT[1] + 0.04, BIKE_SEAT[2] - 0.03)); camera.position.y += (Math.sin(t * 47) * 0.5 + Math.sin(t * 31)) * 0.0025 * (0.25 + k);
+      const nose = -(v.pitch + (v.squat || 0)) * 0.75, roll = -v.roll * 0.72;
+      camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(player.pitch + nose * c + roll * s, -1.35, 1.35), player.yaw, roll * c - nose * s); this.fovAdd = k * k * 9;
+      return true;
+    }
     if (!this.thirdPerson()) return false;
     const p = V().lerpVectors(v.prev, v.curr, alpha), { player, physics } = this.c;
     const pivot = p.clone().setY(p.y + D.camH);
@@ -709,7 +736,7 @@ export class PlayerVehicles {
   launchRider(v, sp, sgn) {
     const s = this.c.rider?.(), { player, hud, audio } = this.c; if (!s || !this.ride) return;
     const f = V(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(sgn), at = v.curr.clone().addScaledVector(f, -0.25); at.y += 0.45;
-    v.seats[this.ride.i] = null; this.ride = null; v.crew.visible = false; this.engine(0); this.ui.el.hidden = true;
+    v.seats[this.ride.i] = null; this.ride = null; v.crew.visible = false; if (v.crewFp) v.crewFp.visible = false; this.engine(0); this.ui.el.hidden = true;
     s.reset(false); s.ring.visible = false; s.rifle.visible = false; s.lastP = null; s.root.visible = true;
     s.root.position.copy(at); s.root.rotation.y = Math.atan2(-f.x, -f.z); s.update(0.016, at.clone().add(f)); s.root.position.copy(at); s.root.updateMatrixWorld(true);
     s.alive = false; s.hp = 0; s.deathT = 0; s.pooled = true; s.vel = V(); s.die({ dir: f, force: 1 });

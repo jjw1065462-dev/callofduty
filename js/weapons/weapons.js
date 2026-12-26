@@ -1,6 +1,6 @@
 // 무기 시스템: 사격, 재장전, 교체, 정조준, 반동, 투척
 import * as THREE from 'three';
-import { WEAPONS, SLOT_ORDER, PACKS, loadout } from './config.js';
+import { WEAPONS, SLOT_ORDER, PACKS, loadout, RECOIL } from './config.js';
 import { extraReserve } from '../meta/hangar.js';
 import { Fire } from './fire.js';
 import { buildViewmodels } from './models.js';
@@ -38,7 +38,7 @@ export class Weapons {
       const w = WEAPONS[k];
       this.state[k] = w.kind === 'gun' ? { mag: w.mag, reserve: w.reserve } : w.kind === 'melee' || w.kind === 'none' ? {} : { count: w.count };
     }
-    this.pack = null; this.fuelMul = 1; this.ammoMul = 1; this.recoilMul = 1; this.meleeMul = 1; this.magBonus = 0; this.swapMul = 1; this.gripK = 1;   // 증강 (main.js applyLoadout)
+    this.pack = null; this.fuelMul = 1; this.ammoMul = 1; this.recoilMul = 1; this.meleeMul = 1; this.magBonus = 0; this.magBonus2 = 0; this.swapMul = 1; this.gripK = 1;   // 증강 (main.js applyLoadout)
     this.hoseT = 0; this.hoseOn = false; this.tankT = 0;   // 배낭 칸 { key, fuel, max }
     this.current = SLOT_ORDER[0]; this.previous = SLOT_ORDER[1];
     this.models[this.current].root.visible = true;
@@ -89,7 +89,7 @@ export class Weapons {
   // 쏠 탄이 남았는지 (맥시건은 배낭에서만)
   loaded(w = this.def, s = this.cur) { return !!this.feed(w) || (!w.packOnly && s.mag > 0); }
   // 예비 탄 최대치: 지원 무기는 수송기 '탄약 적재' 강화만큼 · 주무기와 보조무기는 탄약 조끼 증강의 탄창 수만큼 더
-  maxReserve(k) { const w = WEAPONS[k]; return w.reserve + (k === SLOT_ORDER[2] ? extraReserve(w, this.supBonus) : k === SLOT_ORDER[0] || k === SLOT_ORDER[1] ? this.magBonus * (w.perShell ? w.mag : w.mag === 1 ? 6 : w.mag === 2 ? 4 : w.mag) : 0); }
+  maxReserve(k) { const w = WEAPONS[k]; return w.reserve + (k === SLOT_ORDER[2] ? extraReserve(w, this.supBonus) : k === SLOT_ORDER[0] || k === SLOT_ORDER[1] ? (k === SLOT_ORDER[0] ? this.magBonus : this.magBonus2) * (w.perShell ? w.mag : w.mag === 1 ? 6 : w.mag === 2 ? 4 : w.mag) : 0); }
   feed(w = this.def) { const P = this.pack; return P && w.pack === P.key && P.fuel > 0 ? P : null; }
 
   // 빈 발사관을 버림: 몸 오른쪽 앞으로 던져져 바닥에 구름 · 지원 무기 칸은 비고 주무기로 돌아감
@@ -538,13 +538,12 @@ export class Weapons {
     effects.emit(muzzleWorld, { tex: 'smoke', life: 0.9 + Math.random() * 0.5, size: [0.04, big ? (w.pellets || w.proj ? 0.6 : 0.38) : 0.2], opacity: big ? (w.pellets || w.proj ? 0.2 : 0.13) : w.quiet ? 0.06 : 0.1, color: 0xd8d4cc, vel: [(Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3], drag: 1.2 });
     if (!w.cycle && !w.proj && !w.noShell && (!w.spin || Math.random() < 0.35)) this.shells.eject(m, w.shell || (w.slot === 2 ? 'pistol' : 'rifle'), this.ctx.camera);
     audio.shot(w.sound, w.sound === 'rifleSup' ? null : this.current);
-    const strong = settings.strongRecoil ? 1 : 0;
     const adsK = lerp(1, w.scope ? 0.8 : 0.6, this.adsT) * (this.ctx.player.crouched ? this.op?.steady ?? 1 : 1);   // 베어 · 불워크: 앉거나 엎드리면 반동 30% 감소
     const hurt = (this.hurtRecoil || 1) * this.recoilMul;   // 급습: 팔을 다치면 총을 잘 못 누름 · 반동 제어 증강
-    this.recoil += w.recoilPitch * DEG * adsK * (1 + 0.4 * strong) * hurt;
-    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * (1 + 0.35 * strong) * (hurt > 1 ? hurt * 1.25 : hurt);
+    this.recoil += w.recoilPitch * DEG * adsK * RECOIL * hurt;
+    this.recoilYaw += (Math.random() - 0.5) * 2 * w.recoilYaw * DEG * adsK * RECOIL * (hurt > 1 ? hurt * 1.25 : hurt);
     this.bloom = Math.min(w.bloomMax, this.bloom + w.bloom);
-    this.kick = (1 + 0.3 * strong) * (w.recoilPitch > 3 ? 1.5 : w.spin ? 0.4 : 1);
+    this.kick = 1.3 * (w.recoilPitch > 3 ? 1.5 : w.spin ? 0.4 : 1);
     if (w.spin) this.ctx.effects.shake = Math.max(this.ctx.effects.shake || 0, 0.05);   // 미니건: 계속 덜덜 떨림
   }
 

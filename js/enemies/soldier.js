@@ -872,6 +872,17 @@ function outfitOf(i) {
   return { vest, tint: [KEEP, pick(SHIRT, 2), pick(VEST, 3), KEEP, pick(PANTS, 4), KEEP].map(c => new THREE.Vector4(...c)) };
 }
 
+// 오토바이 손잡이를 위에서 감싸 쥔 손 (손가락은 앞으로 넘어가 아래로 말림)
+export const BIKE_WRIST = [0.285, -0.335, -0.39];   // 눈에서 손목까지
+function gripBar(s, sd, x) {
+  const bind = s.bind[sd], h = s.b[sd + 'Hand'], F = s.b[sd + 'Fingers'], T = s.b[sd + 'Thumb'];
+  setWorldQuat(h, basisQuat(V(-x * 0.04, -0.34, -0.94), V(0, -0.94, 0.34)).multiply(bind.basis.clone().invert()).multiply(bind.q));
+  F.flat().concat(T).forEach((b, i) => b.quaternion.copy(s.bind[sd + 'Fingers'][i])); h.updateMatrixWorld(true);
+  const rel = h.getWorldQuaternion(new THREE.Quaternion()).multiply(bind.q.clone().invert()), K = bind.K.clone().applyQuaternion(rel), N = bind.N.clone().applyQuaternion(rel), axis = V().crossVectors(K, N).normalize();
+  for (const c of F) c.forEach((b, k) => { rotateWorld(b, _q.setFromAxisAngle(axis, [0.95, 1.35, 0.95][k])); });
+  const ta = axis.clone().lerp(K, 0.45).normalize(); T.forEach((b, k) => { rotateWorld(b, _q.setFromAxisAngle(ta, [0.3, 0.55, 0.5][k])); });
+}
+
 // 차량에 앉은 대원: 한 번만 앉은 자세(핸들 잡은 손)를 만들어 정적 메시로 굳힘 → 원점 = 눈 위치, 앞 = +z
 export function seatedFigure(scene, tpl, pose = 'seat') {
   const bike = pose === 'bike';   // 오토바이: 발은 발판 · 손은 핸들 · 윗몸을 앞으로 숙임
@@ -880,12 +891,17 @@ export function seatedFigure(scene, tpl, pose = 'seat') {
   s.rifle.visible = false;
   const n = s.nodes, at = (o) => o.getWorldPosition(V());
   s.b.Head.rotation.set(0, 0, 0); if (bike) { s.b.Spine.rotateX(0.3); s.b.Head.rotateX(-0.22); } s.root.updateMatrixWorld(true);
+  if (bike) {   // 어깨는 핸들과 나란히, 머리는 안장 한가운데 위로 (서 있던 자세의 틀어짐을 없앰)
+    const sh = at(s.b.RightArm).sub(at(s.b.LeftArm)); rotateWorld(s.b.Spine, _q.setFromAxisAngle(V(0, 1, 0), Math.atan2(sh.z, sh.x))); s.root.updateMatrixWorld(true);
+    const e = at(s.b.Head).sub(at(n.Hips)); rotateWorld(s.b.Spine, _q.setFromAxisAngle(V(0, 0, 1), Math.atan2(e.x, e.y))); s.root.updateMatrixWorld(true);
+  }
   const hip = at(n.Hips), eye = at(s.b.Head).add(V(0, 0.08, -0.06));
   for (const [sd, x] of [['Left', -1], ['Right', 1]]) {   // yaw 0: 앞 = -z, 오른쪽 = +x
     twoBoneIK(n[sd + 'UpLeg'], n[sd + 'Leg'], n[sd + 'Foot'], hip.clone().add(bike ? V(x * 0.2, -0.56, -0.16) : V(x * 0.15, -0.4, -0.62)), hip.clone().add(bike ? V(x * 0.42, 0.3, -1.1) : V(x * 0.3, 0.9, -0.5)));
     s.root.updateMatrixWorld(true);
-    twoBoneIK(s.b[sd + 'Arm'], s.b[sd + 'ForeArm'], s.b[sd + 'Hand'], bike ? hip.clone().add(V(x * 0.36, 0.24, -0.66)) : eye.clone().add(V(x * 0.17, -0.42, -0.46)), eye.clone().add(V(x * 0.7, -0.75, 0.1)));
+    twoBoneIK(s.b[sd + 'Arm'], s.b[sd + 'ForeArm'], s.b[sd + 'Hand'], bike ? eye.clone().add(V(x * BIKE_WRIST[0], BIKE_WRIST[1], BIKE_WRIST[2])) : eye.clone().add(V(x * 0.17, -0.42, -0.46)), eye.clone().add(bike ? V(x * 0.95, -0.55, 0.05) : V(x * 0.7, -0.75, 0.1)));
     s.root.updateMatrixWorld(true);
+    if (bike) gripBar(s, sd, x);
   }
   s.anat?.update(); s.root.updateMatrixWorld(true);   // 옷이 따라가는 해부 뼈도 새 자세로
   const c = freezeCorpse(s, 12), g = new THREE.Group(), turn = new THREE.Group(), off = new THREE.Group();

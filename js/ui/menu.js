@@ -1,5 +1,6 @@
 // 타이틀, 일시정지, 설정, 조작법 화면
-import { settings, setSetting, resetSettings, onSettings } from '../settings.js';
+import { settings, setSetting, resetSettings, onSettings, enterTest } from '../settings.js';
+import { askCode } from './codePad.js';
 
 const SCHEMA = [
   { group: '게임', items: [
@@ -18,7 +19,6 @@ const SCHEMA = [
     { k: 'aimAssist', label: '조준 자석 강도', type: 'range', min: 0, max: 1, step: 0.05 },
     { k: 'autoFire', label: '자동 사격', type: 'toggle', note: '조준점에 표적이 들어오면 자동으로 쏩니다.' },
     { k: 'fireAds', label: '사격 시 자동 정조준', type: 'toggle', note: '사격 버튼을 누르는 동안 자동으로 정조준합니다. 조준 버튼을 따로 누를 필요가 없습니다.' },
-    { k: 'strongRecoil', label: '반동 강화', type: 'toggle', note: '소총과 권총의 반동이 커집니다. 끄면 기본 반동입니다.' },
   ] },
   { group: '터치 화면', items: [
     { k: 'joystick', label: '이동 조이스틱', type: 'select', options: [['floating', '누른 곳에 나타남'], ['fixed', '고정 위치']] },
@@ -30,6 +30,7 @@ const SCHEMA = [
     { k: 'autoFull', label: '자동 전체화면', type: 'toggle', note: '게임을 시작할 때 전체화면으로 바꿉니다. 아이패드 크롬처럼 지원하지 않는 브라우저는 홈 화면에 추가해 실행하세요.' },
     { k: 'fov', label: '시야각', type: 'range', min: 65, max: 95, step: 1 },
     { k: 'crosshair', label: '조준점 모양', type: 'select', options: [['0', '십자'], ['1', '십자 + 점'], ['2', '원 + 점'], ['3', 'T자'], ['4', 'X자']] },
+    { k: 'bike3p', label: '오토바이 3인칭 시점', type: 'toggle', note: '끄면 1인칭입니다. 오토바이를 타고 있을 때 시점 버튼(T)으로도 바꿀 수 있습니다.' },
     { k: 'showFps', label: 'FPS 표시', type: 'toggle' },
   ] },
   { group: '소리', items: [{ k: 'volume', label: '음량', type: 'range', min: 0, max: 1, step: 0.05 }] },
@@ -38,7 +39,7 @@ const SCHEMA = [
     { k: '@tutRaid', label: '급습 튜토리얼', type: 'button', text: '다시 하기', note: '문 · 외치기 · 수갑 · 보고 · 무기 회수 · 교전 규칙 · 부상을 연습합니다.' },
     { k: '@acct', label: '계정', type: 'button', text: '만들기 · 로그인', note: '튜토리얼을 마친 뒤 만들지 않았어도 언제든 여기서 만들 수 있습니다.' },
   ] },
-  { group: '테스트', items: [{ k: 'unlockAll', label: '테스트: 전부 해제', type: 'toggle', note: '잠긴 무기·스트라타젬도 전부 씁니다. 구매 기록과 재화는 그대로 남습니다.' }] },
+  { group: '테스트', items: [{ k: 'unlockAll', label: '테스트 모드', type: 'toggle', code: true, note: '잠긴 무기·스트라타젬도 전부 씁니다. 켤 때 암호 코드 4자리가 필요합니다. 구매 기록과 재화는 그대로 남습니다.' }] },
 ];
 
 const $ = id => document.getElementById(id);
@@ -98,7 +99,7 @@ export class Menu {
         } else {
           input = document.createElement('button'); input.type = 'button'; input.className = 'toggle'; input.id = id;
           input.setAttribute('role', 'switch');
-          input.addEventListener('click', () => setSetting(it.k, !settings[it.k]));
+          input.addEventListener('click', () => { if (it.code && !settings[it.k]) return askCode({ title: '테스트 모드', text: '암호 코드 4자리를 입력하세요', check: enterTest }); setSetting(it.k, !settings[it.k]); });
         }
         ctl.append(input); if (out) ctl.append(out);
         row.append(label, ctl);

@@ -5,7 +5,7 @@
 //   · 못 보낸 보고는 이 기기에 남아 있다가 다시 보냄 (게스트가 깬 임무도 계정을 만들면 반영)
 //   · 이름 · 이메일 같은 개인 정보는 이 문서에 넣지 않음
 import { FIREBASE } from './firebaseConfig.js';
-import { advance, apply, clean, unborn, look, tally, impact, share, fighters, DAY, HOUR } from './war.js';
+import { advance, apply, clean, unborn, look, tally, impact, share, fighters, DEF_K, DAY, HOUR } from './war.js';
 
 const K_SEEN = 'cf_war', K_Q = 'cf_war_q';
 const GAP = 185e3, Q_MAX = 20, Q_KEEP = 7 * DAY;   // 보고 사이 간격(서버 규칙은 3분) · 쌓아 두는 수 · 기간
@@ -34,7 +34,7 @@ export class WarNet {
   get now() { return Date.now() + this.off; }
   // 전황을 보여 줄 수 있는지 · 지금 서버와 이어져 있는지
   get ready() { return this.state === 'on' || (this.state !== 'off' && this.state !== 'shut' && !!this.W); }
-  estimate(st, diff, k, n) { const L = this.look(st), a = Math.round(impact(diff, k >= n) * share(fighters(this.view, this.now))); return a / (L.atk ? L.atk.hp : L.hp) * 100; }
+  estimate(st, diff, k, n) { const L = this.look(st), a = Math.round(impact(diff, k >= n) * share(fighters(this.view, this.now))); return L.atk ? a * DEF_K / L.atk.hp * 100 : a / L.hp * 100; }
   get canReport() { return !!this.acc.user?.cloud; }
   get view() { const n = this.now; if (!this._memo || n - this._memo.n > 1000 || n < this._memo.n) this._memo = { n, W: advance(this.W || unborn(n), n) }; return this._memo.W; }
   look(st) { return look(this.view, st, this.now); }

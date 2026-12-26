@@ -2,6 +2,8 @@
 // 장갑 관통 pen: 0 없음 < 1 경 < 2 일반 < 3 중. 맞힌 곳의 장갑보다 높으면 피해 100%, 같으면 60%, 낮으면 튕김(0)
 //   사람 · 좀비 = 장갑 없음, 장갑차 = 경, 전차 = 중 (뒤쪽 엔진 덮개는 일반)
 export const ARMOR = ['없음', '경', '일반', '중'];
+// 모든 총 공통 반동 배율 (설정으로 줄일 수 없음 · v0.58.1)
+export const RECOIL = 1.4;
 export const penMul = (pen, armor) => pen > armor ? 1 : pen === armor ? 0.6 : 0;
 // 좀비의 뼈 방패(차저 어깨 · 가슴): 관통이 높을수록 덜 막힘
 export const PLATE_MUL = [0.12, 0.12, 0.3, 0.6];
@@ -122,8 +124,8 @@ export const WEAPONS = {
     boom: 'xround', boomDelay: 0.22,
   },
   sniper: {
-    pen: 2, slot: 3, name: '저격소총', short: '저격', kind: 'gun', auto: false,
-    rpm: 55, damage: 140, support: true, stagger: 4, headMul: 2.0, limbMul: 0.9, range: 420,
+    pen: 3, slot: 3, name: '저격소총', short: '저격', kind: 'gun', auto: false,
+    rpm: 55, damage: 230, support: true, stagger: 4, headMul: 2.0, limbMul: 0.9, range: 420,
     mag: 5, mags: 6, reload: 2.7, reloadEmpty: 3.6,
     hipSpread: 5, adsSpread: 0, moveSpread: 3, bloom: 0, bloomMax: 0,
     recoilPitch: 4.5, recoilYaw: 1.1, adsFov: 9, adsTime: 0.32, impulse: 6, force: 4.5, sound: 'sniper', scope: 'sniper', pierce: 2,
