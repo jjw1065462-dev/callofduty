@@ -1,7 +1,7 @@
 // 스트라타젬 (강습 작전 지원 요청): 방향 코드(↑↓←→)를 입력한 뒤 사격(K)으로 조준한 곳에 호출
 //   한 판에 4개를 '출격 준비' 화면에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
 //   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑 · 방어는 → 로, 보급 · 차량은 ↓ 로 시작
-const GUN_CD = 290;   // 지원 무기 · 보급: 4분 50초 (예외: 일회용 고폭탄 · 대전차 고폭탄은 몇 발 쏘고 버리는 것이라 짧음, 맥시건은 더 김)
+const GUN_CD = 290;   // 지원 무기 · 보급 · 거치포: 4분 50초 (예외: 일회용 고폭탄 · 대전차 고폭탄은 몇 발 쏘고 버리는 것이라 짧음, 맥시건은 더 김)
 export const STRATAGEMS = {
   // ─ 지원 무기: 포드로 떨어지고(부른 뒤 7초: dropPod.js POD_DELAY), 가서 E 로 꺼내기 (지원 무기 칸은 하나) ─
   sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: GUN_CD, color: 0x47a8ff, weapon: 'sniper' },
@@ -49,7 +49,7 @@ export const STRATAGEMS = {
   gsentry:  { pen: 1, name: '개틀링 센트리', cat: 'sentry', code: 'RDLRD', cd: 170, color: 0x5dff8a },
   rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, color: 0x5dff8a },
   // ─ 방어: 사람이 붙어서 쏘는 고정 무기 (Volume 0 6단계) ─
-  mgpost:   { pen: 3, name: '중기관총 거치포', cat: 'defense', code: 'RUULD', cd: 180, color: 0xb48cff, post: 'vpost' },
+  mgpost:   { pen: 3, name: '중기관총 거치포', cat: 'defense', code: 'RUULD', cd: GUN_CD, color: 0xb48cff, post: 'vpost' },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
   supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: GUN_CD, color: 0x47a8ff, fixed: true },
 };
