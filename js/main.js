@@ -82,7 +82,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.60.1';
+export const VERSION = '0.60.2';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1622,7 +1622,7 @@ async function boot() {
   // 터치 버튼 아래의 작은 자판 표시 (키보드를 붙이면 무엇을 눌러야 하는지) — 모드에 따라 다른 것만 바꿈
   let tkMode = '';
   const touchKeys = (r, ride) => {
-    const m = r ? 'raid' : ride ? 'ride' : ''; if (m === tkMode) return; tkMode = m;
+    const m = r ? 'raid' : ride ? 'ride' : ''; if (m === tkMode) return; tkMode = m; $('joyRun').hidden = input.noRun = ride;   // 차량에서는 달리기 원 없음
     for (const [id, base, inRaid, inRide] of [['tInteract', 'E', 'F', 'E'], ['tMelee', 'F', 'G', 'F'], ['tWeapon', 'Q', '1 · 2', 'Q'], ['joyBase', 'W A S D', 'W A S D', 'W A S D']]) $(id).dataset.key = r ? inRaid : ride ? inRide : base;
   };
   $('mapBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mapShow(!bigMap.open); });

@@ -160,7 +160,13 @@ body.touchUI #fps { top: calc(46px + var(--sat)); }
 #joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 62%; }
 body.hybrid #joyZone, body.hybrid #tJump, body.hybrid #tCrouch, body.hybrid #tDive, body.hybrid #tReload, body.hybrid #tWeapon { display: none; }
 #joyBase { position: absolute; width: calc(116px * var(--bs)); height: calc(116px * var(--bs)); margin: calc(-58px * var(--bs)) 0 0 calc(-58px * var(--bs)); border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.18); opacity: var(--bo); left: calc(80px * var(--bs) + 22px + var(--sal)); top: calc(100% - 96px * var(--bs) - var(--rise, 0px) - var(--sab)); }
-#joyBase.floating:not(.active) { opacity: calc(var(--bo) * .55); }
+#joyBase.floating:not(.active) { opacity: calc(var(--bo) * .55); } #joyBase:has(.tutHl) { opacity: 1 !important; }
+/* 달리기 원: 조이스틱 앞. 손잡이를 끌어 이 위에 올렸을 때만 달림 (자리는 js/input.js RUN_AT 과 같아야 함) */
+#joyRun { position: absolute; left: 50%; top: calc(-31px * var(--bs)); width: calc(50px * var(--bs)); height: calc(50px * var(--bs)); margin: calc(-25px * var(--bs)) 0 0 calc(-25px * var(--bs)); box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(0,0,0,.24); pointer-events: none; display: grid; place-items: center; transition: transform .12s, background .12s, border-color .12s; }
+#joyRun[hidden] { display: none; }
+#joyRun svg { width: 56%; height: 56%; margin-top: -14%; fill: #fff; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; } #joyRun path { fill: none; } #joyRun circle { stroke: none; }
+#joyBase.run #joyRun { background: rgba(240,180,41,.75); border-color: var(--accent); transform: scale(1.14); }
+#joyBase.run #joyKnob { opacity: 0; }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; background: rgba(255,255,255,.75); }
 .tb { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: rgba(10,12,14,.35); color: #fff; font-weight: 700; font-size: calc(13px * var(--bs)); opacity: var(--bo); touch-action: none; padding: 0; }
 .tb.on { background: rgba(240,180,41,.55); border-color: var(--accent); opacity: 1; }
@@ -189,8 +195,8 @@ body.touchUI.riding:is(.posted, .biking) #vehHud { bottom: auto; top: calc(176px
    /* 차량 안에서 안 쓰는 버튼 */
 /* 급습 작전: 기울이기는 왼손 (조이스틱 위) — 조준하는 오른손을 떼지 않게 */
 #tLeanL, #tLeanR { right: auto; left: calc((var(--x) - var(--d) / 2) * 1px * var(--bs) + 14px + var(--sal)); }
-#tLeanL { --x: 40; --y: 196; }
-#tLeanR { --x: 100; --y: 196; }
+#tLeanL { --x: 34; --y: 205; }   /* 가운데(88)는 달리기 원 자리 */
+#tLeanR { --x: 142; --y: 205; }
 /* 가끔 쓰는 것은 위쪽 한 줄: 손전등 · 지도 · 일시정지 · 야투 */
 #tLight, #tNV { right: auto; bottom: auto; top: calc(8px + var(--sat)); width: 40px; height: 40px; border-radius: 6px; font-size: 10.5px; border: 1px solid rgba(255,255,255,.25); }
 #tLight { left: calc(50% - 116px); }
@@ -1287,7 +1293,7 @@ body.phone .rpBody { overflow: hidden; } body.phone .rpCvBox { min-height: 0; } 
 #touch .tb.dim { opacity: .4; }
 
 /* ───── v0.30 터치 버튼의 자판 표시 (작게) ───── */
-.tb[data-key]::after, #pauseBtn::after, #mapBtn::after, #pvPad button::after, #joyBase::after { content: attr(data-key); position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font: 700 max(8.5px, calc(9px * var(--bs, 1)))/1.15 var(--lzF, inherit); letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
+.tb[data-key]::after, #pauseBtn::after, #mapBtn::after, #pvPad button::after, #joyBase::after, #joyRun::after { content: attr(data-key); position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 3px; background: rgba(0,0,0,.55); color: #fff; font: 700 max(8.5px, calc(9px * var(--bs, 1)))/1.15 var(--lzF, inherit); letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
 .tb[data-key] { padding-bottom: calc(10px * var(--bs)); }   /* 이름과 자판 표시가 붙지 않게 */
 .tb[data-key]::after { bottom: calc(4px * var(--bs)); }
 #tLight, #tNV { padding-bottom: 8px; } #tLight::after, #tNV::after { bottom: 2px !important; }
@@ -1296,6 +1302,7 @@ body.phone .rpBody { overflow: hidden; } body.phone .rpCvBox { min-height: 0; } 
 #pauseBtn::after, #mapBtn::after { bottom: -7px; font-size: 8.5px; }
 #pvPad button { position: relative; } #pvPad button::after { bottom: 3px; }
 #joyBase::after { bottom: calc(7px * var(--bs)); background: none; opacity: .8; }
+#joyRun::after { bottom: calc(3px * var(--bs)); background: none; opacity: .8; font-size: max(7.5px, calc(8px * var(--bs))); }
 /* 터치 화면 정리: 안내 문구가 화면을 넘거나 버튼을 가리지 않게 */
 body.touchUI #toast { white-space: normal; text-align: center; max-width: min(560px, 62vw); font-size: 15px; line-height: 1.35; }
 body.phone #toast { font-size: 12px; top: 34%; max-width: 48vw; }
@@ -1526,7 +1533,7 @@ body.tut #comms .cmTag { display: none; } #comms .cmWho { white-space: nowrap; }
 body.tut #reloadHint[data-k=e], body.tutBare #reloadHint, body.tutBare #weaponBox, body.tutBare #slots, body.tutBare #crosshair, body.tutBare #tFire, body.tutBare #tAds, body.tutBare #tReload, body.tutBare #tWeapon, body.tutBare #tMelee { display: none !important; }
 #tutMk b { color: #ffd98a; font-size: 13px; } #tutMk i { border-color: #ffd040; background: rgba(240,180,41,.3); }
 .tutHl { animation: tutHl .9s ease-in-out infinite alternate; }
-.tb.tutHl, #joyBase.tutHl { opacity: 1 !important; border-color: #ffd040; }
+.tb.tutHl, #joyBase.tutHl, #joyRun.tutHl { opacity: 1 !important; border-color: #ffd040; }
 @keyframes tutHl { from { box-shadow: 0 0 0 0 rgba(255,208,64,.75); } to { box-shadow: 0 0 0 9px rgba(255,208,64,.12), 0 0 18px 4px rgba(255,208,64,.55); } }
 .tutHl2 { outline: 2px solid #ffd040; outline-offset: 8px; border-radius: 2px; }
 body.touchUI #tutCard { top: calc(54px + var(--sat)); }

@@ -46,8 +46,8 @@ export function basicSteps(c, C) {
     S('hurdle', '장애물 ③ 방호벽', { spawn: C.spot(0, 44.8), at: [0, PT.hurdle[1] - 1.8, C.Y], hl: 'tJump', gear: [0], gates: 1, tasks: [{ t: '방호벽 뛰어넘기', n: 2 }],
       text: (k) => `낮은 방호벽은 달려가며 ${k('Space', '점프')}로 넘습니다. 전투에서는 같은 벽이 엄폐물이 됩니다.`,
       enter: () => say('다음, 방호벽 두 개. 돌아갈 생각 말고 넘어라.', 4), tick: (dt, T) => { const z = pos().z; if (z < PT.hurdle[0] - 0.6) T.v[0] = Math.max(T.v[0], 1); if (z < PT.hurdle[1] - 0.6) T.done(0); } }),
-    S('sprint', '전력 질주', { spawn: C.spot(0, 35), at: [0, PT.sprint[1], C.Y], atName: '결승선', hl: 'joyBase', gear: [0], gates: 1, tasks: [{ t: '달려서 결승선 넘기' }],
-      text: (k) => k.or('<kbd>Shift</kbd>를 누른 채 앞으로 가면 달립니다.', '이동 조이스틱을 앞으로 끝까지 밀면 달립니다.') + ' 달리면 왼쪽 파란 막대(스태미나)가 줄고, 쉬면 다시 찹니다.',
+    S('sprint', '전력 질주', { spawn: C.spot(0, 35), at: [0, PT.sprint[1], C.Y], atName: '결승선', hl: 'joyRun', gear: [0], gates: 1, tasks: [{ t: '달려서 결승선 넘기' }],
+      text: (k) => k.or('<kbd>Shift</kbd>를 누른 채 앞으로 가면 달립니다.', '이동 조이스틱을 앞으로 끌어 <b>달리기 원</b> 위에 올리면 달리고, 내리면 걷습니다.') + ' 달리면 왼쪽 파란 막대(스태미나)가 줄고, 쉬면 다시 찹니다.',
       enter: () => { st.run = 0; st.back = 0; say('뛰어! 결승선까지 전력 질주!', 3); },
       tick: (dt, T) => { if (player.sprinting) st.run += dt; if (st.back) { if (pos().z > 33.6) { st.back = 0; st.run = 0; T.at([0, PT.sprint[1], C.Y], '결승선'); } } else if (pos().z < PT.sprint[1] + 0.6) { if (st.run > 0.5) T.done(0); else { st.back = 1; T.at([0, 34.6, C.Y], '출발선'); say('산책하나? 출발선으로 돌아가서 다시 뛰어라.', 4); } } } }),
     // ═════ 포화 속 포복 ═════

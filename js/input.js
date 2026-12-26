@@ -5,6 +5,8 @@ import { settings } from './settings.js';
 const GAME_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyQ', 'KeyR', 'KeyE', 'KeyV',
   'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'KeyX', 'KeyZ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyP', 'Tab', 'AltLeft', 'AltRight', 'KeyT', 'KeyG']);
 
+const RUN_AT = 87 / 49;   // 달리기 원 가운데까지 거리 (조이스틱 반지름 R 의 배수, style.css #joyRun 과 같은 자리)
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -69,7 +71,7 @@ export class Input {
     const $ = id => document.getElementById(id);
     this.joyBase = $('joyBase'); this.joyKnob = $('joyKnob');
     const look = new Map(); // pointerId → {x,y}
-    let joyId = null, joyCx = 0, joyCy = 0, sprintT = 0;
+    let joyId = null, joyCx = 0, joyCy = 0;
     const touchy = e => e.pointerType !== 'mouse';
 
     const lookMove = e => {
@@ -97,10 +99,10 @@ export class Input {
     // 조이스틱
     const jz = $('joyZone');
     const R = () => 49 * settings.buttonScale;
-    const placeBase = (x, y) => { this.joyBase.style.left = x + 'px'; this.joyBase.style.top = y + 'px'; };
+    const placeBase = (x, y) => { const z = jz.getBoundingClientRect(); this.joyBase.style.left = x - z.left + 'px'; this.joyBase.style.top = y - z.top + 'px'; };   // 화면 좌표 → 조이스틱 구역 안의 자리 (구역은 화면 아래쪽 62%)
     const joyStart = e => {
       if (settings.joystick === 'floating') { placeBase(e.clientX, e.clientY); joyCx = e.clientX; joyCy = e.clientY; }
-      else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R()); }
+      else { const r = this.joyBase.getBoundingClientRect(); joyCx = r.left + r.width / 2; joyCy = r.top + r.height / 2; this.joyDrag(e.clientX - joyCx, e.clientY - joyCy, R()); }
     };
     jz.addEventListener('pointerdown', e => {
       if (!touchy(e)) return;
@@ -109,20 +111,16 @@ export class Input {
       joyId = e.pointerId;
       joyCx = null; if (!this.staleXY) joyStart(e);
       this.joyBase.classList.add('active');
-      sprintT = performance.now();
     });
     jz.addEventListener('pointermove', e => {
       if (e.pointerId !== joyId || document.pointerLockElement) return;
       if (joyCx === null) joyStart(e);
-      this.joyUpdate(e.clientX - joyCx, e.clientY - joyCy, R());
-      // 앞으로 끝까지 0.4초 유지하면 달리기
-      if (this.touch.my > 0.88 && Math.abs(this.touch.mx) < 0.45) { if (performance.now() - sprintT > 400) this.touch.sprint = true; }
-      else { sprintT = performance.now(); this.touch.sprint = false; }
+      this.joyDrag(e.clientX - joyCx, e.clientY - joyCy, R());
     });
     const joyEnd = e => {
       if (e.pointerId !== joyId) return;
       joyId = null; this.touch.mx = this.touch.my = 0; this.touch.sprint = false;
-      this.joyKnob.style.transform = ''; this.joyBase.classList.remove('active');
+      this.joyKnob.style.transform = ''; this.joyBase.classList.remove('active', 'run');
       if (settings.joystick === 'floating') { this.joyBase.style.left = ''; this.joyBase.style.top = ''; }
     };
     jz.addEventListener('pointerup', joyEnd); jz.addEventListener('pointercancel', joyEnd); jz.addEventListener('lostpointercapture', joyEnd);
@@ -166,6 +164,14 @@ export class Input {
     };
   }
 
+  // 달리기 원 (조이스틱 앞): 손가락을 그 위까지 끌어 올렸을 때만 달림 · 원에서 내려오면 바로 걷기. 원을 조금 지나쳐 올린 것도 '위'로 봄
+  joyDrag(dx, dy, r) {
+    this.joyUpdate(dx, dy, r);
+    const on = this.touch.sprint, w = r * (on ? 0.85 : 0.6), over = Math.max(0, -dy - r * RUN_AT), under = Math.max(0, dy + r * RUN_AT);
+    const run = !this.noRun && under <= w && over <= r * 1.5 && Math.hypot(dx, under) <= w;
+    if (run) this.joyKnob.style.transform = `translate(0, ${-r * RUN_AT}px)`;
+    if (run !== on) { this.touch.sprint = run; this.joyBase.classList.toggle('run', run); }
+  }
   joyUpdate(dx, dy, r) {
     const len = Math.hypot(dx, dy), k = len > r ? r / len : 1;
     dx *= k; dy *= k;

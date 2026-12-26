@@ -6,6 +6,8 @@ import { skinMeshes } from './gunSkins.js';
 
 const G = 9.81;
 const _rc = new THREE.Raycaster();
+const SKIN = { flash: 0.026, wpgren: 0.026, sticky: 0.03, impact: 0.03 };   // 표면에서 띄우는 거리 (모양 반지름쯤)
+const INERTIA = { x: 9e-4, y: 9e-4, z: 9e-4 };   // 실제보다 묵직하게 돎: 작은 물체는 바닥에 비스듬히 닿을 때 회전이 폭주해 하늘로 튀어 오르곤 했음
 
 // 목표 지점에 떨어지도록 발사 속도 계산 (낮은 궤도). 닿지 않으면 45°
 export function solveThrow(from, to, speed) {
@@ -161,8 +163,8 @@ export class Grenades {
       .setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: 6, y: 2, z: 3 }).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(2.4));
     // 울퉁불퉁한 볼록 껍질 + 낮은 탄성 + 높은 마찰 → 몇 번 튀고 금방 멈춤
     const desc = R.ColliderDesc.convexHull(this.shapes[type].hull) || R.ColliderDesc.ball(0.045);
-    this.physics.world.createCollider(desc.setMass(0.4).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
-    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), bounceCd: 0, landed: false, age: 0, ghost });
+    this.physics.world.createCollider(desc.setMassProperties(0.4, { x: 0, y: 0, z: 0 }, INERTIA, { x: 0, y: 0, z: 0, w: 1 }).setRestitution(0.12).setFriction(1.4).setCollisionGroups(PROJECTILE_GROUPS), body);
+    this.list.push({ type, mesh, body, fuse, lastV: vel.clone(), lastP: origin.clone(), sweepP: origin.clone(), top: vel.length(), bounceCd: 0, landed: false, age: 0, still: 0, ghost });
   }
   clearGhosts() { for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].ghost) this.dropGhost(i); }
   dropGhost(i) { const g = this.list[i]; if (g.body) this.physics.world.removeRigidBody(g.body); this.scene.remove(g.mesh); this.list.splice(i, 1); }
@@ -173,11 +175,12 @@ export class Grenades {
     if (bi >= 0) this.dropGhost(bi);
   }
   // 점착: 몸체를 없애고 그 자리(적이면 그 몸을 따라)에 붙임
-  stick(g, at, dummy, vehicle) {
+  stick(g, at, dummy, vehicle, n = null) {
     // 막대형: 날아온 방향으로 탄두 끝(+y)을 박고 손잡이가 뒤로 튀어나오게
     const dir = g.lastV.lengthSq() > 0.01 ? g.lastV.clone().normalize() : new THREE.Vector3(0, -1, 0);
     g.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    at = at.clone().addScaledVector(dir, -0.05);
+    const p = at; at = p.clone().addScaledVector(dir, -0.064);   // 탄두 끝만 닿게
+    if (n) { const d = (at.x - p.x) * n.x + (at.y - p.y) * n.y + (at.z - p.z) * n.z; if (d < 0.03) { at.x += n.x * (0.03 - d); at.y += n.y * (0.03 - d); at.z += n.z * (0.03 - d); } }   // 스치듯 닿으면 옆면이 땅에 묻히지 않게
     this.physics.world.removeRigidBody(g.body); g.body = null;
     const base = dummy ? dummy.root.position : vehicle ? vehicle.pos : null;
     g.stuck = { dummy: dummy || null, vehicle: vehicle || null, off: base ? at.clone().sub(base) : null, p: at.clone() };
@@ -187,6 +190,11 @@ export class Grenades {
   update(dt, onExplode, { dummies, vehicles } = {}) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const g = this.list[i];
+      let sw = null; g.age += dt;
+      if (g.body) {   // 부딪히고 나서 오히려 빨라지는 일은 없음 (물리 계산이 튀는 것을 막음)
+        const v = g.body.linvel(), q = Math.hypot(v.x, v.y, v.z), m = g.top + 10 * dt + 0.3; if (q > m) { const k = g.top * 0.3 / q; g.body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true); g.body.setAngvel({ x: 0, y: 0, z: 0 }, true); g.top *= 0.3; } else g.top = q;
+      }
+      if (g.body) sw = this.physics.sweep(g.body, g.sweepP, SKIN[g.type] || 0.036);   // 땅·얇은 바닥을 뚫지 않게
       if (g.ghost) {   // 동료 수류탄: 굴러가기만, 신관 + 1초 뒤 (폭발 소식이 늦으면) 치움
         const t = g.body.translation(), r = g.body.rotation(), v = g.body.linvel();
         g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(r.x, r.y, r.z, r.w);
@@ -209,7 +217,8 @@ export class Grenades {
       g.mesh.position.set(t.x, t.y, t.z); g.mesh.quaternion.set(r.x, r.y, r.z, r.w);
       const nv = new THREE.Vector3(v.x, v.y, v.z);
       g.bounceCd -= dt;
-      const hit = nv.distanceTo(g.lastV) > 2.5;
+      g.still = nv.lengthSq() < 0.2 ? g.still + dt : 0;
+      const hit = nv.distanceTo(g.lastV) > 2.5, touch = hit || !!sw || g.still > 0.25;   // touch: 스치거나 살짝 닿은 것까지 (점착 · 충격)
       if (WEAPONS[g.type].sticky) {   // 점착 수류탄: 날아가다 적 몸에 닿거나 처음 어딘가에 부딪히면 붙음
         const cur = new THREE.Vector3(t.x, t.y, t.z), seg = cur.clone().sub(g.lastP), L = seg.length();
         if (dummies && L > 1e-4) {
@@ -217,16 +226,16 @@ export class Grenades {
           const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
           if (dh) { this.stick(g, dh.point.clone(), dh.object.userData.dummy, null); continue; }
         }
-        if (hit) {
+        if (sw) { const veh = vehicles?.fromCollider(sw.collider); this.stick(g, new THREE.Vector3(sw.point.x, sw.point.y, sw.point.z), null, veh && !veh.dead ? veh : null, sw.normal); continue; }
+        if (touch) {
           const dir = g.lastV.clone().normalize(), h = this.physics.ray(g.lastP, dir, Math.max(0.3, L + 0.3), null, PLAYER_QUERY);
           const veh = h && vehicles?.fromCollider(h.collider);
-          this.stick(g, h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : cur, null, veh && !veh.dead ? veh : null); continue;
+          this.stick(g, h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : cur, null, veh && !veh.dead ? veh : null, h?.normal); continue;
         }
         g.lastP.copy(cur);
       }
       // 충격 수류탄: 적 몸이든 땅이든 처음 닿는 순간 터짐 (던진 직후 0.06초는 안전)
       if (WEAPONS[g.type].impact) {
-        g.age += dt;
         const cur = new THREE.Vector3(t.x, t.y, t.z), seg = cur.clone().sub(g.lastP), L = seg.length();
         let at = null, dummy = null;
         if (dummies && L > 1e-4 && g.age > 0.06) {
@@ -234,7 +243,7 @@ export class Grenades {
           const dh = _rc.intersectObjects(dummies.hitAll, false).find(x => { const d = x.object.userData.dummy; return d.alive && d.root.visible; });
           if (dh) { at = dh.point.clone(); dummy = dh.object.userData.dummy; }
         }
-        if (!at && hit && g.age > 0.06) at = cur;
+        if (!at && touch && g.age > 0.06) at = cur;
         if (at || g.age > 8 || t.y < -20) {
           this.physics.world.removeRigidBody(g.body); this.scene.remove(g.mesh); this.list.splice(i, 1);
           onExplode(g.type, at || cur, { dummy }); continue;

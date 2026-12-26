@@ -307,7 +307,7 @@ T0146 | 터치
 ↳ HTML div#scrollBody helpGrid > section > h3 (index.html:238)
 T0147 | 왼쪽 아래
 ↳ HTML table > tr > td (index.html:239)
-T0148 | 이동 조이스틱 (끝까지 밀고 있으면 달리기)
+T0148 | 이동 조이스틱 (앞쪽 달리기 원 위까지 끌어 올리면 달리기, 내리면 걷기)
 ↳ HTML table > tr > td (index.html:239)
 T0149 | 오른쪽 드래그
 ↳ HTML table > tr > td (index.html:240)

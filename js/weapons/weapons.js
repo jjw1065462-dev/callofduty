@@ -6,7 +6,7 @@ import { Fire } from './fire.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
 import { gunMesh } from './gunSkins.js';
-import { R, PLAYER_QUERY, PROJECTILE_GROUPS } from '../physics.js';
+import { R, PLAYER_QUERY, SMALL_QUERY, PROJECTILE_GROUPS } from '../physics.js';
 import { settings } from '../settings.js';
 import { Shells } from './shells.js';
 import { RaidGear } from './raidGear.js';
@@ -674,6 +674,10 @@ export class Weapons {
     const { camera, aim, input, player } = this.ctx;
     const w = this.def;
     const origin = camera.position.clone().add(new THREE.Vector3(0.18, -0.08, -0.6).applyQuaternion(camera.quaternion));
+    {   // 손이 벽 너머나 비탈 땅속이면 (바짝 붙어 서거나 엎드렸을 때) 그 앞에서 던짐
+      const e = camera.position, d = origin.clone().sub(e), L = d.length(), h = this.ctx.physics.ray(e, d.divideScalar(L), L + 0.06, player.collider, SMALL_QUERY);
+      if (h) origin.copy(e).addScaledVector(d, Math.max(0, h.toi - 0.07));
+    }
     const manual = performance.now() - input.lastManualPitch < 1500 || input.mouseAiming();
     let vel;
     if (aim.target && !manual) {

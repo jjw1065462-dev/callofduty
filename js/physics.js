@@ -14,6 +14,8 @@ export const PROJECTILE_GROUPS = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER
 export const PLAYER_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 // 적이 설 자리 검사: 지형·소품만 (플레이어·래그돌·총알 제외)
 export const STAND_QUERY = groups(GROUP.PLAYER, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
+// 작은 물체(수류탄 · 떨어진 총 · 조각)가 부딪히는 것: 지형·소품·시체 (플레이어·래그돌·다른 던진 것 제외)
+export const SMALL_QUERY = groups(GROUP.PROJECTILE, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
 const STAND_HALF = { x: 0.28, y: 0.65, z: 0.28 }, NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 // 떨어진 총: 지형·소품과만 (손에 쥔 채 시작하므로 몸과 부딪히면 튕겨 나감)
 export const LOOSE_GROUPS = groups(GROUP.RAGDOLL, 0xffff & ~GROUP.PLAYER & ~GROUP.PROJECTILE & ~GROUP.RAGDOLL);
@@ -105,6 +107,23 @@ export class Physics {
       d = t;
     }
     return d;
+  }
+
+  // 작고 빠른 물체가 바닥을 뚫지 않게: 지난 자리(last) → 지금 자리 사이에 땅·벽이 있으면 그 앞(r 만큼 띄움)에 되돌려 놓고 살짝 튕김
+  //   물리 엔진의 뚫림 방지는 높이판 지형에서 듣지 않아 (수류탄 넷 중 셋이 빠짐) 매 프레임 직접 검사. last 는 여기서 갱신. 부딪혔으면 { point, normal }
+  sweep(body, last, r = 0.036, e = 0.22, grip = 0.75) {
+    const t = body.translation(), dx = t.x - last.x, dy = t.y - last.y, dz = t.z - last.z, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return null;
+    const ray = new R.Ray(last, { x: dx / L, y: dy / L, z: dz / L }); let h = null, toi = 0;
+    for (let k = 0, inside; k < 3; k++) {   // 이미 어떤 물체 속에 있으면 (toi 0) 그 물체는 빼고 다시: 바위 속에 끼었다가 그 아래 땅으로 빠지지 않게
+      h = this.world.castRayAndGetNormal(ray, L, true, undefined, SMALL_QUERY, inside, body); if (!h) break;
+      toi = h.toi ?? h.timeOfImpact; if (toi > 1e-5) break; inside = h.collider; h = null;
+    }
+    if (!h) { last.x = t.x; last.y = t.y; last.z = t.z; return null; }
+    const n = h.normal, k = toi / L, point = { x: last.x + dx * k, y: last.y + dy * k, z: last.z + dz * k }; if (n.x * dx + n.y * dy + n.z * dz > 0) { n.x = -n.x; n.y = -n.y; n.z = -n.z; }
+    const v = body.linvel(), vn = Math.min(0, v.x * n.x + v.y * n.y + v.z * n.z), q = (a, m) => (a - vn * m) * grip - vn * m * e;
+    last.x = point.x + n.x * r; last.y = point.y + n.y * r; last.z = point.z + n.z * r;
+    body.setTranslation({ x: last.x, y: last.y, z: last.z }, true); body.setLinvel({ x: q(v.x, n.x), y: q(v.y, n.y), z: q(v.z, n.z) }, true);
+    return { point, normal: n, collider: h.collider };
   }
 
   // 광선 판정: { toi, point, normal, collider } 또는 null
