@@ -317,9 +317,27 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
       add(g, new THREE.SphereGeometry(0.011, 12, 10), M.black, 0.072, 0.06, -0.02);
       add(mag, roundBox(0.0355, 0.012, 0.05, 0.002), tanM, 0, -0.12, -0.085, -0.2);
     }
+    const bolt = new THREE.Group();
+    if (ir) {          // 개선형 소총: 한 발 쏘면 노리쇠가 뒤로 열린 채 멈추고, 왼손으로 약실에 탄 한 발을 밀어 넣으면 닫힘
+      g.add(bolt); mag.visible = false; let ic = { D: -1 }, still = false, kb = 0;
+      lh.blend(lhRest, lhRest, 0); lh.fit('irifle.mag'); const lhLoad = lh.snap(); lh.blend(lhRest, lhRest, 0); const SN = { rest: lhRest, load: lhLoad };
+      const plan = (D) => { const E = 0.7 * D; return { D, E,
+        hand: track([{ t: 0, h: 'rest' }, { t: 0.28 * D, h: 'load', ho: [-0.13, -0.17, 0.06], e: 'out' }, { t: 0.5 * D, ho: [-0.022, 0.034, 0.03], e: 'out' }, { t: E - 0.02, ho: [0, 0, 0], e: 'in' }, { t: E + 0.05, ho: [-0.045, 0.03, 0.01], e: 'out' }, { t: D - 0.01, h: 'rest', ho: [0, 0, 0] }]),
+        gun: track([{ t: 0 }, { t: 0.32 * D, gp: [-0.045, -0.012, 0.03], gr: [0.13, 0.05, -0.2] }, { t: E, gp: [-0.045, -0.018, 0.03], gr: [0.12, 0.05, -0.19] }, { t: D, gp: [0, 0, 0], gr: [0, 0, 0] }]),
+        J: [{ t: E - 0.02, r: [-0.05, 0, 0.02], p: [0, -0.007, 0] }, { t: E + 0.035, r: [0.035, 0.012, 0.03], p: [0.003, 0.002, -0.006] }] }; };
+      anim.reload = (t, D, empty) => {
+        const open = t < 0 ? (empty ? 1 : 0) : t < ic.E + 0.015 || ic.D !== D ? 1 : 0;
+        kb += (open - kb) * (open ? 0.75 : 0.6); if (Math.abs(open - kb) < 0.02) kb = open; bolt.position.z = kb * 0.082;
+        if (t < 0) { if (!still) { lh.blend(lhRest, lhRest, 0); reset(mag); mag.visible = false; still = true; } return null; }
+        still = false; if (ic.D !== D) ic = plan(D);
+        applyHand(lh, SN, ic.hand(t));
+        mag.visible = t > 0.2 * D && t < ic.E + 0.02; if (t < ic.E - 0.02) follow(mag, lh.hand, lhLoad); else reset(mag);
+        const s = ic.gun(t), j = jolts(t, ic.J); return { p: add3(val(s, 'gp'), j.p), r: add3(val(s, 'gr'), j.r) };
+      };
+    }
     const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.04, ir ? -1.1 : dmr ? -0.87 : -0.72); g.add(muzzle);
     // 레티클 위치: sight(0,0.095,-0.03) + (0,0.033,-0.025)
-    if (dmr) return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, hip: [0.125, -0.15, -0.48], hipRot: [0.02, 0.12, -0.055], ads: [0, -0.132, -0.2] };
+    if (dmr) return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, ...(ir ? { bolt } : {}), hip: [0.125, -0.15, -0.48], hipRot: [0.02, 0.12, -0.055], ads: [0, -0.132, -0.2] };
     return { group: g, arms: { r: rh, l: lh }, anim, muzzle, mag, sight, reticle: V(0, 0.128, -0.055), hip: [0.125, -0.148, -0.48], hipRot: [0.02, 0.13, -0.055], ads: [0, -0.128, -0.26] };
   }
 

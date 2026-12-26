@@ -7,7 +7,7 @@ import { facReady, canopySkin } from './facilitySkins.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { roundBox } from './geo.js';
-import { SKIN, jeepSkin, tankSkin, hmgSkin, bikeSkin } from './vehicleSkins.js';
+import { SKIN, jeepSkin, tankSkin, lightTankSkin, hmgSkin, bikeSkin } from './vehicleSkins.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const M = (color, r = 0.7, m = 0.3, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, metalness: m, ...o });
@@ -315,7 +315,7 @@ function hmgMount(g, mats, x, z) {
 
 // ───── 경량 공수 전차 (셰리든 모티브) ─────
 export function lightTankModel() {
-  if (SKIN.ready) return tankSkin({ glow });
+  if (SKIN.ready) return SKIN.lt ? lightTankSkin({ glow }) : tankSkin({ glow });
   const g = new THREE.Group(); g.name = 'ltank';
   const hull = paintM(0x5d6443, 0.75, 0.3, { lo: 0.45, hi: 1.7, k: 0.7 }), dark = grimeM(M(0x23251f, 0.85, 0.25), { lo: 0.4, hi: 1.5 }), steel = grimeM(M(0x6b6e64, 0.55, 0.65), { lo: 0.2, hi: 1.2, k: 0.6 });
   const track = grimeM(M(0x24231f, 0.9, 0.45), { lo: -0.4, hi: 1.0, k: 0.6, dust: 0.3 }), rubber = grimeM(M(0x161614, 0.95, 0.05), { lo: -0.5, hi: 0.6, k: 0.5 }), metal = M(0x8a8c84, 0.4, 0.8);

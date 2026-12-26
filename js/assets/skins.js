@@ -8,7 +8,7 @@ import { SKIN, installCars } from './vehicleSkins.js';
 const W = new THREE.Color(1, 1, 1);
 export async function loadSkins(kit, pbr) {
   SKIN.pbr = pbr;
-  const RP = await new RaidProps(pbr).load(['street', 'port', 'cars', 'mil', 'fac', 'strat']), P = kit.props, Port = kit.port, L = kit.lib;
+  const RP = await new RaidProps(pbr).load(['street', 'port', 'cars', 'mil', 'fac', 'strat', 'lt']), P = kit.props, Port = kit.port, L = kit.lib;
   if (!RP.geo.has('street/cone') || !RP.geo.has('port/container')) return null;   // 못 받으면 절차 생성 소품 그대로
   for (const m of RP.mat.values()) m.vertexColors = true;
   const tinted = new Map();
@@ -95,10 +95,10 @@ export async function loadSkins(kit, pbr) {
   // ── 차량 · 항공기 ──
   if (RP.geo.has('cars/sedan')) installCars(kit, part);
   if (RP.geo.has('mil/hull')) {
-    for (const id of ['mil/trTop', 'mil/trBot']) {   // 궤도 줄: 왼쪽 · 오른쪽으로 나눔 (따로 흐름)
-      const s = RP.geo.get(id), p = s.attributes.position, ix = s.index.array; for (const k of [0, 1]) { const q = s.clone(), a = []; for (let i = 0; i < ix.length; i += 3) if ((p.getX(ix[i]) > 0) === (k === 1)) a.push(ix[i], ix[i + 1], ix[i + 2]); q.setIndex(a); RP.geo.set(id + k, q); }
+    for (const id of ['mil/trTop', 'mil/trBot', 'lt/trTop', 'lt/trBot']) {   // 궤도 줄: 왼쪽 · 오른쪽으로 나눔 (따로 흐름)
+      const s = RP.geo.get(id); if (!s) continue; const p = s.attributes.position, ix = s.index.array; for (const k of [0, 1]) { const q = s.clone(), a = []; for (let i = 0; i < ix.length; i += 3) if ((p.getX(ix[i]) > 0) === (k === 1)) a.push(ix[i], ix[i + 1], ix[i + 2]); q.setIndex(a); RP.geo.set(id + k, q); }
     }
-    SKIN.part = part; SKIN.ready = true; SKIN.fac = RP.geo.has('fac/tower'); SKIN.strat = RP.geo.has('strat/bike');
+    SKIN.part = part; SKIN.ready = true; SKIN.fac = RP.geo.has('fac/tower'); SKIN.strat = RP.geo.has('strat/bike'); SKIN.lt = RP.geo.has('lt/hull');
   }
   kit.skins = { part, RP }; return kit.skins;
 }

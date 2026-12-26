@@ -157,7 +157,7 @@ export function makeTools({ scene, physics, k, L, kit, rand, gy, LITE, bio }) {
   const burntMats = new Map(), _rust = new THREE.Color(0x3a2418), burnt = (m) => { let b = burntMats.get(m); if (!b) { b = m.clone(); if (b.color) b.color.multiplyScalar(0.3).lerp(_rust, 0.25); if (b.emissive) b.emissive.setHex(0); b.roughness = 1; b.metalness = 0.2; burntMats.set(m, b); } return b; };
   const wreckT = (make, turn = 0) => () => { const v = make(), g = v.g, sp = []; if (v.turret) v.turret.rotation.y = turn; if (v.gun) v.gun.rotation.x = 0.12; g.traverse(o => { if (o.isSprite) sp.push(o); else if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(burnt) : burnt(o.material); }); sp.forEach(o => o.removeFromParent()); return g; };
   const wreck = (x, z, rot, tank) => {
-    if (tank) big('tankW:' + (rand() < 0.5 ? 0 : 1), wreckT(lightTankModel, rand() < 0.5 ? 0.9 : -2.3), x, z, rot, [1.55, 1.05, 3.0], { dy: -0.08, map: '#2e2c28' }); else big('lavW', wreckT(() => buggyModel('lav')), x, z, rot, [1.1, 0.85, 2.2], { dy: -0.05, map: '#2e2c28' });
+    if (tank) big('tankW:' + (rand() < 0.5 ? 0 : 1), wreckT(lightTankModel, rand() < 0.5 ? 0.9 : -2.3), x, z, rot, [1.55, 1.05, 2.8], { dy: -0.02, map: '#2e2c28' }); else big('lavW', wreckT(() => buggyModel('lav')), x, z, rot, [1.1, 0.85, 2.2], { dy: -0.05, map: '#2e2c28' });
     T.scorch?.(x, z, tank ? 5.5 : 4); for (let i = 0; i < 6; i++) { const a = rand() * 6.28, d = rr(2.5, 5), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; scatter(chunkGeo, rebarMat, px, gy(px, pz) + 0.05, pz, rr(0.2, 0.5), rr(0.1, 0.25), rr(0.2, 0.6), rand() * 6); }
   };
   const fob = (x, z, r = rand() * 6.28) => {   // 버려진 군 검문 초소

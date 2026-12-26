@@ -83,7 +83,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.58.1';
+export const VERSION = '0.59.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -354,7 +354,7 @@ async function boot() {
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
   const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 자세마다 한 번 만듦)
   let riderS = null;   // 튕겨 나갈 때의 내 몸 (래그돌)
-  const pveh = new PlayerVehicles({ ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
+  const pveh = new PlayerVehicles({ lib: kit.lib, ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
     rider: () => { if (!riderS) { riderS = new Soldier(scene, operatorTpl, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false), onShotFx: (...a) => cfx.shot(...a) });

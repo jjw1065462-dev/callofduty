@@ -4,6 +4,7 @@
 //   들고 있는 무기만 받아 올림 (질감이 커서 전부 올리면 메모리를 많이 씀)
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
+import { roundBox } from '../assets/geo.js';
 
 const BASE = new URL('../../assets/guns/', import.meta.url).href;
 const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head'];
@@ -11,7 +12,7 @@ const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head'];
 export const SKINS = {
   rifle: { sight: -0.0365, ads: [0, -0.0915, -0.26], muz: [0, 0.025, -0.54] },
   brifle: { sight: false, ads: [0, -0.147, -0.27], muz: [0, 0.059, -0.63] },
-  irifle: { lens: [[0.134, 0.064, 0.0205]], ads: [0, -0.134, -0.27], muz: [0, 0.042, -0.59] },
+  irifle: { ads: [0, -0.107, -0.2], muz: [0, 0.0435, -0.83] },
   dmr: { ads: [0, -0.099, -0.28], muz: [0, 0.021, -0.62] },
   xdmr: { ads: [0, -0.1085, -0.27], muz: [0, 0.037, -0.59] },
   sniper: { ads: [0, -0.103, -0.26], muz: [0, 0.031, -0.755] },
@@ -45,6 +46,34 @@ export const SKINS = {
 const SHIFT = { flamer: { mag: [0, 0.03, 0] } };
 const hardMat = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const HARD = {
+  // 개선형 소총: 나무 총몸의 옛 반자동 소총 + 요즘 부품 (앞 레일 · 제퇴기 · 큰 장전 손잡이 · 볼 받침 · 탄 걸이 · 고무 개머리판 · 옆 전등)
+  irifle() {
+    const g = new THREE.Group(), iron = hardMat(0x26282a, 0.42, 0.75), dark = hardMat(0x121313, 0.72, 0.25), rub = hardMat(0x17181a, 0.95, 0), cloth = hardMat(0x4a4d38, 0.96, 0), hem = hardMat(0x34372a, 0.96, 0), brass = hardMat(0xb08a42, 0.3, 0.9), tip = hardMat(0x9a5a34, 0.36, 0.85), ora = hardMat(0xb8622a, 0.6, 0.1);
+    const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; }, cz = (r, l, n = 24, r2 = r) => new THREE.CylinderGeometry(r2, r, l, n).rotateX(Math.PI / 2);
+    const teeth = (n, x, y, z0, step, w, h, t, ry = 0) => { const q = new THREE.InstancedMesh(new THREE.BoxGeometry(w, h, t), iron, n), o = new THREE.Object3D(); for (let i = 0; i < n; i++) { o.position.set(x, y, z0 + i * step); o.rotation.y = ry; o.updateMatrix(); q.setMatrixAt(i, o.matrix); } g.add(q); };
+    // 앞 레일 (총열덮개 위 · 조준경 받침)
+    put(roundBox(0.024, 0.008, 0.225, 0.0015), iron, 0, 0.0665, -0.305); teeth(22, 0, 0.0715, -0.411, 0.0101, 0.0212, 0.0045, 0.0052);
+    for (const z of [-0.398, -0.212]) { put(new THREE.CylinderGeometry(0.0268, 0.0268, 0.013, 28, 1, true, Math.PI * 0.47, Math.PI * 1.06).rotateX(Math.PI / 2), Object.assign(iron.clone(), { side: THREE.DoubleSide }), 0, 0.0435, z); for (const x of [-1, 1]) put(new THREE.CylinderGeometry(0.0034, 0.0034, 0.004, 6).rotateZ(Math.PI / 2), dark, x * 0.0275, 0.05, z); }
+    // 제퇴기: 굵은 통 + 옆 구멍 세 줄
+    put(cz(0.0132, 0.012), iron, 0, 0.0435, -0.757); put(cz(0.0152, 0.066), iron, 0, 0.0435, -0.795); put(cz(0.0128, 0.006, 24, 0.0152), iron, 0, 0.0435, -0.831); put(cz(0.0062, 0.002, 16), dark, 0, 0.0435, -0.8345);
+    for (let i = 0; i < 3; i++) for (const x of [-1, 1]) put(roundBox(0.004, 0.0135, 0.0088, 0.0015), dark, x * 0.0142, 0.0435, -0.777 - i * 0.0175);
+    put(cz(0.0156, 0.004), ora, 0, 0.0435, -0.7665);   // 정렬 표시 띠
+    // 고무 개머리판 · 볼 받침 (가죽 천 + 조임끈)
+    put(roundBox(0.043, 0.13, 0.02, 0.006), rub, 0, -0.0655, 0.352, 0.14); for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(0.0436, 0.004, 0.0206), dark, 0, -0.022 - i * 0.0175, 0.358 - i * 0.00246, 0.14);
+    put(roundBox(0.049, 0.036, 0.128, 0.009), cloth, 0, 0.0, 0.238, -0.035); put(roundBox(0.04, 0.012, 0.118, 0.005), hem, 0, 0.0185, 0.238, -0.035);
+    for (const z of [0.193, 0.283]) put(roundBox(0.0515, z < 0.2 ? 0.088 : 0.108, 0.013, 0.004), hem, 0, z < 0.2 ? -0.0345 : -0.045, z);
+    // 왼쪽 탄 걸이: 천 판 + 신축 고리 + 큰 소총탄 5발
+    put(roundBox(0.006, 0.062, 0.084, 0.002), cloth, -0.0265, -0.043, 0.238);
+    for (let i = 0; i < 5; i++) { const z = 0.2065 + i * 0.0158; put(new THREE.CylinderGeometry(0.0052, 0.006, 0.054, 12), brass, -0.0345, -0.04, z); put(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 12), brass, -0.0345, -0.0685, z); put(new THREE.CylinderGeometry(0.0011, 0.0042, 0.024, 12), tip, -0.0345, -0.001, z); put(roundBox(0.0155, 0.02, 0.0135, 0.004), hem, -0.034, -0.042, z); }
+    // 앞 왼쪽 전등: 옆 레일 조각 + 몸통 + 렌즈
+    put(roundBox(0.007, 0.014, 0.07, 0.0015), iron, -0.0275, 0.03, -0.47); teeth(6, -0.0315, 0.03, -0.496, 0.0101, 0.004, 0.0125, 0.0052);
+    put(cz(0.0115, 0.07), iron, -0.046, 0.03, -0.478); put(cz(0.0142, 0.024, 24, 0.0118), iron, -0.046, 0.03, -0.524, 0, Math.PI); put(cz(0.0126, 0.002), new THREE.MeshStandardMaterial({ color: 0xa8b4bc, roughness: 0.12, metalness: 0.85 }), -0.046, 0.03, -0.5365); put(roundBox(0.01, 0.018, 0.03, 0.002), dark, -0.037, 0.03, -0.476); put(cz(0.0095, 0.01), rub, -0.046, 0.03, -0.439);
+    // 큰 장전 손잡이 (노리쇠와 함께 움직임)
+    const kn = new THREE.Group(); kn.userData.on = 'bolt'; const k1 = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.022, 12).rotateZ(Math.PI / 2), iron), k2 = new THREE.Mesh(roundBox(0.02, 0.019, 0.019, 0.007), rub); k1.position.set(0.044, 0.041, -0.139); k2.position.set(0.06, 0.041, -0.139); kn.add(k1, k2); g.add(kn);
+    // 재장전할 때 손에 든 탄 한 발 (약실 자리에 놓인 모습 · 평소에는 숨김)
+    const rd = new THREE.Group(); rd.userData.on = 'mag'; rd.userData.load = 1; for (const [geo, m, z] of [[cz(0.006, 0.054, 14, 0.0054), brass, -0.092], [cz(0.0062, 0.003, 14), brass, -0.0635], [cz(0.0043, 0.026, 14, 0.0011), tip, -0.132]]) { const q = new THREE.Mesh(geo, m); q.position.set(0, 0.06, z); if (z === -0.132 || z === -0.092) q.rotation.y = Math.PI; rd.add(q); } g.add(rd);
+    return g;
+  },
   // 맥시건: 뒤 덮개(이음 볼트) · 앞 손잡이를 받치는 팔 · 오른쪽 급탄구
   maxigun() {
     const g = new THREE.Group(), iron = hardMat(0x2f312f, 0.45, 0.8), dark = hardMat(0x191a19, 0.6, 0.5), put = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }, cz = (r, l, n = 28, r2 = r) => new THREE.CylinderGeometry(r2, r, l, n).rotateX(Math.PI / 2);
@@ -162,6 +191,6 @@ export const gunMesh = (key) => skinMeshes(SKINS[key]?.src || key, null, SKINS[k
 export async function skinMeshes(file, names, tint) {
   const S = await loadSkin(file), mat = skinMat(S, tint), g = new THREE.Group();
   for (const n of names || Object.keys(S.parts).filter(k => k !== 'lod')) if (S.parts[n]) g.add(new THREE.Mesh(S.parts[n], mat));
-  if (HARD[file] && !names) g.add(HARD[file]());
+  if (HARD[file] && !names) { const h = HARD[file](); for (const c of [...h.children]) if (c.userData.load) c.removeFromParent(); g.add(h); }   // 장전할 때만 보이는 탄은 뺌
   return g;
 }

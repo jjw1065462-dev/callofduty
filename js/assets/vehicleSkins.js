@@ -80,6 +80,35 @@ export function tankSkin({ glow, tint = OLIVE }) {
   return { g, body, wheels, turret, gun, muzzle, coax, tracks, pitch: 0.132, tailM, lampM, glows, exhaust: obj(body, 0.5, 1.0, -3.1), dust: [V(-1.05, 0.1, -2.7), V(1.05, 0.1, -2.7)] };
 }
 
+// 경량 공수 전차: 옛 경전차 차체 (보기륜 5쌍 · 앞 구동륜 · 뒤 유도륜 · 지지륜 3쌍) + 요즘 장비 (연막탄 발사기 · 측면 조준경 · 후미등)
+const LT = 0.31;   // 차체 가운데 맞춤
+export function lightTankSkin({ glow }) {
+  const { part } = SKIN, g = new THREE.Group(); g.name = 'ltank'; const body = grp(g), lampM = lampMat(), tailM = tailMat(), dark = new THREE.MeshStandardMaterial({ color: 0x23261f, roughness: 0.7, metalness: 0.4 }), olive = new THREE.MeshStandardMaterial({ color: 0x4a5038, roughness: 0.8, metalness: 0.2 }), lens = new THREE.MeshStandardMaterial({ color: 0x10181c, roughness: 0.08, metalness: 0.6 });
+  part(body, 'lt/hull', 0, 0, LT); part(body, 'lt/run', 0, 0, LT);
+  const wheels = [], tracks = [], put = (id, s, x, y, z, r) => { const W = grp(g, s * x, y, z + LT); part(W, 'lt/' + id, 0, 0, 0, s < 0 ? Math.PI : 0); wheels.push({ spin: W, r }); };
+  for (const s of [-1, 1]) {
+    for (const z of [1.235, 0.477, -0.266, -1.009, -1.742]) put('wheel', s, 1.144, 0.427, z, 0.345);
+    for (const z of [0.857, 0.077, -1.374]) put('roller', s, 1.164, 1.023, z, 0.155);
+    put('spr', s, 1.244, 0.802, 1.931, 0.335); put('idl', s, 1.214, 0.791, -2.489, 0.295);
+  }
+  for (const side of [0, 1]) { const top = grp(g), bot = grp(g); part(top, 'lt/trTop' + side, 0, 0, LT); part(bot, 'lt/trBot' + side, 0, 0, LT); tracks.push({ top, bot }); }
+  const TY = 1.64, turret = grp(g, 0, TY, LT); part(turret, 'lt/turret', 0, -TY, 0);
+  const GY = 2.015, GZ = 0.86, gun = grp(turret, 0, GY - TY, GZ); part(gun, 'lt/gun', 0, -GY, -GZ);
+  const muzzle = obj(gun, -0.011, -0.015, 2.08), coax = obj(gun, -0.29, -0.1, 0.4);
+  for (const s of [-1, 1]) {   // 포탑 옆 연막탄 발사기 4연장
+    const L = grp(turret, s * 0.86, 0.5, 0.52); L.rotation.set(-0.5, s * 0.75, 0); const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.14), olive); b.position.z = -0.08; L.add(b);
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.2, 12), dark); t.rotation.x = Math.PI / 2; t.position.set((i - 1.5) * 0.1, 0.03, 0.03); t.castShadow = true; L.add(t); }
+  }
+  { const S = grp(turret, -0.42, 0.72, 0.28), b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.3), olive); b.position.y = 0.11; b.castShadow = true; S.add(b); add(S, new THREE.BoxGeometry(0.17, 0.12, 0.02), lens, 0, 0.13, 0.155); add(S, new THREE.BoxGeometry(0.27, 0.03, 0.36), dark, 0, 0.235, 0.02); }   // 열영상 조준경
+  const glows = { head: [], tail: [], bar: [] };
+  for (const s of [-1, 1]) {
+    add(body, new THREE.BoxGeometry(0.12, 0.08, 0.04), tailM, s * 1.12, 1.2, -2.72);
+    const h = glow(0xfff0c8, 1.0); h.position.set(s * 0.86, 1.36, 2.42); body.add(h); glows.head.push(h);
+    const t = glow(0xff2a18, 0.5); t.position.set(s * 1.12, 1.2, -2.82); body.add(t); glows.tail.push(t);
+  }
+  return { g, body, wheels, turret, gun, muzzle, coax, tracks, pitch: 0.1514, tailM, lampM, glows, exhaust: obj(body, 0.5, 1.2, -2.85), dust: [V(-1.2, 0.1, -2.3), V(1.2, 0.1, -2.3)] };
+}
+
 // ── 적 차량 (병사 작전): 부서지면 검게 타야 해서 차량마다 재질을 복사 ──
 function own(m) {
   const by = new Map(), mats = new Set(); m.g.traverse(o => { if (!o.isMesh) return; if (o.material.map && !by.has(o.material)) { const c = o.material.clone(); c.onBeforeCompile = o.material.onBeforeCompile; by.set(o.material, c); } o.material = by.get(o.material) || o.material; mats.add(o.material); });

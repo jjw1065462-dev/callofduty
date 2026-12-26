@@ -129,7 +129,7 @@ function armRig() {
 //   이두 · 삼각근 볼록 · 팔꿈치 안쪽에 접힌 천 주름 · 어깨에서 늘어진 세로 주름
 //   bare: 팔꿈치 위로 드러난 맨살 비율 (짧은 소매), 그 위에 두 겹 말린 소맷단, 긴 소매(0)면 전부 천
 //   맨살 UV 는 팔뚝 문신 무늬의 팔꿈치 쪽을 이어 받음 (소매를 걷은 대원)
-function upperArmGeo(bare, C, mus = 0) {
+export function upperArmGeo(bare, C, mus = 0) {
   const RAD = 36, T0 = -0.16, rows = 64, pos = [], uv = [], idx = [], g = new THREE.BufferGeometry();
   const G = (x, s) => Math.exp(-(x * x) / (2 * s * s)), sm = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   const short = bare > 0, cuff0 = bare, cuff1 = bare + 0.11;

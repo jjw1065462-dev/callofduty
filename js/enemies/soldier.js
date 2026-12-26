@@ -904,10 +904,11 @@ export function seatedFigure(scene, tpl, pose = 'seat') {
     if (bike) gripBar(s, sd, x);
   }
   s.anat?.update(); s.root.updateMatrixWorld(true);   // 옷이 따라가는 해부 뼈도 새 자세로
+  const chain = ['Left', 'Right'].map(sd => ['Arm', 'ForeArm', 'Hand'].map(k => at(s.b[sd + k]).sub(eye)).map(p => [-p.x, p.y, -p.z]));   // 두 팔의 어깨 · 팔꿈치 · 손목 (눈 기준, 앞 +z)
   const c = freezeCorpse(s, 12), g = new THREE.Group(), turn = new THREE.Group(), off = new THREE.Group();
   off.position.copy(eye).negate(); off.add(c.group); turn.rotation.y = Math.PI; turn.add(off); g.add(turn);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.hip = eye.sub(hip);   // 눈 - 엉덩이 (자리 맞추기용)
+  g.userData.hip = eye.sub(hip); g.userData.arms = chain;   // 눈 - 엉덩이 (자리 맞추기용)
   scene.remove(s.root); s.mixer?.stopAllAction();
   return g;
 }

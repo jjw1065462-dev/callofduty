@@ -46,7 +46,8 @@
 | 지게차 | [ForkLift GameReady](https://sketchfab.com/3d-models/none-31c9702da6a04f4eb534fe83cf135c13) | Mathieu Godard | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 공수 차량 | [Jeep](https://sketchfab.com/3d-models/none-ae6528c1735848a99de368936413fb9b) | rajibkc | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 중기관총 | [M2 .50cal machinegun (CC0)](https://sketchfab.com/3d-models/none-cbd897c1e1554fae9a5302a79ed59640) | britdawgmasterfunk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| 전차 | [M1 Abrams](https://sketchfab.com/3d-models/none-2577a4eccbc74b2da6dba5bfd09b7511) | Artem Goyko | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 경량 공수 전차 (lt) | [M24 Chaffee](https://sketchfab.com/3d-models/none-4f5e64590a514da2a6736fcac5c954e9) | buffinbag | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 적 전차 | [M1 Abrams](https://sketchfab.com/3d-models/none-2577a4eccbc74b2da6dba5bfd09b7511) | Artem Goyko | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 헬기 | [Sikorsky UH-60 Black Hawk](https://sketchfab.com/3d-models/none-ee81eb66006b4d8980d0cf9ff6304b69) | helijah | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 수송기 | [C160-Transall](https://sketchfab.com/3d-models/none-5d8d2c72bf5542a4a6e00684887da15d) | helijah | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | 전투기 | [Jet_fighter](https://sketchfab.com/3d-models/none-ba8c9ca82b204222834997996dfc1e1e) | Ameer Studio | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

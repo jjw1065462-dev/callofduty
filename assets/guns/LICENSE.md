@@ -7,9 +7,9 @@
 |---|---|---|---|
 | rifle; launcher·stickygl 개머리판/손잡이; minigun 손잡이 | [AR-15](https://sketchfab.com/3d-models/none-290f1460530941ebab19343fd642318e) | Se_Oscar_Ya | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | xdmr; rifle 총열 | [SCAR L](https://sketchfab.com/3d-models/none-48141819356643559761da09dd9e7841) | Daniel Abeleira | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| irifle | [Howa Type 20](https://sketchfab.com/3d-models/none-50b429a92fa54e86a666b4f0ba549fcb) | Hung Do | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| irifle | [M1 Garand](https://sketchfab.com/3d-models/none-4dac51f2da3642d1b66838eac3126cdd) | CG_Soup | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | dmr | [HK G28 Sniper Rifle](https://sketchfab.com/3d-models/none-997840668e1e4c1384c7220563323085) | trolosqlfod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| xdmr 조준경; sniper 노리쇠 | [Sniper](https://sketchfab.com/3d-models/none-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| xdmr · irifle 조준경; sniper 노리쇠 | [Sniper](https://sketchfab.com/3d-models/none-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | sniper | [Sniper rifle GameReady Free](https://sketchfab.com/3d-models/none-e520b234140049e7890db0b6c29d3925) | pashtetuser | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | shotgun | [Remington 870 Tactical Shotgun](https://sketchfab.com/3d-models/none-7c8a8f89d3464573bea6bf06082677a1) | Johan Pindeville | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | launcher·stickygl | [China Lake Finalized](https://sketchfab.com/3d-models/none-05c8f48496f0433581de059749a65bdd) | TatumWilbanks | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
