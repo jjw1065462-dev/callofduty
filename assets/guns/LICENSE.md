@@ -42,5 +42,6 @@
 | ashot | [Shot Gun](https://sketchfab.com/3d-models/none-51cfb6f64e2643efb4e3c86a3e9b8367) | Sergey Yaushev | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | machete | [Scuffed Machete](https://sketchfab.com/3d-models/none-548b073b4d924edfb9503509eb8b7c0d) | Luka.Fox | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | mace | [Medieval One Handed Mace](https://sketchfab.com/3d-models/none-112423ffd5ba441f80dcca5083dc4f71) | iedalton | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| bstake (전술 폭파 말뚝) | 직접 만듦 (모델 · 질감 모두) | CITY FRONT | – |
 | ammopack (탄약 배낭) | [Soviet Bullet Box](https://sketchfab.com/3d-models/none-4c9b8c86170a434cbe4393c7d96d698c) | Vladislav Horiainov | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | suppack (보급 배낭 · 삼각형을 줄이고 색을 바꾸고 국기를 지움 · 보급 상자는 직접 만듦) | [military_backpack_-_italian_army](https://sketchfab.com/3d-models/none-2b4e4303a4ec42f69c3c91c16ea72828) | InReality Solutions | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

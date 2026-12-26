@@ -31,7 +31,7 @@ export class CoopFx {
   }
   launch(type, o, v) { this.send({ k: 'pj', w: type, o: A3(o), v: A3(v) }); }
   thrown(type, o, v, fuse) { this.send({ k: 'gt', w: type, o: A3(o), v: A3(v), f: r2(fuse) }); }
-  boom(type, p) { if (!this.on) return; this.sent.xp++; this.send({ k: 'xp', w: type, p: A3(p) }); }
+  boom(type, p, dir) { if (!this.on) return; this.sent.xp++; this.send({ k: 'xp', w: type, p: A3(p), ...(dir ? { d: A3(dir) } : {}) }); }   // d: 원뿔 폭발(대전차 고폭탄 · 폭파 말뚝)이 뻗는 쪽
   flush() { if (!this.q.length) return; const s = this.q; this.q = []; this.send({ k: 'sh', s }); }
 
   // ───── 받기 ─────
@@ -45,7 +45,7 @@ export class CoopFx {
         this.got.xp++;
         const p = V(...m.p);
         this.o.grenades.popGhost?.(m.w, p); this.o.projectiles.popGhost?.(m.w, p);
-        this.o.explode(m.w, p, { ghost: true });
+        this.o.explode(m.w, p, { ghost: true, dir: m.d ? V(...m.d) : undefined });
         this.o.onBoom?.(m.w, p);
         return true;
       }

@@ -118,6 +118,8 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 #slots div b { display: block; font-size: 12px; color: var(--hud); }
 #slots div.on { border-color: var(--accent); color: var(--hud); background: rgba(240,180,41,.18); }
 #slots div.empty { opacity: .4; }
+#slots div[data-cd] { position: relative; opacity: .75; } #slots div[data-cd]::after { content: attr(data-cd); position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.62); font: 700 15px/1 var(--lzF, inherit); color: #ffb39a; border-radius: 2px; }
+#mag.wide > svg { width: 52px; height: 24px; } #mag.cool { opacity: .4; }
 #slots .pk { position: relative; min-width: 46px; margin-left: 6px; border-color: rgba(255,160,70,.45); pointer-events: none; }
 #slots .pk[hidden] { display: none; }
 #slots .pk b { font-size: 10px; line-height: 15px; }
@@ -1006,7 +1008,7 @@ body.phone .oprSide { width: 210px; } body.phone .oprCard > span { display: none
 .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1.5fr 1fr; gap: 10px; }
 .tiles.w3 { grid-template-rows: 1.12fr 1fr; }
 .tile { position: relative; overflow: hidden; min-height: 0; padding: 0; text-align: left; border: 1px solid rgba(255,255,255,.24); background: radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.17), rgba(255,255,255,.03) 68%), rgba(17,20,24,.9); }
-.tile.wpn { grid-column: span 3; } .tiles.w1 .wpn { grid-column: span 6; } .tiles.w3 .wpn:nth-child(3) { grid-column: span 4; } .tile.bst { grid-column: span 3; } .tiles.w1 .bst, .tiles.w3 .bst { grid-column: span 2; }
+.tile.wpn { grid-column: span 3; } .tiles.w1 .wpn { grid-column: span 6; } .tiles.w3 .wpn:nth-child(3) { grid-column: span 4; } .tiles.w3.n5 .wpn:nth-child(3) { grid-column: span 2; } .tile.bst { grid-column: span 3; } .tiles.w1 .bst, .tiles.w3 .bst { grid-column: span 2; }
 .tile > i { position: absolute; left: 13px; top: 12px; font: 600 14px/1 var(--lzF); color: rgba(255,255,255,.78); }
 .tile > b { position: absolute; left: 13px; right: 84px; bottom: 12px; font: 700 18.5px/1.15 var(--lzF); text-shadow: 0 1px 4px #000; } .tile > .pr, .tile > .have { position: absolute; right: 12px; bottom: 12px; font-size: 19px; } .tile > .have { font-size: 14.5px; bottom: 14px; }
 .tile .art { position: absolute; left: 8%; top: 13%; width: 84%; height: 66%; object-fit: contain; filter: drop-shadow(0 9px 9px rgba(0,0,0,.65)); }

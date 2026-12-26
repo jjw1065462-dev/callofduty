@@ -1,12 +1,12 @@
 // 총 · 투척물 · 칼의 실사 모델 (assets/guns/<이름>.glb + 질감 3장)
 //   절차 생성 모델(viewmodel.js)이 손 위치 · 움직임 · 재장전을 맡고, 겉모습만 이 모델로 바꿔 끼움
-//   GLB 안의 이름: body(몸통) · mag · slide · pump · bolt · spin → 같은 이름의 움직이는 부품에 붙음, lod = 적 병사용
+//   GLB 안의 이름: body(몸통) · mag · slide · pump · bolt · spin · head → 같은 이름의 움직이는 부품에 붙음, lod = 적 병사용
 //   들고 있는 무기만 받아 올림 (질감이 커서 전부 올리면 메모리를 많이 씀)
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 
 const BASE = new URL('../../assets/guns/', import.meta.url).href;
-const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin'];
+const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head'];
 // 무기 → { src 모델 파일, ads 정조준 높이, muz 총구, tint 색, lens 렌즈 [높이, 앞뒤, 반지름], sight 조준기를 내리는 높이 / false 떼기 }
 export const SKINS = {
   rifle: { sight: -0.0365, ads: [0, -0.0915, -0.26], muz: [0, 0.025, -0.54] },
@@ -32,7 +32,7 @@ export const SKINS = {
   maxigun: { spinAt: [0, 0.055], ads: [0, -0.238, -0.42], muz: [0, 0.055, -0.67] },
   smg: { sight: false, ads: [0, -0.107, -0.27], muz: [0, 0.027, -0.4] },
   ashot: { sight: false, ads: [0, -0.1, -0.3], muz: [0, 0.027, -0.54] },
-  ammopack: {}, suppack: {}, machete: {}, mace: {},
+  ammopack: {}, suppack: {}, machete: {}, mace: {}, bstake: {},
   pistol: { ads: [0, -0.051, -0.34], muz: [0, 0.027, -0.21] },
   bpistol: { ads: [0, -0.052, -0.34], muz: [0, 0.035, -0.15] },
   mpistol: { ads: [0, -0.045, -0.34], muz: [0, 0.028, -0.145] },

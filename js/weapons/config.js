@@ -287,6 +287,13 @@ export const WEAPONS = {
     pen: 2, slot: 5, name: '메이스', short: '메이스', kind: 'melee',
     damage: 230, reach: 2.7, rate: 1.1, hitAt: 0.36, stagger: 4, force: 3.4,
   },
+  // 전술 폭파 말뚝 (Volume 1): 굵은 원통 손잡이 + 앞 깔때기. 적에게 꽂고 (아주 약함 · 관통 없음) 잠깐 뒤 기폭 → 꽂힌 적을 뚫고 그 뒤로 원뿔 폭발
+  //   pen 은 화면 표시와 기폭용(중장갑) · 꽂는 순간은 stake.pen 으로 따로 계산 · rate 는 동작 길이, 다시 쓰기까지는 stake.cd (기폭했을 때만)
+  bstake: {
+    pen: 3, slot: 5, name: '전술 폭파 말뚝', short: '폭파 말뚝', kind: 'melee',
+    damage: 30, reach: 2.6, rate: 1.4, hitAt: 0.24, stagger: 3, force: 0.5,
+    stake: { pen: 0, fuse: 0.36, cd: 60, boom: 'stakejet' },
+  },
 };
 // 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
 //   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
@@ -326,7 +333,7 @@ export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'brifle',
 export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol', 'wppistol', 'ashot'];
 export const GRENADES = ['grenade', 'frag', 'sticky', 'impact', 'napgren', 'wpgren'];
 export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator', 'maxigun', 'hmg'];
-export const MELEES = ['knife', 'machete', 'mace'];
+export const MELEES = ['knife', 'machete', 'mace', 'bstake'];
 const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3', MKEY = 'cityfront.loadout4';
 let primary = 'rifle', secondary = 'pistol', grenade = 'grenade', melee = 'knife';
 try { const v = localStorage.getItem(LKEY); if (PRIMARIES.includes(v)) primary = v; } catch (e) {}
@@ -355,6 +362,8 @@ export const loadout = {
 export const BLASTS = {
   xround: { radius: 2.3, damage: 110, pen: 2, small: 0.45 },      // 폭발 DMR 탄
   bpround: { radius: 2.0, damage: 290, pen: 3, small: 0.5 },      // 전술 폭파 권총 탄
+  // 폭파 말뚝 기폭: 꽂힌 적 하나에 direct, 그 뒤로 원뿔(cone) · solo: 꽂힌 적은 원뿔 · 폭발 피해를 겹쳐 받지 않음 · push: 불덩이를 앞으로 밀어 그림
+  stakejet: { radius: 1.6, damage: 120, pen: 3, small: 0.62, direct: 1400, solo: true, push: 1.5, playerMul: 0, cone: { len: 12, ang: 0.5, damage: 1000, force: 8, jet: true } },
   incend: { radius: 1.3, damage: 55, pen: 1, small: 0.3, burn: 4 },   // 쌍발 소이 권총 탄
   cbomblet: { radius: 3.8, damage: 150, pen: 1, small: 0.55 },    // 집속탄 로켓 자탄
   gunrun: { radius: 2.8, damage: 260, pen: 3, small: 0.35, noLos: 1.2, mute: true },   // 공중 기총 소사 (탄 하나하나): 좁게 · 중장갑 관통

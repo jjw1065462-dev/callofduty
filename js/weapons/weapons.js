@@ -194,6 +194,7 @@ export class Weapons {
   quickMelee() {
     const M = SLOT_ORDER[5];
     if (this.cookT >= 0 || this.stabT >= 0 || this.banned.has(M)) return;
+    if (this.stakeWait(M)) return;
     if (this.current === M && !this.switchTo) { this.quickPending = true; return; }
     this.quickBack = this.switchTo || this.current; this.quickPending = true; this.select(M);
   }
@@ -264,6 +265,8 @@ export class Weapons {
     const { player, input } = this.ctx;
     const w = this.def; let toss = false;
     if (this.tubes?.length) this.updateTubes(dt);
+    { const M = SLOT_ORDER[5], s = this.state[M]; if (s.cd > 0) { s.cd -= dt; if (s.cd <= 0) { s.cd = 0; this.ctx.audio.hudBlip?.(1); this.ctx.hud.toast(`${WEAPONS[M].short} 재충전 완료`, 1.6); } } }
+    if (this.heat > 0) this.heat = Math.max(0, this.heat - dt / 7);
 
     // ─ 맨손 제압: 무기를 내리고 두 손 동작 ─
     if (this.tdT >= 0) {
@@ -561,27 +564,30 @@ export class Weapons {
     this.ctx.grenades.hidePreview();
     this.tdT = 0; this.hidden = true; this.models.hands.root.visible = true;
   }
+  // 폭파 말뚝: 기폭한 뒤 다시 쓸 수 있을 때까지 남은 시간(초) · 아직이면 알려 주고 true
+  stakeCd(k = SLOT_ORDER[5]) { return WEAPONS[k].stake ? this.state[k].cd || 0 : 0; }
+  stakeWait(k) { const t = this.stakeCd(k); if (t <= 0) return false; this.ctx.hud.toast(`${WEAPONS[k].short} 재충전 중 · ${Math.ceil(t)}초`, 1.4); this.ctx.audio.empty?.(); return true; }
   busy() { return this.tdT >= 0 || this.cookT >= 0 || this.stabT >= 0; }
 
-  // ─ 근접 무기 (대거 · 마체테 · 메이스) ─
+  // ─ 근접 무기 (대거 · 마체테 · 메이스 · 폭파 말뚝) ─
   updateMelee(dt, fire, ready) {
     const w = this.def;
     if (this.stabT >= 0) {
       const prev = this.stabT; this.stabT += dt;
-      if (prev < w.hitAt && this.stabT >= w.hitAt) this.stabHit();
+      if (prev < w.hitAt && this.stabT >= w.hitAt) { if (w.stake) this.stakeHit(); else this.stabHit(); }
+      if (w.stake && this.stuck && this.stabT >= w.hitAt + w.stake.fuse) this.stakeBoom();
       if (this.stabT >= w.rate) {
         this.stabT = -1;
         if (this.quickBack) { const b = this.quickBack; this.quickBack = null; this.select(b); }
       }
     } else if (ready && ((fire && !this.prevFire) || this.quickPending)) {
-      this.quickPending = false; this.stabT = 0; this.ctx.audio.swish?.(Math.max(0.05, w.hitAt - 0.1), w.hitAt > 0.3 ? 0.72 : w.hitAt > 0.15 ? 0.88 : 1);
+      if (this.stakeWait(this.current)) { this.quickPending = false; if (this.quickBack) { const b = this.quickBack; this.quickBack = null; this.select(b); } return; }
+      this.quickPending = false; this.stabT = 0; this.stuck = null; const m = this.models[this.current]; if (w.stake) m.anim.n = 1; this.ctx.audio.swish?.(Math.max(0.05, w.hitAt - 0.1), w.hitAt > 0.3 ? 0.72 : w.hitAt > 0.15 ? 0.88 : 1);
     }
   }
-  // 맞는 순간: 앞 사거리(reach) 안, 시야 가운데 쪽의 가장 가까운 적 (마체테는 넓게 베어 arc 명까지). 뒤에서 / 눈치 못 챈 적은 한 번에
-  stabHit() {
-    const { camera, dummies, physics, player, effects, audio, hud, stats } = this.ctx;
-    const w = this.def, eye = camera.position, wide = (w.arc || 1) > 1;
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  // 앞 사거리(reach) 안, 시야 가운데 쪽의 적들 (가까운 순서로 arc 명까지)
+  meleeNear(w, fwd) {
+    const { camera, dummies, physics, player } = this.ctx, eye = camera.position, wide = (w.arc || 1) > 1;
     const ff = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
     const c = new THREE.Vector3(), near = [];
     for (const d of dummies.targets) {
@@ -594,7 +600,18 @@ export class Weapons {
       if (physics.ray(eye, to.clone().divideScalar(len), Math.max(0, len - 0.4 - big), player.collider, PLAYER_QUERY)) continue;
       near.push({ d, hd, bp: c.clone() });
     }
+    if (!near.length) {   // 가슴이 까마득히 높은 적(기가 워커): 바라보는 곳에 닿은 다리 · 팔을 때림
+      const hit = new THREE.Raycaster(eye, fwd, 0, w.reach + 0.5).intersectObjects(dummies.targets.filter(d => d.alive && d.root.visible && (d.D?.r || 0) > 2).flatMap(d => d.hitMeshes), false)[0];
+      const d = hit && dummies.targets.find(d => d.hitMeshes?.includes(hit.object));
+      if (d && !physics.ray(eye, fwd, Math.max(0, hit.distance - 0.2), player.collider, PLAYER_QUERY)) near.push({ d, hd: hit.distance, bp: hit.point.clone() });
+    }
     near.sort((a, b) => a.hd - b.hd); near.length = Math.min(near.length, w.arc || 1);
+    return near;
+  }
+  // 맞는 순간 (마체테는 넓게 베어 arc 명까지). 뒤에서 / 눈치 못 챈 적은 한 번에
+  stabHit() {
+    const { camera, physics, player, effects, audio, hud, stats } = this.ctx;
+    const w = this.def, eye = camera.position, fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), near = this.meleeNear(w, fwd);
     const base = w.damage * (this.op?.melee ?? 1) * this.meleeMul;   // 베어: 피해 +50% · 근접 숙련 증강
     if (!near.length) {   // 적 차량: 관통이 장갑보다 높아야 먹힘 (메이스)
       const wh = physics.ray(eye, fwd, w.reach, player.collider, PLAYER_QUERY), veh = wh && this.ctx.vehicles?.fromCollider(wh.collider);
@@ -621,6 +638,36 @@ export class Weapons {
     hud.hitmarker(anyKill, false);
     this.kick = 0.6;
     if (w.stagger > 3) effects.shake = Math.max(effects.shake || 0, 0.16);
+  }
+
+  // 폭파 말뚝을 꽂음: 피해는 아주 약하고 관통도 없음 · 꽂힌 적(또는 적 차량)과 자리를 기억해 두었다가 기폭. 헛찌르면 기폭하지 않음 (쿨타임도 안 씀)
+  stakeHit() {
+    const { camera, physics, player, effects, audio, hud, stats, vehicles } = this.ctx, w = this.def, K = w.stake, eye = camera.position;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), T = this.meleeNear(w, fwd)[0]; let killed = false;
+    if (T) {
+      const d = T.d, far = w.reach + 0.6, cast = (v) => new THREE.Raycaster(eye, v, 0, far + (d.D?.r || 0) * 2).intersectObjects(d.hitMeshes, false)[0];
+      // 가슴이 머리 위에 있는 큰 좀비도 손이 닿는 높이에 꽂음 (너무 높으면 불줄기가 뒤에 선 적들 위로 지나감)
+      const to = T.bp.clone(); to.y = Math.min(eye.y + 0.35, Math.max(eye.y - 0.9, to.y)); to.sub(eye).normalize();
+      let v = fwd, ph = cast(fwd); if (!ph || ph.distance > far) { const q = cast(to); if (q || !ph) { v = to; ph = q; } }
+      const p = eye.clone().addScaledVector(v, Math.min(ph ? ph.distance : Math.max(0.5, T.hd), far));
+      killed = d.hit(w.damage * (this.op?.melee ?? 1) * this.meleeMul, { dir: fwd.clone(), force: w.force, point: p, proxy: ph?.object, zone: ph?.object.userData.zone === 'plate' ? 'plate' : 'body', part: ph?.object.parent?.name || '', stagger: w.stagger, gun: K.pen });
+      effects.blood(p, fwd, null, 'body'); this.stuck = { d, p, off: p.clone().sub(d.root.position) };
+      if (killed) { stats.kills++; hud.kill(false, this.current); }
+    } else {
+      const wh = physics.ray(eye, fwd, w.reach, player.collider, PLAYER_QUERY), v = wh && vehicles?.fromCollider(wh.collider); if (!v || v.dead) return;
+      effects.impact(wh.point, wh.normal); this.stuck = { v, p: new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z) };
+    }
+    this.models[this.current].anim.n = 0;   // 꽂힘 → 버티다가 기폭 반동
+    audio.stab?.(0.7); audio.hitMetal?.(0.7); hud.hitmarker(killed, false); this.kick = 0.7;
+  }
+  stakeBoom() {
+    const { camera, boom, effects, player } = this.ctx, S = this.stuck, K = this.def.stake; this.stuck = null;
+    const p = S.d && S.d.root.visible ? S.d.root.position.clone().add(S.off) : S.p; if (p.distanceTo(camera.position) > 6) return;
+    // 불줄기는 바라보는 쪽으로 거의 수평하게 (키 큰 좀비를 올려다보며 꽂아도 그 뒤에 선 적들이 맞게)
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), up = Math.max(-0.15, Math.min(0.15, dir.y * 0.35)); dir.set(-Math.sin(player.yaw), up, -Math.cos(player.yaw)).normalize();
+    this.state[this.current].cd = K.cd; this.heat = 1;
+    boom(K.boom, p, { dir, dummy: S.d?.alive ? S.d : null, vehicle: S.v && !S.v.dead ? S.v : null });
+    this.kick = 1.5; effects.shake = Math.max(effects.shake || 0, 0.5);
   }
 
   // ─ 수류탄 / 섬광탄 ─
@@ -724,6 +771,9 @@ export class Weapons {
     if (m.anim?.stab) {
       const o = m.anim.stab(this.stabT);
       if (o) { p.x += o.p[0]; p.y += o.p[1]; p.z += o.p[2]; rot.x += o.r[0]; rot.y += o.r[1]; rot.z += o.r[2]; }
+    }
+    if (m.head) {   // 폭파 말뚝: 기폭 직후 깔때기 입술과 라이너가 달아올랐다가 식음
+      const h = m.head.children[0]; if (h && !h.userData.own) { h.material = h.material.clone(); h.material.emissive.setHex(0xff3c08); h.userData.own = true; } if (h) h.material.emissiveIntensity = (this.heat || 0) ** 1.6 * 2.2;
     }
     const w = this.def;
     if (w.proj?.rocket && m.mag && this.reloadT <= 0) m.mag.visible = this.cur.mag > 0;

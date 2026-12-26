@@ -42,6 +42,7 @@ const DESC = {
   knife: '모든 대원에게 지급되는 전투용 칼입니다. 휘두르는 속도가 가장 빠르고, 소리 없이 뒤에서 찌르면 한 번에 쓰러뜨립니다.',
   machete: '길고 넓은 날로 크게 베는 칼입니다. 대거보다 멀리 닿고 훨씬 아프며 붙어 선 적 둘을 함께 베지만, 한 번 휘두르면 다음 동작까지 조금 더 걸립니다.',
   mace: '무거운 쇳덩이로 머리 위에서 내려찍는 둔기입니다. 근접 무기 가운데 가장 강하고 일반 장갑까지 부수며 맞은 적을 크게 휘청이게 하지만, 휘두르는 동작이 가장 느립니다.',
+  bstake: '깔때기 모양 작약을 적에게 꽂고 곧바로 기폭하는 근접 무기입니다. 꽂는 피해는 보잘것없지만, 뒤따르는 불줄기가 중장갑을 뚫고 뒤에 선 적들까지 휩씁니다. 대신 다시 쓸 때까지 아주 오래 걸립니다.',
   reinf: '쓰러진 동료를 하늘에서 다시 투입하는 신호기입니다. 멀티 작전에서 모든 대원에게 기본으로 지급되며 칸을 차지하지 않습니다. 혼자일 때는 부르지 않아도 스스로 다시 강하합니다.',
 };
 export const gearDesc = (k) => DESC[k] || descOf(k);
@@ -86,6 +87,7 @@ export function shotDamage(W) {
 // 모든 무기 · 포탑에 꼭 있는 세 줄: 분당 발사 수 · 한 발당 데미지 · 장갑 관통
 function mainRows(W) {
   const d = shotDamage(W), wide = d.length > 9 ? 1 : 0;
+  if (W.stake) { const B = BLASTS[W.stake.boom]; return [['분당 공격 수', `${Math.max(1, Math.round(60 / W.stake.cd))}회`], ['한 번당 데미지', `꽂기 ${W.damage} · 기폭 ${n0(B.direct)} · 뒤쪽 ${n0(B.cone.damage)}`, 1], penRow(W.pen)]; }
   if (W.kind === 'melee') return [['분당 공격 수', `${Math.round(60 / W.rate)}회`], ['한 번당 데미지', n0(W.damage)], penRow(W.pen)];
   if (W.kind === 'throw') return [['분당 투척 수', `${Math.round(60 / THROW_CYCLE)}개`], ['한 발당 데미지', d, wide], penRow(W.pen)];
   return [['분당 발사 수', W.disposable ? '1발 후 버림' : `${n0(fireRate(W))}발`], ['한 발당 데미지', d, wide], penRow(W.pen)];
@@ -107,6 +109,7 @@ export function specRows(k) {
   if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
   if (!W) { if (S) rows.push(...stratRows(S, k), ...factsOf(k)); return rows; }
   rows.push(...mainRows(W));
+  if (W.stake) { rows.push(['쿨타임', secs(W.stake.cd)], ['사거리', `${W.reach}m`], ['뒤쪽 폭발 거리', `${BLASTS[W.stake.boom].cone.len}m`]); return rows; }
   if (W.kind === 'melee') { rows.push(['사거리', `${W.reach}m`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배']); return rows; }
   if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
   else if (W.disposable) rows.push(['탄약', '일회용 2개']);

@@ -682,22 +682,28 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
       return new THREE.Quaternion().setFromAxisAngle(d, Math.atan2(new THREE.Vector3().crossVectors(w, e).dot(d), w.dot(e))).multiply(q0);
     };
     const Z = [0, 0, 0];   // [시각, 날 방향, 위치, 회전, 보간]
-    const SETS = mace ? [[[0, null, Z, Z], [0.2, [0.12, 0.92, 0.3], [-0.02, 0.15, 0.03], [0.08, -0.05, 0]], [0.28, [0.14, 0.9, 0.42], [-0.02, 0.17, 0.05], [0.1, -0.05, 0]], [0.36, [-0.22, 0.3, -0.93], [-0.13, 0.07, -0.18], [-0.06, 0.05, 0.02], 'in'], [0.43, [-0.26, -0.42, -0.87], [-0.14, -0.05, -0.17], [-0.16, 0.06, 0.03], 'out'], [0.6, [-0.26, -0.36, -0.9], [-0.13, -0.05, -0.14], [-0.12, 0.05, 0.02]], [1.0, null, Z, Z]]]
+    // 폭파 말뚝: 뒤로 당겼다가 앞으로 내질러 꽂음 → [0] 버티다가 기폭 반동으로 튕김 · [1] 헛찌름 (weapons.js 가 n 을 고름)
+    const STK = [[0, null, Z, Z], [0.13, [-0.06, 0.2, -0.98], [0.035, -0.015, 0.13], [0.03, -0.05, 0]], [0.24, [-0.3, 0.17, -0.94], [-0.13, 0.05, -0.2], [-0.02, 0.05, 0], 'in']];
+    const SETS = kind === 'bstake' ? [[...STK, [0.6, [-0.31, 0.16, -0.94], [-0.135, 0.052, -0.215], [-0.03, 0.05, 0]], [0.67, [-0.12, 0.62, -0.77], [-0.06, 0.11, 0.06], [0.16, -0.04, 0.04], 'out'], [0.85, [-0.14, 0.5, -0.86], [-0.04, 0.05, 0.05], [0.08, -0.02, 0.02]], [1.35, null, Z, Z]], [...STK, [0.36, [-0.3, 0.15, -0.94], [-0.12, 0.04, -0.19], [-0.02, 0.05, 0]], [0.85, null, Z, Z]]]
+      : mace ? [[[0, null, Z, Z], [0.2, [0.12, 0.92, 0.3], [-0.02, 0.15, 0.03], [0.08, -0.05, 0]], [0.28, [0.14, 0.9, 0.42], [-0.02, 0.17, 0.05], [0.1, -0.05, 0]], [0.36, [-0.22, 0.3, -0.93], [-0.13, 0.07, -0.18], [-0.06, 0.05, 0.02], 'in'], [0.43, [-0.26, -0.42, -0.87], [-0.14, -0.05, -0.17], [-0.16, 0.06, 0.03], 'out'], [0.6, [-0.26, -0.36, -0.9], [-0.13, -0.05, -0.14], [-0.12, 0.05, 0.02]], [1.0, null, Z, Z]]]
       : [[[0, null, Z, Z], [0.12, [0.42, 0.88, 0.2], [0.04, 0.12, 0.03], [0.04, -0.08, -0.04]], [0.2, [-0.32, 0.5, -0.8], [-0.12, 0.06, -0.16], [-0.02, 0.06, 0.04], 'in'], [0.27, [-0.94, -0.12, -0.32], [-0.3, -0.04, -0.13], [-0.05, 0.12, 0.08], 'out'], [0.38, [-0.95, -0.16, -0.26], [-0.3, -0.06, -0.09], [-0.05, 0.12, 0.07]], [0.7, null, Z, Z]],
         [[0, null, Z, Z], [0.12, [-0.92, 0.38, -0.05], [-0.28, 0.09, -0.02], [0.02, 0.1, 0.08]], [0.2, [-0.12, 0.36, -0.92], [-0.14, 0.05, -0.18], [-0.02, 0.02, 0], 'in'], [0.27, [0.78, 0.12, -0.6], [0.03, -0.02, -0.14], [-0.04, -0.1, -0.05], 'out'], [0.38, [0.82, 0.14, -0.52], [0.04, -0.03, -0.1], [-0.04, -0.1, -0.05]], [0.7, null, Z, Z]]];
     const T = SETS.map(S => S.map(([t, d, p, r, e]) => ({ t, q: d ? qd(...d) : ID, p, r, e: EASE[e || 'smooth'] }))), q = new THREE.Quaternion();
     const wrist = () => { item.quaternion.copy(i0).premultiply(q); rh.hand.quaternion.copy(h0.q).premultiply(q); rh.hand.position.copy(h0.p).applyQuaternion(q); rh.update(); };
     let moved = false;
     const anim = { n: 0, stab(t) {   // n: 다음에 쓸 휘두르기
-      if (t < 0) { if (moved) { q.identity(); wrist(); moved = false; anim.n = (anim.n + 1) % T.length; } return null; }
+      if (t < 0) { if (moved) { q.identity(); wrist(); moved = false; if (kind !== 'bstake') anim.n = (anim.n + 1) % T.length; } return null; }
       const K = T[anim.n]; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++;
       const a = K[i], b = K[i + 1], e = b.e(Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)))); moved = true;
-      q.slerpQuaternions(a.q, b.q, e); wrist(); return { p: mix3(a.p, b.p, e), r: mix3(a.r, b.r, e) };
+      q.slerpQuaternions(a.q, b.q, e); wrist(); const p = mix3(a.p, b.p, e);
+      if (kind === 'bstake' && !anim.n && t > 0.24 && t < 0.6) { p[0] += Math.sin(t * 95) * 0.0022; p[1] += Math.sin(t * 71) * 0.0022; }   // 꽂은 채 힘주어 버팀
+      return { p, r: mix3(a.r, b.r, e) };
     } };
-    return { group: g, arms: { r: rh }, anim, item, hip: [0.19, -0.2, -0.46], hipRot: [0.04, 0.04, 0], ads: [0.19, -0.2, -0.46] };
+    const hip = kind === 'bstake' ? [0.215, -0.19, -0.45] : [0.19, -0.2, -0.46];
+    return { group: g, arms: { r: rh }, anim, item, head: item.userData.head, hip, hipRot: [0.04, 0.04, 0], ads: hip };
   }
 
-  // ───────── 근접 무기: 전투 대거 · 마체테 · 메이스 ─────────
+  // ───────── 근접 무기: 전투 대거 · 마체테 · 메이스 · 폭파 말뚝 ─────────
   // 양날 단검: 날(가운데 능선·날 경사), 십자 손잡이 가드, 홈 파인 고무 손잡이, 폼멜. 오른손 정방향 파지, 날은 앞-위
   function knife(kind = 'knife') {
     const g = new THREE.Group(); g.name = kind;
@@ -705,7 +711,10 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
     const bladeM = gunWear(L.flat(0x3b3e41, 0.3, 0.85), { amount: 1, bare: 0xbfc2c4, key: 'kb' });
     const ridgeM = L.flat(0x8d9194, 0.22, 0.95);
     const gripM = L.get('polymer', { base: '#222222', repeat: [5, 5] }), steelD = L.flat(0x2c2d30, 0.38, 0.8);
-    if (kind === 'machete') { add(item, roundBox(0.003, 0.44, 0.055, 0.001), bladeM, 0, 0.28, 0); add(item, roundBox(0.02, 0.13, 0.03, 0.006), gripM, 0, 0, 0); } else if (kind === 'mace') { add(item, new THREE.CylinderGeometry(0.0135, 0.0135, 0.44, 14), gripM, 0, 0.13, 0); for (let i = 0; i < 3; i++) add(item, roundBox(0.11, 0.11, 0.008, 0.003), steelD, 0, 0.41, 0, 0, i / 3 * Math.PI, 0); } else {
+    const stake = kind === 'bstake'; if (stake) {   // 원통 손잡이 · 작약통 · 깔때기 (실사 모델을 받기 전 모습). head = 기폭 뒤 달아오르는 입술 + 라이너
+      add(item, new THREE.CylinderGeometry(0.0246, 0.0246, 0.18, 20), gripM, 0, 0, 0); add(item, new THREE.CylinderGeometry(0.0385, 0.0385, 0.12, 22), steelD, 0, 0.16, 0); add(item, new THREE.CylinderGeometry(0.083, 0.0385, 0.115, 26, 1, true), steelD, 0, 0.278, 0);
+      const h = item.userData.head = new THREE.Group(); item.add(h); add(h, new THREE.TorusGeometry(0.083, 0.004, 6, 26).rotateX(Math.PI / 2), steelD.clone(), 0, 0.34, 0);
+    } else if (kind === 'machete') { add(item, roundBox(0.003, 0.44, 0.055, 0.001), bladeM, 0, 0.28, 0); add(item, roundBox(0.02, 0.13, 0.03, 0.006), gripM, 0, 0, 0); } else if (kind === 'mace') { add(item, new THREE.CylinderGeometry(0.0135, 0.0135, 0.44, 14), gripM, 0, 0.13, 0); for (let i = 0; i < 3; i++) add(item, roundBox(0.11, 0.11, 0.008, 0.003), steelD, 0, 0.41, 0, 0, i / 3 * Math.PI, 0); } else {
     // 날: 폭 방향 = 로컬 z, 두께 = x, 길이 = +y
     const pts = [[-0.0155, 0], [0.0155, 0], [0.0148, 0.06], [0.012, 0.105], [0.0065, 0.142], [0, 0.162], [-0.0065, 0.142], [-0.012, 0.105], [-0.0148, 0.06]];
     const bg = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.0016, bevelEnabled: true, bevelSize: 0.0034, bevelThickness: 0.0013, bevelSegments: 1, curveSegments: 1 });
@@ -719,10 +728,10 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
     add(item, roundBox(0.017, 0.014, 0.03, 0.005), steelD, 0, -0.058, 0);                         // 폼멜
     }
     // 날은 왼쪽 위 · 앞으로, 손등은 오른쪽 위로. 날등이 손목 쪽, 날이 너클 쪽
-    const A_ = V(0.75, -0.64, 0.12).normalize(), UP = V(0.5, 0.7, 0.5);
+    const A_ = (stake ? V(0.2, -0.36, 0.91) : V(0.75, -0.64, 0.12)).normalize(), UP = stake ? V(0.8, 0.6, 0.1) : V(0.5, 0.7, 0.5);   // 말뚝: 깔때기가 앞 · 조금 위
     { const y = A_.clone().negate(), x = UP.clone().addScaledVector(y, -UP.dot(y)).normalize(); item.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))); }
-    const rh = A.arm(1); rh.elbow.set(0.2, -0.22, 0.42);
-    rh.grasp(V(0, 0, 0), A_, UP, 0.0135, { thumb: [35, 20, 30] }); rh.fit(kind + '.r');
+    const rh = A.arm(1); if (stake) rh.elbow.set(0.24, -0.36, 0.26); else rh.elbow.set(0.2, -0.22, 0.42);
+    rh.grasp(V(0, 0, 0), A_, UP, stake ? 0.0246 : 0.0135, { thumb: stake ? [30, 18, 14] : [35, 20, 30] }); rh.fit(kind + '.r');
     rh.update(); g.add(rh.group);
     // 찌르기: 손목 · 칼(w: 0 쉼 → 1 날이 앞을 향함)은 돌고 팔꿈치는 그 자리 → 팔이 뻗으며 찌름
     const h0 = rh.snap(), i0 = item.quaternion.clone(), qS = new THREE.Quaternion().setFromUnitVectors(A_.clone().negate(), V(-0.4, 0.42, -0.81).normalize()), q = new THREE.Quaternion(), ID = new THREE.Quaternion();
@@ -776,7 +785,7 @@ export function makeViewmodel(L, { hd = false, wear = hd, gear = false } = {}) {
   }
 
   const out = { rifle: rifle(), pistol: pistol(), grenade: throwable('grenade'), flash: throwable('flash'), knife: knife(), hands: hands() };
-  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact'), brifle: rifle(false, false, false, 'brifle'), smg: rifle(false, false, false, 'smg'), ashot: rifle(false, false, false, 'ashot'), machete: knife('machete'), mace: knife('mace'), wppistol: pistol('wp'), napgren: throwable('napgren'), wpgren: throwable('wpgren') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
+  if (hd) Object.assign(out, { dmr: rifle(true), xdmr: rifle(true, true), bpistol: pistol('blast'), dualinc: dualPistols(), irifle: rifle(true, false, true), mpistol: pistol('mp'), frag: throwable('frag'), sticky: throwable('sticky'), impact: throwable('impact'), brifle: rifle(false, false, false, 'brifle'), smg: rifle(false, false, false, 'smg'), ashot: rifle(false, false, false, 'ashot'), machete: knife('machete'), mace: knife('mace'), bstake: knife('bstake'), wppistol: pistol('wp'), napgren: throwable('napgren'), wpgren: throwable('wpgren') }, buildGuns({ M, A, L, gunWear }), buildHeavy({ M, A, L, gunWear }));   // 1인칭 전용 추가 무기 (적 병사 총에는 필요 없음)
   if (gear) Object.assign(out, buildGear({ M, A, L }));   // 급습: 배터링 램 · 진압 방패
   // 움직이지 않는 부품끼리 재질별로 합침 (소총 부품 150여 개 → 10여 개, 아이패드 성능)
   for (const v of Object.values(out)) for (const grp of [v.group, v.mag, v.sight, v.slide, v.item, v.pump, v.bolt, ...Object.values(v.arms).map(a => a.hand)]) if (grp) mergeChildren(grp);

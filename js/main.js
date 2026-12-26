@@ -40,7 +40,7 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, ARMOR, BLASTS, isLight } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, MELEES, ARMOR, BLASTS, isLight } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
 import { PlayerVehicles } from './modes/playerVehicles.js';
 const G_BASE = Object.fromEntries(GRENADES.map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
@@ -83,7 +83,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.57.1';
+export const VERSION = '0.58.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -259,7 +259,7 @@ async function boot() {
   // 폭발탄 (폭발 DMR · 폭파 권총 · 소이 권총): delay 초 뒤 그 자리에서 (맞은 적이 있으면 그 몸을 따라)
   const booms = [];
   ctx.boom = (type, pos, o = {}) => {
-    if (!o.delay) { explode(type, pos, { dummy: o.dummy, dir: o.dir }); return; }
+    if (!o.delay) { explode(type, pos, { dummy: o.dummy, dir: o.dir, vehicle: o.vehicle }); return; }
     booms.push({ type, p: pos.clone(), t: o.delay, dummy: o.dummy || null, off: o.dummy ? pos.clone().sub(o.dummy.root.position) : null, dir: o.dir });
     effects.emit(pos, { tex: 'spark', life: 0.12, size: [0.15, 0.05], additive: true, color: 0xffa040 });
   };
@@ -631,6 +631,7 @@ async function boot() {
     if (!eco.ownsSecondary(SLOT_ORDER[1])) weapons.setSecondary('pistol');
     if (!eco.ownsGrenade(SLOT_ORDER[3])) weapons.setGrenade('grenade');
     if (!eco.ownsMelee(SLOT_ORDER[5])) weapons.setMelee('knife');
+    for (const k of MELEES) weapons.state[k].cd = 0;   // 폭파 말뚝: 새 판은 바로 쓸 수 있게
     const b = eco.boosts();
     player.dmgMul = (1 - b.armor) / (1 + b.hp); player.moveMul = 1 + b.move; weapons.reloadMul = 1 - b.reload; strike.cdMul = 1 - b.cd;
     applyOpStats();
@@ -1423,12 +1424,12 @@ async function boot() {
   function explode(type, pos, info = {}) {
     const W = BLASTS[type] || WEAPONS[type] || BLAST[type], flash = type === 'flash', ghost = !!info.ghost;
     if (!W) return;
-    if (!ghost && !info.nob) cfx.boom(type, pos);
+    if (!ghost && !info.nob) cfx.boom(type, pos, W.cone && info.dir);
     const eye = camera.position, dist = pos.distanceTo(eye);
     const src = pos.clone(); src.y += 0.25;
     const mine = !ENEMY_BOOM[type];
     const boost = mine ? (1 + (runBoom || 0)) * (info.mul || 1) : 1;   // 폭파 숙련 (Volume 1 증강)
-    if (type === 'nuke') nukeFx(pos, dist); else if (STRIKE_FX.has(type)) effects.boomFlash(pos, W.small || 2.4); else effects.explosion(pos, flash, W.small || 1);
+    if (type === 'nuke') nukeFx(pos, dist); else if (STRIKE_FX.has(type)) effects.boomFlash(pos, W.small || 2.4); else effects.explosion(W.push && info.dir ? pos.clone().addScaledVector(info.dir, W.push) : pos, flash, W.small || 1);
     if (!W.mute) audio.explosion(type === 'nuke' ? Math.max(0, dist - 40) : dist / (W.small ? Math.max(0.35, W.small) : 1), flash);
     const tmp = new THREE.Vector3();
     if (!flash) {
@@ -1439,7 +1440,8 @@ async function boot() {
       if (!ghost) {
       if (W.direct && info.dummy?.alive) {
         const d = info.dummy, killed = d.hit(W.direct * boost, { blast: pos, k: 1, force: 5, dir: info.dir ? info.dir.clone() : d.root.position.clone().sub(pos), stagger: 6 });
-        if (killed) { stats.kills++; fresh.add(d); hud.kill(false, type); audio.kill(); }
+        if (killed) { stats.kills++; hud.kill(false, type); audio.kill(); }
+        if (killed || W.solo) fresh.add(d);
         hud.hitmarker(killed, false);
       }
       if (W.direct && info.vehicle && !info.vehicle.dead) {
@@ -1461,7 +1463,7 @@ async function boot() {
         }
       }
       if (W.burn && info.dummy?.alive) weapons.fire.ignite(info.dummy, W.burn + 1);
-      if (W.cone) coneBlast(W, pos, info.dir, fresh, boost);
+      if (W.cone) coneBlast(W, pos, info.dir, fresh, boost, type);
       if (W.wp) {   // 백린: 폭발보다 훨씬 넓은 범위의 적 모두에게 묻음 (불똥이 위에서 떨어지므로 낮은 엄폐물은 넘어감)
         const hi = src.clone(); hi.y += 2.5; let n = 0;
         for (const d of dummies.targets) {
@@ -1472,6 +1474,7 @@ async function boot() {
         if (n && mine) hud.hitmarker(false, false);
       }
       }
+      if (W.cone) coneFx(W.cone, pos, info.dir, ghost);
       // 화염 무기: 백린 불똥 · 남는 연기 · 불바다 · 잠깐의 불길 (동료 것은 모양만)
       const F = weapons.fire, gp = h ? new THREE.Vector3(h.point.x, h.point.y, h.point.z) : pos.clone();
       if (W.wpR) F.wpBurst(pos.clone().setY(pos.y + (type === 'wpbomb' ? 5 : 0.6)), W.wpR);
@@ -1479,7 +1482,7 @@ async function boot() {
       if (W.floor) F.floor(pos, W.floor, type, ghost);
       if (W.flare) F.patch(gp, W.radius * 0.85, W.flare, type, ghost, { flare: true, burn: W.burn });
       for (const d of dummies.list) if (!d.alive && !fresh.has(d)) d.blast(pos, 3, W.radius);   // 이미 쓰러진 시체도 밀려남 (방금 쓰러진 몸은 위에서 이미 밀림)
-      if (dist < W.radius && (dist < (W.noLos || 0) || los(src, eye))) { player.damage(W.damage * 0.85 * (1 - dist / W.radius) * (W.playerMul ?? 1), performance.now(), 'blast'); player.lastCause = 'grenade'; }
+      if (dist < W.radius && W.playerMul !== 0 && (dist < (W.noLos || 0) || los(src, eye))) { player.damage(W.damage * 0.85 * (1 - dist / W.radius) * (W.playerMul ?? 1), performance.now(), 'blast'); player.lastCause = 'grenade'; }
       if (!ghost) { dummies.noise(pos, hearR() * 1.3); zombies.noise(pos, type === 'nuke' ? 200 : W.small ? 25 : 50); }
       for (const r of physics.dynamic) {
         const t = r.body.translation(); const v = new THREE.Vector3(t.x - pos.x, t.y - pos.y + 0.3, t.z - pos.z);
@@ -1517,23 +1520,33 @@ async function boot() {
     people?.flashed();
   }
   // 대전차 고폭탄: 맞은 곳에서 날아온 방향 뒤쪽으로 원뿔 모양 산탄 폭발 + 충격파 (벽에 막힘)
-  function coneBlast(W, pos, dir, skip, boost) {
-    const C = W.cone, f = (dir ? dir.clone() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)); f.y = Math.max(f.y, -0.12); f.normalize();
+  const coneDir = (dir) => { const f = dir ? dir.clone() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); f.y = Math.max(f.y, -0.12); return f.normalize(); };
+  function coneBlast(W, pos, dir, skip, boost, type) {
+    const C = W.cone, f = coneDir(dir);
     const tmp = new THREE.Vector3(), cosA = Math.cos(C.ang), src = pos.clone().addScaledVector(f, -0.2);
     for (const d of dummies.targets) {
       if (!d.alive || !d.root.visible || skip.has(d)) continue;
       const c = d.chest(tmp), v = c.clone().sub(pos), L = v.length(); if (L > C.len || L < 0.01) continue;
       if (v.dot(f) / L < cosA || !los(src, c)) continue;
       const k = 1 - L / C.len, killed = d.hit(C.damage * (0.35 + 0.65 * k) * boost, { blast: pos, k, force: C.force * (0.4 + k), dir: v.clone().normalize(), stagger: 5 });
-      if (killed) { stats.kills++; hud.kill(false, 'athe'); audio.kill(); }
+      if (killed) { stats.kills++; hud.kill(false, type); audio.kill(); }
       hud.hitmarker(killed, false);
     }
-    // 산탄 불꽃 + 충격파 고리
+    if (pos.distanceTo(camera.position) < C.len && los(src, camera.position)) { const v = camera.position.clone().sub(pos); if (v.dot(f) / v.length() > cosA) { player.damage(C.damage * 0.5, performance.now(), 'blast'); player.lastCause = 'grenade'; } }
+  }
+  // 원뿔 폭발의 모양: 산탄 불꽃 + 충격파 고리 (동료 것도) · jet (폭파 말뚝): 고리 없이 앞으로 길게 뿜는 불줄기
+  function coneFx(C, pos, dir, ghost) {
+    if (ghost && !dir) return;
+    const f = coneDir(dir);
     for (let i = 0; i < 26; i++) { const r = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * Math.tan(C.ang)).add(f).normalize().multiplyScalar(18 + Math.random() * 22);
       effects.emit(pos, { vel: r.toArray(), life: 0.35 + Math.random() * 0.2, size: [0.12, 0.05], tex: 'spark', additive: true, gravity: 4, color: 0xffd080 }); }
+    if (C.jet) {
+      for (let i = 0; i < 11; i++) { const t = i / 10, s = 0.35 + t * C.len * Math.tan(C.ang) * 0.5, r = () => (Math.random() - 0.5) * s; effects.emit(pos.clone().addScaledVector(f, 0.6 + t * C.len * 0.72).add(new THREE.Vector3(r(), r() * 0.6 + 0.1, r())), { vel: f.clone().multiplyScalar(13 - t * 6).toArray(), life: 0.3 + t * 0.28, size: [s * 0.9, s * 2.6], tex: 'fire', additive: true, drag: 3.5 }); }
+      for (let i = 0; i < 8; i++) { const t = (i + 1) / 8; effects.emit(pos.clone().addScaledVector(f, t * C.len * 0.8), { vel: f.clone().multiplyScalar(4).add(new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3)).toArray(), life: 1.1 + Math.random() * 0.5, size: [0.6 + t, 2.6 + t * 2], tex: 'dust', color: 0x6d665c, opacity: 0.42, drag: 2 }); }
+      return;
+    }
     for (let i = 0; i < 6; i++) effects.emit(pos.clone().addScaledVector(f, 1 + i * 1.6), { vel: f.clone().multiplyScalar(8).toArray(), life: 0.5, size: [0.8, 3.5], tex: 'fire', additive: true, drag: 3 });
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; effects.emit(pos, { vel: [Math.cos(a) * 14, 0.5, Math.sin(a) * 14], life: 0.6, size: [0.6, 3], tex: 'dust', color: 0x9a9080, opacity: 0.5, drag: 3 }); }
-    if (pos.distanceTo(camera.position) < C.len && los(src, camera.position)) { const v = camera.position.clone().sub(pos); if (v.dot(f) / v.length() > cosA) { player.damage(C.damage * 0.5, performance.now(), 'blast'); player.lastCause = 'grenade'; } }
   }
   // 공중 전술핵: 하얀 섬광 → 큰 불덩이 → 버섯구름 기둥 → 넓은 먼지 고리 (멀리서도 보이게)
   function nukeFx(q, dist) {
@@ -1791,7 +1804,7 @@ async function boot() {
     weapons.shells.update(dt);
     { const k = raid.on ? 'F' : 'E', kb = $('prompt').firstChild; if (kb.textContent !== k) kb.textContent = k; }
     touchKeys(raid.on, !!pveh.ride);
-    { const t = raid.on ? '램' : WEAPONS[SLOT_ORDER[5]].short; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on && !raid.aim); }
+    { const cd = raid.on ? 0 : Math.ceil(weapons.stakeCd()), t = raid.on ? '램' : cd ? cd + '초' : WEAPONS[SLOT_ORDER[5]].short; if ($('tMelee').textContent !== t) $('tMelee').textContent = t; $('tMelee').classList.toggle('dim', raid.on ? !raid.aim : cd > 0); }
     hud.update(dt, { player, weapons, stats, prompt: tdTarget ? '맨손 제압' : rp && well ? raid.prompt(uiMode === 'touch') : it ? (it.label || '탄약 보급') : vPrompt, aim, yaw: player.yaw, dummies, eye: camera.position, camera });
     if (raid.on && people) {   // 급습: 왼쪽 위 = 용의자 · 민간인 · 수갑 (처치 수 대신)
       const c = people.counts(), leftC = c.left - c.leftS - c.leftK, t = `${c.clear != null ? '철수까지 ' + Math.ceil(c.clear) + '초 · ' : ''}보고 ${c.rep}/${Math.max(c.met, c.rep)} · 무기 ${c.wep.got}/${c.wep.seen} · 수갑 ${c.cuffs} · ${fmtT(people.time)}`;
