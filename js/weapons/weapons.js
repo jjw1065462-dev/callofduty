@@ -6,6 +6,7 @@ import { Fire } from './fire.js';
 import { buildViewmodels } from './models.js';
 import { solveThrow } from './grenade.js';
 import { gunMesh } from './gunSkins.js';
+import { LaserGuide } from './laserGuide.js';
 import { R, PLAYER_QUERY, SMALL_QUERY, PROJECTILE_GROUPS } from '../physics.js';
 import { settings } from '../settings.js';
 import { Shells } from './shells.js';
@@ -55,6 +56,7 @@ export class Weapons {
     // 탄피 (바닥 탄피는 월드 장면에)
     this.shells = new Shells(this.vmScene, ctx.scene, ctx.physics);
     this.shells.onBounce = (k, kind) => ctx.audio.casing?.(k, kind);
+    this.guide = new LaserGuide(ctx);   // 유도 미사일 조준기
     this.fire = new Fire(ctx);   // 화염방사기 · 불붙은 적 · 바닥 불
   }
   // 지금 고른 무기들의 실사 모델을 받아 입힘 (한 번 받은 것은 그대로 둠)
@@ -98,11 +100,11 @@ export class Weapons {
     const o = camera.position.clone().add(new THREE.Vector3(0.3, -0.25, -0.5).applyQuaternion(camera.quaternion)), q = camera.quaternion.clone();
     this.clearSupport(); audio.swap?.();
     if (this.arcOn) { this.ctx.grenades.hidePreview(); this.arcOn = false; }
-    const W = physics.world, d = new THREE.Vector3(1.6, 0.9, -1.6).applyQuaternion(q);
+    const big = WEAPONS[key].mag > 1, W = physics.world, d = new THREE.Vector3(1.6, 0.9, -1.6).applyQuaternion(q);
     const body = W.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(o.x, o.y, o.z).setRotation(q).setLinvel(d.x + player.vel.x, d.y, d.z + player.vel.z).setAngvel({ x: 1.5, y: 3 * (Math.random() - 0.3), z: -2 }).setLinearDamping(0.2).setAngularDamping(0.8));
-    W.createCollider(R.ColliderDesc.cuboid(0.05, 0.05, 0.4).setMass(2.4).setFriction(1).setRestitution(0.15).setCollisionGroups(PROJECTILE_GROUPS), body);
+    W.createCollider(R.ColliderDesc.cuboid(...(big ? [0.12, 0.11, 0.42] : [0.05, 0.05, 0.4])).setMass(big ? 7 : 2.4).setFriction(1).setRestitution(0.15).setCollisionGroups(PROJECTILE_GROUPS), body);
     const g = new THREE.Group(); g.position.copy(o); g.quaternion.copy(q); scene.add(g);
-    gunMesh(key).then((m) => { m.position.y = -0.045; m.traverse(x => { if (x.isMesh) x.castShadow = true; }); g.add(m); }).catch(() => {});
+    gunMesh(key, true).then((m) => { m.position.y = big ? -0.1 : -0.045; m.traverse(x => { if (x.isMesh) x.castShadow = true; }); g.add(m); }).catch(() => {});
     (this.tubes ||= []).push({ g, body, t: 0 }); if (this.tubes.length > 8) this.dropTube(0);
   }
   dropTube(i) { const T = this.tubes[i]; this.ctx.scene.remove(T.g); if (T.body) this.ctx.physics.world.removeRigidBody(T.body); this.tubes.splice(i, 1); }
@@ -225,7 +227,7 @@ export class Weapons {
   refill() {
     for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k];
-      if (w.kind === 'gun' && this.state[k]) { this.state[k].reserve = Math.max(this.maxReserve(k), w.support ? this.state[k].reserve : 0); this.state[k].mag = w.mag; }   // 지원 무기: 수송기 '탄약 적재' 강화만큼 더
+      if (w.kind === 'gun' && this.state[k]) { this.state[k].reserve = Math.max(this.maxReserve(k), w.support ? this.state[k].reserve : 0); if (!w.disposable) this.state[k].mag = w.mag; }   // 지원 무기: 수송기 '탄약 적재' 강화만큼 더 · 일회용(고폭탄 · 유도탄)은 든 발수가 전부
       else if (w.kind === 'throw') this.state[k].count = Math.max(this.state[k].count, w.count);
     }
     if (this.pack) this.pack.fuel = this.pack.max = this.packMax(this.pack.key);
@@ -402,6 +404,7 @@ export class Weapons {
       this.ctx.grenades.showPreview(this.muzzleWorld(), v, player.collider, w.arc, w.proj.g ?? 1, 0.055);
     } else if (this.arcOn) this.ctx.grenades.hidePreview();
     this.arcOn = !!arc;
+    this.guide.update(dt, w, !this.hidden && !this.switchTo && this.raise > 0.85 && !sprinting && this.cur.mag > 0 && !player.dead);
     if (toss) this.toss(this.current);
   }
 
@@ -430,7 +433,7 @@ export class Weapons {
     }
     if (w.proj) {   // 유탄: 총구에서 포물선으로 날아가는 탄 (projectiles.js)
       const mw = this.muzzleWorld();
-      this.ctx.launch?.(this.current, mw, dir.clone().multiplyScalar(w.proj.speed).add(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(0.5)));
+      this.ctx.launch?.(this.current, mw, dir.clone().multiplyScalar(w.proj.speed).add(new THREE.Vector3(player.vel.x, 0, player.vel.z).multiplyScalar(0.5)), w.proj.guide ? this.guide.take() : undefined);
       end = null;
     } else {
       const n = w.pellets || 1;
@@ -514,8 +517,8 @@ export class Weapons {
     const muzzleWorld = this.muzzleWorld();
     const m = this.models[this.current];
     const big = WEAPONS[this.current].slot !== 2 || this.current === 'bpistol' || !!w.pellets;
-    const FS = { rifle: 0.16, smg: 0.13, ashot: 0.22, hmg: 0.26, maxigun: 0.2, brifle: 0.18, wppistol: 0.14, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, irifle: 0.22, mpistol: 0.1, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, lmg: 0.17, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32, dhe: 0.28 }[this.current] || 0.16;
-    const FL = { rifle: 0.2, smg: 0.16, ashot: 0.26, hmg: 0.36, maxigun: 0.26, brifle: 0.24, wppistol: 0.15, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, irifle: 0.3, mpistol: 0.12, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, lmg: 0.22, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12, dhe: 0.1 }[this.current] || 0.2;
+    const FS = { rifle: 0.16, smg: 0.13, ashot: 0.22, hmg: 0.26, maxigun: 0.2, brifle: 0.18, wppistol: 0.14, pistol: 0.11, bpistol: 0.2, dualinc: 0.13, shotgun: 0.24, dmr: 0.19, xdmr: 0.2, irifle: 0.22, mpistol: 0.1, sniper: 0.26, launcher: 0.12, stickygl: 0.12, mg: 0.2, lmg: 0.17, minigun: 0.17, rocket: 0.3, crocket: 0.3, athe: 0.32, dhe: 0.28, qmsl: 0.26 }[this.current] || 0.16;
+    const FL = { rifle: 0.2, smg: 0.16, ashot: 0.26, hmg: 0.36, maxigun: 0.26, brifle: 0.24, wppistol: 0.15, pistol: 0.11, bpistol: 0.24, dualinc: 0.16, shotgun: 0.3, dmr: 0.24, xdmr: 0.24, irifle: 0.3, mpistol: 0.12, sniper: 0.32, launcher: 0.08, stickygl: 0.08, mg: 0.26, lmg: 0.22, minigun: 0.2, rocket: 0.12, crocket: 0.12, athe: 0.12, dhe: 0.1, qmsl: 0.1 }[this.current] || 0.2;
     if (w.flame) {   // 화염방사기: 총구 섬광·탄피 없음, 아주 약한 떨림
       this.recoil += w.recoilPitch * DEG; this.recoilYaw += (Math.random() - 0.5) * w.recoilYaw * DEG; this.kick = Math.max(this.kick, 0.12);
       return;
@@ -779,6 +782,7 @@ export class Weapons {
       const h = m.head.children[0]; if (h && !h.userData.own) { h.material = h.material.clone(); h.material.emissive.setHex(0xff3c08); h.userData.own = true; } if (h) h.material.emissiveIntensity = (this.heat || 0) ** 1.6 * 2.2;
     }
     const w = this.def;
+    if (m.tubes) { const n = Math.min(m.tubes.length - 1, w.mag - this.cur.mag); if (m.tubeN !== this.cur.mag) { m.tubeN = this.cur.mag; m.tubes.forEach((q, i) => { q.g.visible = i >= w.mag - this.cur.mag; }); m.muzzle.position.set(...m.tubes[n].at); } }   // 4연장: 쏜 관은 비고, 다음 관이 총구가 됨
     if (w.proj?.rocket && m.mag && this.reloadT <= 0) m.mag.visible = this.cur.mag > 0;
     if (m.hose) m.hose.visible = !!this.pack && this.pack.key === w.pack && this.hoseT < 0.4;   // 배낭을 메면 뒤로 이어지는 연료 호스
     if (m.pilot) { const f = 0.85 + Math.random() * 0.3; m.pilot.scale.set(f, f, f * (this.flaming ? 0.4 : 1)); }

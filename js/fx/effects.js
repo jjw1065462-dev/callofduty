@@ -152,9 +152,9 @@ export class Effects {
     this.shake = 0;
   }
 
-  emit(pos, { vel = [0, 0, 0], life = 1, size = [0.3, 0.6], color = 0xffffff, opacity = 1, tex = 'smoke', additive = false, gravity = 0, drag = 0 }) {
+  emit(pos, { vel = [0, 0, 0], life = 1, size = [0.3, 0.6], color = 0xffffff, opacity = 1, tex = 'smoke', additive = false, gravity = 0, drag = 0, age = 0 }) {   // age: 이미 지난 수명 비율 (0.1 이면 서서히 나타나는 구간을 건너뜀)
     const p = this.parts[this.pi]; this.pi = (this.pi + 1) % this.parts.length;
-    p.s.position.copy(pos); p.vel.set(...vel); p.life = 0; p.max = life; p.g = gravity; p.drag = drag;
+    p.s.position.copy(pos); p.vel.set(...vel); p.life = age * life; p.max = life; p.g = gravity; p.drag = drag;
     p.s0 = size[0]; p.s1 = size[1]; p.o = opacity;
     const m = p.s.material;
     m.map = this.tex[tex]; m.color.setHex(color); m.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;

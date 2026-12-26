@@ -1559,7 +1559,7 @@ export class StrikeOps {
       else if (kind.startsWith('pack:')) { const k = kind.slice(5); hang(0, 0.95, rackPack(k), { kind: 'pack', pack: k, fuel: null }, `${PACKS[k].name} 메기`, nid + 'p'); }
       else {
         const key = kind.slice(7), W = WEAPONS[key], ex = extraReserve(W, val(up, 'mag')), ammo = ex ? { mag: W.mag, reserve: W.reserve + ex } : null;
-        for (let i = 0; i < (W.disposable ? 2 : 1); i++) hang(i, 0.85, rackGun(key), { kind: 'weapon', weapon: key, ammo }, `${W.name} 꺼내기`, nid + (i ? 'b' : ''), key);   // 하나면 한쪽 면에만 · 일회용은 양면에 하나씩
+        for (let i = 0; i < (W.disposable && W.mag === 1 ? 2 : 1); i++) hang(i, 0.85, rackGun(key), { kind: 'weapon', weapon: key, ammo }, `${W.name} 꺼내기`, nid + (i ? 'b' : ''), key);   // 하나면 한쪽 면에만 · 일회용은 양면에 하나씩
         if (W.pack) hang(1, 0.95, rackPack(W.pack), { kind: 'pack', pack: W.pack, fuel: null }, `${PACKS[W.pack].name} 메기`, nid + 'p');   // 반대쪽 면에 배낭
         wait.push(weapons.models[key]?.dress?.());   // 집었을 때 바로 보이게 1인칭 모델도 미리
       }

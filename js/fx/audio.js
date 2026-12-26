@@ -444,6 +444,7 @@ export class Audio {
   waveStart() { if (!this.ok) return; for (const d of [0, 0.42]) { this.tone({ f0: 330, f1: 300, dec: 0.32, peak: 0.16, type: 'square', delay: d }); this.tone({ f0: 165, f1: 150, dec: 0.32, peak: 0.2, type: 'sawtooth', delay: d }); } }
   // 무전: 잡음 '칙' + 짧은 삑
   radio() { if (!this.ok) return; if (this.one('fx/static', 0.3)) { this.one('fx/squelch', 0.35, { delay: 0.35 }); return; } this.noiseHit({ f0: 2600, f1: 1400, type: 'bandpass', q: 1.2, peak: 0.25, dec: 0.12 }); this.tone({ f0: 1250, f1: 1250, dec: 0.08, peak: 0.07, type: 'square', delay: 0.1 }); }
+  lockOn() { if (!this.ok) return; for (const [d, f] of [[0, 1480], [0.075, 1980]]) this.tone({ f0: f, f1: f * 0.99, dec: 0.055, peak: 0.07, type: 'square', delay: d }); }   // 유도 조준기가 적을 잡음
   pickup() { if (this.ok) { if (!this.one(['act/swap1', 'act/swap2'], 0.7)) this.click(0, 1800); this.tone({ f0: 600, f1: 900, dec: 0.15, peak: 0.2, type: 'triangle', delay: 0.05 }); } }
   explosion(dist, flash = false) {
     if (!this.ok) return;

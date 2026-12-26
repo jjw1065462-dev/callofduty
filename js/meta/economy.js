@@ -72,7 +72,7 @@ for (const P of PASSES) P.price = GRADES[P.grade].price;
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
 export const SHOP = [
-  { key: 'lmg', cost: 450 }, { key: 'dhe', cost: 550 },
+  { key: 'lmg', cost: 450 }, { key: 'dhe', cost: 550 }, { key: 'qmsl', cost: 800 },
   { key: 'napalm', cost: 350 }, { key: 'gunrun', cost: 400 }, { key: 'cluster', cost: 600 }, { key: 'barrage', cost: 700 },
   { key: 'sentry', cost: 400 }, { key: 'gsentry', cost: 650 }, { key: 'rsentry', cost: 800 },
   { key: 'bike', cost: 400 },

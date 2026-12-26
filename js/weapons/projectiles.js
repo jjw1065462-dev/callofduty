@@ -5,9 +5,11 @@
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
 import { WEAPONS } from './config.js';
+import { LITE } from '../settings.js';
+import { markOf } from './laserGuide.js';
 
-const G = 9.81;
-const _d = new THREE.Vector3(), _n = new THREE.Vector3(), _rc = new THREE.Raycaster();
+const G = 9.81, G_NEAR = (P) => P.guide.v * 1.05;   // 한 걸음 안에 목표가 들어오면 닿은 것으로 봄
+const _w = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _rc = new THREE.Raycaster();
 
 export class Projectiles {
   constructor(scene, physics, effects, audio) {
@@ -29,6 +31,14 @@ export class Projectiles {
     const glowM = new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.3, 10), glowM); fl.rotation.x = Math.PI / 2; fl.position.z = 0.38; r.add(fl);
     this.rocketProto = r;
+    // 유도 미사일: 회백색 몸통 + 유리 탐색기 + 붉은 띠 + 십자 날개 · 불꽃(fl)은 모터가 켜진 뒤에
+    const q = new THREE.Group(), pale = new THREE.MeshStandardMaterial({ color: 0xa9a79c, metalness: 0.35, roughness: 0.45 }), dark = new THREE.MeshStandardMaterial({ color: 0x24262a, metalness: 0.6, roughness: 0.45 });
+    const cz = (r1, r2, l, z, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 14), m); c.rotation.x = -Math.PI / 2; c.position.z = z; q.add(c); };   // r1: 앞쪽 반지름
+    cz(0.036, 0.036, 0.44, 0.02, pale); cz(0.025, 0.036, 0.03, -0.215, dark); cz(0.0365, 0.0365, 0.014, -0.14, new THREE.MeshStandardMaterial({ color: 0x9c2a1a, roughness: 0.5 })); cz(0.036, 0.028, 0.03, 0.255, dark);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), new THREE.MeshStandardMaterial({ color: 0x5a2812, metalness: 0.5, roughness: 0.08 })); eye.position.z = -0.23; q.add(eye);
+    for (let i = 0; i < 4; i++) for (const [z, w, l] of [[0.2, 0.075, 0.09], [-0.03, 0.045, 0.06]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.004, l), dark), a = Math.PI / 4 + i * Math.PI / 2; f.position.set(Math.cos(a) * (0.034 + w / 2), Math.sin(a) * (0.034 + w / 2), z); f.rotation.z = a; q.add(f); }
+    const gl = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), q1 = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.34, 10), gl(0xfff2d8, 0.95)), q2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.72, 12), gl(0xff8636, 0.5)); q1.rotation.x = q2.rotation.x = Math.PI / 2; q1.position.z = 0.44; q2.position.z = 0.62; const qf = new THREE.Group(); qf.name = 'fl'; qf.visible = false; qf.add(q1, q2); q.add(qf);
+    this.missileProto = q;
     const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x8a7a3a, metalness: 0.5, roughness: 0.5 }));
     this.bombletProto = bm;
     this.bomblets = [];
@@ -45,9 +55,27 @@ export class Projectiles {
   }
 
   // origin: 총구 월드 좌표, vel: 초기 속도
-  launch(type, origin, vel, owner) {
-    const mesh = (WEAPONS[type]?.proj?.rocket ? this.rocketProto : this.proto).clone(); mesh.position.copy(origin); this.scene.add(mesh);
-    this.list.push({ type, p: origin.clone(), v: vel.clone(), mesh, dist: 0, t: 0, owner, dud: false, smokeT: 0, ghost: owner === 'ghost' });   // ghost: 동료가 쏜 탄 (날아가는 모습만)
+  //   guide: 유도탄이 노리는 것 { dummy, vehicle, point } — 동료가 쏜 것은 point 만 옴
+  launch(type, origin, vel, owner, guide) {
+    const J = WEAPONS[type]?.proj, mesh = (J?.guide ? this.missileProto : J?.rocket ? this.rocketProto : this.proto).clone(); mesh.position.copy(origin); this.scene.add(mesh);
+    this.list.push({ type, p: origin.clone(), v: vel.clone(), mesh, dist: 0, t: 0, owner, dud: false, smokeT: 0, ghost: owner === 'ghost', guide: J?.guide && guide ? { dummy: guide.dummy || null, vehicle: guide.vehicle || null, to: guide.point.clone(), find: !guide.dummy && !guide.vehicle && owner === 'ghost', v: vel.length(), trail: 0 } : null });   // ghost: 동료가 쏜 탄 (날아가는 모습만)
+  }
+  chasing(who) { return this.list.some(P => P.guide && !P.ghost && (P.guide.dummy === who || P.guide.vehicle === who)); }
+  nearest(dummies, p, r) { let b = null, bd = r * r; for (const d of dummies?.targets || []) { if (!d.alive || d.civ || !d.root.visible) continue; const q = markOf({ dummy: d }, _w); if (!q) continue; const D = q.distanceToSquared(p); if (D < bd) { bd = D; b = d; } } return b; }
+  // 유도: 관을 떠나 잠깐 미끄러지다가 모터에 불이 붙고, 목표 쪽으로 조금씩 꺾으며 가속 · 목표가 먼저 죽으면 가까운 다른 적으로
+  steer(P, W, dt, dummies) {
+    const J = W.proj, G = P.guide, T = G.to;
+    if (G.find) { G.find = false; G.dummy = this.nearest(dummies, T, 4); }
+    if ((G.dummy || G.vehicle) && !markOf(G, T)) { G.vehicle = null; G.dummy = this.nearest(dummies, T, 14); if (G.dummy) markOf(G, T); }
+    if (P.t > 0.09) {
+      if (!G.lit) { G.lit = true; P.mesh.getObjectByName('fl').visible = true; for (let i = 0; i < 6; i++) this.effects.emit(P.p, { tex: 'smoke', life: 0.9 + Math.random() * 0.6, size: [0.25, 1.5], opacity: 0.34, color: 0xdad6cc, drag: 3, vel: [(Math.random() - 0.5) * 3, (Math.random() - 0.3) * 2, (Math.random() - 0.5) * 3] }); }
+      G.v = Math.min(J.max, G.v + J.acc * dt);
+    }
+    _f.copy(P.v).normalize(); _w.subVectors(T, P.p); const L = _w.length(); _w.divideScalar(L || 1);
+    const a = Math.acos(Math.max(-1, Math.min(1, _f.dot(_w))));
+    if (a > 1e-3 && a < 3.1) { const k = Math.min(1, J.guide.turn * dt * (1 + 14 / Math.max(2, L)) * Math.min(1, P.t / 0.14) / a), s = Math.sin(a); _f.multiplyScalar(Math.sin((1 - k) * a) / s).addScaledVector(_w, Math.sin(k * a) / s).normalize(); }
+    P.v.copy(_f).multiplyScalar(G.v);
+    return L;
   }
   // 근접 신관: 이번 구간(a→b)이 살아 있는 적의 바로 위·아래(가로 prox m 안, 세로 6m 안)를 지나는지
   proxHit(a, b, r, dummies) {
@@ -77,9 +105,15 @@ export class Projectiles {
         else if (S.fuse < 0.3 && Math.random() < 0.5) this.effects.emit(P.p, { tex: 'spark', life: 0.1, size: [0.08, 0.04], additive: true, color: 0xff4020 });
         continue;
       }
-      const g = G * (W.proj.g ?? 1), n = W.proj.rocket ? 4 : 3, h = dt / n;
+      const g = G * (W.proj.g ?? 1), n = W.proj.rocket ? 4 : 3, h = dt / n, px = P.guide && P.p.clone();
       let done = false;
       for (let k = 0; k < n && !done; k++) {
+        if (P.guide && !P.dud) {
+          const L = this.steer(P, W, h, dummies);
+          if (L < Math.max(0.8, G_NEAR(P) * h) && P.dist > (W.proj.arm || 0) && (P.guide.dummy || P.guide.vehicle)) {   // 몸 한가운데에 닿음 → 직격
+            const at = P.guide.to.clone(), { dummy, vehicle } = P.guide, dir = P.v.clone().normalize(); this.remove(i); done = true; if (!P.ghost) onExplode(P.type, at.addScaledVector(dir, -0.2), { dummy, vehicle, dir }); break;
+          }
+        }
         const np = P.p.clone().addScaledVector(P.v, h); np.y -= 0.5 * g * h * h;
         P.v.y -= g * h;
         _d.subVectors(np, P.p); const len = _d.length(); if (len < 1e-6) continue; _d.divideScalar(len);
@@ -121,9 +155,11 @@ export class Projectiles {
         P.dist += len; P.p.copy(np);
       }
       if (done) continue;
+      if (P.guide && !P.ghost && !P.dud && P.t > 7) { this.remove(i); onExplode(P.type, P.p.clone(), { dir: P.v.clone().normalize() }); continue; }   // 끝내 못 닿으면 스스로 터짐
       if (P.t > 9 || P.p.y < -60) { this.remove(i); continue; }
       P.mesh.position.copy(P.p);
       P.mesh.lookAt(_n.copy(P.p).sub(P.v));
+      if (P.guide && !P.dud) { P.mesh.rotateZ(P.t * 7); this.trail(P, px); continue; }
       if (!P.dud && (P.smokeT -= dt) <= 0) {
         if (W.proj.rocket) {   // 로켓: 굵고 오래 남는 연기 꼬리 + 불꽃
           P.smokeT = 0.016;
@@ -135,6 +171,13 @@ export class Projectiles {
         }
       }
     }
+  }
+  // 유도탄 꼬리: 지나온 길을 따라 고르게 (화면이 느려도 끊기지 않게)
+  trail(P, from) {
+    const G = P.guide, L = from.distanceTo(P.p); if (!G.lit || L < 1e-3) return;
+    this.effects.emit(_w.copy(P.v).normalize().multiplyScalar(-0.45).add(P.p), { tex: 'fire', life: 0.06, size: [0.34, 0.16], additive: true, color: 0xffb870, age: 0.2 });
+    const step = LITE ? 1.3 : 0.75; G.trail += L; const n = Math.min(9, Math.floor(G.trail / step)); G.trail %= step;
+    for (let i = 0; i < n; i++) { _w.lerpVectors(from, P.p, (i + Math.random()) / n); this.effects.emit(_w, { tex: 'smoke', life: 1.1 + Math.random() * 0.6, size: [0.85, 2.1], opacity: 0.42, color: 0xe6e2da, age: 0.1, drag: 1.5, vel: [(Math.random() - 0.5) * 0.5, 0.12, (Math.random() - 0.5) * 0.5] }); }
   }
   updateBomblets(dt, collider, onExplode) {
     for (let i = this.bomblets.length - 1; i >= 0; i--) {
@@ -152,7 +195,7 @@ export class Projectiles {
   remove(i) { const P = this.list[i]; this.scene.remove(P.mesh); this.list.splice(i, 1); }
   // 동료 탄이 터졌다는 소식: 6m 안 가장 가까운 유령 탄을 치움
   popGhost(type, p) {
-    let bi = -1, bd = 36;
+    let bi = -1, bd = WEAPONS[type]?.proj?.guide ? 3600 : 36;   // 유도탄은 두 화면에서 가는 길이 조금 달라 넓게 찾음
     for (let i = 0; i < this.list.length; i++) { const P = this.list[i]; if (!P.ghost || P.type !== type) continue; const d = P.p.distanceToSquared(p); if (d < bd) { bd = d; bi = i; } }
     if (bi >= 0) this.remove(bi);
   }

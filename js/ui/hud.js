@@ -41,7 +41,7 @@ const ICON = {
   flash: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="11" height="16" rx="2"/><path d="M8 2h7v3H8zM15 3l6 5-1 1-6-4z"/></svg>',
   skull: '<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 3 5.8 3 10.5c0 2.8 1.4 4.6 3 5.6V20h3v-2h2v2h2v-2h2v2h3v-3.9c1.6-1 3-2.8 3-5.6C21 5.8 17.5 2 12 2zM8.5 13.5a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4zm7 0a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>',
 };
-Object.assign(ICON, { stakejet: ICON.bstake, xdmr: ICON.dmr, bpistol: ICON.pistol, dualinc: ICON.pistol, stickygl: ICON.launcher, crocket: ICON.rocket, athe: ICON.rocket, lmg: ICON.mg, dhe: ICON.rocket, frag: ICON.grenade, sticky: ICON.grenade, mpistol: ICON.pistol, impact: ICON.grenade, vhmg: ICON.mg, vcoax: ICON.mg, ptank: ICON.rocket, wpbomb: ICON.wp, gatling: ICON.mg, incbomb: ICON.burn, napalm: ICON.burn });   // Volume 1 무기는 비슷한 실루엣
+Object.assign(ICON, { stakejet: ICON.bstake, xdmr: ICON.dmr, bpistol: ICON.pistol, dualinc: ICON.pistol, stickygl: ICON.launcher, crocket: ICON.rocket, athe: ICON.rocket, lmg: ICON.mg, dhe: ICON.rocket, qmsl: ICON.rocket, frag: ICON.grenade, sticky: ICON.grenade, mpistol: ICON.pistol, impact: ICON.grenade, vhmg: ICON.mg, vcoax: ICON.mg, ptank: ICON.rocket, wpbomb: ICON.wp, gatling: ICON.mg, incbomb: ICON.burn, napalm: ICON.burn });   // Volume 1 무기는 비슷한 실루엣
 
 const $ = id => document.getElementById(id);
 // 자세 아이콘 (서기 / 앉기 / 엎드리기)
@@ -139,7 +139,7 @@ export class Hud {
     this.drawPack(weapons);
     const needReload = w.kind === 'gun' && s.mag < w.mag && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
     const reloading = weapons.isReloading();
-    this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && !weapons.loaded(w, s) && !s.reserve) ? (w.packOnly ? (weapons.pack?.key === w.pack ? 'pe' : 'p') : w.noReload ? 'f' : 'e') : '', v => {
+    this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && !weapons.loaded(w, s) && !s.reserve && !w.disposable) ? (w.packOnly ? (weapons.pack?.key === w.pack ? 'pe' : 'p') : w.noReload ? 'f' : 'e') : '', v => {
       e.reloadHint.hidden = !v; e.reloadHint.dataset.k = v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : v === 'p' ? '탄약 배낭을 메야 쏠 수 있습니다' : v === 'pe' ? '배낭 탄약 없음 · 보급 상자를 찾으세요' : v === 'f' ? '연료 없음 · 연료통 배낭이나 보급 상자가 필요합니다' : 'R 재장전';
     });
 
@@ -196,6 +196,7 @@ export class Hud {
     if (!gun) { this.set('res', 'T' + s.count, () => { e.reserve.className = s.count === 0 ? 'none' : ''; e.reserve.innerHTML = s.count == null ? '' : `<small>×</small>${s.count}`; }); return; }
     this.set('mag', s.mag, (v) => { this.mi.set(v); e.mag.classList.toggle('low', v <= Math.max(1, Math.ceil(w.mag * 0.25)) && v < w.mag); e.mag.classList.toggle('out', v === 0); if (v === w.mag && reloading !== this.wasRl) { e.mag.classList.remove('in'); void e.mag.offsetWidth; e.mag.classList.add('in'); } });
     this.wasRl = reloading;
+    if (w.disposable) { this.set('res', 'D' + s.mag, () => { e.reserve.className = s.mag === 0 ? 'none' : ''; e.reserve.innerHTML = `<small>×</small>${s.mag}<small>발</small>`; }); return; }   // 재장전이 없는 발사기: 남은 발 수
     this.set('res', magsLeft(w, s.reserve) + (w.perShell ? 's' : ''), () => { const n = magsLeft(w, s.reserve); e.reserve.className = n === 0 ? 'none' : ''; e.reserve.innerHTML = `<small>×</small>${n}${w.perShell ? '<small>발</small>' : ''}`; });
   }
   // 폭파 말뚝: 쓸 수 있는지 · 남은 쿨타임

@@ -384,6 +384,25 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: null, muzzle, mag: null, hip: [0.17, -0.17, -0.44], hipRot: [0.0, 0.06, -0.03], ads: [0, -0.128, -0.3] };
   }
 
+  // ───────── 4연장 레이저 유도 미사일 (관 네 개 · 왼쪽 조준기 · 재장전 없음): 겉모습은 assets/guns/qmsl.glb ─────────
+  function qmsl() {
+    const g = new THREE.Group(); g.name = 'qmsl';
+    const body = gunWear(L.flat(0x4a4e36, 0.7, 0.2), { amount: 0.8, bare: 0x8a8c80, key: 'qms' }), head = L.flat(0x7a3a20, 0.25, 0.3), O = 0.051, CY = 0.1, tubes = [];
+    add(g, roundBox(0.226, 0.226, 0.29, 0.016), body, 0, CY, 0.03); add(g, roundBox(0.06, 0.068, 0.135, 0.006), body, -0.143, 0.203, -0.225);
+    // 쏘는 차례: 왼쪽 위 → 오른쪽 아래 → 오른쪽 위 → 왼쪽 아래 (무게가 한쪽으로 쏠리지 않게)
+    const V4 = { m0: [-O, CY + O], m1: [O, CY + O], m2: [-O, CY - O], m3: [O, CY - O] }, out = {};
+    for (const [k, [x, y]] of Object.entries(V4)) { cylZ(g, 0.0455, 0.3, -0.565, body, y, x, 18); const h = out[k] = new THREE.Group(); g.add(h); cylZ(h, 0.036, -0.46, -0.566, head, y, x, 16); }
+    for (const k of ['m0', 'm3', 'm1', 'm2']) tubes.push({ g: out[k], at: [...V4[k], -0.6] });
+    gripAndTrigger(g, M, M.poly); add(g, roundBox(0.03, 0.095, 0.034, 0.012), M.poly, 0, -0.075, -0.26);
+    const rh = A.arm(1), lh = A.arm(-1);
+    rh.elbow.set(0.18, -0.24, 0.42); lh.elbow.set(-0.3, -0.36, -0.08);
+    RGRIP(rh); rh.fit('rocket.r');
+    VGRIP(lh, V(0, -0.075, -0.26), 0.02); lh.fit('rocket.l');
+    for (const a of [rh, lh]) { a.update(); g.add(a.group); }
+    const muzzle = new THREE.Object3D(); muzzle.position.set(...tubes[0].at); g.add(muzzle);
+    return { group: g, arms: { r: rh, l: lh }, anim: null, muzzle, mag: null, ...out, tubes, hip: [0.22, -0.285, -0.48], hipRot: [0.03, 0.1, -0.01], ads: [0.143, -0.212, 0] };
+  }
+
   // ───────── 중기관총 (Volume 4 · 전술 차량에 얹힌 것과 같은 총): 삼각대에서 떼어 내 손잡이를 단 것 · 왼쪽 탄약통 ─────────
   function hmg() {
     const g = new THREE.Group(); g.name = 'hmg';
@@ -435,5 +454,5 @@ export function buildHeavy({ M, A, L, gunWear }) {
     return { group: g, arms: { r: rh, l: lh }, anim: {}, muzzle, mag: null, spin, hose: hs, hip: [0.2, -0.25, -0.66], hipRot: [0.03, 0.16, -0.06], ads: [0, -0.24, -0.42] };
   }
 
-  return { mg: mg(), hmg: hmg(), maxigun: maxigun(), lmg: lmg(), dhe: dhe(), minigun: minigun(), flamer: flamer(), cremator: flamer(true), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
+  return { mg: mg(), hmg: hmg(), maxigun: maxigun(), lmg: lmg(), dhe: dhe(), qmsl: qmsl(), minigun: minigun(), flamer: flamer(), cremator: flamer(true), rocket: rocket(), crocket: rocket('cluster'), athe: rocket('heat') };
 }

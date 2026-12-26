@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox } from '../assets/geo.js';
+import { WEAPONS } from './config.js';
 
 const BASE = new URL('../../assets/guns/', import.meta.url).href;
-const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head'];
+const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head', 'm0', 'm1', 'm2', 'm3'];   // m0 ~ m3: 4연장 발사기의 미사일 머리
 // 무기 → { src 모델 파일, ads 정조준 높이, muz 총구, tint 색, lens 렌즈 [높이, 앞뒤, 반지름], sight 조준기를 내리는 높이 / false 떼기 }
 export const SKINS = {
   rifle: { sight: -0.0365, ads: [0, -0.0915, -0.26], muz: [0, 0.025, -0.54] },
@@ -28,6 +29,7 @@ export const SKINS = {
   rocket: { ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   crocket: { src: 'rocket', tint: 0xd8b060, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
   athe: { src: 'rocket', tint: 0x707c90, ads: [0.02, -0.128, -0.28], muz: [0, 0.045, -0.56] },
+  qmsl: { ads: [0.143, -0.212, 0], muz: [0, 0.1, -0.6] },
   // Volume 4: 화력 지원
   hmg: { ads: [0, -0.1, -0.3], muz: [0, 0.01, -0.64] },
   maxigun: { spinAt: [0, 0.055], ads: [0, -0.238, -0.42], muz: [0, 0.055, -0.67] },
@@ -186,7 +188,7 @@ function dress(v, S, mat, C, file) {
 }
 
 // 총 한 자루의 겉모습 (버린 발사관 · 바닥에 놓인 지원 무기 · 상점 그림)
-export const gunMesh = (key) => skinMeshes(SKINS[key]?.src || key, null, SKINS[key]?.tint);
+export const gunMesh = (key, empty) => skinMeshes(SKINS[key]?.src || key, empty && WEAPONS[key]?.mag > 1 ? ['body'] : null, SKINS[key]?.tint);   // empty: 다 쏜 발사기 (미사일 머리 없음)
 // 겉모습만 필요한 곳 (던진 수류탄 · 적 병사 소총): 부품을 한 덩어리로
 export async function skinMeshes(file, names, tint) {
   const S = await loadSkin(file), mat = skinMat(S, tint), g = new THREE.Group();

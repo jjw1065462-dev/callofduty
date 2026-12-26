@@ -43,6 +43,7 @@ import { Projectiles } from './weapons/projectiles.js';
 import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, MELEES, ARMOR, BLASTS, isLight } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
 import { PlayerVehicles } from './modes/playerVehicles.js';
+import { soilAt } from './fx/rideFx.js';
 const G_BASE = Object.fromEntries(GRENADES.map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
 import { Aim } from './aim.js';
 import { Hud } from './ui/hud.js';
@@ -83,7 +84,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.61.0';
+export const VERSION = '0.62.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -281,8 +282,8 @@ async function boot() {
     }
   };
   // 유탄 · 로켓 쏘기: 멀티면 동료 화면에도 같은 탄이 날아감 (모양만)
-  const launchP = (type, origin, vel) => { projectiles.launch(type, origin, vel); cfx.launch(type, origin, vel); };
-  ctx.launch = launchP;
+  const launchP = (type, origin, vel, guide) => { projectiles.launch(type, origin, vel, undefined, guide); cfx.launch(type, origin, vel, guide); };
+  ctx.launch = launchP; ctx.projectiles = projectiles;
   // 멀티 M3a: 동료 행동 연출 (사격 · 투척 · 폭발)
   let igNow = false;
   const cfx = new CoopFx({ net: () => coop?.net, ig: () => igNow, avatars, effects, audio, camera, projectiles, grenades, fire: weapons.fire,
@@ -291,7 +292,7 @@ async function boot() {
   ctx.onShotFx = (key, ends, dir) => cfx.shot(key, ends, dir);
   ctx.onThrowFx = (key, o, v, fuse) => cfx.thrown(key, o, v, fuse);
   mark('후처리');
-  const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam);
+  const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam); ctx.lens = () => post.lens;
   if (ZONE) { post.aoFar = 45; post.dayGrade = BIO.grade || {}; post.applyDay(); }
   // ───── 교전 모드: 적 AI ─────
   let gameMode = 'range';
@@ -363,7 +364,7 @@ async function boot() {
   // ───── 내 차량 (Volume 2: 산업혁명): 공수 투하 → 타고 몰기 ─────
   const crewTpl = {};   // 차량에 앉은 대원 (처음 차량이 올 때 대원 · 자세마다 한 번 만듦)
   let riderS = null;   // 튕겨 나갈 때의 내 몸 (래그돌)
-  const pveh = new PlayerVehicles({ lib: kit.lib, ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { const t = ownTpl(), k = pose + (t.op || ''), c = crewTpl[k] ??= seatedFigure(scene, t, pose), f = c.clone(); f.userData.hip = c.userData.hip; f.userData.eye = c.userData.eye; return f; },
+  const pveh = new PlayerVehicles({ lib: kit.lib, soil: (x, z) => soilAt(level, x, z), ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { const t = ownTpl(), k = pose + (t.op || ''), c = crewTpl[k] ??= seatedFigure(scene, t, pose), f = c.clone(); f.userData.hip = c.userData.hip; f.userData.eye = c.userData.eye; return f; },
     rider: () => { const t = ownTpl(); if (riderS && riderS.tpl !== t && riderS.alive) { scene.remove(riderS.root); riderS = null; } if (!riderS) { riderS = new Soldier(scene, t, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false), onShotFx: (...a) => cfx.shot(...a) });
@@ -1822,7 +1823,7 @@ async function boot() {
     player.update(dt, now);
     footsteps();
 
-    pveh.postLimit();
+    pveh.postLimit(); pveh.placeRide(acc / STEP, dt);
     placeCamera(acc / STEP, dt);
     const callBlock = strike.blocksFire(fire);
     physics.skipBody = pveh.riddenBody();   // 탄 차량 안에서 쏜 총알·수류탄·로켓은 내 차를 무시

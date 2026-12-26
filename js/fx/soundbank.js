@@ -11,11 +11,11 @@ export const LATER = [
   ...['ex1', 'ex2', 'exM', 'exF1', 'exF2', 'flash', 'ring', 'tank', 'tankF', 'thump'].map(k => 'fx/' + k),
   ...[...seq('pain', 7), ...seq('die', 8), ...seq('scF', 3), ...seq('scM', 3)].map(k => 'vox/' + k),
   ...[...seq('z', 6), ...seq('big', 3), 'die1', 'die2', 'bite'].map(k => 'zom/' + k),
-  ...['flame', 'rain', 'heli', 'tracks', 'motor', 'boat', 'plane', 'wind', 'siren'].map(k => 'amb/' + k),
+  ...['flame', 'rain', 'heli', 'tracks', 'motor', 'boat', 'plane', 'wind', 'siren', 'bikeI', 'bikeM', 'bikeH', 'bikeS', 'dirt'].map(k => 'amb/' + k),
   ...['thunderN', 'thunderF1', 'thunderF2', 'horn', 'chute', 'flare', 'squelch', 'static', 'over', 'jet', 'flameOn'].map(k => 'fx/' + k),
 ];
 // 반복 소리의 한 바퀴 길이(초). 파일 앞뒤에 0.1초씩 여분이 있어 이음새가 안 들림
-export const LOOP = { 'gun/miniL': 1.6, 'amb/flame': 3.2, 'amb/rain': 6, 'amb/heli': 2.2, 'amb/tracks': 2.9, 'amb/motor': 3.5, 'amb/boat': 4.4, 'amb/plane': 4.2, 'amb/wind': 6, 'amb/siren': 4.4 };
+export const LOOP = { 'gun/miniL': 1.6, 'amb/flame': 3.2, 'amb/rain': 6, 'amb/heli': 2.2, 'amb/tracks': 2.9, 'amb/motor': 3.5, 'amb/boat': 4.4, 'amb/plane': 4.2, 'amb/wind': 6, 'amb/siren': 4.4, 'amb/bikeI': 3.7818, 'amb/bikeM': 3.5925, 'amb/bikeH': 3.4611, 'amb/dirt': 3.2 };
 
 // 총소리: b 녹음들 · v 크기 · cut 다음 발이 나갈 때 앞 발 울림을 줄이는 시간 · in 실내에서 남기는 길이(초)
 export const GUN = {
@@ -53,6 +53,6 @@ export const RELOADS = {
   // 저격 · 지정사수: 탄창만 갈고, 저격은 비었을 때 노리쇠(bolt)를 따로 당김
   sniper: [['act/magOutR', D => 0.2 * D - 0.02, 0.85], ['act/magInR2', (D, empty) => (empty ? 0.5 : 0.69) * D + 0.03, 1]],
   smg: RIFLE, ashot: RIFLE, hmg: HEAVY, mg: HEAVY, lmg: HEAVY, minigun: HEAVY, flamer: [['act/tube', D => 0.22 * D, 0.8], ['act/beltI', D => 0.7 * D + 0.02, 1]],
-  rocket: TUBE, crocket: TUBE, athe: TUBE, dhe: TUBE,
+  rocket: TUBE, crocket: TUBE, athe: TUBE, dhe: TUBE, qmsl: TUBE,
 };
 RELOADS.dmr = RIFLE;

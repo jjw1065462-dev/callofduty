@@ -18,6 +18,7 @@ import { riderView } from '../assets/riderView.js';
 import { settings, setSetting } from '../settings.js';
 import { WEAPONS } from '../weapons/config.js';
 import { POST_VEH, postMethods } from './emplacement.js';
+import { RideSound, RideDust, clodTexture } from '../fx/rideFx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -49,7 +50,7 @@ export class PlayerVehicles {
   constructor(ctx) {
     this.c = ctx; this.list = []; this.drops = []; this.ride = null; this.root = new THREE.Group(); ctx.scene.add(this.root);
     this.hpMul = 1; this.crashMul = 1;
-    this.tmp = V();
+    this.tmp = V(); this.snd = new RideSound(ctx.audio); this.dust = new RideDust(ctx, this.root, STAND_QUERY); ctx.effects.tex.clod ??= clodTexture();
     this.ui = this.makeUi();
   }
   makeUi() {
@@ -425,7 +426,7 @@ export class PlayerVehicles {
     player.body.setTranslation(p, true); player.body.setNextKinematicTranslation(p);
     player.vel.set(0, 0, 0); player.computeEye(player.currEye); player.prevEye.copy(player.currEye);
     player.jumpQueued = false; player.diveQueued = false;
-    this.c.weapons.hidden = false; this.engine(0); this.ui.el.hidden = true;
+    this.c.weapons.hidden = false; this.snd.stop(); this.ui.el.hidden = true;
     return true;
   }
   // 3인칭일 때 내 자리에 대원 모습 (전차 운전수는 차체 안이라 안 보임 · 포수는 포탑 해치 밖으로 상체)
@@ -485,7 +486,7 @@ export class PlayerVehicles {
     const { effects } = this.c;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
-      this.place(v, alpha, dt);
+      if (v.placed) v.placed = false; else this.place(v, alpha, dt);   // 내가 탄 차는 카메라보다 먼저 놓았음 (placeRide)
       if (v.dead) {
         v.wreckT += dt; v.smokeT -= dt;
         if (v.smokeT <= 0 && v.wreckT < 40) { v.smokeT = 0.12; effects.emit(v.curr.clone().setY(v.curr.y + 1.2), { vel: [rnd(-0.4, 0.4), rnd(2, 3.5), rnd(-0.4, 0.4)], life: rnd(2.5, 4), size: [1, 3.5], tex: 'smokeDark', color: 0x2e2b28, opacity: 0.6, drag: 0.5 }); if (v.wreckT < 8 && Math.random() < 0.5) effects.emit(v.curr.clone().setY(v.curr.y + 1), { vel: [0, 2, 0], life: 0.4, size: [0.6, 1.6], tex: 'fire', additive: true }); }
@@ -499,7 +500,7 @@ export class PlayerVehicles {
     if (r) {
       this.weaponsUpdate(dt, fire, input);
       if (!this.ride) return;   // 거치포 탄을 다 써서 내려옴
-      const v = r.v; if (!v.post) this.engine(Math.abs(v.spd) / v.D.maxF, v.D.tracked);
+      const v = r.v; if (!v.post) this.snd.update(v, dt, { fp: this.bikeFp(), road: this.c.soil?.(v.curr.x, v.curr.z).road || 0 });   // 엔진 소리 (내가 탄 차만)
       this.hudUpdate();
     }
   }
@@ -508,7 +509,7 @@ export class PlayerVehicles {
     const m = v.m, { effects, physics } = this.c, manned = v.seats.some(Boolean), as = Math.abs(v.spd);
     const tgt = (o, k) => { o.material.opacity += (k - o.material.opacity) * Math.min(1, dt * 10); o.visible = o.material.opacity > 0.01; };
     if (m.glows) {
-      for (const h of m.glows.head) tgt(h, manned ? 0.85 : 0);
+      for (const h of m.glows.head) tgt(h, manned && !(this.ride?.v === v && this.bikeFp()) ? 0.85 : 0);   // 1인칭에서는 전조등 번짐이 앞을 가리지 않게
       for (const b of m.glows.bar) tgt(b, manned ? 0.6 : 0);
       for (const t of m.glows.tail) tgt(t, manned ? (v.braking ? 1 : 0.3) : 0);
       m.tailM.emissiveIntensity = manned ? (v.braking ? 3 : 0.8) : 0.15; m.lampM.emissiveIntensity = manned ? 2.2 : 0.2;
@@ -523,17 +524,7 @@ export class PlayerVehicles {
         effects.emit(p, { vel: [back.x * 1.2 + rnd(-0.3, 0.3), rnd(0.5, 1.2), back.z * 1.2 + rnd(-0.3, 0.3)], life: hard ? 1.4 : 0.9, size: [0.15, hard ? 1.1 : 0.6], tex: 'smoke', color: hard ? 0x3a3835 : 0x6a6762, opacity: hard ? 0.45 : 0.22, drag: 0.8 });
       }
     }
-    // 흙먼지: 빠를수록 많이 · 크게
-    if (v.grounded && as > 4 && m.dust) {
-      v.duT = (v.duT || 0) - dt * (as / 8);
-      if (v.duT <= 0) {
-        v.duT = 0.1;
-        for (const d of m.dust) {
-          const p = m.g.localToWorld(d.clone());
-          effects.emit(p, { vel: [rnd(-0.6, 0.6), rnd(0.4, 1.4), rnd(-0.6, 0.6)], life: rnd(1.2, 2.2), size: [0.4, 1.4 + as * 0.09], tex: 'smoke', color: 0x8b7c64, opacity: Math.min(0.42, 0.12 + as * 0.012), drag: 1.2 });
-        }
-      }
-    }
+    this.dust.step(v, dt, this.ride?.v === v && this.bikeFp());   // 흙먼지 · 튀는 흙 · 바퀴 자국
     // 궤도: 아래 줄은 뒤로 · 위 줄은 앞으로 (돌 때는 양쪽 속도가 다름)
     if (m.tracks) {
       const P = m.pitch || 0.205, md = (x) => ((x % P) + P) % P;
@@ -556,6 +547,8 @@ export class PlayerVehicles {
       }
     }
   }
+  // 카메라를 놓기 전에 내가 탄 차부터 이번 화면 자리로: 나중에 옮기면 화면이 한 프레임 뒤처져 (빠를수록 크게) 1인칭이 몸 뒤로 빠짐
+  placeRide(alpha, dt) { const v = this.ride?.v; if (v && !v.dead && !v.post) { this.place(v, alpha, dt); v.placed = true; } }
   place(v, alpha, dt = 0) {
     if (v.post) { this.placePost(v, alpha, dt); return; }
     const m = v.m, p = V().lerpVectors(v.prev, v.curr, alpha), yaw = v.prevYaw + wrap(v.yaw - v.prevYaw) * alpha;
@@ -584,7 +577,7 @@ export class PlayerVehicles {
   remove(v, i) {
     const { physics } = this.c;
     if (this.ride?.v === v) this.exit(true);
-    this.root.remove(v.m.g); if (v.shield) physics.world.removeCollider(v.shield, false); physics.world.removeCollider(v.col, false); physics.world.removeRigidBody(v.body);
+    this.dust.clear(v); this.root.remove(v.m.g); if (v.shield) physics.world.removeCollider(v.shield, false); physics.world.removeCollider(v.col, false); physics.world.removeRigidBody(v.body);
     if (v.platform) { this.root.remove(v.platform.g); physics.world.removeCollider(v.platform.col, false); }
     this.list.splice(i, 1);
   }
@@ -667,23 +660,6 @@ export class PlayerVehicles {
     audio.shot('mg', big ? 'hmg' : null);
     this.c.onShot?.(o);
   }
-  // 엔진 소리: 속도에 따라 '부르릉' (내가 탄 차만)
-  engine(v, tracked = false) {
-    const A = this.c.audio; if (!A?.ok || !A.ctx) return;
-    const c = A.ctx, t = c.currentTime;
-    if (v < 0 || (!this.ride && v === 0)) {
-      if (this.eng) { const E = this.eng; E.g.gain.setTargetAtTime(0.0001, t, 0.1); try { E.o.stop(t + 0.4); E.o2.stop(t + 0.4); } catch (e) {} this.eng = null; }
-      return;
-    }
-    if (!this.eng) {
-      const o = c.createOscillator(); o.type = 'sawtooth'; const o2 = c.createOscillator(); o2.type = 'square';
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.5; const g = c.createGain(); g.gain.value = 0.0001;
-      o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(A.master); o.start(t); o2.start(t); this.eng = { o, o2, lp, g };
-    }
-    const E = this.eng, base = tracked ? 34 : 42, f = base + v * (tracked ? 40 : 75);
-    E.o.frequency.setTargetAtTime(f, t, 0.08); E.o2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
-    E.lp.frequency.setTargetAtTime(220 + v * 700, t, 0.08); E.g.gain.setTargetAtTime(0.05 + v * 0.06, t, 0.1);
-  }
   hudUpdate() {
     const r = this.ride, v = r.v, U = this.ui;
     U.el.hidden = false;
@@ -736,7 +712,7 @@ export class PlayerVehicles {
   launchRider(v, sp, sgn) {
     const s = this.c.rider?.(), { player, hud, audio } = this.c; if (!s || !this.ride) return;
     const f = V(Math.sin(v.yaw), 0, Math.cos(v.yaw)).multiplyScalar(sgn), at = v.curr.clone().addScaledVector(f, -0.25); at.y += 0.45;
-    v.seats[this.ride.i] = null; this.ride = null; v.crew.visible = false; if (v.crewFp) v.crewFp.visible = false; this.engine(0); this.ui.el.hidden = true;
+    v.seats[this.ride.i] = null; this.ride = null; v.crew.visible = false; if (v.crewFp) v.crewFp.visible = false; this.snd.stop(); this.ui.el.hidden = true;
     s.reset(false); s.ring.visible = false; s.rifle.visible = false; s.lastP = null; s.root.visible = true;
     s.root.position.copy(at); s.root.rotation.y = Math.atan2(-f.x, -f.z); s.update(0.016, at.clone().add(f)); s.root.position.copy(at); s.root.updateMatrixWorld(true);
     s.alive = false; s.hp = 0; s.deathT = 0; s.pooled = true; s.vel = V(); s.die({ dir: f, force: 1 });
@@ -786,7 +762,7 @@ export class PlayerVehicles {
     this.eject();
     for (let i = this.list.length - 1; i >= 0; i--) this.remove(this.list[i], i);
     for (const d of this.drops) { if (d.plane) this.root.remove(d.plane.g); if (d.load) this.root.remove(d.load.g); }
-    this.drops = []; this.root.clear(); this.engine(-1);
+    this.drops = []; this.root.clear(); this.snd.stop();
   }
 }
 Object.assign(PlayerVehicles.prototype, postMethods);

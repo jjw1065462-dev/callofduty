@@ -238,6 +238,16 @@ export const WEAPONS = {
     hipSpread: 0.9, adsSpread: 0.05, moveSpread: 1.0, bloom: 0, bloomMax: 0,
     recoilPitch: 3.2, recoilYaw: 0.8, adsFov: 52, adsTime: 0.28, impulse: 0, sound: 'rocket', heavy: 0.95,
   },
+  // 4연장 레이저 유도 미사일: 쏘는 순간 레이저로 잡아 둔 적(없으면 조준한 자리)까지 미사일이 스스로 날아가 직격 (guide: laserGuide.js · projectiles.js)
+  //   네 발이 전부 · 재장전 없음 · 다 쏘면 발사기를 버림 · 스트라타젬 한 번에 하나
+  //   proj: speed 관을 떠나는 속도 → 모터에 불이 붙으면 acc 로 max 까지 · guide.cone 잡는 각도(°) · turn 초당 꺾는 각(rad)
+  qmsl: {
+    pen: 3, slot: 3, name: '4연장 레이저 유도 미사일', short: '유도탄', kind: 'gun', auto: false, support: true, stagger: 6, disposable: true,
+    rpm: 75, proj: { speed: 26, max: 92, acc: 210, arm: 5, g: 0, rocket: true, guide: { cone: 8, turn: 5 } }, direct: 3000, radius: 5.5, damage: 460, range: 420, small: 1.25,
+    mag: 4, mags: 0, reload: 3.0, reloadEmpty: 3.0, scope: 'msl',
+    hipSpread: 0.6, adsSpread: 0.03, moveSpread: 0.6, bloom: 0, bloomMax: 0,
+    recoilPitch: 2.4, recoilYaw: 0.7, adsFov: 34, adsTime: 0.32, impulse: 0, sound: 'rocket', heavy: 0.86,
+  },
   // 빈 지원 무기 칸 (스트라타젬으로 받기 전)
   nosupport: { slot: 3, name: '지원 무기 없음', short: '지원', kind: 'none' },
   grenade: {
@@ -299,11 +309,11 @@ export const WEAPONS = {
 };
 // 탄약은 탄창 단위: mags = 예비 탄창 수 (재장전하면 쓰던 탄창은 남은 탄과 함께 버림) · 한 발씩 넣는 총(perShell)은 spare = 예비 탄 수
 //   reserve(예비 탄 수)는 여기서 계산 · belt: 탄창 아이콘 모양 · low: 거의 다 썼을 때 예광탄이 섞이는 발 수 (자동 사격하는 소총 · 기관총만)
-const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', cremator: 'tank', maxigun: 'crate', hmg: 'drum', smg: 'box', ashot: 'shell', brifle: 'box', wppistol: 'pistol', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket' };
+const MAG_SHAPE = { rifle: 'box', dmr: 'box', xdmr: 'box', sniper: 'box', irifle: 'round', pistol: 'pistol', bpistol: 'pistol', mpistol: 'pistol', dualinc: 'shell', shotgun: 'shell', launcher: 'shell', stickygl: 'shell', mg: 'drum', lmg: 'drum', minigun: 'crate', flamer: 'tank', cremator: 'tank', maxigun: 'crate', hmg: 'drum', smg: 'box', ashot: 'shell', brifle: 'box', wppistol: 'pistol', rocket: 'rocket', crocket: 'rocket', athe: 'rocket', dhe: 'rocket', qmsl: 'rocket' };
 const LOW_TRACER = { rifle: 6, brifle: 5, smg: 8, mg: 18, hmg: 18, lmg: 24, minigun: 60 };
 for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w.reserve = w.spare ?? w.mags * w.mag; w.shape = MAG_SHAPE[k] || 'box'; w.lowTracer = LOW_TRACER[k] || 0; }
 // 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
-export const capText = (w) => w.packOnly ? `배낭 ${PACKS[w.pack].max}발 · 재장전 없음` : w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
+export const capText = (w) => w.disposable ? (w.mag === 1 ? '한 발 쏘고 버림' : `${w.mag}발 · 재장전 없음`) : w.packOnly ? `배낭 ${PACKS[w.pack].max}발 · 재장전 없음` : w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
 // 배낭 칸 (하나만 멜 수 있음): 스트라타젬 포드의 반대쪽 면에 달려 옴 · 쓰러지면 그 자리에 떨어짐
 //   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) · 탄 수 · 보급 상자 수 · 보급 상자를 챙기면 가득 참 (보급 배낭은 한 칸)
 //   unit: 담긴 것 · yaw · h: 등에 멨을 때 모델 방향과 높이 (바깥쪽이 +z)
@@ -334,7 +344,7 @@ export const SENTRY = {
 export const PRIMARIES = ['rifle', 'shotgun', 'dmr', 'xdmr', 'irifle', 'brifle', 'smg'];
 export const SECONDARIES = ['pistol', 'bpistol', 'dualinc', 'mpistol', 'wppistol', 'ashot'];
 export const GRENADES = ['grenade', 'frag', 'sticky', 'impact', 'napgren', 'wpgren'];
-export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator', 'maxigun', 'hmg'];
+export const SUPPORT = ['sniper', 'launcher', 'mg', 'minigun', 'flamer', 'rocket', 'crocket', 'stickygl', 'athe', 'lmg', 'dhe', 'cremator', 'maxigun', 'hmg', 'qmsl'];
 export const MELEES = ['knife', 'machete', 'mace', 'bstake'];
 const LKEY = 'cityfront.loadout', SKEY = 'cityfront.loadout2', GKEY = 'cityfront.loadout3', MKEY = 'cityfront.loadout4';
 let primary = 'rifle', secondary = 'pistol', grenade = 'grenade', melee = 'knife';

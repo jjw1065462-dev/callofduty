@@ -90,7 +90,7 @@ function mainRows(W) {
   if (W.stake) { const B = BLASTS[W.stake.boom]; return [['분당 공격 수', `${Math.max(1, Math.round(60 / W.stake.cd))}회`], ['한 번당 데미지', `꽂기 ${W.damage} · 기폭 ${n0(B.direct)} · 뒤쪽 ${n0(B.cone.damage)}`, 1], penRow(W.pen)]; }
   if (W.kind === 'melee') return [['분당 공격 수', `${Math.round(60 / W.rate)}회`], ['한 번당 데미지', n0(W.damage)], penRow(W.pen)];
   if (W.kind === 'throw') return [['분당 투척 수', `${Math.round(60 / THROW_CYCLE)}개`], ['한 발당 데미지', d, wide], penRow(W.pen)];
-  return [['분당 발사 수', W.disposable ? '1발 후 버림' : `${n0(fireRate(W))}발`], ['한 발당 데미지', d, wide], penRow(W.pen)];
+  return [['분당 발사 수', W.disposable && W.mag === 1 ? '1발 후 버림' : `${n0(fireRate(W))}발`], ['한 발당 데미지', d, wide], penRow(W.pen)];
 }
 // 스트라타젬이 쏘는 것 (포탑 · 거치포 · 공중 지원)
 function stratRows(S, k) {
@@ -112,10 +112,11 @@ export function specRows(k) {
   if (W.stake) { rows.push(['쿨타임', secs(W.stake.cd)], ['사거리', `${W.reach}m`], ['뒤쪽 폭발 거리', `${BLASTS[W.stake.boom].cone.len}m`]); return rows; }
   if (W.kind === 'melee') { rows.push(['사거리', `${W.reach}m`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배']); return rows; }
   if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
-  else if (W.disposable) rows.push(['탄약', '일회용 2개']);
+  else if (W.disposable) rows.push(...(W.mag === 1 ? [['탄약', '일회용 2개']] : [['탄약', `${W.mag}발`], ['재장전', '없음']]));
   else if (W.packOnly) rows.push(['탄약 배낭', `${PACKS[W.pack].max.toLocaleString()}발`], ['재장전', '없음'], ['배낭 없으면', '못 쏨']);
   else if (W.noReload) rows.push(['총 안 연료', `${(W.mag * 60 / W.rpm).toFixed(1)}초`], ['연료통 배낭', `${Math.round(PACKS[W.pack].max * 60 / W.rpm)}초`]);
   else rows.push(['탄창 용량', `${W.mag}발`], W.perShell || W.mag === 1 ? ['예비 탄', `${W.reserve}발`] : ['예비 탄창', `${W.mags}개`]);
+  if (W.proj?.guide) rows.push(['유도', '레이저 · 자동 추적', 1]);
   if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.flame) rows.push(['사거리', `${W.flame.range}m`]);
   if (W.stun) rows.push(['기절', `${W.stun}초`]);
   if (W.wp) rows.push(['백린', `${W.wp}초${W.wpR ? ` · ${W.wpR}m` : ''}`]); if (W.ignite) rows.push(['불붙임', `한 발 ${W.ignite.add}초 · 최대 ${W.ignite.max}초`, 1]); if (W.floor) rows.push(['불바다', `${W.floor.life}초`]);

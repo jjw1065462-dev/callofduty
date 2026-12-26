@@ -29,7 +29,7 @@ export class CoopFx {
     else this.q.push([key, dt, ends.map(([e, f]) => [r2(e.x), r2(e.y), r2(e.z), f])]);
     this.sent.sh++;
   }
-  launch(type, o, v) { this.send({ k: 'pj', w: type, o: A3(o), v: A3(v) }); }
+  launch(type, o, v, g) { this.send({ k: 'pj', w: type, o: A3(o), v: A3(v), ...(g ? { g: A3(g.point) } : {}) }); }   // g: 유도탄이 노리는 자리
   thrown(type, o, v, fuse) { this.send({ k: 'gt', w: type, o: A3(o), v: A3(v), f: r2(fuse) }); }
   boom(type, p, dir) { if (!this.on) return; this.sent.xp++; this.send({ k: 'xp', w: type, p: A3(p), ...(dir ? { d: A3(dir) } : {}) }); }   // d: 원뿔 폭발(대전차 고폭탄 · 폭파 말뚝)이 뻗는 쪽
   flush() { if (!this.q.length) return; const s = this.q; this.q = []; this.send({ k: 'sh', s }); }
@@ -38,7 +38,7 @@ export class CoopFx {
   onMsg(m) {
     switch (m.k) {
       case 'sh': if (this.on) { const now = performance.now(); for (const e of m.s || []) this.play.push({ at: now + (e[1] | 0), from: m.from, e }); } return true;
-      case 'pj': if (this.on && WEAPONS[m.w]) { this.got.pj++; this.o.projectiles.launch(m.w, V(...m.o), V(...m.v), 'ghost'); this.sound(m.w, V(...m.o)); } return true;
+      case 'pj': if (this.on && WEAPONS[m.w]) { this.got.pj++; this.o.projectiles.launch(m.w, V(...m.o), V(...m.v), 'ghost', m.g ? { point: V(...m.g) } : null); this.sound(m.w, V(...m.o)); } return true;
       case 'gt': if (this.on && WEAPONS[m.w]) { this.got.gt++; this.o.grenades.throw(m.w, V(...m.o), V(...m.v), m.f, true); } return true;
       case 'xp': {
         if (!this.on) return true;
