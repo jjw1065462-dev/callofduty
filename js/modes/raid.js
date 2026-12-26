@@ -86,9 +86,9 @@ export class Raid {
     camera.getWorldDirection(fwd);
     const eye = player.currEye;
     let d = this.doors && !player.dead ? this.doors.pick(eye, fwd, 2.1, player.collider) : null;
-    // 사람 · 무기 (수갑 · 보고 · 회수 · 인질 풀기): 문보다 가까우면 그쪽
+    // 사람 · 무기 (수갑 · 보고 · 회수 · 인질 풀기): 문짝이 가리지 않으면 그쪽 (문턱에 쓰러진 사람도 보고할 수 있게)
     const t = this.people && !player.dead ? (this.f.act && this.people.act ? this.people.act : this.people.target(eye, fwd)) : null;   // 누르는 중이면 그 대상 유지
-    if (t && d && !this.f.act && t.dist > this.doors.center(d).distanceTo(eye) + 0.3) this.tgt = null; else this.tgt = t;
+    this.tgt = t && d && !this.f.act && this.doors.hides(eye, t.pt, player.collider) ? null : t;
     if (this.tgt) d = null;
     this.aim = d;
     const u = this.uAim = !player.dead && !this.f.act ? this.use?.(eye, fwd) || null : null; if (u) { this.tgt = null; d = this.aim = null; }   // 훈련: 집을 물건

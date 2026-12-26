@@ -163,6 +163,11 @@ export class Doors {
     }
     return best;
   }
+  // 눈에서 그 점까지 가는 길을 문짝이 가리는지 (열려 있거나 부서진 문은 가리지 않음)
+  hides(eye, pt, exclude = null) {
+    const v = pt.clone().sub(eye), L = v.length() - 0.05; if (L <= 0) return false;
+    const h = this.physics.ray(eye, v.normalize(), L, exclude); return !!h && this.byHandle.has(h.collider.handle);
+  }
   // 멀티 · 저장용 상태
   state(d) { return [d.id, Math.round(d.a * 100), d.locked ? 1 : 0, d.broken ? 1 : 0]; }
   apply([id, a100, lk, br]) { const d = this.list[id]; if (!d) return; d.locked = !!lk; if (br && !d.broken) this.breakOpen(d); this.go(d, a100 / 100, 6); }
