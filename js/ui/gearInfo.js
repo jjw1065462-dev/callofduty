@@ -117,7 +117,7 @@ export function specRows(k) {
   else if (W.noReload) rows.push(['총 안 연료', `${(W.mag * 60 / W.rpm).toFixed(1)}초`], ['연료통 배낭', `${Math.round(PACKS[W.pack].max * 60 / W.rpm)}초`]);
   else rows.push(['탄창 용량', `${W.mag}발`], W.perShell || W.mag === 1 ? ['예비 탄', `${W.reserve}발`] : ['예비 탄창', `${W.mags}개`]);
   if (W.proj?.guide) rows.push(['유도', '레이저 · 자동 추적', 1]);
-  if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.flame) rows.push(['사거리', `${W.flame.range}m`]);
+  if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.flame) { rows.push(['사거리', `${W.flame.range}m`]); if (W.flame.huge) rows.push(['덩치 큰 적', `피해 ${W.flame.huge}배`]); }
   if (W.stun) rows.push(['기절', `${W.stun}초`]);
   if (W.wp) rows.push(['백린', `${W.wp}초${W.wpR ? ` · ${W.wpR}m` : ''}`]); if (W.ignite) rows.push(['불붙임', `한 발 ${W.ignite.add}초 · 최대 ${W.ignite.max}초`, 1]); if (W.floor) rows.push(['불바다', `${W.floor.life}초`]);
   if (W.kind === 'gun' && !W.disposable && !W.perShell && !W.noReload) rows.push(['재장전', `${W.reload}초`]);

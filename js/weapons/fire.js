@@ -54,15 +54,23 @@ export class Fire {
     // 원뿔 안의 적 (가려진 적은 제외)
     for (const d of dummies.targets) {
       if (!d.alive || !d.root.visible) continue;
-      d.chest(_c); _d.subVectors(_c, origin);
-      const along = _d.dot(dir); if (along < 0.3 || along > reach + 0.8) continue;
+      const fat = this.aimPart(d, origin, dir); _d.subVectors(_c, origin);
+      const along = _d.dot(dir); if (along < 0.3 || along > reach + 0.8 + fat) continue;
       const perp = _t.copy(_d).addScaledVector(dir, -along).length();
-      if (perp > 0.55 + along * F.cone) continue;
+      if (perp > 0.55 + along * F.cone + fat) continue;
       const len = _d.length();
-      if (physics.ray(origin, _d.clone().divideScalar(len), Math.max(0, len - 0.5), player.collider, PLAYER_QUERY)) continue;
-      this.damage(d, w.damage, dir, src);
-      this.ignite(d, F.burn);
+      if (physics.ray(origin, _d.clone().divideScalar(len), Math.max(0, len - 0.5 - fat), player.collider, PLAYER_QUERY)) continue;
+      this.damage(d, w.damage * (fat ? F.huge || 1 : 1), dir, src);
+      this.ignite(d, F.burn, F.hot);
     }
+  }
+  // 불길이 닿는지 볼 곳을 _c 에 담음: 보통은 가슴 · 덩치 큰 적(차저 · 기가)은 발목~어깨 사이에서 조준선에 가장 가까운 곳 (가슴이 9m 위라 다리에 뿜으면 안 맞던 문제)
+  //   돌려주는 값: 몸통 굵기 여유 (작은 적은 0)
+  aimPart(d, origin, dir) {
+    d.chest(_c); const r = d.D?.r || 0; if (r < 1.5) return 0;
+    const f = d.root.position, x = _c.x - f.x, y = _c.y - f.y, z = _c.z - f.z; let best = 1e9, bt = 1;
+    for (let i = 1; i <= 11; i++) { const t = i / 10; _t.set(f.x + x * t - origin.x, f.y + y * t - origin.y, f.z + z * t - origin.z); const p = _t.addScaledVector(dir, -_t.dot(dir)).lengthSq(); if (p < best) { best = p; bt = t; } }
+    _c.set(f.x + x * bt, f.y + y * bt, f.z + z * bt); return r * 0.35;
   }
   // 크리메이터: 노즐 두 개에서 나온 굵은 불기둥이 앞에서 하나로 합쳐짐 · 파랗게 흰 심 → 주황 불덩어리 → 검은 연기
   torch(dir, muzzle, F, far, big) {
@@ -94,7 +102,7 @@ export class Fire {
       if (g) this.patch(V(g.point.x, g.point.y, g.point.z), F.r, F.life * (0.9 + Math.random() * 0.2), src, ghost, { burn: 4, hurt: 14 });
     }
   }
-  ignite(d, sec) { d.burnT = Math.max(d.burnT || 0, sec * this.timeMul); this.burning.add(d); }
+  ignite(d, sec, hot = 5) { d.burnHot = Math.max(d.burnT > 0 ? d.burnHot || 0 : 0, hot); d.burnT = Math.max(d.burnT || 0, sec * this.timeMul); this.burning.add(d); }   // hot: 0.25초마다 주는 피해
   // 소이탄: 맞힐 때마다 조금씩 더 오래 (최대까지)
   stoke(d, I) { const max = I.max * this.timeMul; if ((d.burnT || 0) < max) d.burnT = Math.min(max, Math.max(0, d.burnT || 0) + I.add * this.timeMul); this.burning.add(d); }
   // 백린을 묻힘
@@ -191,7 +199,7 @@ export class Fire {
     for (const d of this.burning) {
       d.burnT -= dt;
       if (d.burnT <= 0 || !d.root.visible || (!d.alive && d.burnT < -0.1)) { this.burning.delete(d); continue; }
-      if (d.alive) { d._bk = (d._bk || 0) + dt; if (d._bk >= 0.25) { d._bk = 0; this.damage(d, 5, null, 'burn'); } }
+      if (d.alive) { d._bk = (d._bk || 0) + dt; if (d._bk >= 0.25) { d._bk = 0; this.damage(d, d.burnHot || 5, null, 'burn'); } }
       if (Math.random() < dt * 22) {   // 몸에서 피어오르는 불
         d.chest(_c); _c.x += (Math.random() - 0.5) * 0.4; _c.y += (Math.random() - 0.7) * 0.9; _c.z += (Math.random() - 0.5) * 0.4;
         effects.emit(_c, { vel: [0, 1.5 + Math.random(), 0], life: 0.45 + Math.random() * 0.25, size: [0.35, 0.1], tex: 'fire', additive: true, color: COLORS[(Math.random() * 4) | 0], opacity: 0.85, drag: 1, gravity: -1.2 });

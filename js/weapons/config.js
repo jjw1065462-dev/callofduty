@@ -187,8 +187,8 @@ export const WEAPONS = {
   // 크리메이터 (Volume 3): 쌍발 노즐 중화염방사기 · 화염방사기보다 세고 멀리 나감 · 중장갑 관통
   //   탄창 · 재장전 없음: 총에 달린 작은 연료통(mag)은 4초 남짓 · 연료통 배낭(pack)을 메면 호스로 이어져 그 연료부터 씀
   cremator: {
-    pen: 3, slot: 3, name: '크리메이터', short: '크리메이터', kind: 'gun', auto: true, support: true, stagger: 1, flame: { range: 18, cone: 0.26, burn: 6, twin: 0.3, big: 1.45 },
-    rpm: 600, damage: 16, headMul: 1, limbMul: 1, range: 18,
+    pen: 3, slot: 3, name: '크리메이터', short: '크리메이터', kind: 'gun', auto: true, support: true, stagger: 1, flame: { range: 20, cone: 0.26, burn: 6, hot: 12, huge: 2, twin: 0.3, big: 1.45 },   // hot: 붙은 불이 0.25초마다 주는 피해 · huge: 차저 · 기가처럼 덩치 큰 적에게 곱함
+    rpm: 600, damage: 45, headMul: 1, limbMul: 1, range: 20,
     mag: 45, mags: 0, noReload: true, pack: 'fuelpack', reload: 1, reloadEmpty: 1,
     hipSpread: 0, adsSpread: 0, moveSpread: 0, bloom: 0, bloomMax: 0,
     recoilPitch: 0.09, recoilYaw: 0.1, adsFov: 62, adsTime: 0.3, impulse: 0, sound: 'flamer', quietShot: true, heavy: 0.84,
