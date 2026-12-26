@@ -387,5 +387,5 @@ export const BLASTS = {
   wpbomb: { radius: 5, damage: 180, pen: 2, wp: 20, wpR: 11, cloud: 6 },
   // 공중 소이탄: 넓은 폭발 + 불붙임 · 맞은 순간과 직후 2.5초만 (flare) · 장판 없음
   incbomb: { radius: 11, damage: 260, pen: 2, small: 0.9, burn: 7, flare: 2.5 },
-  nuke: { radius: 46, damage: 3900, pen: 3, curve: 2.1, noLos: 16, playerMul: 0.05 },   // 공중 전술핵: 가운데는 기가 워커도 빈사 · 16m 안은 벽 뒤도
+  nuke: { radius: 46, damage: 9000, pen: 3, curve: 2.1, noLos: 16, playerMul: 0.022, ownMul: 0.43 },   // 공중 전술핵: 가운데는 기가 워커도 한 방 (팔로 가리면 빈사) · 16m 안은 벽 뒤도 · 나와 우리 차가 받는 피해는 따로 낮춤
 };

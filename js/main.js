@@ -84,7 +84,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.62.0';
+export const VERSION = '0.62.1';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -1537,7 +1537,7 @@ async function boot() {
       effects.shake = Math.max(effects.shake, Math.max(0, (W.small ? 0.5 : 1.1) - dist / 22));
       if (ghost) return;
       if (gameMode === 'pve' || gameMode === 'tut') strike.blast(pos, W.radius, W.damage);
-      if (pveh.list.length) pveh.blast(pos, W.radius, W.damage, W.pen ?? 2);
+      if (pveh.list.length) pveh.blast(pos, W.radius, W.damage * (W.ownMul ?? 1), W.pen ?? 2);
       // 차량: 폭발 관통(pen)과 맞은 쪽 장갑 비교 (적 포탄 · 차량 폭발 말고는 맞히면 표시)
       if (vehicles.list.length) { const r = vehicles.blast(pos, W.radius, W.damage * boost, W.pen ?? 2);
         if (mine) { if (r.some(x => x.mul > 0)) hud.hitmarker(r.some(x => x.v.dead), false); else if (r.length) vehicles.bounceNote(r[0].v, W.pen ?? 2, r[0].armor); } }
