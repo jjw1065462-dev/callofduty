@@ -100,7 +100,8 @@ export class Player {
       this.diveQueued = false;
       // 다이브: 스태미나 25 소모 (모자라거나 숨이 차면 못 함) · 착지 후 0.45초 회복 + 다시 하려면 0.9초 대기
       //   → 한 번 날아 약 3.5m · 한 주기 약 0.9초 = 초속 4m 안팎 → 같은 거리는 달리기(초속 6.8m)가 훨씬 빠름
-      const can = this.grounded && !this.dive && !this.chute && !this.carrying && this.locked <= 0 && this.stance !== 2 && this.diveRec <= 0 && this.diveCD <= 0;
+      if (this.reloadLock && !this.dive && !this.chute) this.onReloadLock?.();   // 중량 무기 재장전 중
+      const can = !this.reloadLock && this.grounded && !this.dive && !this.chute && !this.carrying && this.locked <= 0 && this.stance !== 2 && this.diveRec <= 0 && this.diveCD <= 0;
       if (can && (this.winded || this.stamina < DIVE_COST)) this.diveFail = 0.6;   // HUD: 스태미나 칸 깜빡임
       else if (can) {
         this.stamina -= DIVE_COST; this.staminaT = 1.1;
@@ -140,7 +141,8 @@ export class Player {
 
     // 스태미나: 전력 질주 약 8초 · 0.7초 쉬면 회복 (대원마다 회복 속도 다름) · 바닥나면 25 까지 차야 다시 달림
     if (this.stamina <= 0) this.winded = true; else if (this.stamina >= 25) this.winded = false;
-    this.sprinting = sprint && move.y > 0.5 && !ads && wishLen > 0.5 && !this.winded && !this.carrying && !this.noSprint && !this.lame && !(this.mireT > 0);   // noSprint: 급습 작전에서 몸을 기울인 동안   // 샘플을 들면 못 달림
+    if (sprint && this.reloadLock && move.y > 0.5 && !ads && !this.chute) this.onReloadLock?.();
+    this.sprinting = sprint && !this.reloadLock && move.y > 0.5 && !ads && wishLen > 0.5 && !this.winded && !this.carrying && !this.noSprint && !this.lame && !(this.mireT > 0);   // noSprint: 급습 작전에서 몸을 기울인 동안   // 샘플을 들면 못 달림
     if (this.sprinting && this.stance) { if (!this.setStance(0)) this.sprinting = false; }
     if (this.sprinting && this.moving > 1) { this.stamina = Math.max(0, this.stamina - 12.5 * dt); this.staminaT = 0.7; }
     else if ((this.staminaT -= dt) <= 0) this.stamina = Math.min(100, this.stamina + 20 * (this.staminaRegen || 1) * dt);
@@ -176,6 +178,7 @@ export class Player {
       this.jumpQueued = false;
       if (this.stance) this.setStance(this.stance - 1);
       else if (this.noJump) this.onNoJump?.();   // 급습: 다리 부상
+      else if (this.reloadLock) this.onReloadLock?.();
       else if (this.grounded) { this.vel.y = JUMP_V; this.grounded = false; }
     }
     this.vel.y -= GRAVITY * dt;

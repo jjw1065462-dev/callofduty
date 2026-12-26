@@ -6,12 +6,14 @@
 import { FIREBASE } from './firebaseConfig.js';
 import { Cloud, CloudError } from './cloud.js';
 import { merge, same } from './merge.js';
-import { levelOf, XP_MAX, betterRaid } from './progress.js';
+import { levelOf, oldLevel, XP_MAX, betterRaid } from './progress.js';
 
 const K_USERS = 'cf_users', K_SESS = 'cf_session', K_GUEST = 'cf_guest', K_ASKED = 'cf_upgrade_asked';
 const kProg = (id) => 'cf_prog_' + id;     // 진행도
 const kBase = (id) => 'cf_base_' + id;     // 서버와 마지막으로 맞춘 값 { ver, prog }
 const kPend = (id) => 'cf_pend_' + id;     // 보냈지만 답을 아직 못 받은 저장들
+const kLv = (id) => 'cf_lv100_' + id;     // 새 레벨 표(만렙 100) 안내를 봤는지
+const LV_RULE = 80;   // 서버 문서의 lv 는 참고용 숫자 (게임은 경험치로만 레벨을 셈). 지금 서버 규칙이 80까지만 받으므로 잘라 보냄 — docs/firestore.rules 를 새로 올리면 100으로
 const ls = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -49,6 +51,13 @@ export class Account {
   get canUpgrade() { return this.cloud && !!this.user && !this.user.cloud; }
   askUpgrade() { if (!this.canUpgrade || ls.get(K_ASKED)) return false; ls.set(K_ASKED, 1); return true; }   // 창은 한 번만 저절로 띄움
   get level() { return levelOf(this.prog.xp); }
+  // 레벨 표가 바뀜 (v0.57): 예전에 모은 경험치로 레벨을 다시 셌다는 것을 계정마다 한 번만 알려 줌 → { from, to, xp } · 알릴 것이 없으면 null
+  lvNews() {
+    if (ls.get(kLv(this.id))) return null;
+    ls.set(kLv(this.id), 1);
+    const xp = this.prog.xp | 0, from = oldLevel(xp), to = this.level;
+    return xp > 0 && from !== to.lv ? { from, to, xp } : null;
+  }
   get nick() { return cleanName(this.prog.name); }
   get callsign() { return this.nick || (this.user ? cleanName(this.user.email.split('@')[0]).toUpperCase() || '대원' : 'GUEST'); }
   get stateShort() { return !this.user?.cloud ? '' : this.sync === 'expired' ? ' · 다시 로그인 필요' : this.sync === 'offline' ? ' · 오프라인' : ''; }
@@ -155,7 +164,7 @@ export class Account {
       if (id === 'guest') ls.set(kProg(id), blank());
       else { ls.del(kProg(id)); const users = ls.get(K_USERS, {}); delete users[id.slice(6)]; ls.set(K_USERS, users); }
     }
-    if (name) p.name = name;
+    if (name) { p.name = name; if (ls.get(kLv('guest'))) ls.set(kLv(user.id), 1); }   // 새 계정: 레벨 표 안내는 이미 본 것
     this.prog = p; this._save(); this.onChange?.();
   }
   _save() {
@@ -200,7 +209,7 @@ export class Account {
       const w = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ws = [...(B.ws || []), w].slice(-12);
       ls.set(kPend(id), [...ls.get(kPend(id), []), { w, prog: cur }].slice(-4));
       try {
-        const ver = await this.srv.put(id, { data: { v: 1, prog: cur, ws }, name: cleanName(cur.name), lv: levelOf(cur.xp).lv }, B.ver);
+        const ver = await this.srv.put(id, { data: { v: 1, prog: cur, ws }, name: cleanName(cur.name), lv: Math.min(LV_RULE, levelOf(cur.xp).lv) }, B.ver);
         ls.set(kBase(id), { ver, prog: cur, ws }); ls.del(kPend(id)); here();
       } catch (e) { if (e.code !== 'conflict') throw e; pull = true; await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); here(); }
     }

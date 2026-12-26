@@ -85,12 +85,17 @@ export function rackGun(key) {
 }
 
 // 배낭 하나 (거치대에 걸린 모양: 등판이 안쪽, 통이 바깥). worn: 등에 멘 크기로만 (동료 아바타 · 바닥)
-export function packMesh(key) {
+export const packCount = (g, n) => g.userData.boxes?.forEach((b, i) => { b.visible = i < n; });
+export function packMesh(key, n = null) {
   const g = new THREE.Group();
   g.userData.ready = gunMesh(key).then((m) => {
     const b = new THREE.Box3().setFromObject(m), c = b.getCenter(V()); m.position.copy(c).multiplyScalar(-1); m.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const s = new THREE.Group(); s.add(m); const P = PACKS[key]; s.scale.setScalar(P.h / (b.max.y - b.min.y)); s.rotation.y = P.yaw; g.add(s);
   }).catch((e) => console.warn('배낭 모형', key, e));
+  if (key === 'suppack') {   // 바깥 면에 매단 작은 보급 상자: 남은 개수만큼 보임
+    const L = g.userData.boxes = [0.135, -0.115].map((y) => { const c = supplyCase(); c.scale.setScalar(0.47); c.position.set(0, y, 0.155); g.add(c); return c; });
+    packCount(g, n ?? L.length);
+  }
   return g;
 }
 export function rackPack(key) {
@@ -105,7 +110,8 @@ const bounce = (t) => { t = Math.min(1, t); return t < 0.62 ? (t / 0.62) ** 2 : 
 
 export class DropPod {
   // sentry: 가운데에서 올라올 포탑 묶음(THREE.Group) — 있으면 네 벽이 열리고 뚜껑이 날아감
-  constructor({ yaw = 0, sentry = null } = {}) {
+  constructor({ yaw = 0, sentry = null, grow = false } = {}) {   // grow: 접혀 있다가 펼쳐지며 올라옴 (포드보다 큰 거치포)
+    this.grow = grow;
     const g = this.g = new THREE.Group(); g.rotation.y = yaw; this.yaw = yaw; this.sentry = sentry; this.t = -1; this.state = 'fall'; this.items = [];
     const steel = std('steel', 0x757b80, { metalness: 0.75, roughness: 0.35 }), dark = std('dark', 0x1c1f22), burnt = std('burnt', 0x171412, { roughness: 0.95, metalness: 0.1 }), hull = std('hull', 0x565d62, { roughness: 0.5, metalness: 0.55 }), led = glowM(0x3aa2ff);
     const B = this.body = grp(g);
@@ -144,7 +150,7 @@ export class DropPod {
     if (p < 0.8 && t >= 0.8) { fx.open?.(); if (this.sentry) { this.capV = V((Math.random() - 0.5) * 2, 9, (Math.random() - 0.5) * 2 + 1.5); this.capT = 0; this.sentry.visible = true; } }
     if (t > 0.8) {
       const k = bounce((t - 0.8) / 0.55), a = 1.64 * k; this.doors[0].rotation.x = a; this.doors[1].rotation.x = -a;
-      if (this.sentry) { this.posts[0].rotation.z = a; this.posts[1].rotation.z = -a; this.sentry.position.y = -0.95 + 1.14 * Math.min(1, back((t - 0.95) / 0.6 < 0 ? 0 : (t - 0.95) / 0.6)); this.flyCap(dt); }
+      if (this.sentry) { this.posts[0].rotation.z = a; this.posts[1].rotation.z = -a; this.sentry.position.y = -0.95 + 1.14 * Math.min(1, back((t - 0.95) / 0.6 < 0 ? 0 : (t - 0.95) / 0.6)); if (this.grow) this.sentry.scale.setScalar(0.42 + 0.58 * Math.min(1, Math.max(0, (t - 0.95) / 0.55))); this.flyCap(dt); }
     }
     if (t > (this.sentry ? 1.6 : 1.4)) { this.state = 'open'; fx.done?.(); }
   }

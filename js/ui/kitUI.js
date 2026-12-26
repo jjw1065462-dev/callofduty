@@ -1,13 +1,13 @@
 // 출격 준비: 요원 · 주무기 · 보조무기 · 수류탄 · 근접 무기 · 스트라타젬 4칸을 한 화면에서 고름 (강하 지점을 고른 다음, 출격 직전)
 //   왼쪽 = 요원 · 가운데 = 지금 장비한 칸들 (칸을 누르면) · 오른쪽 = 그 칸에 넣을 수 있는 것들 + 설명과 수치
 //   증원 · 보급은 모든 대원 공통이라 고르지 않음 (베이지색 테두리)
-import { esc, art, pic, sgi, LOCK, CHECK, CHEV, PRIMARIES, SECONDARIES, GRENADES, MELEES, SLOT_NAME, nameOf, typeName, gearDesc, stratsOf, specRows } from './gearInfo.js';
+import { esc, art, pic, sgi, LOCK, CHECK, CHEV, PRIMARIES, SECONDARIES, GRENADES, MELEES, SLOT_NAME, nameOf, typeName, gearDesc, stratsOf, specRows, wtTag } from './gearInfo.js';
 import { CAT_NAME, CAT_COLOR, STRATAGEMS } from '../modes/stratagems.js';
 import { OPERATORS } from '../meta/operators.js';
 import { ownsGear } from './gearUI.js';
 
 const LISTS = { primary: PRIMARIES, secondary: SECONDARIES, grenade: GRENADES, melee: MELEES };
-const CATS = ['weapon', 'air', 'sentry', 'vehicle'];
+const CATS = ['weapon', 'air', 'sentry', 'defense', 'vehicle'];
 
 // o: { eco, audio, loadout(strat 목록 객체), slotKey(type) → 지금 고른 무기, setGear(type, key), operator() → id, setOperator(id) }
 export function setupKit(o) {
@@ -55,10 +55,10 @@ export function setupKit(o) {
     const sg = slot[0] === '#', L = sg ? stratsOf(cat) : LISTS[slot], type = sg ? 'strat' : slot, c0 = cur(), used = sg ? list() : [];
     const show = look || c0 || L[0], ownShow = show === 'reinf' || show === 'supply' || ownsGear(eco, STRATAGEMS[show] ? 'strat' : type, show);
     const tab = sg ? `<div class="kTabs">${CATS.map(c => `<button class="${c === cat ? 'sel' : ''}" data-cat="${c}" style="--pc:${CAT_COLOR[c]}">${CAT_NAME[c]}</button>`).join('')}</div>` : `<div class="kTabs one"><b>${SLOT_NAME[slot]}</b></div>`;
-    const tile = (k) => { const own = ownsGear(eco, type, k), on = sg ? used.includes(k) : k === c0; return `<button class="tile gTile${own ? '' : ' lockd'}${k === show ? ' sel' : ''}${on ? ' on' : ''}" data-pick="${k}">${art(k)}<b>${esc(nameOf(k))}</b>${own ? on ? `<em class="gon">${CHECK}</em>` : '' : `<em class="glk">${LOCK}</em>`}</button>`; };
+    const tile = (k) => { const own = ownsGear(eco, type, k), on = sg ? used.includes(k) : k === c0; return `<button class="tile gTile${own ? '' : ' lockd'}${k === show ? ' sel' : ''}${on ? ' on' : ''}" data-pick="${k}">${art(k)}${wtTag(k)}<b>${esc(nameOf(k))}</b>${own ? on ? `<em class="gon">${CHECK}</em>` : '' : `<em class="glk">${LOCK}</em>`}</button>`; };
     el('kPick').style.setProperty('--pc', sg ? CAT_COLOR[cat] : '#dfe4ea');
     el('kPick').innerHTML = tab + `<div class="gGrid c${sg ? L.length > 9 ? 4 : L.length > 4 ? 3 : 2 : L.length > 4 ? 3 : 2}">${L.map(tile).join('')}</div>`
-      + `<div class="kInfo"><div><i class="dtType">${typeName(show)}</i><b>${esc(nameOf(show))}</b>${ownShow ? '' : `<em>${LOCK}${esc(eco.where(STRATAGEMS[show] ? 'strat' : type, show))}</em>`}</div><p>${esc(gearDesc(show))}</p><ul>${specRows(show).map(([a, b]) => `<li><i>${a}</i>${b}</li>`).join('')}</ul></div>`;
+      + `<div class="kInfo"><div><i class="dtType">${typeName(show)}</i><b>${esc(nameOf(show))}</b>${wtTag(show)}${ownShow ? '' : `<em>${LOCK}${esc(eco.where(STRATAGEMS[show] ? 'strat' : type, show))}</em>`}</div><p>${esc(gearDesc(show))}</p><ul>${specRows(show).map(([a, b]) => `<li><i>${a}</i>${b}</li>`).join('')}</ul></div>`;
   };
   function drawFoot() {
     const w = cfg.wait;

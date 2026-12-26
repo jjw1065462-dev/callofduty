@@ -1,7 +1,8 @@
 // 무기 · 스트라타젬의 그림 · 설명 · 수치 (스토어 · 장비 보기 · 출격 준비 화면이 같이 씀)
 //   그림 assets/ui/pass/<이름>.webp 는 게임 속 3D 모델을 그대로 찍은 것 · 스트라타젬은 아이콘 + 모델 그림 (공중 지원은 아이콘만)
 import { STRATAGEMS, PICKABLE, arrows, CAT_NAME, iconOf, colorOf, descOf, factsOf, hasModel } from '../modes/stratagems.js';
-import { WEAPONS, ARMOR, PACKS, PRIMARIES, SECONDARIES, GRENADES, MELEES } from '../weapons/config.js';
+import { WEAPONS, ARMOR, PACKS, SENTRY, BLASTS, PRIMARIES, SECONDARIES, GRENADES, MELEES, isLight } from '../weapons/config.js';
+import { BLAST } from '../modes/strike.js';
 export { PRIMARIES, SECONDARIES, GRENADES, MELEES };
 
 export const IMG = 'assets/ui/pass/';
@@ -49,28 +50,73 @@ export const nameOf = (k) => k === 'reinf' ? '증원' : STRATAGEMS[k]?.name || W
 export const typeName = (k) => k === 'reinf' || k === 'supply' ? '공통 지급' : STRATAGEMS[k] ? CAT_NAME[STRATAGEMS[k].cat] : PRIMARIES.includes(k) ? '주무기' : SECONDARIES.includes(k) ? '보조무기' : MELEES.includes(k) ? '근접 무기' : '투척';
 export const stratsOf = (cat) => PICKABLE.filter(k => STRATAGEMS[k].cat === cat);
 
+// ───── 경량 · 중량 표시 (마우스를 올리거나 손가락을 대면 설명: tip.js) ─────
+const WT = {
+  light: ['경량', '<b>경량 무기</b>재장전하면서 달리기 · 점프 · 다이빙을 할 수 있습니다.'],
+  heavy: ['중량', '<b>중량 무기</b>재장전하는 동안 달리기 · 점프 · 다이빙을 할 수 없습니다. 급하면 다른 무기로 바꿔 재장전을 끊으세요.'],
+  lightN: ['경량', '<b>경량 무기</b>재장전이 없는 무기입니다. 들고 있어도 달리기 · 점프 · 다이빙에 제한이 없습니다.'],
+  heavyN: ['중량', '<b>중량 무기</b>재장전이 없는 무기라 멈춰 설 일은 없지만, 들고 있으면 걸음이 느려집니다.'],
+  post: ['중량', '<b>고정 무기</b>자리에 붙어서 쏘는 무기입니다. 잡고 있는 동안은 움직일 수 없고 재장전도 없습니다.'],
+};
+export function weightOf(k) {
+  const S = STRATAGEMS[k], wk = S ? S.weapon : k, W = WEAPONS[wk];
+  if (S?.post) return 'post';
+  if (!W || W.kind === 'none' || W.hidden) return null;
+  return (isLight(wk) ? 'light' : 'heavy') + (W.kind !== 'gun' || W.noReload || W.disposable ? 'N' : '');
+}
+export const wtTag = (k) => { const t = weightOf(k); return t ? `<span class="wt ${t.startsWith('light') ? 'lt' : 'hv'}" data-tip="${esc(WT[t][1]).replace(/&lt;(\/?b)&gt;/g, '<$1>')}">${WT[t][0]}</span>` : ''; };
+
+// ───── 수치 ─────
+const n0 = (v) => Math.round(v).toLocaleString();
 const penRow = (n) => ['장갑 관통', `<span class="pen p${n}">${ARMOR[n]}</span>`];
+const THROW_CYCLE = 1.1;   // 수류탄 하나를 뽑아 던지고 다음 것을 꺼내기까지(초)
+// 분당 발사 수: 한 발 넣고 쏘는 무기는 재장전까지 합친 값
+export const fireRate = (W) => W.mag === 1 && !W.packOnly || !W.rpm ? Math.floor(60 / Math.max(W.reload || 1, W.rpm ? 60 / W.rpm : 0)) : W.rpm;
+// 한 발당 데미지: 직격 · 산탄 수 · 따라오는 폭발까지
+export function shotDamage(W) {
+  if (W.pellets) return `${W.damage} × ${W.pellets}`;
+  const B = W.boom && BLASTS[W.boom];
+  if (B) return `${W.damage} + 폭발 ${n0(B.damage)}`;
+  if (W.bomblets) return `직격 ${n0(W.direct)} · 자탄 ${BLASTS[W.bomblets.type].damage} × ${W.bomblets.n}`;
+  if (W.cone) return `직격 ${n0(W.direct)} · 후폭풍 ${n0(W.cone.damage)}`;
+  if (W.direct) return W.kind === 'throw' ? `붙은 적 ${n0(W.direct)}` : `직격 ${n0(W.direct)} · 폭발 ${n0(W.damage)}`;
+  if (W.radius && W.damage) return `폭발 ${n0(W.damage)}`;
+  return n0(W.damage || 0);
+}
+// 모든 무기 · 포탑에 꼭 있는 세 줄: 분당 발사 수 · 한 발당 데미지 · 장갑 관통
+function mainRows(W) {
+  const d = shotDamage(W), wide = d.length > 9 ? 1 : 0;
+  if (W.kind === 'melee') return [['분당 공격 수', `${Math.round(60 / W.rate)}회`], ['한 번당 데미지', n0(W.damage)], penRow(W.pen)];
+  if (W.kind === 'throw') return [['분당 투척 수', `${Math.round(60 / THROW_CYCLE)}개`], ['한 발당 데미지', d, wide], penRow(W.pen)];
+  return [['분당 발사 수', W.disposable ? '1발 후 버림' : `${n0(fireRate(W))}발`], ['한 발당 데미지', d, wide], penRow(W.pen)];
+}
+// 스트라타젬이 쏘는 것 (포탑 · 거치포 · 공중 지원)
+function stratRows(S, k) {
+  const Q = SENTRY[k];
+  if (Q) { const W = Q.shell && WEAPONS[Q.shell]; return [['분당 발사 수', `${n0(60 / Q.every)}발`], ['한 발당 데미지', W ? shotDamage(W) : String(Q.dmg)], penRow(Q.pen)]; }
+  if (S.post) return mainRows(WEAPONS[S.post]);
+  const B = S.mines ? BLASTS.apmine : BLAST[S.blast] || BLASTS[S.blast];
+  if (B) return [['한 발당 데미지', n0(B.damage)], penRow(S.pen)];
+  if (S.guns) return S.guns.flatMap(([n, g]) => [['무장', n, 1], ...mainRows(WEAPONS[g])]);   // 무장 차량
+  return S.pen != null ? [penRow(S.pen)] : [];
+}
 // 수치 표 [이름, 값, 한 줄 전체?]
 export function specRows(k) {
   const rows = [], S = STRATAGEMS[k], W = WEAPONS[S ? S.weapon : k];
   if (k === 'reinf') return [['호출 코드', `<span class="arr">${arrows('UDRLU')}</span>`, 1], ['대기 시간', '12초']];
   if (S) rows.push(['호출 코드', `<span class="arr">${arrows(S.code)}</span>`, 1], ['대기 시간', secs(S.cd)]);
-  if (W) {
-    if (W.kind === 'melee') { rows.push(['피해', String(W.damage)], penRow(W.pen), ['사거리', `${W.reach}m`], ['휘두르는 간격', `${W.rate}초`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배']); return rows; }
-    rows.push(['피해', W.pellets ? `${W.damage} × ${W.pellets}` : (W.direct || W.damage).toLocaleString()]);
-    if (W.pen != null) rows.push(penRow(W.pen));   // 관통은 피해 바로 옆에 (긴 설명 아래로 밀리지 않게)
-    if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
-    else if (W.kind === 'gun') {
-      if (W.disposable) rows.push(['탄약', '일회용 2개']);
-      else if (W.packOnly) rows.push(['탄약 배낭', `${PACKS[W.pack].max.toLocaleString()}발`], ['재장전', '없음'], ['배낭 없으면', '못 쏨']);
-      else if (W.noReload) rows.push(['총 안 연료', `${(W.mag * 60 / W.rpm).toFixed(1)}초`], ['연료통 배낭', `${Math.round(PACKS[W.pack].max * 60 / W.rpm)}초`]);
-      else rows.push(['탄창 용량', `${W.mag}발`], W.perShell || W.mag === 1 ? ['예비 탄', `${W.reserve}발`] : ['예비 탄창', `${W.mags}개`]);
-    }
-    if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.flame) rows.push(['사거리', `${W.flame.range}m`]); else if (W.mag > 1 || W.packOnly) rows.push(['연사', `분당 ${W.rpm}`]);
-    if (W.wp) rows.push(['백린', `${W.wp}초${W.wpR ? ` · ${W.wpR}m` : ''}`]); if (W.ignite) rows.push(['불붙임', `한 발 ${W.ignite.add}초 · 최대 ${W.ignite.max}초`, 1]); if (W.floor) rows.push(['불바다', `${W.floor.life}초`]);
-    if (W.kind === 'gun' && !W.disposable && !W.perShell && !W.noReload) rows.push(['재장전', `${W.reload}초`]);
-  } else if (S) for (const f of factsOf(k)) rows.push(f);
-  if (!W && S?.pen != null) rows.splice(2, 0, penRow(S.pen));
+  if (!W) { if (S) rows.push(...stratRows(S, k), ...factsOf(k)); return rows; }
+  rows.push(...mainRows(W));
+  if (W.kind === 'melee') { rows.push(['사거리', `${W.reach}m`]); if (W.arc) rows.push(['함께 베는 적', `${W.arc}명`]); rows.push(['기습', '피해 3배']); return rows; }
+  if (W.kind === 'throw') rows.push(['개수', `${W.count}개`]);
+  else if (W.disposable) rows.push(['탄약', '일회용 2개']);
+  else if (W.packOnly) rows.push(['탄약 배낭', `${PACKS[W.pack].max.toLocaleString()}발`], ['재장전', '없음'], ['배낭 없으면', '못 쏨']);
+  else if (W.noReload) rows.push(['총 안 연료', `${(W.mag * 60 / W.rpm).toFixed(1)}초`], ['연료통 배낭', `${Math.round(PACKS[W.pack].max * 60 / W.rpm)}초`]);
+  else rows.push(['탄창 용량', `${W.mag}발`], W.perShell || W.mag === 1 ? ['예비 탄', `${W.reserve}발`] : ['예비 탄창', `${W.mags}개`]);
+  if (W.radius) rows.push(['폭발 반경', `${W.radius}m`]); else if (W.flame) rows.push(['사거리', `${W.flame.range}m`]);
+  if (W.stun) rows.push(['기절', `${W.stun}초`]);
+  if (W.wp) rows.push(['백린', `${W.wp}초${W.wpR ? ` · ${W.wpR}m` : ''}`]); if (W.ignite) rows.push(['불붙임', `한 발 ${W.ignite.add}초 · 최대 ${W.ignite.max}초`, 1]); if (W.floor) rows.push(['불바다', `${W.floor.life}초`]);
+  if (W.kind === 'gun' && !W.disposable && !W.perShell && !W.noReload) rows.push(['재장전', `${W.reload}초`]);
   return rows;
 }
 export const specHtml = (rows) => '<dl>' + rows.map(([k, v, wide]) => `<div${wide ? ' class="wide"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';

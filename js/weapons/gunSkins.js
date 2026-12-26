@@ -32,7 +32,7 @@ export const SKINS = {
   maxigun: { spinAt: [0, 0.055], ads: [0, -0.238, -0.42], muz: [0, 0.055, -0.67] },
   smg: { sight: false, ads: [0, -0.107, -0.27], muz: [0, 0.027, -0.4] },
   ashot: { sight: false, ads: [0, -0.1, -0.3], muz: [0, 0.027, -0.54] },
-  ammopack: {}, machete: {}, mace: {},
+  ammopack: {}, suppack: {}, machete: {}, mace: {},
   pistol: { ads: [0, -0.051, -0.34], muz: [0, 0.027, -0.21] },
   bpistol: { ads: [0, -0.052, -0.34], muz: [0, 0.035, -0.15] },
   mpistol: { ads: [0, -0.045, -0.34], muz: [0, 0.028, -0.145] },

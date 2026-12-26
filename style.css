@@ -177,8 +177,13 @@ body:not(.phone) { --rise: 22px; }
 #tMelee { --x: 158; --y: 40; }
 #tInteract { --x: 177; --y: 96; border-color: var(--accent); color: var(--accent); }
 #tHeal { --x: 214; --y: 44; border-color: #5fd27a; color: #9ff0b0; }
+#tPack { --x: 234; --y: 100; border-color: #6fb8ff; color: #a9d4ff; }
 #tDive, #tSeat { --x: 166; --y: 154; }
-body.riding #tDive, body.riding #tCrouch, body.riding #tMelee { display: none; }   /* 차량 안에서 안 쓰는 버튼 */
+body.riding #tDive, body.riding #tCrouch, body.riding #tMelee, body.riding #tPack { display: none; }
+body.riding.posted :is(#tSeat, #tReload, #tJump, #tWeapon, #tAds) { display: none; }   /* 거치포: 사격 · 놓기만 */
+body.riding.posted :is(#slots, #weaponBox) { visibility: hidden; } body.riding.posted #vehHud { left: auto; right: calc(16px + var(--sar)); bottom: calc(24px + var(--sab)); transform: none; width: 250px; }   /* 총열을 가리지 않게 탄 표시 자리로 */
+body.touchUI.riding.posted #vehHud { bottom: auto; top: calc(176px + var(--sat)); } body.phone.riding.posted #vehHud { top: calc(96px + var(--sat)); right: calc(10px + var(--sar)); width: 170px; }
+   /* 차량 안에서 안 쓰는 버튼 */
 /* 급습 작전: 기울이기는 왼손 (조이스틱 위) — 조준하는 오른손을 떼지 않게 */
 #tLeanL, #tLeanR { right: auto; left: calc((var(--x) - var(--d) / 2) * 1px * var(--bs) + 14px + var(--sal)); }
 #tLeanL { --x: 40; --y: 196; }
@@ -1080,8 +1085,8 @@ body.phone #campLobby .clNav { left: max(262px, calc(50% - 330px)); width: 610px
 #stimPips b.on { background: #5fd27a; box-shadow: 0 0 5px rgba(95,210,122,.6); }
 #stimBox em { font-style: normal; font-size: 10px; color: #9ff0b0; opacity: .7; border: 1px solid rgba(159,240,176,.5); border-radius: 3px; padding: 0 3px; }
 body.touchUI #stimBox em { display: none; }
-#tHeal i { position: absolute; right: 2px; top: 0; font-style: normal; font-size: 11px; }
-#tHeal.empty { opacity: .35; }
+#tHeal i, #tPack i { position: absolute; right: 2px; top: 0; font-style: normal; font-size: 11px; }
+#tHeal.empty, #tPack.empty { opacity: .35; }
 
 /* 캠페인 잠금 (개편 중) */
 #clMenu .clM.locked { opacity: .5; }
@@ -1602,3 +1607,19 @@ body.phone #raidDown { transform: translateX(-50%) scale(.82); transform-origin:
 body.raidDowned #hud::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(60,0,0,.12) 30%, rgba(50,0,0,.82) 100%); animation: rdPulse 1.8s ease-in-out infinite; }
 @keyframes rdPulse { 50% { opacity: .72; } }
 @media (prefers-reduced-motion: reduce) { body.raidDowned #hud::before { animation: none; } }
+
+/* ───── 경량 · 중량 표시 + 설명 풍선 ───── */
+.wt { display: inline-block; margin-left: 8px; padding: 3px 8px 2px; font: 700 13.5px/1.15 var(--lzF); letter-spacing: .02em; color: #0d1512; background: #8fd8b4; cursor: help; vertical-align: middle; position: relative; touch-action: none; }
+.wt.hv { background: #e8a35c; color: #1b1106; } .wt::before { content: ''; position: absolute; inset: -9px -7px; }
+.gTile .wt { position: absolute; left: 7px; top: 7px; margin: 0; padding: 2px 6px 1px; font-size: 12px; z-index: 2; }
+.gTile:has(.duo) .wt { left: auto; right: 7px; } .gTile.lockd:has(.duo) .wt { right: 30px; }   /* 스트라타젬 카드: 왼쪽 위는 아이콘 자리 */
+.kInfo > div .wt { margin-left: 0; align-self: center; }
+body.phone .dtType .wt { display: block; width: max-content; margin: 5px 0 0; }
+#tipBox { position: fixed; z-index: 999; max-width: min(270px, calc(100vw - 16px)); padding: 10px 13px 11px; background: rgba(9,12,15,.97); border: 1px solid rgba(255,255,255,.34); color: rgba(255,255,255,.9); font: 500 14.5px/1.45 var(--lzF); word-break: keep-all; pointer-events: none; box-shadow: 0 8px 26px rgba(0,0,0,.55); }
+#tipBox[hidden] { display: none; } #tipBox b { display: block; margin-bottom: 3px; font-size: 15.5px; color: #fff; }
+.penTag.wtL { color: #8fd8b4; } .penTag.wtH { color: #f0b06a; }
+/* 패스 등급 */
+.gr { display: inline-block; padding: 4px 9px 3px; font: 700 13.5px/1.1 var(--lzF); font-style: normal; } .gr.epic { background: #7a4fd6; color: #fff; } .gr.legend { background: #e0a326; color: #1c1303; } .gr.basic { background: #5d6a76; color: #fff; }
+.cvTxt > .gr { justify-self: start; align-self: start; width: max-content; margin-bottom: 6px; } .psName .gr { margin-right: 8px; padding: 3px 7px 2px; font-size: 12.5px; }
+.lvn { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 8px 0 14px; } .lvn span { display: flex; flex-direction: column; align-items: center; gap: 4px; } .lvn small { font-size: 15px; color: rgba(255,255,255,.7); } .lvn b { font: 700 30px/1 var(--lzF); color: rgba(255,255,255,.65); } .lvn .to b { font-size: 40px; color: #ffd76a; } .lvn svg { width: 54px; height: 54px; }
+.lvn > i { width: 34px; height: 3px; background: rgba(255,255,255,.4); position: relative; } .lvn > i::after { content: ''; position: absolute; right: 0; top: -5px; border: 6.5px solid transparent; border-left-color: rgba(255,255,255,.7); border-right: 0; }

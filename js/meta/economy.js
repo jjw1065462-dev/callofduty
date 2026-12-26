@@ -1,6 +1,6 @@
 // 재화 · 매일 미션 · 패스 · 스트라타젬 상점 · 해금
 //   재화 3가지 (계정 진행도 prog.eco 에 저장 → 로그인 계정이면 서버에도 같이)
-//     킬 크레딧: 판이 끝날 때 그 판에서 잡은 차저 10 · 기가 워커 50 → 패스 구매
+//     킬 크레딧: 판이 끝날 때 그 판에서 잡은 큰 적(CREDIT 표) + 챙겨 나온 샘플 + 임무 성공 → 패스 구매 (값은 등급마다 같음: 에픽 2000 · 전설 3000)
 //     미션 토큰: 매일 미션 · 강습 작전의 임무를 깨면(뒤 임무일수록 · 난이도가 높을수록 많이) → 패스 안의 보상(무기 · 지원 무기 스트라타젬 · 능력치 증강) 구매
 //   로비 스토어 → 패스 화면 (매일 미션은 패스 화면 안에서 확인)
 //     코인: 판이 끝날 때 성과에 따라 → 스토어의 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
@@ -16,21 +16,27 @@ import { DIFFS } from '../modes/difficulty.js';
 export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], melee: ['knife'], strat: ['mg', 'strike'] };
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
 
+// 킬 크레딧: 잡은 적 · 샘플 하나 · 임무 성공(난이도마다) · 급습 성공(등급마다)
+export const CREDIT = { bruiser: 3, warrior: 4, charger: 15, giga: 70, sample: 25, win: 20, winDiff: 10, raid: { S: 60, A: 50, B: 40, C: 30, D: 20 } };
+// 패스 등급: 같은 등급은 값이 같음
+export const GRADES = { basic: { name: '기본', price: 0 }, epic: { name: '에픽', price: 2000 }, legend: { name: '전설', price: 3000 } };
+
 // ───── 패스 ─────
 //   단계마다 보상 4개 · 한 단계에서 2개를 사면 다음 단계가 열림
 const W = (key, name, cost, type, desc) => ({ id: type[0] + ':' + key, type, key, name, cost, desc });
 const BOOST = (key, lv, name, cost, v, desc) => ({ id: 'b:' + key + lv, type: 'boost', key, lv, name, cost, v, desc });
 export const PASSES = [
-  { id: 'base', name: 'Volume 0: 사관학교', en: 'VOLUME 0 · ACADEMY', price: 0, desc: '모든 대원에게 기본으로 지급되는 패스. 단계와 보상이 가장 많음',
+  { id: 'base', name: 'Volume 0: 사관학교', en: 'VOLUME 0 · ACADEMY', grade: 'basic', desc: '모든 대원에게 기본으로 지급되는 패스. 단계와 보상이 가장 많음',
     tiers: [
       [W('dmr', '지정사수소총', 4, 'primary', '주무기 · 7.62mm 반자동 · 4배율'), W('launcher', '유탄발사기', 5, 'strat', '지원 무기 스트라타젬'), BOOST('hp', 1, '체력 증강 Ⅰ', 3, 0.1, '체력 +10% (받는 피해가 그만큼 덜 들어옴)'), BOOST('reload', 1, '재장전 숙련 Ⅰ', 4, 0.1, '탄창 재장전 10% 빠르게')],
       [W('shotgun', '펌프 산탄총', 5, 'primary', '주무기 · 12게이지 · 근거리 일격'), W('sniper', '저격소총', 5, 'strat', '지원 무기 스트라타젬'), BOOST('move', 1, '기동 증강 Ⅰ', 4, 0.05, '이동 속도 +5%'), BOOST('reload', 3, '재장전 숙련 Ⅲ', 5, 0.05, '탄창 재장전 5% 더 빠르게')],
       [W('flamer', '화염방사기', 6, 'strat', '지원 무기 스트라타젬'), BOOST('armor', 1, '방탄 증강 Ⅰ', 6, 0.08, '받는 피해 8% 감소'), BOOST('cd', 1, '지원 요청 숙련 Ⅰ', 7, 0.1, '스트라타젬 대기 시간 10% 짧게'), BOOST('hp', 2, '체력 증강 Ⅱ', 7, 0.1, '체력 +10% 더')],
       [W('minigun', '미니건', 8, 'strat', '지원 무기 스트라타젬'), BOOST('reload', 2, '재장전 숙련 Ⅱ', 7, 0.1, '탄창 재장전 10% 더 빠르게'), BOOST('move', 2, '기동 증강 Ⅱ', 9, 0.05, '이동 속도 +5% 더'), BOOST('armor', 2, '방탄 증강 Ⅱ', 9, 0.08, '받는 피해 8% 더 감소')],
       [W('rocket', '로켓발사기', 10, 'strat', '지원 무기 스트라타젬'), BOOST('cd', 2, '지원 요청 숙련 Ⅱ', 10, 0.1, '스트라타젬 대기 시간 10% 더 짧게'), BOOST('armor', 3, '방탄 증강 Ⅲ', 8, 0.05, '받는 피해 5% 더 감소'), BOOST('hp', 3, '체력 증강 Ⅲ', 10, 0.1, '체력 +10% 더')],
+      [W('suppack', '보급 배낭', 11, 'strat', '지원 장비 · 등에 메고 다니며 아무 때나 쓰는 보급 2개 · 보급 상자를 집으면 1개씩 다시 참'), W('mgpost', '중기관총 거치포', 12, 'strat', '방어 · 방탄판 뒤에서 직접 쏘는 쌍열 중기관총 · 중장갑 관통 · 600발'), BOOST('cd', 3, '지원 요청 숙련 Ⅲ', 12, 0.05, '스트라타젬 대기 시간 5% 더 짧게'), BOOST('move', 3, '기동 증강 Ⅲ', 11, 0.03, '이동 속도 +3% 더')],
     ] },
   // Volume 1: 전장의 화신 — 폭파 (킬 크레딧으로 패스를 사고, 안의 보상은 미션 토큰)
-  { id: 'v1', name: 'Volume 1: 전장의 화신', en: 'VOLUME 1 · AVATAR OF WAR', price: 300, desc: '폭파 패스: 폭발 무기 · 집속탄 · 대전차 고폭탄 · 공중 전술핵 · 대인 지뢰',
+  { id: 'v1', name: 'Volume 1: 전장의 화신', en: 'VOLUME 1 · AVATAR OF WAR', grade: 'epic', desc: '폭파 패스: 폭발 무기 · 집속탄 · 대전차 고폭탄 · 공중 전술핵 · 대인 지뢰',
     tiers: [
       [W('xdmr', '폭발 지정사수소총', 4, 'primary', '주무기 · 맞은 곳이 곧 좁게 터짐 · 탄 적음 · 재장전 느림'), W('frag', '세열 수류탄', 3, 'grenade', '수류탄 · 넓게 터지지만 피해는 조금 아쉬움'), BOOST('grenade', 1, '수류탄 주머니 Ⅰ', 4, 1, '수류탄 +1개'), BOOST('blast', 1, '폭발 방호 Ⅰ', 4, 0.15, '받는 폭발 피해 15% 감소')],
       [W('stickygl', '점착 유탄 발사기', 6, 'strat', '지원 무기 · 맞은 자리에 붙어 잠깐 뒤 폭발'), W('dualinc', '쌍발 소이 권총', 5, 'secondary', '보조무기 · 양손 번갈아 2발 · 작은 폭발 + 불붙임'), W('apmines', '공중 대인 지뢰 투하', 7, 'strat', '공중 지원 · 지뢰를 넓게 뿌림 · 중장갑엔 약함 · 나도 밟으면 터짐'), BOOST('boom', 1, '폭파 숙련 Ⅰ', 6, 0.1, '내 폭발 피해 +10%')],
@@ -38,21 +44,21 @@ export const PASSES = [
       [W('athe', '대전차 고폭탄 발사기', 10, 'strat', '지원 무기 · 직격 엄청난 피해 + 뒤로 산탄 폭발 · 2발 · 쿨타임 짧음'), W('nuke', '공중 전술핵', 14, 'strat', '공중 지원 · 아주 넓은 범위 · 가운데는 기가 워커도 빈사 · 쿨타임 15분'), BOOST('grenade', 2, '수류탄 주머니 Ⅱ', 9, 1, '수류탄 +1개 더'), BOOST('boom', 2, '폭파 숙련 Ⅱ', 10, 0.1, '내 폭발 피해 +10% 더')],
     ] },
   // Volume 2: 산업혁명 — 탈것 (공수 차량 3종 + 차량에서 쏘기 좋은 무기)
-  { id: 'v2', name: 'Volume 2: 산업혁명', en: 'VOLUME 2 · INDUSTRIAL REVOLUTION', price: 600, desc: '탈것 패스: 하늘에서 떨어뜨리는 공수 차량 · 경량 전차 · 개선형 소총 · 기관권총 · 충격 수류탄',
+  { id: 'v2', name: 'Volume 2: 산업혁명', en: 'VOLUME 2 · INDUSTRIAL REVOLUTION', grade: 'epic', desc: '탈것 패스: 하늘에서 떨어뜨리는 공수 차량 · 경량 전차 · 개선형 소총 · 기관권총 · 충격 수류탄',
     tiers: [
       [W('lav', '경량 공수 차량', 6, 'strat', '4인승 · 빠름 · 속도가 빠를수록 세게 들이받음 · 하이 워커까지는 치어 잡음'), W('mpistol', '기관권총', 4, 'secondary', '보조무기 · 연사 · 탄은 적지만 짧게 퍼붓는 화력 · 반동 아주 적음'), W('impact', '충격 수류탄', 3, 'grenade', '수류탄 · 처음 닿는 곳에서 바로 터짐'), BOOST('veh', 1, '차체 보강 Ⅰ', 3, 0.2, '차량 체력 +20%')],
       [W('tav', '전술 공수 차량', 8, 'strat', '3인승 + 뒤 중기관총(일반 장갑 관통 · 재장전 3번) · 나머지는 경량 차량과 같음'), W('irifle', '개선형 소총', 6, 'primary', '주무기 · 한 발 쏘고 빠른 재장전 · 한 발이 아주 셈 · 반동·퍼짐 거의 없음'), BOOST('crash', 1, '충돌 완충 Ⅰ', 4, 0.4, '충돌로 탑승자가 받는 피해 40% 감소'), BOOST('veh', 2, '차체 보강 Ⅱ', 5, 0.2, '차량 체력 +20% 더')],
       [W('ltank', '경량 공수 전차', 12, 'strat', '2인(운전수 · 포수) · 일반 장갑 · 주포 + 동축 기관총 · 박아도 탑승자는 안 다침'), BOOST('vcd', 1, '차량 정비 숙련', 6, 0.15, '차량 스트라타젬 대기 시간 15% 짧게'), BOOST('crash', 2, '충돌 완충 Ⅱ', 6, 0.3, '충돌 피해 30% 더 감소'), BOOST('veh', 3, '차체 보강 Ⅲ', 7, 0.15, '차량 체력 +15% 더')],
     ] },
   // Volume 3: 자유의 횃불 — 화염 (배낭 칸이 처음 생긴 패스)
-  { id: 'v3', name: 'Volume 3: 자유의 횃불', en: 'VOLUME 3 · TORCH OF LIBERTY', price: 900, desc: '화염 패스: 크리메이터와 연료통 배낭 · 소이탄 · 네이팜 · 오래 타는 백린탄',
+  { id: 'v3', name: 'Volume 3: 자유의 횃불', en: 'VOLUME 3 · TORCH OF LIBERTY', grade: 'legend', desc: '화염 패스: 크리메이터와 연료통 배낭 · 소이탄 · 네이팜 · 오래 타는 백린탄',
     tiers: [
       [W('brifle', '소이 돌격소총', 6, 'primary', '주무기 · 소이탄 · 맞힐수록 오래 탐 · 한 발은 약하고 탄창이 작음'), W('napgren', '소형 네이팜', 5, 'grenade', '수류탄 · 좁게 터지고 넓은 불바다를 깖'), BOOST('burn', 1, '화염 숙련 Ⅰ', 4, 0.15, '내가 붙인 불과 백린의 피해 +15%'), BOOST('burnt', 1, '잔불 Ⅰ', 4, 0.2, '불과 백린이 20% 더 오래 탐')],
       [W('incbomb', '공중 소이탄 폭격', 10, 'strat', '공중 지원 · 아주 넓은 폭발 + 불붙임 · 불은 터진 직후 잠깐만'), W('wppistol', '백린탄 권총', 8, 'secondary', '보조무기 · 일반 장갑 관통 · 아주 오래 타는 백린'), W('wpgren', '백린 수류탄', 7, 'grenade', '수류탄 · 넓은 범위의 적 모두에게 백린을 묻힘'), BOOST('burnt', 2, '잔불 Ⅱ', 8, 0.2, '불과 백린이 20% 더 오래 탐')],
       [W('cremator', '크리메이터', 14, 'strat', '지원 무기 + 연료통 배낭 · 중장갑 관통 · 재장전 없이 뿜는 굵은 불기둥'), W('wpdrop', '공중 백린탄 투하', 11, 'strat', '공중 지원 · 넓은 범위에 아주 오래 타는 백린'), BOOST('burn', 2, '화염 숙련 Ⅱ', 10, 0.15, '내가 붙인 불과 백린의 피해 +15% 더'), BOOST('fuel', 1, '연료 압축', 9, 0.25, '연료통 배낭 용량 +25%')],
     ] },
   // Volume 4: 화력 지원 — 총열이 도는 중화기와 근접 무기 (근접 무기 칸을 바꿀 수 있게 된 패스)
-  { id: 'v4', name: 'Volume 4: 화력 지원', en: 'VOLUME 4 · FIRE SUPPORT', price: 1200, desc: '화력 패스: 맥시건과 탄약 배낭 · 중기관총 · 공중 개틀링 · 기관단총 · 마체테와 메이스',
+  { id: 'v4', name: 'Volume 4: 화력 지원', en: 'VOLUME 4 · FIRE SUPPORT', grade: 'legend', desc: '화력 패스: 맥시건과 탄약 배낭 · 중기관총 · 공중 개틀링 · 기관단총 · 마체테와 메이스',
     tiers: [
       [W('smg', '기관단총', 6, 'primary', '주무기 · 아주 빠른 연사 · 50발 탄창 7개 · 반동이 거셈'), W('machete', '마체테', 5, 'melee', '근접 무기 · 대거보다 길고 셈 · 앞의 적 둘을 함께 벰'), BOOST('recoil', 1, '반동 제어 Ⅰ', 4, 0.1, '모든 총의 반동 10% 감소'), BOOST('swap', 1, '빠른 손놀림', 4, 0.25, '무기를 바꿔 드는 시간 25% 짧게')],
       [W('hmg', '중기관총', 10, 'strat', '지원 무기 · 전술 차량에 달린 것과 같은 총 · 중장갑 관통 · 한 발이 아주 셈'), W('ashot', '경량 자동 산탄총', 8, 'secondary', '보조무기 · 방아쇠를 당기고 있으면 연사 · 6발 탄창 10개 · 재장전 빠름'), BOOST('mags', 1, '탄약 조끼 Ⅰ', 6, 1, '주무기 · 보조무기 예비 탄창 +1개'), BOOST('melee', 1, '근접 숙련 Ⅰ', 5, 0.2, '근접 무기 피해 +20%')],
@@ -60,6 +66,7 @@ export const PASSES = [
       [W('maxigun', '맥시건', 18, 'strat', '지원 무기 + 탄약 배낭 · 재장전 없이 쏟아붓는 화력 · 일반 장갑 관통 · 배낭이 없으면 못 쏨'), BOOST('ammo', 1, '급탄 배낭 확장', 11, 0.25, '탄약 배낭에 담기는 탄 +25%'), BOOST('aircd', 1, '공중 지원 연계', 10, 0.12, '공중 지원 스트라타젬 대기 시간 12% 짧게'), BOOST('mags', 2, '탄약 조끼 Ⅱ', 9, 1, '주무기 · 보조무기 예비 탄창 +1개 더')],
     ] },
 ];
+for (const P of PASSES) P.price = GRADES[P.grade].price;
 export const NEED_PER_TIER = 2;
 // ───── 스트라타젬 상점 (코인 · 스토어 안) ─────
 export const SHOP = [
@@ -228,9 +235,11 @@ export class Economy {
   }
   // 판이 끝날 때 한 번: 크레딧 · 코인 · 미션
   finish(kind, r, rec) {
-    // 샘플: 탈출에 성공해야 남음 (r.samples) · 하나당 크레딧 20 + 격납고 강화에 씀
-    const smp = r.samples | 0;
-    const credits = (rec.charger | 0) * 10 + (rec.giga | 0) * 50 + smp * 20, coins = coinsFor(kind, r);
+    // 샘플: 탈출에 성공해야 남음 (r.samples) · 크레딧도 주고 격납고 강화에도 씀
+    const smp = r.samples | 0, C = CREDIT;
+    let credits = smp * C.sample; for (const k of ['bruiser', 'warrior', 'charger', 'giga']) credits += (rec[k] | 0) * C[k];
+    if (r.ok) credits += kind === 'pve' ? C.win + (r.diff | 0) * C.winDiff : kind === 'raid' ? C.raid[r.grade] || 0 : 0;
+    const coins = coinsFor(kind, r);
     this.e.credits += credits; this.e.coins += coins; this.e.samples += smp;
     const done = this.progress(rec);
     this.save();

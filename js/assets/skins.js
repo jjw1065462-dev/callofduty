@@ -7,6 +7,7 @@ import { SKIN, installCars } from './vehicleSkins.js';
 
 const W = new THREE.Color(1, 1, 1);
 export async function loadSkins(kit, pbr) {
+  SKIN.pbr = pbr;
   const RP = await new RaidProps(pbr).load(['street', 'port', 'cars', 'mil', 'fac', 'strat']), P = kit.props, Port = kit.port, L = kit.lib;
   if (!RP.geo.has('street/cone') || !RP.geo.has('port/container')) return null;   // 못 받으면 절차 생성 소품 그대로
   for (const m of RP.mat.values()) m.vertexColors = true;

@@ -1,8 +1,8 @@
 // 스토어 (패스 표지 · 스트라타젬 상점 문) → 패스 화면 (단계별 페이지 · 보상 상세 · 매일 미션) / 상점 화면 (종류별 · 설명) · 지갑
 //   그림 · 설명 · 수치는 gearInfo.js
-import { PASSES, SHOP, SHOP_CATS, START, CUR, DAILY_REFILLS, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
+import { PASSES, SHOP, SHOP_CATS, START, CUR, DAILY_REFILLS, GRADES, missionText, msToMidnight, NEED_PER_TIER } from '../meta/economy.js';
 import { STRATAGEMS, PICKABLE, CAT_NAME, CAT_COLOR, colorOf, descOf } from '../modes/stratagems.js';
-import { IMG, esc, sgi, duo, art, secs, LOCK, CHECK, CHEV, gearDesc, specRows, specHtml } from './gearInfo.js';
+import { IMG, esc, sgi, duo, art, secs, LOCK, CHECK, CHEV, gearDesc, specRows, specHtml, wtTag } from './gearInfo.js';
 
 const $ = id => document.getElementById(id);
 export const ICON = {
@@ -11,11 +11,12 @@ export const ICON = {
   coins: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#111" stroke-width="1.6"/></svg>',
 };
 export const curChip = (k, n, plus = false) => `<span class="cur ${k}"><i>${ICON[k]}</i>${plus && n > 0 ? '+' : ''}${(n | 0).toLocaleString()}<small>${CUR[k]}</small></span>`;
+const grade = (P) => `<span class="gr ${P.grade}">${GRADES[P.grade].name}</span>`;
 const TYPE = { primary: '주무기', secondary: '보조무기', grenade: '수류탄', melee: '근접 무기', strat: '지원 무기', boost: '능력치 증강' };
 const typeOf = (it) => it.type === 'strat' ? CAT_NAME[STRATAGEMS[it.key]?.cat] || TYPE.strat : TYPE[it.type];
 // 패스마다 표지 그림 · 대표 색 · 한 줄 소개
 const LOOK = {
-  base: { c: '#7fb4e6', tag: '모든 대원의 기본 보급' },
+  base: { c: '#7fb4e6', tag: '기본 보급 · 보급 배낭 · 거치포' },
   v1: { c: '#ff7a45', tag: '폭발 무기 · 전술핵 · 지뢰' },
   v2: { c: '#4fc9c4', tag: '공수 차량 · 전차' },
   v3: { c: '#ffb02e', tag: '화염 · 백린탄 · 연료통 배낭' },
@@ -83,14 +84,14 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
       const own = eco.ownsPass(P.id), [g, n] = count(P), L = LOOK[P.id], can = !own && e.credits >= P.price;
       return `<button class="cover${own ? ' own' : ''}" data-pass="${P.id}" style="--pc:${L.c}"><img src="${IMG}cover_${P.id}.webp" alt="" draggable="false"><i class="cvNo">${esc(P.en.split(' · ')[0])}</i>`
         + `<em class="cvTag${own ? ' on' : ''}">${P.id === 'base' ? '기본 지급' : own ? '보유 중' : LOCK + '잠김'}</em>`
-        + `<span class="cvTxt"><b>${esc(P.name.split(': ')[1])}</b><small>${esc(L.tag)}</small>`
+        + `<span class="cvTxt">${grade(P)}<b>${esc(P.name.split(': ')[1])}</b><small>${esc(L.tag)}</small>`
         + (own ? `<span class="cvBar"><u style="width:${g / n * 100}%"></u></span><span class="cvNum"><span>${P.tiers.length}단계</span><span>보상 <b>${g}</b> / ${n}</span></span>`
           : `<span class="cvBuy${can ? ' can' : ''}">${price('credits', P.price, e.credits)}<span>${can ? '지금 열 수 있음' : `${(P.price - e.credits).toLocaleString()} 모자람`}</span></span>`)
         + '</span></button>'; }).join('')
       + '</div><div class="stSide">' + (() => { const n = SHOP.filter(x => e.strat[x.key]).length, can = SHOP.filter(x => !e.strat[x.key] && e.coins >= x.cost).length;
         return `<button class="cover shopDoor" data-shopdoor style="--pc:#f0c040"><img src="${IMG}cover_shop.webp" alt="" draggable="false"><i class="cvNo">STRATAGEM</i><em class="cvTag on">${n} / ${SHOP.length} 보유</em>`
           + `<span class="cvTxt"><b>스트라타젬 상점</b><small>${SHOP_CATS.map(c => CAT_NAME[c]).join(' · ')}</small><span class="cvBuy${can ? ' can' : ''}">${price('coins', e.coins, 0)}<span>${n === SHOP.length ? '모두 모았습니다' : can ? `지금 살 수 있는 것 ${can}개` : '들어가서 둘러보기'}</span></span></span></button>`; })()
-      + '<div class="stEarn"><p><i class="credits">' + ICON.credits + '</i>차저 10 · 기가 워커 50 · 샘플 20 → 패스 열기</p><p><i class="tokens">' + ICON.tokens + '</i>매일 미션 → 패스 안의 보상</p><p><i class="coins">' + ICON.coins + '</i>판이 끝날 때 성과만큼 → 스트라타젬</p></div></div></div>';
+      + '<div class="stEarn"><p><i class="credits">' + ICON.credits + '</i>차저 15 · 기가 워커 70 · 샘플 25 · 임무 성공 → 패스 열기</p><p><i class="tokens">' + ICON.tokens + '</i>매일 미션 → 패스 안의 보상</p><p><i class="coins">' + ICON.coins + '</i>판이 끝날 때 성과만큼 → 스트라타젬</p></div></div></div>';
   };
 
   // ───── 스트라타젬 상점: 종류별 · 코인으로 사는 것은 큰 카드, 기본 지급 · 패스 보상은 아래 줄 ─────
@@ -110,7 +111,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     return `<div class="psWrap shWrap" style="--pc:${CAT_COLOR[cat]};--cv:url(${IMG}cover_shop.webp)"><div class="psHead"><button class="psBack" data-back aria-label="스토어로">${CHEV(-1)}</button><div class="psName"><i>코인</i><b>스트라타젬 상점</b><small>${SHOP.filter(q => e.strat[q.key]).length} / ${SHOP.length} 보유</small></div><div class="psTabs shTabs">`
       + SHOP_CATS.map(c => { const Q = inCat(c).buy; return `<button class="${c === cat ? 'sel' : ''}" data-cat="${c}" style="--pc:${CAT_COLOR[c]}"><b>${CAT_NAME[c]}</b><u>${Q.map(q => `<i class="${e.strat[q.key] ? 'on' : ''}"></i>`).join('')}</u></button>`; }).join('')
       + `</div></div><div class="psPage${slide ? slide > 0 ? ' inR' : ' inL' : ''}"><div class="shGrid n${n}">${L.buy.map(card).join('')}</div>${L.etc.length ? `<div class="shEtc"><h5>기본 지급 · 패스 보상</h5><div class="shChips">${L.etc.map(chip).join('')}</div></div>` : ''}</div>`
-      + `<aside class="psDetail st"><div class="dtBody"><div class="dtArt">${duo(spick)}</div><i class="dtType">${CAT_NAME[S.cat]}</i><h3>${esc(S.name)}</h3><p>${esc(descOf(spick))}</p>${statsHtml({ type: 'strat', key: spick })}</div><div class="dtAct">${act}</div></aside></div>`;
+      + `<aside class="psDetail st"><div class="dtBody"><div class="dtArt">${duo(spick)}</div><i class="dtType">${CAT_NAME[S.cat]}${wtTag(spick)}</i><h3>${esc(S.name)}</h3><p>${esc(descOf(spick))}</p>${statsHtml({ type: 'strat', key: spick })}</div><div class="dtAct">${act}</div></aside></div>`;
   };
 
   // 상세 칸: 능력치 표
@@ -128,7 +129,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
     } else {
       const it = P.tiers[page].find(x => x.id === pick) || order(P.tiers[page])[0], has = own && eco.ownsItem(it), open = eco.tierOpen(P, page);
       st = it.type === 'strat';
-      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'boost' ? it.desc || '' : gearDesc(it.key))}</p>${statsHtml(it)}`;
+      top = `<div class="dtArt">${it.type === 'boost' ? `<span class="bigB">${bIcon(it.key)}<b>${bVal(it.key, it.v)}</b></span>` : art(it.key)}</div><i class="dtType">${typeOf(it)}${it.type === 'boost' ? '' : wtTag(it.key)}</i><h3>${esc(it.name)}</h3><p>${esc(it.type === 'boost' ? it.desc || '' : gearDesc(it.key))}</p>${statsHtml(it)}`;
       if (has) act = `<div class="dtHave">${CHECK}보유 중${it.type === 'boost' ? ' · 항상 적용' : ' · 출격 준비에서 고르기'}</div>`;
       else if (!own) act = '';
       else if (!open) act = `<div class="dtLock">${LOCK}${page}단계 보상을 더 사면 열립니다</div>`;
@@ -148,7 +149,7 @@ export function setupEconomyUI(eco, { audio, onChange } = {}) {
   }
   const passHtml = (P) => {
     const own = eco.ownsPass(P.id), [g, n] = count(P), D = eco.daily();
-    return `<div class="psWrap" style="--pc:${LOOK[P.id].c};--cv:url(${IMG}cover_${P.id}.webp)"><div class="psHead"><button class="psBack" data-back aria-label="스토어로">${CHEV(-1)}</button><div class="psName"><i>${esc(P.en.split(' · ')[0])}</i><b>${esc(P.name.split(': ')[1])}</b><small>보상 ${g} / ${n}</small></div><div class="psTabs">`
+    return `<div class="psWrap" style="--pc:${LOOK[P.id].c};--cv:url(${IMG}cover_${P.id}.webp)"><div class="psHead"><button class="psBack" data-back aria-label="스토어로">${CHEV(-1)}</button><div class="psName"><i>${esc(P.en.split(' · ')[0])}</i><b>${esc(P.name.split(': ')[1])}</b><small>${grade(P)}보상 ${g} / ${n}</small></div><div class="psTabs">`
       + P.tiers.map((T, t) => { const open = own && eco.tierOpen(P, t), h = T.filter(it => eco.ownsItem(it)).length;
         return `<button class="${t === page ? 'sel' : ''}${open ? '' : ' shut'}" data-pg="${t}"><b>${open ? '' : LOCK}${t + 1}<span>단계</span></b><u>${T.map((_, i) => `<i class="${own && i < h ? 'on' : ''}"></i>`).join('')}</u></button>`; }).join('')
       + `<button class="dy${page === 'daily' ? ' sel' : ''}" data-pg="daily"><b>매일 미션</b><small>${D.list.filter(m => m.done).length} / ${D.list.length} 완료</small></button></div></div>${pageHtml(P)}${detailHtml(P)}</div>`;

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { jetModel } from '../assets/aircraft.js';
 import { relayModel, jammerModel, mortarModel, nestModel, bombModel, turretModel, beaconModel } from '../assets/facilities.js';
 import * as SK from '../assets/facilitySkins.js';
+import { postModel } from '../assets/postModel.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
 import { STRATAGEMS, stratLoadout, arrows, iconOf, colorOf, ARROW } from './stratagems.js';
@@ -15,7 +16,7 @@ import { STRATAGEMS, stratLoadout, arrows, iconOf, colorOf, ARROW } from './stra
 const REINF = { id: 'reinf', name: '증원', cat: 'reinf', code: 'UDRLU', cd: 12, delay: 2.5, color: 0xffd84a };
 const AIR_AFTER = 8;   // 공중 지원이 끝난 뒤 다음 공중 지원까지 (초)
 import { DropPod, supplyCase, rackGun, rackPack, packMesh, callBeam, beamColor, POD_DELAY, POD_FALL } from './dropPod.js';
-import { WEAPONS, PACKS, SLOT_ORDER } from '../weapons/config.js';
+import { WEAPONS, PACKS, SLOT_ORDER, SENTRY } from '../weapons/config.js';
 import { gunMesh } from '../weapons/gunSkins.js';
 import { Insertion } from './insertion.js';
 import { DIFFS } from './difficulty.js';
@@ -53,12 +54,6 @@ const ZBIG = { bruiser: 1, charger: 1, giga: 1 };
 const OP_TIME = 20 * 60;          // 작전 제한 시간
 const LIVES = 5;                  // 증원(재투입) 횟수
 const MAX_ALIVE = LITE ? 22 : 34; // 한꺼번에 나와 있는 적 최대 수 (병사)
-// 포탑: 버티는 시간(초) · 탄 · 사거리 · 발사 간격 · 피해(몸 / 머리) · spin: 총열이 다 돌 때까지(초)
-const SENTRY = {
-  sentry: { life: 60, ammo: 180, range: 48, every: 0.11, dmg: 24, head: 60 },
-  gsentry: { life: 55, ammo: 700, range: 46, every: 0.042, dmg: 17, head: 40, spin: 0.7 },
-  rsentry: { life: 75, ammo: 12, range: 70 },
-};
 const GUARDS = LITE ? 6 : 8;      // 목표마다 경계병
 // 좀비 작전: 한꺼번에 나와 있는 수 (워커 기준, 큰 것은 따로 제한)
 const Z_ALIVE = LITE ? 40 : 72;
@@ -315,6 +310,8 @@ export class StrikeOps {
         case 'reinf': if (player.dead && !this.over) this.c.onReinforce?.(m.p[0], m.p[2]); else if (!player.dead) hud.toast('동료가 증원을 불렀습니다', 2); break;
         case 'end': this.end(!!m.ok, m.why || ''); break;
         case 'ci': this.remoteCall(m); break;
+        case 'em': this.c.pveh?.onPost(m); break;   // 거치포: 누가 잡음 · 방향 · 남은 탄 · 부서짐
+        case 'spk': if (m.sl === (this.cs?.slot | 0)) { const P = this.c.weapons.pack; if (P?.key === 'suppack' && P.fuel > 0) { P.fuel--; hud.toast(`동료가 배낭에서 보급을 꺼내 감 · 남은 보급 ${P.fuel}`, 2.2); } } break;
         case 'wpk': { this.taken.add(m.id); const it = this.items.find(q => q.nid === m.id); if (it) this.dropItem(it); break; }
       }
     } finally { this.rx = false; }
@@ -337,7 +334,7 @@ export class StrikeOps {
       st: all.filter(s => !s.done && (s.round || s.hold || s.boom != null)).map(s => ({ id: s.id, r: s.round | 0, h: s.hold ? n(s.hold.t) : null, b: s.boom != null ? 1 : 0 })),
       cell: all.flatMap(s => (s.cells || []).map((c, i) => { if (c.got || !(c.dropped || this.carrying === c)) return null; const p = this.carrying === c ? this.c.player.position().setY(this.c.player.feetY()) : c.item; return [s.id, i, n(p.x), n(p.y), n(p.z)]; }).filter(Boolean)),
       zs: this.c.zombies.list.filter(z => z.alive).map(z => { const p = z.root.position; return [z.kind, n(p.x), n(p.y), n(p.z), n(z.yaw), Math.round(z.hp), z.dormant ? 1 : 0, z.variant || 0]; }),
-      veh: !!this.c.pveh?.list.some(v => !v.dead) };
+      veh: !!this.c.pveh?.list.some(v => !v.dead && !v.post), post: !!this.c.pveh?.list.some(v => !v.dead && v.post) };
   }
   loadRun(m) {
     const { comms, hud, zombies: Zs } = this.c, toast = hud.toast; hud.toast = () => {};
@@ -362,7 +359,7 @@ export class StrikeOps {
       this.t = m.t; this.nCalls = m.nCalls; if (m.zt) this.zt = m.zt; this.calm = m.calm; this.patrolT = m.patrolT; this.flareCd = m.flareCd; this.surge = !!m.surge; this.counter = !!m.counter;
       this.gigaLeft = m.gigaLeft; this.gigaT = m.gigaT; this.gigaSaid = m.gigaSaid || {}; this.lives = m.sync.lives; this.livesMax = m.livesMax;
       if (this.exfilT != null) this.exfilT = Math.max(this.exfilT, 12);   // 헬기: 다시 내려앉는 장면부터
-      this.calls.forEach((c, i) => { const s = (m.cool || []).find(q => q[0] === c.id); this.cool[i] = m.veh && c.cat === 'vehicle' ? 0 : s ? s[1] : 0; });   // 불러 둔 차량은 없어지므로 바로 다시 부를 수 있게
+      this.calls.forEach((c, i) => { const s = (m.cool || []).find(q => q[0] === c.id); this.cool[i] = m.veh && c.cat === 'vehicle' || m.post && c.cat === 'defense' ? 0 : s ? s[1] : 0; });   // 불러 둔 차량은 없어지므로 바로 다시 부를 수 있게
       if (comms.timer && m.left != null) { comms.timer.left = m.left; comms.timer.beep = Math.ceil(m.left); }
       this.drawObjs(); this.renderCalls();
     } finally { hud.toast = toast; comms.triggerRadioComms = say; }
@@ -1091,6 +1088,10 @@ export class StrikeOps {
     const { audio, hud, comms, weapons, player } = this.c;
     if (T.site?.locked) { this.lockedMsg(T.site); return true; }
     if (T.kind === 'poi') { this.openPoi(T.poi, it); return true; }
+    if (T.kind === 'mate') {   // 동료가 멘 보급 배낭에서 하나
+      const got = this.c.weapons.supplyBox(); if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return true; }
+      this.tx({ k: 'spk', sl: T.slot }); audio.pickup(); hud.toast(got.join(' · '), 2.2); return true;
+    }
     if (T.kind === 'sample') {
       if (T.got) return true;
       this.samples += T.n; it.enabled = false; T.mesh.visible = false; audio.pickup(); T.got = true; this.tx({ k: 'smp', id: it.id });
@@ -1129,17 +1130,15 @@ export class StrikeOps {
     }
     if (T.kind === 'pack') {   // 배낭 칸: 하나만 · 메고 있던 것은 그 자리에 내려놓음 (빈 것은 버림)
       const P = PACKS[T.pack], old = weapons.pack, max = weapons.packMax(T.pack);
-      if (old?.key === T.pack && old.fuel >= (T.fuel ?? max)) { hud.toast(old.fuel >= max ? '이미 가득 찬 배낭을 메고 있습니다' : `메고 있는 배낭에 ${P.unit === '연료' ? '연료가' : '탄약이'} 더 많습니다`, 1.8); return true; }
-      weapons.dropPack(); if (old?.fuel > 0) { const p = player.position(); p.y = player.feetY(); this.packPickup(old.key, p.add(V(0.6, 0, -0.6)), old.fuel); }
+      if (old?.key === T.pack && old.fuel >= (T.fuel ?? max)) { hud.toast(old.fuel >= max ? '이미 가득 찬 배낭을 메고 있습니다' : `메고 있는 배낭에 ${{ 연료: '연료가', 탄약: '탄약이', 보급: '보급이' }[P.unit]} 더 많습니다`, 1.8); return true; }
+      weapons.dropPack(); if (old?.fuel > 0 || old?.key === 'suppack') { const p = player.position(); p.y = player.feetY(); this.packPickup(old.key, p.add(V(0.6, 0, -0.6)), old.fuel); }
       weapons.givePack(T.pack, T.fuel); audio.pickup();
-      const G = WEAPONS[P.feeds]; hud.toast(`${P.name} 착용 · ${SLOT_ORDER[2] === P.feeds ? `${G.name}에 연결됨` : `${G.name}을(를) 들면 이어집니다`}`, 2.4);
+      const G = WEAPONS[P.feeds]; hud.toast(!G ? `${P.name} 착용 · 보급 ${weapons.pack.fuel}개 · ${document.body.classList.contains('touchUI') ? '보급 버튼' : 'B'}: 꺼내 쓰기` : `${P.name} 착용 · ${SLOT_ORDER[2] === P.feeds ? `${G.name}에 연결됨` : `${G.name}을(를) 들면 이어집니다`}`, 2.4);
       this.dropItem(it); if (it.nid) this.tx({ k: 'wpk', id: it.nid });
       return true;
     }
     if (T.kind === 'supply') {
-      const g = weapons.restock({ nades: 2 + (T.plus > 0), stims: 2 + (T.plus > 1) });   // 탄약 절반 · 수류탄 · 주사기 (모두 최대치까지만)
-      const ar = Math.min(player.armorMax - player.armor, Math.ceil(player.armorMax * 0.4)); if (ar > 0) player.armor += ar;
-      const got = [g.ammo && '탄약', g.fuel && '연료', g.nades && `수류탄 +${g.nades}`, g.stims && `주사기 +${g.stims}`, ar > 0 && `방탄 +${Math.round(ar)}`].filter(Boolean);
+      const got = weapons.supplyBox({ nades: 2 + (T.plus > 0), stims: 2 + (T.plus > 1) });   // 탄약 절반 · 수류탄 · 주사기 · 방탄판 (모두 최대치까지만)
       if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return true; }
       audio.pickup(); this.supTaken = (this.supTaken | 0) + 1; this.dropItem(it); this.tx({ k: 'wpk', id: it.nid });   // 멀티: 상자 네 개를 나눠 씀
       hud.toast(`${got.join(' · ')} · 남은 상자 ${it.pod.items.filter(q => q.enabled).length}`, 2.2);
@@ -1356,7 +1355,7 @@ export class StrikeOps {
   }
   // 포드 호출: 부르자마자 포드와 안에 실을 물건을 만들고 그림(3인칭 · 1인칭)을 받기 시작 → POD_FALL 초 전에 하늘에 나타남
   podCall(C, pos, delay, from, nid, ghost, up) {
-    const F = this.makePod(C.cat === 'weapon' ? 'weapon:' + C.weapon : C.id, pos.clone(), Math.atan2(from.x - pos.x, from.z - pos.z), nid, ghost, up);
+    const F = this.makePod(C.pack ? 'pack:' + C.pack : C.cat === 'weapon' ? 'weapon:' + C.weapon : C.id, pos.clone(), Math.atan2(from.x - pos.x, from.z - pos.z), nid, ghost, up);
     this.events.push({ t: delay - POD_FALL, fn: () => this.dropPod(F) });
   }
   // 신호기 + 하늘로 솟는 얇은 빛기둥(도착할 때까지) + 위험 반경 고리
@@ -1536,7 +1535,7 @@ export class StrikeOps {
   packPickup(key, p, fuel = null) {
     const P = PACKS[key], it = { type: 'pve', id: 'pv_k' + rand01(), pos: p.clone().add(V(0, 0.4, 0)), label: `${P.name} 메기`, enabled: true, pve: { kind: 'pack', pack: key, fuel } };
     this.c.level.interactables.push(it); this.items.push(it);
-    const g = new THREE.Group(), m = packMesh(key); g.position.copy(p); g.rotation.y = p.x * 2.1; m.position.y = 0.28; g.add(m); box(g, 0.5, 0.02, 0.05, glow(0x47a8ff), 0, 0.02, 0.24);
+    const g = new THREE.Group(), m = packMesh(key, fuel); g.position.copy(p); g.rotation.y = p.x * 2.1; m.position.y = 0.28; g.add(m); box(g, 0.5, 0.02, 0.05, glow(0x47a8ff), 0, 0.02, 0.24);
     this.root.add(g); it.pve.mesh = g;
   }
   streak(q) { const { effects } = this.c; for (let k = 0; k < 6; k++) effects.emit(q.clone().setY(q.y + 6 + k * 5), { vel: [0, -60, 0], life: 0.2, size: [0.5, 0.3], tex: 'spark', additive: true, color: 0xffc070 }); }
@@ -1544,10 +1543,12 @@ export class StrikeOps {
   makePod(kind, pos, yaw, nid, ghost, up) {
     const F = { kind, pos, nid, ghost, up, items: [], ready: false, t: 0 }, wait = [], { weapons } = this.c;
     if (SENTRY[kind]) { F.tur = turretModel(kind === 'rsentry', kind === 'gsentry'); F.P = new DropPod({ yaw, sentry: F.tur.g }); }
+    else if (STRATAGEMS[kind]?.post) { F.post = postModel(); F.post.g.rotation.y = Math.PI; F.P = new DropPod({ yaw, sentry: F.post.g, grow: true }); wait.push(F.post.ready); }   // 거치포: 부른 사람 반대쪽을 봄
     else {
       F.P = new DropPod({ yaw });
       const hang = (side, y, obj, pve, label, id, wkey) => { const h = F.P.mount(side, y, obj); F.items.push({ type: 'pve', id: 'pv_pod' + id, side, y, label, enabled: false, nid: id, wkey, pod: F, pve: { ...pve, mesh: h } }); if (obj.userData.ready) wait.push(obj.userData.ready); };
       if (kind === 'supply') for (let i = 0; i < 4; i++) hang(i >> 1, i % 2 ? 0.5 : 1.16, supplyCase(), { kind: 'supply', plus: val(up, 'mag', 'uses') }, '보급 상자 챙기기', `${nid}s${i}`);
+      else if (kind.startsWith('pack:')) { const k = kind.slice(5); hang(0, 0.95, rackPack(k), { kind: 'pack', pack: k, fuel: null }, `${PACKS[k].name} 메기`, nid + 'p'); }
       else {
         const key = kind.slice(7), W = WEAPONS[key], ex = extraReserve(W, val(up, 'mag')), ammo = ex ? { mag: W.mag, reserve: W.reserve + ex } : null;
         for (let i = 0; i < (W.disposable ? 2 : 1); i++) hang(i, 0.85, rackGun(key), { kind: 'weapon', weapon: key, ammo }, `${W.name} 꺼내기`, nid + (i ? 'b' : ''), key);   // 하나면 한쪽 면에만 · 일회용은 양면에 하나씩
@@ -1567,7 +1568,7 @@ export class StrikeOps {
     F.P.land(p); this.pods.push(F);
     for (let k = 0; k < 20; k++) { const a = k / 20 * 6.28; effects.emit(p.clone().setY(p.y + 0.2), { vel: [Math.cos(a) * rnd(4, 9), rnd(0.6, 2.4), Math.sin(a) * rnd(4, 9)], life: rnd(0.9, 1.8), size: [0.8, 3.2], tex: 'dust', color: 0x7d7566, opacity: 0.5, drag: 2.2 }); }
     effects.shake = Math.max(effects.shake, Math.max(0, 0.8 - camera.position.distanceTo(p) / 40));
-    while (this.pods.length > 8) { const i = Math.max(0, this.pods.findIndex(q => !q.items.some(it => it.enabled) && q.P.state === 'open')); this.dropPodOut(this.pods.splice(i, 1)[0]); }   // 오래된 빈 포드부터 치움
+    while (this.pods.length > 8) { const i = Math.max(0, this.pods.findIndex(q => !q.items.some(it => it.enabled) && q.P.state === 'open' && !(q.post && this.c.pveh?.list.some(v => v.m === q.post)))); this.dropPodOut(this.pods.splice(i, 1)[0]); }   // 오래된 빈 포드부터 치움
     void player;
   }
   dropPodOut(F) { for (const it of F.items) if (it.enabled) this.dropItem(it); F.P.g.removeFromParent(); if (F.col) this.c.physics.world.removeCollider(F.col, false); F.col = null; }
@@ -1585,12 +1586,17 @@ export class StrikeOps {
             this.turrets.push({ ...F.tur, t: 0.6, life: Q.life * ks, ammo: Math.round(Q.ammo * ks), fireT: 0.8, target: null, scanT: 0, rocket: F.kind === 'rsentry', Q, ghost: F.ghost });
             return;
           }
+          if (F.post) {   // 거치포: 사람이 붙어 쏘는 자리 (playerVehicles.js 의 고정 탈것)
+            this.root.attach(F.post.g); const m = F.post; m.g.scale.setScalar(1); this.c.pveh?.addPost(F.kind, m, F.P.yaw + Math.PI, { nid: F.nid, ghost: F.ghost, k: 1 + val(F.up, 'sen') });
+            if (!F.ghost) comms.triggerRadioComms('TF-09 HQ', '거치포 설치 완료. 방패 뒤로 가서 잡아.', 2.4);
+            return;
+          }
           F.col = physics.addStaticBox(F.pos.x, F.pos.y + 1.05, F.pos.z, 0.6, 1.05, 0.34, F.P.yaw);
           for (const it of F.items) {
             if (this.taken.has(it.nid)) { it.pve.mesh.removeFromParent(); continue; }   // 동료가 먼저 집음
             const s = it.side ? -1 : 1; it.pos = F.P.itemPos(it.side, it.y); it.face = [Math.sin(F.P.yaw) * s, Math.cos(F.P.yaw) * s]; it.enabled = true; level.interactables.push(it); this.items.push(it);
           }
-          if (!F.ghost) comms.triggerRadioComms('TF-09 HQ', F.kind === 'supply' ? '보급품 도착. 상자는 네 개다.' : `${WEAPONS[F.kind.slice(7)].name} 도착. 포드에서 꺼내.`, 2);
+          if (!F.ghost) comms.triggerRadioComms('TF-09 HQ', F.kind === 'supply' ? '보급품 도착. 상자는 네 개다.' : `${F.kind.startsWith('pack:') ? PACKS[F.kind.slice(5)].name : WEAPONS[F.kind.slice(7)].name} 도착. 포드에서 꺼내.`, 2);
         },
       }, F.ready);
     }
@@ -1658,7 +1664,7 @@ export class StrikeOps {
       T.fireT -= dt;
       if (T.rocket) {   // 로켓 포탑: 2초마다 로켓 한 발 (가장 가까운 적)
         if (T.fireT <= 0 && Math.abs(dy) < 0.1) {
-          T.fireT = 2.2; T.ammo--;
+          T.fireT = T.Q.every; T.ammo--;
           if (T.ghost) continue;   // 동료 로켓 포탑: 로켓은 부른 사람 쪽에서 날아옴 (여기선 돌기만)
           const dir = c.clone().sub(muzzle).normalize();
           this.c.launch?.('rocket', muzzle.clone(), dir.multiplyScalar(WEAPONS.rocket.proj.speed));
@@ -1680,7 +1686,7 @@ export class StrikeOps {
         if (hit && T.ghost) { effects.impact(hit.point, dir.clone().negate(), 'flesh'); end = hit.point; }   // 동료 포탑: 모양만
         else if (hit) {
           const x = hit.object.userData.dummy, zone = hit.object.userData.zone, info = { point: hit.point, dir, proxy: hit.object, force: 1.6 };
-          info.stagger = 1; const killed = x.hit(zone === 'head' ? T.Q.head : T.Q.dmg, info);
+          info.stagger = 1; info.gun = T.Q.pen; const killed = x.hit(zone === 'head' ? T.Q.head : T.Q.dmg, info);
           if (killed) { stats.kills++; hud.kill(false, 'sentry'); }
           if (info.surf) effects.blood(info.surf, dir, info.exit, zone); else effects.impact(hit.point, dir.clone().negate(), 'flesh');
           end = hit.point;
@@ -2086,7 +2092,7 @@ export class StrikeOps {
     if (this.phase === 'exfil') this.placeMark(this.mark('exfil', this.ship ? '탑승' : '탈출', 'ex'), [this.exfil.x, this.exfil.y + 2.5, this.exfil.z]);
     for (const F of this.pods) {   // 포드: 남은 것 개수와 함께 표시 하나
       const n = F.items.filter(it => it.enabled).length; if (!n) continue;
-      this.placeMark(this.mark('pod' + F.nid, (F.kind === 'supply' ? '보급' : WEAPONS[F.items[0].wkey].short) + (n > 1 ? ` ×${n}` : ''), 'sup'), [F.pos.x, F.pos.y + 2.4, F.pos.z]);
+      this.placeMark(this.mark('pod' + F.nid, (F.kind === 'supply' ? '보급' : F.kind.startsWith('pack:') ? PACKS[F.kind.slice(5)].short + ' 배낭' : WEAPONS[F.items[0].wkey].short) + (n > 1 ? ` ×${n}` : ''), 'sup'), [F.pos.x, F.pos.y + 2.4, F.pos.z]);
     }
     for (const it of this.items) if (it.pve?.kind === 'weapon' && it.enabled && !it.pod) this.placeMark(this.mark(it.id, WEAPONS[it.wkey].short, 'sup'), [it.pos.x, it.pos.y + 0.8, it.pos.z]);
     for (const [id, m] of this.markEls) if (!m._used) { m.remove(); this.markEls.delete(id); }

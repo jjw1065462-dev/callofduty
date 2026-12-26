@@ -1,7 +1,7 @@
 // HUD 갱신 (값이 바뀔 때만 DOM 수정)
 import { drawWildMap } from './wildMap.js';
 import * as THREE from 'three';
-import { WEAPONS, SLOT_ORDER, PACKS, ARMOR, magsLeft } from '../weapons/config.js';
+import { WEAPONS, SLOT_ORDER, PACKS, ARMOR, magsLeft, isLight } from '../weapons/config.js';
 import { magIcon } from './magIcon.js';
 import { settings } from '../settings.js';
 
@@ -30,6 +30,7 @@ const ICON = {
   maxigun: '<svg viewBox="0 0 76 26"><path d="M2 8h7V5h4V1.500h12V5h5v2.500h40V10H30v2h40v2.500H30v2h36V19H30l-3 2H14l-4-4H2z"/><path d="M8 18.500l5 4.500H8.500L2 25v-3z"/></svg>',
   machete: '<svg viewBox="0 0 64 20"><path d="M1 8.500l3-1.500h13v6H5l-1.500 2L1 13zM18 5h3v10h-3zM21 6.500l34-3 7 4.500c-3 4.500-7 6-12 6H21z"/></svg>',
   mace: '<svg viewBox="0 0 64 22"><path d="M1 9h4v4H1zM5 9.700h36v2.600H5zM41 6.500l3-1.500 2-4 2.500 3.500L53 3l-.5 4L59 8l-3 3 3 3-6.500 1 .5 4-4.500-1.500L46 21l-2-4-3-1.500z"/></svg>',
+  suppack: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8 1.500h8V4h1.500A2.500 2.500 0 0 1 20 6.500V21H4V6.500A2.500 2.500 0 0 1 6.500 4H8zM10 3.300V4h4v-.7zM7 7.500v4.700h10V7.500zM7 14v4.700h10V14z"/><path d="M11 8.300h2v1.100h1.500v1.500H13V12h-2v-1.100H9.500V9.400H11zM11 14.800h2v1.100h1.500v1.500H13v1.100h-2v-1.100H9.500v-1.500H11z"/></svg>',
   ammopack: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 5h16v16H4zM6.500 8v10h11V8z"/><path d="M8 9.500h1.800V17H8zM11.100 9.500h1.800V17h-1.800zM14.200 9.500H16V17h-1.800zM8 2h8v2H8z"/></svg>',
   burn: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
   knife: '<svg viewBox="0 0 56 20"><path d="M2 10l14-5h18v10H16zM34 3h3v14h-3zM37 7h15l3 3-3 3H37z"/></svg>',
@@ -123,7 +124,7 @@ export class Hud {
 
     // 무기
     const key = weapons.current, w = weapons.def, s = weapons.state[key];
-    this.set('wname', w.name + '|' + (w.pen ?? ''), () => { e.weaponName.innerHTML = w.name + (w.pen != null && w.kind !== 'none' ? ` <small class="penTag p${w.pen}">관통 ${ARMOR[w.pen]}</small>` : ''); });
+    this.set('wname', w.name + '|' + (w.pen ?? ''), () => { e.weaponName.innerHTML = w.name + (w.pen != null && w.kind !== 'none' ? ` <small class="penTag p${w.pen}">관통 ${ARMOR[w.pen]}</small>` : '') + (w.kind !== 'none' && !w.hidden ? ` <small class="penTag wt${isLight(key) ? 'L' : 'H'}">${isLight(key) ? '경량' : '중량'}</small>` : ''); });
     this.drawAmmo(e, key, w, s, weapons.isReloading(), weapons.feed?.(w));
     const g = weapons.state[SLOT_ORDER[3]].count, f = weapons.state.flash.count;
     this.set('g', g + (weapons.banned?.has(SLOT_ORDER[3]) ? 'x' : ''), v => { e.gCount.textContent = g; e.twG.classList.toggle('empty', g === 0); e.twG.style.display = String(v).endsWith('x') ? 'none' : ''; });
@@ -210,9 +211,10 @@ export class Hud {
   // 배낭 칸 (무기 칸 오른쪽): 멘 배낭 · 남은 양. 급습처럼 장비가 정해진 모드에서는 숨김
   drawPack(weapons) {
     const P = weapons.pack, hide = !!weapons.banned?.size, pc = P ? Math.ceil(P.fuel / P.max * 100) : 0;
+    this.set('packB', !hide && P?.key === 'suppack' ? P.fuel : -1, (n) => { const b = document.getElementById('tPack'); b.hidden = n < 0; b.classList.toggle('empty', n === 0); b.lastElementChild.textContent = Math.max(0, n); });
     this.set('pack', hide ? 'x' : P ? P.key + pc : '-', () => {
       const el = this.packEl; el.hidden = hide; if (hide) return;
-      el.classList.toggle('empty', !P); el.classList.toggle('low', !!P && pc <= 20); el.children[1].innerHTML = ICON[P?.key || 'fuelpack'] || ''; el.children[2].textContent = P ? PACKS[P.key].short : '없음'; el.querySelector('s').style.width = pc + '%';
+      el.classList.toggle('empty', !P); el.classList.toggle('low', !!P && pc <= 20); el.children[1].innerHTML = ICON[P?.key || 'fuelpack'] || ''; el.children[2].textContent = P ? PACKS[P.key].short + (P.key === 'suppack' ? ` ${P.fuel}` : '') : '없음'; el.querySelector('s').style.width = pc + '%';
     });
   }
   // 재장전: 쓰던 탄창이 아래로 떨어져 나감

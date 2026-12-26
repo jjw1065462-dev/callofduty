@@ -10,7 +10,7 @@ import { Soldier } from '../enemies/soldier.js';
 import { SQUAD, tagOf } from './net.js';
 import { opById } from '../meta/operators.js';
 import { canopyModel } from '../modes/insertion.js';
-import { packMesh } from '../modes/dropPod.js';
+import { packMesh, packCount } from '../modes/dropPod.js';
 import { PACKS } from '../weapons/config.js';
 import { skinMeshes } from '../weapons/gunSkins.js';
 
@@ -69,10 +69,11 @@ export class Avatar {
     this.dia.material.map?.dispose(); this.dia.material.map = diamondTex(col, this.tag); this.dia.material.needsUpdate = true;
   }
   // 배낭: 등뼈에 붙여 몸과 함께 움직임
-  setPack(key) {
-    if (key === this.packK) return; this.packK = key; this.packG?.removeFromParent(); this.packG = null;
+  setPack(key, n = 0) {
+    if (key === this.packK) { if (this.packG && n !== this.packN) packCount(this.packM, this.packN = n); return; }
+    this.packK = key; this.packN = n; this.packG?.removeFromParent(); this.packG = null;
     const bone = this.s.nodes.Spine2 || this.s.nodes.Spine1; if (!key || !PACKS[key] || !bone) return;
-    const g = this.packG = new THREE.Group(), m = packMesh(key); bone.updateWorldMatrix(true, false);
+    const g = this.packG = new THREE.Group(), m = this.packM = packMesh(key, n); bone.updateWorldMatrix(true, false);
     g.scale.setScalar(1 / bone.getWorldScale(new THREE.Vector3()).x); m.position.set(0, 0.02, -0.27); m.rotation.y = Math.PI; g.add(m); bone.add(g);
   }
   // 급습: 권총 · 진압 방패 · 총 손전등 (q = 받은 상태, shield() 방패 모델)
@@ -135,10 +136,10 @@ export class Avatars {
     if (A && B.ts > A.ts && T <= B.ts) {
       const k = Math.max(0, Math.min(1, (T - A.ts) / (B.ts - A.ts)));
       return { x: A.p[0] + (B.p[0] - A.p[0]) * k, y: A.p[1] + (B.p[1] - A.p[1]) * k, z: A.p[2] + (B.p[2] - A.p[2]) * k,
-        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop, tb: B.tb, bp: B.bp, ch: B.ch | 0, s: B, vy: (B.p[1] - A.p[1]) / Math.max(1, B.ts - A.ts) * 1000 };
+        yaw: lerpA(A.yaw, B.yaw, k), pitch: A.pitch + (B.pitch - A.pitch) * k, vx: B.v[0], vz: B.v[1], st: B.st, run: B.run, ads: B.ads, dead: B.dead, drop: B.drop, tb: B.tb, bp: B.bp, bn: B.bn, pm: B.pm, ch: B.ch | 0, s: B, vy: (B.p[1] - A.p[1]) / Math.max(1, B.ts - A.ts) * 1000 };
     }
     const L = buf[buf.length - 1].s, ex = Math.max(0, Math.min(MAX_EXTRA, T - L.ts)) / 1000;   // 늦음: 마지막 속도로 조금만 앞으로
-    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop, tb: L.tb, bp: L.bp, ch: L.ch | 0, s: L, vy: 0 };
+    return { x: L.p[0] + L.v[0] * ex, y: L.p[1], z: L.p[2] + L.v[1] * ex, yaw: L.yaw, pitch: L.pitch, vx: L.v[0], vz: L.v[1], st: L.st, run: L.run, ads: L.ads, dead: L.dead, drop: L.drop, tb: L.tb, bp: L.bp, bn: L.bn, pm: L.pm, ch: L.ch | 0, s: L, vy: 0 };
   }
 
   update(dt, net, camera, exclude = null, filter = undefined) {
@@ -194,7 +195,8 @@ export class Avatars {
       // 강하: 자유 낙하는 엎드린 자세로 기울임 · 낙하산은 몸 위에 캐노피
       const ff = (air && S.ch === 2) || !!S.tb;   // tb: 오토바이에서 튕겨 나가는 중
       if (ff || a.ff) { a.s.body.rotation.x = ff ? -1.25 : 0; if (ff) a.s.body.position.y = 0.9 * a.h; a.ff = ff; }
-      a.setPack(S.bp || null);
+      a.setPack(S.bp || null, S.bn | 0);
+      if (!!S.pm !== !!a.pm) { a.pm = !!S.pm; a.s.rifle.visible = !a.pm; }   // 거치포를 잡은 동료: 두 손은 거치포에 (소총은 안 보임)
       a.chute(air && S.ch === 3, P, Math.hypot(S.vx, S.vz) > 0.8 ? Math.atan2(-S.vx, -S.vz) : S.yaw, dt);
       // 이름표 · 마름모
       const d = camera.position.distanceTo(P), top = P.y + 1.95 * a.h - (down ? 0.85 : 0.45 * a.crouchK);

@@ -85,7 +85,7 @@ export class CoopFx {
   }
   draw(slot, e) {
     const [key, , ends, fdir] = e, W = WEAPONS[key]; if (!W) return;
-    const mz = this.muzzleOf(slot); if (!mz) return;
+    const mz = (key === 'vpost' && this.o.postMuzzle?.(slot)) || this.muzzleOf(slot); if (!mz) return;   // 거치포: 동료 손이 아니라 거치포 총구
     this.got.sh++;
     const { effects } = this.o;
     if (fdir) {   // 화염 줄기 (0.1초 분량)

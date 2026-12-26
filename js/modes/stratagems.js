@@ -1,25 +1,28 @@
 // 스트라타젬 (강습 작전 지원 요청): 방향 코드(↑↓←→)를 입력한 뒤 사격(K)으로 조준한 곳에 호출
 //   한 판에 4개를 '출격 준비' 화면에서 고름 + 보급 투하는 항상 있음. 호출하면 재사용 대기(쿨타임)
-//   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑은 → 로, 보급 · 차량은 ↓ 로 시작
+//   코드 규칙: 지원 무기는 ← 로, 공중 지원은 ↑ 로, 포탑 · 방어는 → 로, 보급 · 차량은 ↓ 로 시작
+const GUN_CD = 290;   // 지원 무기 · 보급: 4분 50초 (예외: 일회용 고폭탄 · 대전차 고폭탄은 몇 발 쏘고 버리는 것이라 짧음, 맥시건은 더 김)
 export const STRATAGEMS = {
   // ─ 지원 무기: 포드로 떨어지고(부른 뒤 7초: dropPod.js POD_DELAY), 가서 E 로 꺼내기 (지원 무기 칸은 하나) ─
-  sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: 150, color: 0x47a8ff, weapon: 'sniper' },
-  launcher: { name: '유탄발사기', cat: 'weapon', code: 'LDRUU', cd: 150, color: 0x47a8ff, weapon: 'launcher' },
-  flamer:   { name: '화염방사기', cat: 'weapon', code: 'LUUDL', cd: 150, color: 0x47a8ff, weapon: 'flamer' },
-  mg:       { name: '기관총', cat: 'weapon', code: 'LDDRU', cd: 150, color: 0x47a8ff, weapon: 'mg' },
-  lmg:      { name: '경기관총', cat: 'weapon', code: 'LDUUR', cd: 120, color: 0x47a8ff, weapon: 'lmg' },
-  minigun:  { name: '미니건', cat: 'weapon', code: 'LDLUR', cd: 180, color: 0x47a8ff, weapon: 'minigun' },
-  rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: 180, color: 0x47a8ff, weapon: 'rocket' },
+  sniper:   { name: '저격소총', cat: 'weapon', code: 'LDUDR', cd: GUN_CD, color: 0x47a8ff, weapon: 'sniper' },
+  launcher: { name: '유탄발사기', cat: 'weapon', code: 'LDRUU', cd: GUN_CD, color: 0x47a8ff, weapon: 'launcher' },
+  flamer:   { name: '화염방사기', cat: 'weapon', code: 'LUUDL', cd: GUN_CD, color: 0x47a8ff, weapon: 'flamer' },
+  mg:       { name: '기관총', cat: 'weapon', code: 'LDDRU', cd: GUN_CD, color: 0x47a8ff, weapon: 'mg' },
+  lmg:      { name: '경기관총', cat: 'weapon', code: 'LDUUR', cd: GUN_CD, color: 0x47a8ff, weapon: 'lmg' },
+  minigun:  { name: '미니건', cat: 'weapon', code: 'LDLUR', cd: GUN_CD, color: 0x47a8ff, weapon: 'minigun' },
+  rocket:   { name: '로켓발사기', cat: 'weapon', code: 'LRDLU', cd: GUN_CD, color: 0x47a8ff, weapon: 'rocket' },
   dhe:      { name: '일회용 고폭탄 발사기', cat: 'weapon', code: 'LRDRU', cd: 170, color: 0x47a8ff, weapon: 'dhe' },   // 두 개가 한 번에 · 한 발씩 쏘고 버림
   // Volume 1: 전장의 화신
-  crocket:  { name: '집속탄 로켓 발사기', cat: 'weapon', code: 'LRLUD', cd: 180, color: 0x47a8ff, weapon: 'crocket' },
-  stickygl: { name: '점착 유탄 발사기', cat: 'weapon', code: 'LDRDL', cd: 150, color: 0x47a8ff, weapon: 'stickygl' },
+  crocket:  { name: '집속탄 로켓 발사기', cat: 'weapon', code: 'LRLUD', cd: GUN_CD, color: 0x47a8ff, weapon: 'crocket' },
+  stickygl: { name: '점착 유탄 발사기', cat: 'weapon', code: 'LDRDL', cd: GUN_CD, color: 0x47a8ff, weapon: 'stickygl' },
   athe:     { name: '대전차 고폭탄 발사기', cat: 'weapon', code: 'LURRD', cd: 70, color: 0x47a8ff, weapon: 'athe' },   // 한 발짜리 두 발 · 쿨타임 짧음
   // Volume 3: 자유의 횃불 (포드 앞면에 크리메이터 · 뒷면에 연료통 배낭)
-  cremator: { name: '크리메이터', cat: 'weapon', code: 'LULDUR', cd: 240, color: 0x47a8ff, weapon: 'cremator' },
+  cremator: { name: '크리메이터', cat: 'weapon', code: 'LULDUR', cd: GUN_CD, color: 0x47a8ff, weapon: 'cremator' },
   // Volume 4: 화력 지원 (맥시건: 포드 앞면에 총 · 뒷면에 탄약 배낭 · 쿨타임이 아주 김)
-  hmg:      { name: '중기관총', cat: 'weapon', code: 'LDRLD', cd: 210, color: 0x47a8ff, weapon: 'hmg' },
+  hmg:      { name: '중기관총', cat: 'weapon', code: 'LDRLD', cd: GUN_CD, color: 0x47a8ff, weapon: 'hmg' },
   maxigun:  { name: '맥시건', cat: 'weapon', code: 'LURDLU', cd: 420, color: 0x47a8ff, weapon: 'maxigun' },
+  // Volume 0 6단계: 보급 배낭 (총 없이 배낭만)
+  suppack:  { name: '보급 배낭', cat: 'weapon', code: 'LDUUD', cd: GUN_CD, color: 0x47a8ff, pack: 'suppack' },
   // ─ 공중 지원: 전투기가 조준점 위를 쓸고 지나가며 폭탄을 줄지어 떨굼 (플레이어 쪽 → 조준 방향으로 날아옴). 위험 반경 안이면 나도 다침 ─
   //   bombs: 폭탄 수, gap: 폭탄 간격(m), jets: 전투기 수(옆으로 나란히), blast: 폭발 종류 (strike.js BLAST)
   strike:   { pen: 3, name: '공중 정밀 타격', cat: 'air', code: 'ULDU', cd: 75, delay: 3.5, color: 0xff4630, bombs: 3, gap: 7, jets: 1, blast: 'airbomb', danger: 16 },
@@ -39,14 +42,16 @@ export const STRATAGEMS = {
   // ─ 차량 (Volume 2: 산업혁명): 수송기가 낙하산으로 떨어뜨림 → E 로 타기 ─
   bike:     { name: '경량 오토바이', cat: 'vehicle', code: 'DLLUR', cd: 150, delay: 3, color: 0xffc040, veh: 'bike' },
   lav:      { name: '경량 공수 차량', cat: 'vehicle', code: 'DLDRU', cd: 300, delay: 3.5, color: 0xffc040, veh: 'lav' },
-  tav:      { name: '전술 공수 차량', cat: 'vehicle', code: 'DLDRL', cd: 360, delay: 3.5, color: 0xffc040, veh: 'tav' },
-  ltank:    { pen: 3, name: '경량 공수 전차', cat: 'vehicle', code: 'DLURDD', cd: 540, delay: 3.5, color: 0xffc040, veh: 'ltank' },
+  tav:      { name: '전술 공수 차량', cat: 'vehicle', code: 'DLDRL', cd: 360, delay: 3.5, color: 0xffc040, veh: 'tav', guns: [['차량 중기관총', 'vhmg']] },
+  ltank:    { pen: 3, name: '경량 공수 전차', cat: 'vehicle', code: 'DLURDD', cd: 540, delay: 3.5, color: 0xffc040, veh: 'ltank', guns: [['주포', 'ptank'], ['동축 기관총', 'vcoax']] },
   // ─ 포탑 ─
   sentry:   { pen: 1, name: '기관총 포탑', cat: 'sentry', code: 'RDLU', cd: 140, color: 0x5dff8a },
   gsentry:  { pen: 1, name: '개틀링 센트리', cat: 'sentry', code: 'RDLRD', cd: 170, color: 0x5dff8a },
   rsentry:  { pen: 3, name: '로켓 포탑', cat: 'sentry', code: 'RDUUL', cd: 180, color: 0x5dff8a },
+  // ─ 방어: 사람이 붙어서 쏘는 고정 무기 (Volume 0 6단계) ─
+  mgpost:   { pen: 3, name: '중기관총 거치포', cat: 'defense', code: 'RUULD', cd: 180, color: 0xb48cff, post: 'vpost' },
   // ─ 보급 (항상 있음, 4칸에 안 들어감) ─
-  supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: 100, color: 0x47a8ff, fixed: true },
+  supply:   { name: '보급 투하', cat: 'supply', code: 'DRUD', cd: GUN_CD, color: 0x47a8ff, fixed: true },
 };
 // 해금 규칙 (docs/progression-plan.md): 처음엔 기관총·공중 정밀 타격만, 나머지는 재화로 하나씩.
 //   테스트 버전이라 지금은 꺼 둠 (enabled: false → 전부 열림)
@@ -56,13 +61,13 @@ export const UNLOCK = {
   cost: { shotgun: 400, dmr: 600, napalm: 500, sentry: 500, launcher: 600, flamer: 700, sniper: 700, minigun: 900, barrage: 900, rocket: 1000, rsentry: 1100 },
 };
 export const PICKABLE = Object.keys(STRATAGEMS).filter(k => !STRATAGEMS[k].fixed);
-export const CAT_NAME = { weapon: '지원 무기', air: '공중 지원', sentry: '포탑', supply: '보급', vehicle: '차량' };
+export const CAT_NAME = { weapon: '지원 무기', air: '공중 지원', sentry: '포탑', defense: '방어', supply: '보급', vehicle: '차량' };
 export const ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
 export const arrows = (code) => [...code].map(c => ARROW[c]).join('');
 
 // 아이콘: 같은 부류는 같은 색 테두리 + 같은 바탕 모양
 //   공중 지원 = 전투기 + 아래에 떨구는 것(흰색)만 다름 · 차량 = 차체 · 포탑 = 삼각대
-export const CAT_COLOR = { weapon: '#47a8ff', air: '#ff5a40', sentry: '#5dff8a', supply: '#dcc79c', vehicle: '#ffc040' };   // supply: 공통 지급(증원 · 보급) = 베이지
+export const CAT_COLOR = { weapon: '#47a8ff', air: '#ff5a40', sentry: '#5dff8a', defense: '#b48cff', supply: '#dcc79c', vehicle: '#ffc040' };   // supply: 공통 지급(증원 · 보급) = 베이지
 // 상점 · 패스 · 장비 카드에 모델 그림이 있는지 (공중 지원은 아이콘만)
 export const hasModel = (id) => STRATAGEMS[id]?.cat !== 'air';
 export const colorOf = (id) => id === 'reinf' ? CAT_COLOR.supply : CAT_COLOR[STRATAGEMS[id]?.cat] || CAT_COLOR.weapon;
@@ -98,6 +103,8 @@ export const SICON = {
   sentry: '<svg viewBox="0 0 24 24"><path d="M3 5.500h10.500v1.200H22v2h-8.500V11H10.800v2.200h1.700l4.800 8.300h-2.600L11 15.300V21.500H8.800V15.300L5.100 21.500H2.500l4.800-8.300H9V11H3z"/><path d="M4.500 3h4.500v1.500H4.500z"/></svg>',
   gsentry: '<svg viewBox="0 0 24 24"><path d="M1.500 3.200h7.800v7.600H1.5zM10 2.800h1.700v8.400H10zM12.400 3.200h10.100v1.700H12.400zM12.400 6.150h10.100v1.700H12.400zM12.400 9.100h10.100v1.700H12.400zM18.300 2.500h1.500v9h-1.5zM8.800 12h2v1.400h1.700l4.800 8.100h-2.600L11 15.400v6.100H8.800v-6.100L5.100 21.500H2.500l4.800-8.100h1.5z"/></svg>',
   rsentry: '<svg viewBox="0 0 24 24"><path d="M2.500 2.500h11.500v3.600H2.500zM2.500 7.100h11.500v3.600H2.500zM15 2.900h3.200L21.500 4.300 18.200 5.700H15zM15 7.500h3.200l3.300 1.400-3.300 1.400H15zM8.800 11.700h2v1.700h1.700l4.800 8.100h-2.600L11 15.400v6.100H8.800v-6.100L5.100 21.500H2.500l4.800-8.100h1.5z"/></svg>',
+  suppack: gun('<path fill-rule="evenodd" d="M8.500 0h7v2.300h1.600A2.400 2.400 0 0 1 19.500 4.700V13h-15V4.700a2.400 2.400 0 0 1 2.400-2.400h1.600zM10.300 1.500v.8h3.400v-.8zM7 5v1.800h10V5zM7 8.500v2.700h10V8.500zM1.500 5.500h2V12h-2zM20.500 5.500h2V12h-2z"/>', '<path fill-rule="evenodd" d="M1.500 14.700h9.700v8.800H1.500zM5.600 16.300v1.900H3.700v1.800h1.900v1.900h1.700V20h1.900v-1.800H7.300v-1.900zM12.800 14.700h9.700v8.800h-9.700zM16.900 16.300v1.900H15v1.800h1.900v1.900h1.700V20h1.900v-1.800h-1.900v-1.900z"/>'),
+  defense: '<svg viewBox="0 0 24 24"><path d="M10.500.8h2.300v5h10.700v1.600H12.800v1.200h10.700v1.600H12.800v3.600h-2.300zM2 5.200h7.600v5.600H7l-1.200 3H3.600l.8-3H2zM.5 6h1v3.800h-1zM8.200 11.700h4.600l.8 5.600h-6.200zM5 18h11l2.500 4.500h-16z"/></svg>',
   vehicle: '<svg viewBox="0 0 24 24"><path d="M3 13l2-5h9l3 4h4v4h-2a2.5 2.5 0 0 0-5 0H9a2.5 2.5 0 0 0-5 0H3z"/><circle cx="6.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M7 8l1-3h5l1 3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
   bike: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.800 12.200a4.700 4.700 0 1 1 0 9.400 4.700 4.700 0 0 1 0-9.400zm0 2.300a2.400 2.400 0 1 0 0 4.800 2.400 2.400 0 0 0 0-4.800zM19.200 12.200a4.700 4.700 0 1 1 0 9.400 4.700 4.700 0 0 1 0-9.400zm0 2.300a2.400 2.400 0 1 0 0 4.800 2.400 2.400 0 0 0 0-4.800z"/><path d="M1.800 7.600h7.400l1.600 1.300 1.500-2.100h3.200l-.9-2.700h-2V2.500h3.200l.7 2.100 2.300-.5v2.700l-1.500.2 2.900 9.200-1.700.6-1.900-5.700-2.300 6.300H9.700l-2.300-4-2.300 3.900-1.500-.9 2.800-5.200L1.800 9.400z"/></svg>',
   tav: '<svg viewBox="0 0 24 24"><path d="M3 13l2-5h9l3 4h4v4h-2a2.5 2.5 0 0 0-5 0H9a2.5 2.5 0 0 0-5 0H3z"/><circle cx="6.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M5 7h3V3h1v4M9 4h8" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>',
@@ -138,6 +145,8 @@ const DESC = {
   sentry: '스스로 적을 찾아 쏘는 기본형 기관총 포탑입니다. 등 뒤나 길목을 맡기기 좋지만, 탄이 넉넉하지 않고 단단한 적에게는 힘이 부족합니다.',
   gsentry: '미니건을 얹은 포탑입니다. 700발을 엄청난 속도로 쏟아부어 몰려드는 무리를 막아 내지만, 한 발의 위력이 약하고 쏘기 전에 총열이 도는 시간이 필요합니다.',
   rsentry: '크고 단단한 적을 로켓으로 노리는 포탑입니다. 중장갑도 뚫고 사거리가 길지만, 로켓이 열두 발뿐이고 가까이 있는 아군도 폭발에 휘말립니다.',
+  suppack: '보급 상자 두 개를 등에 메고 다니는 배낭입니다. 원할 때 언제든 하나씩 꺼내 탄약 절반, 수류탄과 주사기 두 개씩, 방탄판 일부를 채웁니다. 포드의 보급 상자를 챙길 때마다 한 칸씩 다시 차지만, 배낭 칸을 차지해서 연료통이나 탄약 배낭과 같이 멜 수 없습니다.',
+  mgpost: '방패 뒤에 서서 쏘는 쌍열 중기관총입니다. 중장갑까지 뚫는 탄 600발을 쉬지 않고 퍼붓고 정면 공격을 막아 주지만, 자리를 옮길 수 없고 받침대가 천천히 돌아 옆과 뒤가 약합니다. 탄을 다 쓰면 그대로 버려집니다.',
   supply: '보급 상자 네 개를 실은 포드를 떨어뜨립니다. 상자 하나마다 탄약 절반, 수류탄과 주사기 두 개씩, 방탄판 일부를 채워 줍니다. 모든 대원에게 기본으로 지급되며 칸을 차지하지 않습니다.',
 };
 // 무기가 아닌 스트라타젬의 표시용 수치 [이름, 값] (실제 값: strike.js BLAST · SENTRY, playerVehicles.js PVEH)
@@ -154,6 +163,8 @@ const FACTS = {
   nuke: [['폭탄', '1발'], ['폭발 반경', '46m']],
   apmines: [['지뢰', '32개'], ['폭발 반경', '7m']],
   bike: veh(320, '없음', 120, 1), lav: veh(900, '경', 85, 4), tav: veh(1100, '경', 80, 4), ltank: veh(2600, '일반', 45, 2),
+  suppack: [['담긴 보급', '2개'], ['꺼내 쓰기', 'B'], ['다시 채우기', '보급 상자 1개 = 1칸', 1]],
+  mgpost: [['탄약', '600발'], ['재장전', '없음'], ['내구도', '1,000'], ['사수', '1명'], ['겨누는 폭', '앞 45° · 받침대는 천천히 한 바퀴', 1]],
   sentry: [['탄약', '180발'], ['사거리', '48m'], ['작동 시간', '60초']],
   gsentry: [['탄약', '700발'], ['사거리', '46m'], ['작동 시간', '55초']],
   rsentry: [['로켓', '12발'], ['사거리', '70m'], ['작동 시간', '75초']],

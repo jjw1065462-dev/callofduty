@@ -89,5 +89,5 @@ export function setupWarNews({ war, eco, audio, openMap }) {
     ['계정', '로그인한 대원의 임무만 전선에 반영됩니다. 게스트로 깬 임무는 이 기기에 7일 동안 남아 있다가 계정을 만들면 반영됩니다.'],
   ];
   function help(then) { ls.set(K_HELP, 1); show('해방 전쟁 안내', '모든 대원이 함께 싸우는 하나의 전선', `<ol class="wbHelp">${HELP.map(([t, d]) => `<li><b>${t}</b><p>${d}</p></li>`).join('')}</ol>`, [['알겠습니다']], then); }
-  return { card(on) { cardOn = on; drawCard(); }, refresh: drawCard, brief, help, get helped() { return !!ls.get(K_HELP); }, get open() { return !box.hidden; }, close };
+  return { card(on) { cardOn = on; drawCard(); }, refresh: drawCard, brief, help, note: show, get helped() { return !!ls.get(K_HELP); }, get open() { return !box.hidden; }, close };
 }

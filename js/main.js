@@ -40,7 +40,7 @@ import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
 import { Grenades } from './weapons/grenade.js';
 import { Projectiles } from './weapons/projectiles.js';
-import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, ARMOR, BLASTS } from './weapons/config.js';
+import { WEAPONS, SLOT_ORDER, SUPPORT, GRENADES, ARMOR, BLASTS, isLight } from './weapons/config.js';
 import { Vehicles } from './enemies/vehicles.js';
 import { PlayerVehicles } from './modes/playerVehicles.js';
 const G_BASE = Object.fromEntries(GRENADES.map(k => [k, { count: WEAPONS[k].count, max: WEAPONS[k].max }]));
@@ -64,6 +64,7 @@ import { setupWarMap } from './ui/warMap.js';
 import { setupWarNews, pc } from './ui/warNews.js';
 import { WarNet } from './meta/warNet.js';
 import { setupKit } from './ui/kitUI.js';
+import { setupTips } from './ui/tip.js';
 import { setupGearUI } from './ui/gearUI.js';
 import { setupEconomyUI, curChip } from './ui/economyUI.js';
 import { OPERATORS, opById, applyOperatorArms, operatorStats } from './meta/operators.js';
@@ -82,7 +83,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.56.0';
+export const VERSION = '0.57.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -294,7 +295,7 @@ async function boot() {
   function playerHit(dmg, from, kind, round) {   // round: 용의자가 쓴 무기 (급습 방패가 막는지)
     if (player.dead || player.downed || (state !== 'playing' && !(cr.on && state === 'paused')) || strike.boarded) return;   // 같이 하는 급습은 멈춰 있어도 다침
     if (round && raid.on) { dmg *= raid.guard(from, round); if (dmg <= 0) return; dmg = injuries.hit(from, dmg, round); }
-    player.damage(dmg, performance.now(), kind); player.lastCause = 'enemy';
+    pveh.hitFrom = from; player.damage(dmg, performance.now(), kind); pveh.hitFrom = null; player.lastCause = 'enemy';
     const e = camera.position;
     hud.damage(Math.atan2(-(from.x - e.x), -(from.z - e.z)), dmg);
     // 경직: 맞으면 조준선이 튐 (레이스 절반 · 불워크 없음)
@@ -342,6 +343,7 @@ async function boot() {
     onFail: () => raidEnd('down'), onDone: (g) => people.doneFx(g), onResult: (m) => { coop.finished(); if (state === 'rplan' || state === 'loading') { raidPlan.close(); quit(); coop.open(); } else raidShow(m); },
     onSelf: (st) => raidSelf(st), onKill: (head, d) => { stats.kills++; if (head) stats.heads++; hud.kill(head, weapons.current); hud.hitmarker(true, head); audio.kill(head, camera.position.distanceTo(d.root.position)); } });
   player.onHeal = () => { if (injuries.any) { injuries.reset(); hud.toast('부상 치료', 1.2); } };
+  { let t = 0; player.onReloadLock = () => { const n = performance.now(); if (n - t > 2600) hud.toast(`${WEAPONS[weapons.current].name} 재장전 중 — 중량 무기라 달리기 · 점프 · 다이빙 불가`, 1.6); t = n; }; }   // 계속 누르고 있으면 한 번만
   { let t = 0; player.onNoJump = () => { const n = performance.now(); if (n - t > 1500) { t = n; hud.toast(player.stims > 0 ? '다리 부상 — 점프 못 함 · 주사기로 치료' : '다리 부상 — 점프 못 함', 1.2); } }; }
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ ground: ZONE ? level.ground : null, scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind), onSlime: () => { if ((zombies.slimeSaid = (zombies.slimeSaid | 0) + 1) <= 3) hud.toast('점액을 밟음 — 움직임이 느려지고 달릴 수 없음', 1.8); } });
@@ -355,8 +357,8 @@ async function boot() {
   const pveh = new PlayerVehicles({ ground: () => level.terrain ? level.ground : null, scene, physics, camera, effects, audio, hud, comms, dummies, vehicles, player, weapons, playerGroups: PLAYER_GROUPS, figure: (pose = 'seat') => { crewTpl[pose] ??= seatedFigure(scene, operatorTpl, pose); const f = crewTpl[pose].clone(); f.userData.hip = crewTpl[pose].userData.hip; return f; },
     rider: () => { if (!riderS) { riderS = new Soldier(scene, operatorTpl, { p: [0, -60, 0], yaw: 0 }, 17, { physics }); riderS.ring.visible = false; riderS.hitMeshes.length = 0; riderS.manual = true; riderS.noRifle = true; riderS.root.visible = false; } return riderS; },
     explode: (t, p) => explode(t, p), launch: launchP,
-    onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false) });
-  strike.c.pveh = pveh; player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);
+    onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false), onShotFx: (...a) => cfx.shot(...a) });
+  strike.c.pveh = pveh; pveh.net = strike; cfx.o.postMuzzle = (slot) => pveh.postMuzzle(slot); player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
@@ -655,12 +657,19 @@ async function boot() {
     if (CUR_MIS && CUR_MIS.id === m.id && BUILT_DIFF === m.diff && SEED === m.seed && !MPMAP && !zoneRuns) { start('pvez', pt); return; }   // 이미 이 임무의 맵
     location.href = location.pathname + missionUrl(m) + goTail(pt);
   };
+  setupTips();   // 경량 · 중량 표시에 손을 대면 설명
   const warMap = setupWarMap({ eco, audio, onGo: goMission, war, onHelp: () => warNews.help(), onBack: () => warSoon() });
   const warNews = setupWarNews({ war, eco, audio, openMap: (pt) => openWarMap({ pointer: pt }) });
   // 처음 여는 사람에게는 해방 전쟁 안내부터
   const openWarMap = (o) => { warMap.open(o); if (war.ready && !warNews.helped) warNews.help(); };
   // 로비가 비어 있을 때 전황 보고 (바뀐 것이 있을 때만)
-  const warCheck = () => { if (bootDone && state === 'title' && menu.current === 'title' && !tutAsk && !AAR.open && !coop.isOpen() && !warMap.isOpen() && !prep.isOpen() && $('acct').hidden && !account.needsLogin && tutDone('basic')) warNews.brief(); };
+  const warCheck = () => { if (bootDone && state === 'title' && menu.current === 'title' && !tutAsk && !AAR.open && !coop.isOpen() && !warMap.isOpen() && !prep.isOpen() && $('acct').hidden && !account.needsLogin && tutDone('basic')) lvNote() || warNews.brief(); };
+  // 레벨 표가 바뀐 뒤 처음 들어온 대원: 지금까지 모은 경험치로 다시 센 레벨을 한 번 알려 줌
+  const lvNote = () => {
+    const n = !warNews.open && account.lvNews(); if (!n) return false; const L = n.to;
+    warNews.note('레벨이 다시 정해졌습니다', '최고 레벨 80 → 100', `<div class="lvn"><span><small>예전</small><b>Lv ${n.from}</b></span><i></i><span class="to">${insignia(L.rank.idx)}<small>${L.rank.name}</small><b>Lv ${L.lv}</b></span></div><p class="wbLead">만렙이 100레벨로 늘고, 레벨마다 필요한 경험치도 늘었습니다. 모은 경험치 <b>${n.xp.toLocaleString()}</b>은 그대로이고, 레벨만 새 기준으로 다시 계산했습니다. 이미 받은 장비와 재화는 바뀌지 않습니다.</p>`, [['확인']], warSoon);
+    audio.hudBlip?.(1); return true;
+  };
   const warSoon = () => setTimeout(warCheck, 500);
   let warUser = account.id;
   war.onChange = () => { warMap.refresh(); warNews.refresh(); warCheck(); };
@@ -1117,7 +1126,7 @@ async function boot() {
   const myNetState = () => {
     const p = player.position(), v = player.vel, r2 = (x) => Math.round(x * 100) / 100, r3 = (x) => Math.round(x * 1000) / 1000;
     return { ts: Math.round(performance.now()), p: [r2(p.x), r2(player.feetY()), r2(p.z)], v: [r2(v.x), r2(v.z)], yaw: r3(player.yaw), pitch: r3(player.pitch),
-      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, ...(pveh.fly ? { tb: 1 } : {}), board: strike.boarded ? 1 : 0, ...cr.state(), ...(weapons.pack ? { bp: weapons.pack.key } : {}),
+      st: player.stance, run: player.sprinting ? 1 : 0, ads: weapons.current?.adsAmount?.() > 0.5 ? 1 : 0, dead: player.dead || state === 'dead' ? 1 : 0, drop: strike.drop ? 1 : 0, ...(pveh.fly ? { tb: 1 } : {}), ...(pveh.ride?.v.post ? { pm: 1 } : {}), board: strike.boarded ? 1 : 0, ...cr.state(), ...(weapons.pack ? { bp: weapons.pack.key, ...(weapons.pack.key === 'suppack' ? { bn: weapons.pack.fuel } : {}) } : {}),
       ch: strike.drop ? (player.chute === 'free' ? 2 : player.chute === 'open' ? 3 : 1) : 0 };   // 강하: 1 수송기 안 · 2 자유 낙하 · 3 낙하산
   };
   const pause = () => {
@@ -1546,7 +1555,17 @@ async function boot() {
       const ex = it.pos.x - (it.face?.[0] || 0) * 0.6 - c.x, ey = it.pos.y - c.y, ez = it.pos.z - (it.face?.[1] || 0) * 0.6 - c.z, l = Math.hypot(ex, ey, ez) || 1, s = h - 1.6 * (ex * d.x + ey * d.y + ez * d.z) / l;
       if (s < bs) { bs = s; best = it; }
     }
-    return best;
+    return best || (strike.active && strike.coopOn ? matePack(p, d) : null);
+  }
+  // 보급 배낭을 멘 동료의 등 뒤: 상자 하나 꺼내기
+  function matePack(p, d) {
+    for (const [slot, a] of avatars.list) {
+      const S = a.cur; if (!S || S.dead || S.bp !== 'suppack' || !(S.bn > 0) || !a.s.root.visible) continue;
+      const x = S.x - p.x, z = S.z - p.z, h = Math.hypot(x, z); if (h > 1.9 || h < 0.2 || Math.abs(S.y - player.feetY()) > 1.2) continue;
+      if ((x * d.x + z * d.z) / h < 0.5 || (x * -Math.sin(S.yaw) + z * -Math.cos(S.yaw)) / h < 0.35) continue;   // 등 쪽에서 바라볼 때만
+      return { type: 'pve', label: `동료 배낭에서 보급 꺼내기 · 남은 ${S.bn}`, pve: { kind: 'mate', slot } };
+    }
+    return null;
   }
 
   // 전체 지도 열기·닫기 (PC: 마우스 잠금을 풀어 끌 수 있게, 닫으면 다시 잠금)
@@ -1584,6 +1603,8 @@ async function boot() {
       if (player.heal()) { audio.pickup(); hud.toast(`치료 주사기 · 남은 ${player.stims}`, 1.4); }
       else if (!player.dead) hud.toast(player.stims <= 0 ? '치료 주사기가 없습니다 · 보급에서 채우세요' : player.health >= player.healthMax ? '다친 곳이 없습니다' : '', 1.2);
     }
+    // B: 보급 배낭에서 하나 꺼내 씀
+    if ((input.hit('KeyB') || input.tap.has('pack')) && !(strike.active && strike.menu) && weapons.pack?.key === 'suppack') weapons.usePack();
     if (hitAny('Tab', 'KeyM') && !(strike.active && strike.menu)) mapShow(!bigMap.open);
     const pve = strike.active;   // 강습 작전 · 교전 · 웨이브: 스트라타젬
     if (pve && (input.hit('KeyZ') || input.tap.has('call'))) strike.toggleMenu();
@@ -1625,7 +1646,7 @@ async function boot() {
       if ((input.hit('KeyT') || input.tap.has('seat'))) pveh.switchSeat();
       if (interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.exit(); }
       player.jumpQueued = false; player.diveQueued = false; player.stanceQueued = -1;
-      if ($('tSeat').hidden) { $('tSeat').hidden = false; document.body.classList.add('riding'); }
+      if ($('tSeat').hidden) { $('tSeat').hidden = false; document.body.classList.add('riding'); document.body.classList.toggle('posted', !!pveh.ride?.v.post); }
       return null;
     }
     if (!$('tSeat').hidden) { $('tSeat').hidden = true; document.body.classList.remove('riding'); }
@@ -1715,7 +1736,7 @@ async function boot() {
     const rp = well ? raid.prompt(uiMode === 'touch' ? 'btn' : false) : cr.me.st === 'out' && uiMode === 'touch' && cr.ups().length > 1 ? '다음' : null;
     $('tInteract').hidden = !it && !tdTarget && !vPrompt && !rp;
     if (rp) { if ($('tInteract').textContent !== rp) $('tInteract').textContent = rp; }
-    else if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? '내리기' : '타기') : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
+    else if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? pveh.ride.v.post ? '놓기' : '내리기' : vPrompt.includes('잡기') ? '잡기' : '타기') : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
     { const h = input.locked || uiMode !== 'keyboard'; if ($('clickHint').hidden !== h) $('clickHint').hidden = h; }
     { const t = ['앉기', '앉음', '엎드림'][player.stance]; if ($('tCrouch').textContent !== t) { $('tCrouch').textContent = t; $('tCrouch').classList.toggle('lit', player.stance > 0); } }
     const kind = WEAPONS[weapons.current].kind;
@@ -1735,6 +1756,7 @@ async function boot() {
 
     acc += dt; let n = 0;
     while (acc >= STEP && n < 5) {
+      player.reloadLock = !riding && weapons.isReloading() && !isLight(weapons.current);   // 중량 무기: 재장전이 끝날 때까지 달리기 · 점프 · 다이빙 못 함
       player.fixedUpdate(STEP, { move: riding ? { x: 0, y: 0 } : move, sprint, ads: ads && kind === 'gun' });
       pveh.fixedUpdate(STEP, { move, brake: input.down('Space') });
       physics.world.step(); dummies.afterStep(); zombies.afterStep();
@@ -1745,6 +1767,7 @@ async function boot() {
     player.update(dt, now);
     footsteps();
 
+    pveh.postLimit();
     placeCamera(acc / STEP, dt);
     const callBlock = strike.blocksFire(fire);
     physics.skipBody = pveh.riddenBody();   // 탄 차량 안에서 쏜 총알·수류탄·로켓은 내 차를 무시

@@ -100,7 +100,7 @@ export function hdProps(flat, PR, X, OP) {
   def('desklamp', ['more/tlamp'], null, (g) => PL(g, 'more/tlamp', v => v.y > 0.24));
   def('ice', ['more/icem'], [0.55, 0.75, 0.38], (g) => P(g, 'more/icem'));
   def('lowT', ['more/ltab'], [0.52, 0.22, 0.36], (g, s = 1) => { P(g, 'more/ltab'); const r = rng(s * 191 + 7); for (let i = 0; i < 2; i++) bottle(g, -0.3 + i * 0.42 + r() * 0.1, 0.44, -0.12 + r() * 0.2, GLS[Math.floor(r() * 8)], 0.3); for (let i = 0; i < 4; i++) add(g, cyl(0.032, 0.026, 0.09, 8), F(0xcfd8da, 0.12, 0.1), -0.1 + r() * 0.5, 0.485, -0.2 + r() * 0.4); });
-  def('sbus', ['edu/bus'], [1.24, 1.35, 5.0], (g) => P(g, 'edu/bus'));
+  def('sbus', ['bus/bus'], [1.3, 1.5, 5.2], (g, no = 1) => { P(g, 'bus/bus'); P(g, 'bus/n' + no); });   // 스쿨버스: no = 번호 스티커 1~3
   def('exam', ['edu/exam'], [0.36, 0.38, 0.98], (g) => P(g, 'edu/exam', { sz: 0.96 }));
   def('vital', ['edu/vital'], null, (g) => P(g, 'edu/vital'));
   def('medcur', ['edu/medcur'], null, (g) => P(g, 'edu/medcur'));

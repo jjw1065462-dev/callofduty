@@ -81,7 +81,7 @@ export class Weapons {
   }
 
   // ─ 배낭 칸: 하나만 멤 · 이어지는 지원 무기(PACKS.feeds)는 배낭 연료부터 씀 ─
-  packMax(key) { return Math.round(PACKS[key].max * (key === 'ammopack' ? this.ammoMul : this.fuelMul || 1)); }
+  packMax(key) { return Math.round(PACKS[key].max * (key === 'ammopack' ? this.ammoMul : key === 'fuelpack' ? this.fuelMul || 1 : 1)); }
   givePack(key, fuel = null) { const max = this.packMax(key); this.pack = { key, fuel: Math.max(0, Math.min(max, fuel ?? max)), max }; this.hoseOn = false; }
   dropPack() { const p = this.pack; this.pack = null; this.hoseOn = false; this.hoseT = 0; return p && { key: p.key, fuel: p.fuel }; }
   clearGear() { this.dropPack(); return this.clearSupport(); }   // 지원 무기 + 배낭 (판이 끝나거나 새로 시작할 때)
@@ -232,7 +232,7 @@ export class Weapons {
   }
 
   // 보급 상자 하나: 지금 든 무기마다 예비 탄 절반 · 수류탄 · 주사기 (최대치까지만). 받은 양을 돌려줌
-  restock({ nades = 2, stims = 2 } = {}) {
+  restock({ nades = 2, stims = 2, own = false } = {}) {   // own: 메고 있는 보급 배낭에서 꺼낸 것 (배낭은 다시 안 참)
     const p = this.ctx.player, out = { ammo: false, nades: 0, stims: 0 };
     for (const k of SLOT_ORDER) {
       const w = WEAPONS[k], s = this.state[k]; if (!s) continue;
@@ -242,9 +242,22 @@ export class Weapons {
         if (s.reserve < max) { s.reserve = Math.min(max, s.reserve + add); out.ammo = true; }
       } else if (w.kind === 'throw') { const m = w.max || w.count, n = Math.max(0, Math.min(k === 'flash' ? 1 : nades, m - s.count)); s.count += n; if (k !== 'flash') out.nades += n; }
     }
-    if (this.pack && this.pack.fuel < this.packMax(this.pack.key)) { this.pack.fuel = this.pack.max = this.packMax(this.pack.key); if (this.pack.key === 'ammopack') out.ammo = true; else out.fuel = true; }   // 배낭: 가득
+    if (this.pack?.key === 'suppack') { if (!own && this.pack.fuel < this.pack.max) { this.pack.fuel++; out.pack = true; } }   // 보급 배낭: 한 칸
+    else if (this.pack && this.pack.fuel < this.packMax(this.pack.key)) { this.pack.fuel = this.pack.max = this.packMax(this.pack.key); if (this.pack.key === 'ammopack') out.ammo = true; else out.fuel = true; }   // 배낭: 가득
     if (p.stimMax) { out.stims = Math.max(0, Math.min(stims, p.stimMax - p.stims)); p.stims += out.stims; }
     return out;
+  }
+  // 보급 상자 하나 쓰기 (포드의 상자 · 보급 배낭 공통): 탄약 · 수류탄 · 주사기 + 방탄판. 받은 것을 글로 돌려줌 (모두 가득이면 빈 목록 = 안 씀)
+  supplyBox(o = {}) {
+    const p = this.ctx.player, g = this.restock(o), ar = Math.min(p.armorMax - p.armor, Math.ceil(p.armorMax * 0.4)); if (ar > 0) p.armor += ar;
+    return [g.ammo && '탄약', g.fuel && '연료', g.nades && `수류탄 +${g.nades}`, g.stims && `주사기 +${g.stims}`, ar > 0 && `방탄 +${Math.round(ar)}`, g.pack && '배낭 보급 +1'].filter(Boolean);
+  }
+  // 보급 배낭에서 한 칸 꺼내 씀
+  usePack() {
+    const P = this.pack, { hud, audio, player } = this.ctx; if (P?.key !== 'suppack' || player.dead) return false;
+    if (P.fuel <= 0) { hud.toast('보급 배낭이 비었습니다 · 보급 상자를 챙기면 한 칸씩 참', 2); audio.empty?.(); return false; }
+    const got = this.supplyBox({ own: true }); if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return false; }
+    P.fuel--; audio.pickup(); hud.toast(`${got.join(' · ')} · 배낭에 남은 보급 ${P.fuel}`, 2.2); return true;
   }
 
   update(dt, { fire, ads, sprinting, autoFire, crawling = false }) {

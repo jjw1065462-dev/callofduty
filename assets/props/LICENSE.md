@@ -137,7 +137,7 @@
 | medcur, vital | [Bed Curtain and Vital Signs Monitor](https://sketchfab.com/3d-models/none-295ed50eeaa249e8bbeed7b305d3da71) | Ethan Cragun |
 | bookc | [Antique wooden bookcase - Game model](https://sketchfab.com/3d-models/none-75aa9519195647d99cf1e2d4863dbe87) | Lorenzo Drago |
 | lab | [Lab Table](https://sketchfab.com/3d-models/none-a6585466b3bb4417bd0338c74328b209) | zeeshanfareed |
-| bus | [School bus](https://sketchfab.com/3d-models/none-d22d36e8883943cf8733120fde611c48) | alban |
+| bus (따로 `bus.glb` · 길이를 줄이고 글자와 상표를 지운 뒤 다시 칠함) | [1990s International 3800 School Bus](https://sketchfab.com/3d-models/none-a2f8bc5830b34a67b72ceedbe009a604) | Overcoat Illusion |
 
 ### shop (가게 · 클럽 · 체육관)
 
@@ -239,3 +239,12 @@
 | palm | [Arabic Palmtree](https://sketchfab.com/3d-models/none-d76f0654b92d4cf994b528555525219b) | gelmi.com.br |
 
 Poly Haven (https://polyhaven.com, CC0 1.0): `long_life_food` · `multi_cleaner_5_litre` · `exterior_aircon_unit` · `industrial_microscope` · `plastic_monobloc_chair_01` · `vintage_microwave`.
+
+### post (중기관총 거치포)
+
+방패 · 탄약통 · 손잡이는 직접 만든 것이고, 아래 모델에서는 부품만 가져와 색을 바꾸고 국기와 글자를 지웠습니다. 특정 제품과 관계가 없습니다.
+
+| 이름 | 원본 | 만든 이 | 이용 조건 |
+|---|---|---|---|
+| 받침대 · 회전대 | [Sentry Turret - 'Darwin' Auto Cannon](https://sketchfab.com/3d-models/none-17840b0ce9754d78b0610e525a7a7ef5) | seangorman | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 총열 두 개 | [M2 .50cal machinegun (CC0)](https://sketchfab.com/3d-models/none-cbd897c1e1554fae9a5302a79ed59640) | britdawgmasterfunk | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

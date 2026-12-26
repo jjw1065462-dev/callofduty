@@ -8,7 +8,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['data', 'name', 'lv', 'upd'])
         && request.resource.data.data is string && request.resource.data.data.size() < 100000
         && request.resource.data.name is string && request.resource.data.name.size() <= 16
-        && request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 80
+        && request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 100
         && request.resource.data.upd is int;
     }
 

@@ -266,6 +266,8 @@ export const WEAPONS = {
   },
   // ─ 차량 무기 (고를 수 없음 · 차량 좌석에서만) ─
   vhmg: { ...HMG, name: '차량 중기관총', short: '중기관총', kind: 'gun', hidden: true },
+  // 중기관총 거치포: 총 두 자루가 번갈아 쏨 (둘을 합친 연사) · 탄 600발이 전부, 재장전 없음
+  vpost: { ...HMG, name: '쌍열 중기관총', short: '거치포', kind: 'gun', hidden: true, rpm: 660, mag: 600, mags: 0 },
   vcoax: { pen: 1, name: '동축 기관총', short: '동축MG', kind: 'gun', hidden: true, rpm: 700, damage: 30, headMul: 1.8, limbMul: 0.9, range: 350, force: 2.4, impulse: 2, stagger: 2 },
   ptank: { pen: 3, name: '경량 전차 주포', short: '주포', kind: 'gun', hidden: true, reload: 3.4, proj: { speed: 150, arm: 4, g: 0.15 }, direct: 1500, radius: 5, damage: 300, range: 500 },
   flash: {
@@ -294,14 +296,28 @@ for (const [k, w] of Object.entries(WEAPONS)) if (w.kind === 'gun' && w.mag) { w
 // 탄창 용량 설명 (장비 화면): '30발 × 탄창 7개'
 export const capText = (w) => w.packOnly ? `배낭 ${PACKS[w.pack].max}발 · 재장전 없음` : w.noReload ? `연료 ${w.mag} · 배낭 ${PACKS[w.pack].max}` : w.perShell ? `${w.mag}발 · 예비 ${w.spare}발` : w.mag === 1 ? `한 발씩 · 예비 ${w.mags}발` : `${w.mag}발 × 탄창 ${w.mags}개`;
 // 배낭 칸 (하나만 멜 수 있음): 스트라타젬 포드의 반대쪽 면에 달려 옴 · 쓰러지면 그 자리에 떨어짐
-//   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) 또는 탄 수 · 보급 상자를 챙기면 가득 참
+//   feeds: 이어지는 지원 무기 · max: 연료 (1칸 = 0.1초) · 탄 수 · 보급 상자 수 · 보급 상자를 챙기면 가득 참 (보급 배낭은 한 칸)
 //   unit: 담긴 것 · yaw · h: 등에 멨을 때 모델 방향과 높이 (바깥쪽이 +z)
 export const PACKS = {
   fuelpack: { name: '연료통 배낭', short: '연료통', unit: '연료', feeds: 'cremator', max: 600, yaw: -Math.PI / 2, h: 0.56 },
   ammopack: { name: '탄약 배낭', short: '탄약', unit: '탄약', feeds: 'maxigun', max: 3000, yaw: 0, h: 0.56 },
+  suppack: { name: '보급 배낭', short: '보급', unit: '보급', feeds: null, max: 2, yaw: 0, h: 0.56 },   // 아무 때나 꺼내 쓰는 보급 상자 2개 (B) · 보급 상자를 하나 챙길 때마다 한 칸 참
 };
 // 예비 탄창(또는 예비 탄) 수
 export const magsLeft = (w, reserve) => w.perShell ? reserve : Math.ceil(reserve / w.mag);
+
+// ───── 경량 · 중량 ─────
+//   경량: 재장전하면서 달리기 · 점프 · 다이빙을 할 수 있음 · 중량: 재장전이 끝날 때까지 못 함 (다른 무기로 바꾸면 재장전이 취소되면서 풀림)
+//   경량 = 주무기 · 보조무기 · 근접 · 투척 전부 + 비교적 가벼운 지원 무기 몇 가지, 나머지 지원 무기는 중량
+const LIGHT_SUPPORT = ['lmg', 'sniper', 'dhe'];
+export const isLight = (k) => { const w = WEAPONS[k]; return !w || !w.support || LIGHT_SUPPORT.includes(k); };
+
+// 포탑: 버티는 시간(초) · 탄 · 사거리 · 발사 간격 · 피해(몸 / 머리) · pen: 장갑 관통 · spin: 총열이 다 돌 때까지(초) · shell: 쏘는 것(피해는 그 무기 수치)
+export const SENTRY = {
+  sentry: { life: 60, ammo: 180, range: 48, every: 0.11, dmg: 24, head: 60, pen: 1 },
+  gsentry: { life: 55, ammo: 700, range: 46, every: 0.042, dmg: 17, head: 40, pen: 1, spin: 0.7 },
+  rsentry: { life: 75, ammo: 12, range: 70, every: 2.2, pen: 3, shell: 'rocket' },
+};
 
 // 주무기: 소총 / 산탄총 / 지정사수소총 중 하나 (로비에서 고름). 슬롯 순서 = 숫자 키 1 ~ 6
 //   6번 칸은 근접 무기 (대거 · 마체테 · 메이스)
