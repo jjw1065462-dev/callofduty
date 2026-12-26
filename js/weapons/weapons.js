@@ -497,8 +497,8 @@ export class Weapons {
       else this.ctx.vehicles.bounceNote(veh, w.pen ?? 1, r.armor);
     }
     if (wh) {
-      this.ctx.onWorldHit?.(wh.collider);   // 훈련 표적
-      if (fx || !end) { effects.impact(wh.point, wh.normal); if (!veh) { const A = audio.at(wh.point); audio.wall(A.dist, A.pan); } }
+      const paper = this.ctx.onWorldHit?.(wh.collider, wh);   // 훈련 표적 (true = 종이: 구멍은 표적이 직접 그림)
+      if ((fx || !end) && !paper) { effects.impact(wh.point, wh.normal); if (!veh) { const A = audio.at(wh.point); audio.wall(A.dist, A.pan); } }
       if (w.hotTracer) this.fire.lick(wh.point, !!w.wp);
       end = end || new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z);
       if (!struck) struck = { point: new THREE.Vector3(wh.point.x, wh.point.y, wh.point.z), dummy: null };

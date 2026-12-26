@@ -91,12 +91,14 @@ export class Raid {
     if (t && d && !this.f.act && t.dist > this.doors.center(d).distanceTo(eye) + 0.3) this.tgt = null; else this.tgt = t;
     if (this.tgt) d = null;
     this.aim = d;
+    const u = this.uAim = !player.dead && !this.f.act ? this.use?.(eye, fwd) || null : null; if (u) { this.tgt = null; d = this.aim = null; }   // 훈련: 집을 물건
     const shut = d && this.gate?.(d);   // 튜토리얼: 아직 못 여는 문이면 안내 문구
     // F (터치: 행동 버튼): 사람 = 수갑(길게) · 보고 / 문 = 톡 열기·닫기 · 누르고 있기 살짝 / 아무것도 없으면 외치기
     const fDown = (input.down('KeyF') || input.held.has('interact')) && !player.dead;
     const fHit = (input.hit('KeyF') || input.tap?.has('interact')) && !player.dead;   // 프레임 사이에 짧게 톡 누른 것도 놓치지 않게
     if ((fDown || fHit) && !this.f.down) {
-      if (this.tgt) { this.f = { down: true, t: 0, door: null, peek: false, act: true }; this.prog = this.people.press(this.tgt); }
+      if (u) { this.f = { down: true, t: 0, door: null, peek: false }; this.uAim = null; u.go(); }
+      else if (this.tgt) { this.f = { down: true, t: 0, door: null, peek: false, act: true }; this.prog = this.people.press(this.tgt); }
       else if (shut) { this.f = { down: true, t: 0, door: null, peek: false }; hud.toast(shut, 1.6); }
       else if (d) this.f = { down: true, t: 0, door: d, peek: false };
       else { this.f = { down: true, t: 0, door: null, peek: false }; this.people?.yell(); }
@@ -192,6 +194,7 @@ export class Raid {
   prompt(touch) {
     if (!this.active) return null;
     if (this.prog != null && this.people?.act) { const k = Math.round(this.prog * 100), n = { cuff: '수갑 채우는 중', free: '푸는 중', collect: '회수 중', arm: '회수 중', revive: '일으키는 중' }[this.people.act.kind]; return touch === 'btn' ? `${k}%` : `${n} ${k}%`; }
+    if (this.uAim) return touch === 'btn' ? this.uAim.act : this.uAim.label;
     if (this.tgt) return this.people.label(this.tgt, touch);
     const d = this.aim;
     if (!d) return touch === 'btn' && this.people ? '외치기' : null;

@@ -24,6 +24,7 @@ export class Tutorial {
     $('hud').append(el);
     this.ui = { n: el.querySelector('.tcN'), t: el.querySelector('.tcT'), tx: el.querySelector('.tcTx'), ul: el.querySelector('.tcDo'), skip: el.querySelector('.tcSkip'), bar: el.querySelector('.tcBar u') };
     this.ui.skip.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.skip(); });
+    el.querySelector('.tcHead').addEventListener('pointerdown', () => { this.txT = 0; });   // 휴대폰: 접힌 글 다시 펴기
     const mk = this.mk = document.createElement('div'); mk.className = 'pvMk main'; mk.id = 'tutMk'; mk.hidden = true; mk.innerHTML = '<i></i><b></b><span></span>'; mk._b = mk.querySelector('b'); mk._s = mk.querySelector('span'); $('hud').insertBefore(mk, el);
     // 바닥 표시: 고리 + 옅은 빛기둥
     const g = this.ring = new THREE.Group(); g.visible = false; c.scene.add(g);
@@ -34,8 +35,10 @@ export class Tutorial {
   }
   get step() { return this.steps[this.i]; }
   // steps 시작. onEnd(finished): 모두 끝냈거나(true) 중간에 나감(false)
-  begin(kind, steps, onEnd) {
-    this.kind = kind; this.steps = steps; this.onEnd = onEnd; this.on = true; this.i = -1; this.t = 0;
+  //   from: 이어서 할 단계 id (새로고침했을 때)
+  begin(kind, steps, onEnd, from = null) {
+    const at = from ? steps.findIndex(s => s.id === from) : -1;
+    this.kind = kind; this.steps = steps; this.onEnd = onEnd; this.on = true; this.i = at - 1 < -1 ? -1 : at - 1; this.tele = at > 0; this.t = 0;
     document.body.classList.add('tut'); this.el.hidden = false; this.next();
   }
   next() {
@@ -45,9 +48,9 @@ export class Tutorial {
     this.v = (s.tasks || []).map(() => 0); this.key = '';
     if (s.spawn) this.c.player.spawn = { y: 0, ...s.spawn };
     if (s.at) this.at(s.at, s.atName);
-    s.enter?.(this); this.draw(); this.el.classList.remove('in', 'ok'); void this.el.offsetWidth; this.el.classList.add('in'); this.c.audio.hudBlip?.(1);
+    s.enter?.(this); this.tele = false; this.draw(); this.el.classList.remove('in', 'ok'); void this.el.offsetWidth; this.el.classList.add('in'); this.c.audio.hudBlip?.(1);
   }
-  skip() { if (!this.on || this.wait) return; this.step?.onSkip?.(this); this.next(); }
+  skip() { if (!this.on || this.wait) return; this.step?.onSkip?.(this); this.tele = true; this.next(); }   // tele: 다음 단계 자리로 옮김 (훈련소)
   need(i) { return this.step?.tasks?.[i]?.n || 1; }
   add(i, n = 1) { if (this.wait || this.v[i] >= this.need(i)) return; this.v[i] = Math.min(this.need(i), this.v[i] + n); if (this.v[i] >= this.need(i)) { this.c.audio.hudBlip?.(2); this.dirty = true; } }
   done(i) { this.add(i, this.need(i)); }
@@ -60,7 +63,7 @@ export class Tutorial {
     const s = this.step; if (!s) return;
     const mode = this.c.mode(), touch = mode === 'touch', k = keyer(touch), U = this.ui;
     U.n.textContent = `${this.i + 1} / ${this.steps.length}`; U.t.textContent = s.title;
-    const tx = s.text ? s.text(k, this) : ''; if (U.tx._h !== tx) { U.tx._h = tx; U.tx.innerHTML = tx; }
+    const tx = s.text ? s.text(k, this) : ''; if (U.tx._h !== tx) { U.tx._h = tx; U.tx.innerHTML = tx; this.txT = 0; }
     const li = (s.tasks || []).map((q, i) => { const n = this.need(i), ok = this.v[i] >= n; return `<li class="${ok ? 'ok' : ''}">${typeof q.t === 'function' ? q.t(k) : q.t}${n > 1 ? ` <em>${Math.floor(this.v[i])}/${n}</em>` : ''}</li>`; }).join('');
     if (U.ul._h !== li) { U.ul._h = li; U.ul.innerHTML = li; }
     const sk = s.next ? (touch ? s.next : `${s.next} · Enter`) : touch ? '건너뛰기' : '건너뛰기 · N'; if (U.skip.textContent !== sk) U.skip.textContent = sk; U.skip.classList.toggle('go', !!s.next);
@@ -69,7 +72,7 @@ export class Tutorial {
   }
   update(dt) {
     if (!this.on) return;
-    const { input, player, strike } = this.c, s = this.step; this.t += dt; this.stepT += dt;
+    const { input, player, strike } = this.c, s = this.step; this.t += dt; this.stepT += dt; if ((this.txT = (this.txT || 0) + dt) > 1.5 && this.c.weapons.adsAmount() > 0.6) this.txT = 99; this.el.classList.toggle('mini', this.txT > 11 && !s?.next);   // 휴대폰: 읽은 뒤 · 조준하면 할 일만 남김
     if (input.hit('KeyN') || (s.next && (input.hit('Enter') || input.hit('NumpadEnter')))) { this.skip(); return; }
     if (this.wait) { if ((this.wait -= dt) <= 0) this.next(); }
     else { s.tick?.(dt, this); if (s.tasks?.length && this.v.every((v, i) => v >= this.need(i))) { this.wait = s.hold ?? 1; this.el.classList.add('ok'); this.at(null); this.c.audio.objDone?.(); } }

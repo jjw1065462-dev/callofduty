@@ -140,7 +140,7 @@ export class Hud {
     const needReload = w.kind === 'gun' && s.mag < w.mag && s.mag <= Math.ceil(w.mag * 0.25) && s.reserve > 0 && !weapons.isReloading();
     const reloading = weapons.isReloading();
     this.set('rh', reloading ? 'r' : needReload ? 'n' : (w.kind === 'gun' && !weapons.loaded(w, s) && !s.reserve) ? (w.packOnly ? (weapons.pack?.key === w.pack ? 'pe' : 'p') : w.noReload ? 'f' : 'e') : '', v => {
-      e.reloadHint.hidden = !v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : v === 'p' ? '탄약 배낭을 메야 쏠 수 있습니다' : v === 'pe' ? '배낭 탄약 없음 · 보급 상자를 찾으세요' : v === 'f' ? '연료 없음 · 연료통 배낭이나 보급 상자가 필요합니다' : 'R 재장전';
+      e.reloadHint.hidden = !v; e.reloadHint.dataset.k = v; e.reloadHint.textContent = v === 'r' ? '재장전 중…' : v === 'e' ? '탄약 없음 · 보급 상자를 찾으세요' : v === 'p' ? '탄약 배낭을 메야 쏠 수 있습니다' : v === 'pe' ? '배낭 탄약 없음 · 보급 상자를 찾으세요' : v === 'f' ? '연료 없음 · 연료통 배낭이나 보급 상자가 필요합니다' : 'R 재장전';
     });
 
     // 조준경 화면 (지정사수 · 저격): 검은 테두리 + 십자선. 숨 참기 게이지

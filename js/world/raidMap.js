@@ -105,7 +105,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
   //   openings: [t0, t1, kind, opt] — a 에서부터 거리. kind: 'door' 문 · 'gap' 문 없는 통로 · 'win' 창
   //   opt(문): { dbl 양문, mat 'wood'|'metal'|'glass', tint 색, lock 잠김 확률, ext 바깥문, tall, hinge, no 호실 } · opt(창): { sill, head, bars 창살 }
   //   sides: [음(-) 쪽 재질, 양(+) 쪽 재질] — X 방향 벽이면 -z / +z 면, Z 방향 벽이면 -x / +x 면
-  //   o: { skirt 걸레받이, gN · gP 면마다 다른 층 묶음, gm 문틀 · 문짝 · 유리 묶음, dado [음, 양, 높이] 아래쪽 띠 도장 }
+  //   o: { skirt 걸레받이, gN · gP 면마다 다른 층 묶음, gm 문틀 · 문짝 · 유리 묶음, dado [음, 양, 높이, 띠 위 얇은 줄] 아래쪽 띠 도장 }
   const wall = (ax, az, bx, bz, yF, h, th, sides, openings = [], o = {}) => {
     const alongX = az === bz, len = alongX ? bx - ax : bz - az, { skirt = true, gN, gP, gm: gm0, dado } = o, auto = ZN && gN === undefined, wf = fAt(yF + 0.1); let gm = gm0;
     const keyS = (t, s) => alongX ? zKey(wf, ax + t, az + s * (th / 2 + 0.3)) : zKey(wf, ax + s * (th / 2 + 0.3), az + t);   // 벽 양쪽의 구역
@@ -122,7 +122,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
         for (const [a, b, n, p] of pc) {
           const cm = (a + b) / 2, w = b - a; if (n === p && mN === mP) inG(n, () => P(cm, ym, 0, w, hh, th, mN)); else { inG(n, () => P(cm, ym, -th / 4, w, hh, th / 2, mN)); inG(p, () => P(cm, ym, th / 4, w, hh, th / 2, mP)); }
           if (y0 === 0) for (const s of [-1, 1]) { const g = s < 0 ? n : p; if (g === 'out') continue; const da = dado && dado[s < 0 ? 0 : 1];
-            inG(g, () => { if (da) P(cm, yF + Math.min(dado[2], y1) / 2, s * (th / 2 + 0.004), w, Math.min(dado[2], y1), 0.008, da); if (skirt) P(cm, yF + 0.05, s * (th / 2 + 0.007), w, 0.1, 0.014, MT.trim); }); }
+            inG(g, () => { if (da) P(cm, yF + Math.min(dado[2], y1) / 2, s * (th / 2 + 0.004), w, Math.min(dado[2], y1), 0.008, da); if (da && dado[3] && y1 > dado[2]) P(cm, yF + dado[2] + 0.04, s * (th / 2 + 0.005), w, 0.08, 0.01, dado[3]); if (skirt) P(cm, yF + 0.05, s * (th / 2 + 0.007), w, 0.1, 0.014, MT.trim); }); }
         }
         if (alongX) physics.addStaticBox(ax + tm, ym, az, L2 / 2, hh / 2, th / 2); else physics.addStaticBox(ax, ym, az + tm, th / 2, hh / 2, L2 / 2);
         return;
@@ -133,7 +133,7 @@ export async function buildRaidLevel(scene, physics, M, kit, { seed = 1, map = n
       if (y0 === 0) for (const s of [-1, 1]) {
         const g = s < 0 ? gN : gP; if (g === 'out') continue;
         const da = dado && dado[s < 0 ? 0 : 1];
-        inG(g, () => { if (da) P(tm, yF + Math.min(dado[2], y1) / 2, s * (th / 2 + 0.004), L2, Math.min(dado[2], y1), 0.008, da); if (skirt) P(tm, yF + 0.05, s * (th / 2 + 0.007), L2, 0.1, 0.014, MT.trim); });
+        inG(g, () => { if (da) P(tm, yF + Math.min(dado[2], y1) / 2, s * (th / 2 + 0.004), L2, Math.min(dado[2], y1), 0.008, da); if (da && dado[3] && y1 > dado[2]) P(tm, yF + dado[2] + 0.04, s * (th / 2 + 0.005), L2, 0.08, 0.01, dado[3]); if (skirt) P(tm, yF + 0.05, s * (th / 2 + 0.007), L2, 0.1, 0.014, MT.trim); });
       }
     };
     let t = 0;

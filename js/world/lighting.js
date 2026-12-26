@@ -117,7 +117,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
     }
   };
   apply(quality);
-  const flash = (f) => { sun.intensity = SUN + f * 7; hemi.intensity = SKY + f * 2.2; };
+  const flash = (f) => { sun.intensity = SUN + f * 7; hemi.intensity = SKY + L.amb + f * 2.2; };   // amb: 실내 밝기 더하기 (급습 훈련장)
   // 넓은 맵: 달빛 그림자 범위(±62m)를 플레이어 주변으로 옮김 (그림자 칸 크기 단위로 맞춰 흔들림 방지)
   const follow = (p) => {
     const step = 124 / sun.shadow.mapSize.x * 4;
@@ -127,6 +127,6 @@ export async function setupLighting(scene, quality, renderer, map = null) {
     sun.position.copy(sunDir).multiplyScalar(80).add(sun.target.position);
   };
   // 그래픽 문맥을 잃었다 되찾으면 환경광 그림은 사라져 있음 → 다시 만듦
-  const L = { sun, hemi, sky, apply, sunDir, env, flash, follow, rebuildEnv: async () => { env = L.env = scene.environment = await makeEnv(); } };
+  const L = { amb: 0, sun, hemi, sky, apply, sunDir, env, flash, follow, rebuildEnv: async () => { env = L.env = scene.environment = await makeEnv(); } };
   return L;
 }

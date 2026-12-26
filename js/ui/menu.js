@@ -35,7 +35,7 @@ const SCHEMA = [
   ] },
   { group: '소리', items: [{ k: 'volume', label: '음량', type: 'range', min: 0, max: 1, step: 0.05 }] },
   { group: '튜토리얼 · 계정', items: [
-    { k: '@tutBasic', label: '기본 튜토리얼', type: 'button', text: '다시 하기', note: '이동 · 사격 · 탄창 · 회복 · 스트라타젬 · 증원을 차례로 연습합니다.' },
+    { k: '@tutBasic', label: '기본 튜토리얼', type: 'button', text: '다시 하기', note: '훈련소에서 장애물 코스 · 실탄 포복 · 사격 · 수류탄 · 공중 지원 · 최종 시험까지 차례로 훈련합니다.' },
     { k: '@tutRaid', label: '급습 튜토리얼', type: 'button', text: '다시 하기', note: '문 · 외치기 · 수갑 · 보고 · 무기 회수 · 교전 규칙 · 부상을 연습합니다.' },
     { k: '@acct', label: '계정', type: 'button', text: '만들기 · 로그인', note: '튜토리얼을 마친 뒤 만들지 않았어도 언제든 여기서 만들 수 있습니다.' },
   ] },

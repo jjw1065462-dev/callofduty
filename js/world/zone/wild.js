@@ -121,7 +121,7 @@ function border(ctx) {
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const wl = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x4a4844, transparent: true, opacity: 0.75 })); wl.userData.noCull = true; scene.add(wl);
 }
 // 방호벽 한 칸(5m) = 1.2m 폭 콘크리트 조각 4개: 높이 · 자리가 조금씩 다르고 사이에 틈, 위에는 고리
-let _tee = null; const tee = () => _tee ||= (() => {
+let _tee = null; export const tee = () => _tee ||= (() => {
   const L = []; for (let i = 0; i < 4; i++) {
     const h = 3.45 + [0, 0.12, -0.06, 0.05][i], o = [0.03, -0.05, 0.06, -0.02][i], s = new THREE.Shape(); s.moveTo(-0.62, 0); s.lineTo(0.62, 0); s.lineTo(0.62, 0.3); s.lineTo(0.24, 0.72); s.lineTo(0.13, h - 0.08); s.lineTo(0.07, h); s.lineTo(-0.07, h); s.lineTo(-0.13, h - 0.08); s.lineTo(-0.24, 0.72); s.lineTo(-0.62, 0.3);
     const g = new THREE.ExtrudeGeometry(s, { depth: 1.17, bevelEnabled: false }); g.translate(o, 0, -2.45 + i * 1.24); g.rotateZ([0.008, -0.012, 0.006, -0.01][i]); L.push(g);

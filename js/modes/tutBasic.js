@@ -1,142 +1,155 @@
-// 기본 훈련 (기본 항구 맵의 빈 도로): 점프 → 이동 → 달리기 → 앉기 → 다이브 → 포복 → 주무기 → 탄창 → 보조무기 → 부상과 회복 → 무기 스트라타젬 → 보급 → 증원
-//   훈련 코스는 훈련할 때만 만들고 끝나면 치움. 적은 없음 (표적은 맞으면 넘어갔다 일어나는 철판)
-import * as THREE from 'three';
+// 기본 훈련의 순서와 글: 훈련소(world/zone/camp.js)를 한 바퀴 돎. 움직이는 것은 tutCourse.js
+//   정문 → 앉아 지나가기 → 단 오르기 → 장애물 넘기 → 달리기 → 포화 속 포복 → 부상 치료 → 권총 → 표적 → 감염체 → 수류탄과 둥지
+//   → 공중 지원 → 증원 → 소총 → 표적과 무리 → 기관총 투하 → 재보급 → 최종 시험(단말기 · 깃발 · 방어) → 수료식
+//   T.tele: 건너뛰었거나 이어서 시작함 → 그 단계 자리(spawn)로 옮기고, 그때까지 받았어야 할 것(outfit)을 채워 줌
 import { SLOT_ORDER, WEAPONS } from '../weapons/config.js';
+import { LITE } from '../settings.js';
+import { PT } from '../world/zone/camp.js';
 import { arrows, STRATAGEMS } from './stratagems.js';
-import { Avatar } from '../net/avatars.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
-export const START = { x: -20, y: 0, z: 41.5, yaw: -PI / 2 };
-const LANE = { z: 37, h: 1.45 }, TUN = [5, 6.6], MAT = [7.4, 10.5], NET = [11, 15.5], FIRE = { x: 12.6, y: 0, z: 33.4, yaw: 0 };
-const TGT = [[8.4, 22.4], [11.6, 20.6], [14.8, 22.4]];
+const PI = Math.PI, HP = PI / 2, WHO = '교관 앤빌';
+export const TUT_AT = 'cf_tutAt';   // 새로고침해도 하던 단계부터 (이 탭에서만)
+export const START = (C) => C.spot(PT.start[0], PT.start[1], 0);
 
-export class BasicCourse {
-  // c: { scene, physics, kit, player, weapons, strike, hud, audio, effects, level, tpl }
-  constructor(c) { this.c = c; this.cols = []; this.root = new THREE.Group(); this.root.name = 'tutCourse'; this.targets = []; this.build(); }
-  col(x, y, z, hx, hy, hz, ry = 0) { const k = this.c.physics.addStaticBox(x, y, z, hx, hy, hz, ry); this.cols.push(k); return k; }
-  prop(f, x, z, ry = 0) { const g = f(); g.position.set(x, 0, z); g.rotation.y = ry; this.root.add(g); const c = g.userData.collider; if (c) this.col(x, c[1], z, c[0], c[1], c[2], ry); return g; }
-  build() {
-    const { kit, scene } = this.c, P = kit.props, L = kit.lib, R = this.root, z = LANE.z;
-    const box = (x, y, zz, w, h, d, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, zz); o.castShadow = o.receiveShadow = true; R.add(o); return o; };
-    const steel = L.flat(0x3a3f44, 0.5, 0.6), yel = L.flat(0xd8a21c, 0.6), pad = L.flat(0x24384a, 0.9), wood = L.flat(0x7a5c3a, 0.85);
-    const stripe = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#d8a21c'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#17181a'; for (let i = -1; i < 9; i++) { x.beginPath(); x.moveTo(i * 32, 64); x.lineTo(i * 32 + 32, 0); x.lineTo(i * 32 + 48, 0); x.lineTo(i * 32 + 16, 64); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.65 }); })();
-    // 양옆 울타리
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) this.prop(P.crowdBarrier, 5.7 + i * 2.25, z + s * (LANE.h + 0.15));
-    for (const s of [-1, 1]) this.prop(P.cone, 4.1, z + s * 1.25);
-    // ④ 낮은 틀 (앉아야 지나감)
-    { const [a, b] = TUN, cx = (a + b) / 2, w = b - a, y0 = 1.3, D = LANE.h * 2;
-      box(cx, y0 + 0.42, z, w, 0.84, D - 0.2, wood); for (const x of [a - 0.02, b + 0.02]) box(x, y0 + 0.42, z, 0.03, 0.84, D - 0.2, stripe);
-      for (const x of [a + 0.05, b - 0.05]) for (const s of [-1, 1]) box(x, (y0 + 0.84) / 2, z + s * (LANE.h - 0.06), 0.1, y0 + 0.84, 0.1, steel);
-      this.col(cx, y0 + 1.5, z, w / 2, 1.5, LANE.h); }
-    // ⑤ 다이브 매트
-    { const [a, b] = MAT, cx = (a + b) / 2; box(cx, 0.03, z, b - a, 0.06, 2.3, pad); for (const x of [a + 0.12, b - 0.12]) box(x, 0.062, z, 0.16, 0.004, 2.3, stripe); }
-    // ⑥ 철조망 (엎드려야 지나감)
-    { const [a, b] = NET, w = b - a, y = 0.97, D = LANE.h * 2 - 0.1;
-      for (let i = 0; i <= 3; i++) { const x = a + w * i / 3; box(x, y, z, 0.05, 0.05, D, steel); for (const s of [-1, 1]) box(x, y / 2, z + s * D / 2, 0.06, y, 0.06, steel); }
-      const n = [], q = (t, k) => [a + w * t, y + 0.03 * Math.sin(t * 40 + k), z - D / 2 + D * k / 6];
-      for (let k = 0; k <= 6; k++) for (let i = 0; i < 90; i++) { const p0 = q(i / 90, k), p1 = q((i + 1) / 90, k); n.push(...p0, ...p1); if (i % 5 === k % 5) { const [X, Y, Z] = p0, s = 0.05; n.push(X - s, Y - s, Z - s, X + s, Y + s, Z + s, X - s, Y + s, Z + s, X + s, Y - s, Z - s, X, Y - s, Z + s, X, Y + s, Z - s); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(n, 3)); R.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xb9bec2 })));
-      for (const s of [0, 1]) box(s ? b : a, y + 0.12, z, 0.03, 0.16, D, stripe);
-      this.col((a + b) / 2, y + 1.3, z, w / 2, 1.3, LANE.h); }
-    // ⑦ 사격선: 모래주머니 · 탄약 상자 · 철판 표적
-    this.prop(P.jerseyHazard, FIRE.x - 1.1, FIRE.z - 1.5); this.prop(P.jerseyHazard, FIRE.x + 1.1, FIRE.z - 1.5); this.prop(P.ammoCrate, FIRE.x + 2.9, FIRE.z - 1.2, 0.3); this.prop(P.barrelBlue, FIRE.x - 3.1, FIRE.z - 1.4);
-    { const s = new THREE.Shape(); s.moveTo(-0.24, 0); s.lineTo(0.24, 0); s.lineTo(0.27, 0.62); s.quadraticCurveTo(0.24, 0.76, 0.09, 0.79); s.lineTo(0.09, 0.84); s.absarc(0, 0.97, 0.14, -0.9, PI + 0.9, false); s.lineTo(-0.09, 0.79); s.quadraticCurveTo(-0.24, 0.76, -0.27, 0.62); s.closePath();
-      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false, curveSegments: 14 }), face = L.flat(0xe9e4d6, 0.55, 0.2), ringG = new THREE.RingGeometry(0.09, 0.125, 28), dot = new THREE.CircleGeometry(0.045, 20), red = new THREE.MeshBasicMaterial({ color: 0xd8402a });
-      for (const [x, tz] of TGT) {
-        const g = new THREE.Group(); g.position.set(x, 0, tz); R.add(g);
-        const m = (geo2, mt, px, py, pz, par = g) => { const o = new THREE.Mesh(geo2, mt); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
-        m(new THREE.BoxGeometry(0.7, 0.06, 0.5), steel, 0, 0.03, 0); for (const k of [-1, 1]) m(new THREE.BoxGeometry(0.05, 0.62, 0.05), steel, k * 0.2, 0.34, -0.04);
-        const arm = new THREE.Group(); arm.position.set(0, 0.62, 0); g.add(arm); m(geo, face, 0, 0, -0.01, arm); m(ringG, red, 0, 0.45, 0.013, arm); m(dot, red, 0, 0.45, 0.013, arm); m(dot, red, 0, 0.97, 0.013, arm); m(new THREE.BoxGeometry(0.5, 0.05, 0.05), yel, 0, 0, 0, arm);
-        const c = this.col(x, 1.18, tz, 0.27, 0.57, 0.04); this.targets.push({ arm, h: c.handle, t: 9, k: 0 });
-      } }
-    scene.add(R);
-    // 훈련 동료 (증원 단계에서 쓰러짐)
-    this.mate = new Avatar(scene, this.c.tpl, 1, { name: '훈련 동료', tag: '동료', op: 'base' }, this.c.physics); const M = this.mate; M.dia.visible = false;
-    this.M = { x: 17.2, y: 0, z: 31.4, yaw: 0.5, st: 'up', v: 0 }; M.s.root.position.set(17.2, 0, 31.4); this.updateMate(0.016);
-  }
-  // 철판에 맞음 → 넘어감
-  hit(collider) {
-    const T = this.targets.find(q => q.h === collider?.handle); if (!T || T.t < 1.1) return;
-    T.t = 0; this.c.audio.hitMetal?.(12); this.c.hud.hitmarker(false, false); this.c.stats.hits++; this.onHit?.();
-  }
-  update(dt) {
-    for (const T of this.targets) { T.t += dt; const w = T.t < 0.9 ? 1 : 0; T.k += (w - T.k) * Math.min(1, dt * (w ? 22 : 7)); T.arm.rotation.x = -1.35 * T.k; }
-    this.updateMate(dt);
-  }
-  updateMate(dt) {
-    const a = this.mate, M = this.M, s = a.s, B = s.brain, P = s.root.position, top = 1.95 * a.h;
-    if (M.st === 'down') { a.plate.visible = false; s.update(dt, a.target); return; }
-    if (M.st === 'drop') { M.v = Math.max(-6.2, M.v - 14 * dt); M.y += M.v * dt; if (M.y <= 0) { M.y = 0; M.st = 'up'; a.chute(false); this.c.audio.land?.(0.8); this.onLand?.(); } }
-    s.root.visible = true; P.set(M.x, M.y, M.z); B.speed = 0; B.run = false; B.faceYaw = M.yaw; B.crouch = 0; B.aim = 0.35;
-    a.target.set(M.x - Math.sin(M.yaw) * 20, 1.1, M.z - Math.cos(M.yaw) * 20); s.update(dt, a.target); if (M.st === 'drop') a.chute(true, P, M.yaw, dt);
-    a.plate.visible = true; const d = this.c.camera.position.distanceTo(P), k = Math.max(0.5, d * 0.062); a.plate.position.set(P.x, P.y + top + 0.15 + k * 0.12, P.z); a.plate.scale.set(k * 1.35, k * 0.68, 1);
-  }
-  mateFall() { const M = this.M, s = this.mate.s; if (M.st !== 'up') return; M.st = 'down'; s.alive = false; s.deathT = 0; s.fallDir = 1; s.body.rotation.set(0, 0, 0); try { s.die({ dir: V(Math.sin(M.yaw), 0, Math.cos(M.yaw)), force: 1.4 }); } catch (e) { console.warn(e); } }
-  mateDrop(p) { const M = this.M, s = this.mate.s; if (M.st !== 'down') return; s.reset?.(false); s.ring.visible = false; Object.assign(M, { x: p.x, y: 34, z: p.z, v: -9, st: 'drop' }); const q = this.c.player.position(); M.yaw = Math.atan2(M.x - q.x, M.z - q.z); }
-  dispose() {
-    for (const k of this.cols) this.c.physics.world.removeCollider(k, false); this.cols = []; this.mate.dispose(); this.root.removeFromParent();
-    this.root.traverse(o => { if (o.isLineSegments) o.geometry.dispose(); });
-  }
-}
-
-// 단계 목록. C: BasicCourse, c: main 에서 받은 것
+// C: CampCourse · c: { player, weapons, strike, zombies, hud, audio, effects, comms }
 export function basicSteps(c, C) {
-  const { player, weapons, strike, hud, audio } = c, P = SLOT_ORDER, pos = () => player.position(), inLane = () => Math.abs(pos().z - LANE.z) < LANE.h;
-  const gun = (k) => weapons.state[k], st = {}, code = (id) => arrows ? arrows(id === 'reinf' ? 'UDRLU' : STRATAGEMS[id].code) : '';
-  const hits = (i, key) => (T) => { C.onHit = () => { if (!key || weapons.current === key()) T.add(i); }; };
-  // 부르기: 목록 → 코드 → 던지기 (할 일 0~2)
-  const callTick = (id) => (T) => {
-    const i = strike.calls.findIndex(q => q.id === id); if (strike.menu || strike.aimCall >= 0) T.done(0);
-    if (strike.aimCall === i) { T.done(0); T.done(1); }
-    if (strike.thrown.some(q => q.i === i) || strike.nCalls > st.n && strike.lastCall === id) { T.done(0); T.done(1); T.done(2); }
+  const { player, weapons, strike, hud, audio, comms } = c, P = SLOT_ORDER, st = {}, pos = () => player.position(), gun = (k) => weapons.state[k];
+  const say = (t, sec, keep) => { if (!keep) comms.clearRadio(); comms.triggerRadioComms(WHO, t, sec); };
+  const code = (id) => arrows(id === 'reinf' ? 'UDRLU' : STRATAGEMS[id].code), kt = (t, key, tb) => (k) => k.touch ? tb || t : `${t} ${k(key)}`;
+  const GO = ['gate', 'lane', 'hut', 'range', 'deck', 'rifle', 'drop', 'final'], open = (n) => C.openTo(GO.slice(0, n));
+  const loaded = (k) => gun(k).mag > 0 && !(weapons.reloadT > 0);
+  // 부르기: 목록 → 코드 → 던지기 (할 일 b ~ b+2)
+  const callTick = (id, b = 0) => (T) => {
+    const i = strike.calls.findIndex(q => q.id === id); if (i < 0) return;
+    if (strike.menu || strike.aimCall >= 0) T.done(b); if (strike.aimCall === i) { T.done(b); T.done(b + 1); }
+    if (strike.thrown.some(q => q.i === i) || strike.nCalls > st.n && strike.lastCall === id) { T.done(b); T.done(b + 1); T.done(b + 2); }
   };
-  const callHl = (T) => strike.aimCall >= 0 ? 'tFire' : strike.menu ? 'pvPad' : T.is(2) ? 'tInteract' : 'pvCalls';
-  const kt = (t, key) => (k) => k.touch ? t : `${t} ${k(key)}`, callTasks = [{ t: kt('목록 열기', 'Z') }, { t: '코드 입력' }, { t: kt('신호기 던지기', '클릭') }];
-  st.tutOn = () => strike.startTut(['mg', 'supply'], { dead: () => C.M.st === 'down', reinf: (p) => C.mateDrop(p) });
-  return [
-    { id: 'jump', title: '점프', spawn: START, hl: 'tJump', tasks: [{ t: '뛰기', n: 2 }],
-      text: (k) => `${k('Space', '점프')}를 누르면 뜁니다. 낮은 장애물은 뛰어서 넘으세요.`,
-      enter: () => { st.g = player.grounded; }, tick: (dt, T) => { const g = player.grounded; if (st.g && !g && player.vel.y > 1) T.add(0); st.g = g; } },
-    { id: 'move', title: '이동과 시점', spawn: START, at: [-13, 41.5], tasks: [{ t: '주위 둘러보기' }, { t: '표시까지 걷기' }], hl: 'joyBase',
-      text: (k) => k.or(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걷고 마우스로 둘러봅니다. 마우스가 없으면 <kbd>J</kbd> <kbd>;</kbd>로 시점을 돌립니다.`, '왼손 엄지로 화면 왼쪽을 끌면 걷고, 오른쪽을 끌면 둘러봅니다.'),
-      enter: () => { st.yaw = player.yaw; st.turn = 0; }, tick: (dt, T) => { st.turn += Math.abs(player.yaw - st.yaw); st.yaw = player.yaw; if (st.turn > 0.7) T.done(0); if (T.near([-13, 41.5])) T.done(1); } },
-    { id: 'run', title: '달리기', spawn: { x: -13, z: 41.5, yaw: -PI / 2 }, at: [1, 41], tasks: [{ t: '달려서 표시까지' }], hl: 'joyBase',
-      text: (k) => k.or(`<kbd>Shift</kbd>를 누른 채 앞으로 가면 달립니다.`, '이동 조이스틱을 앞으로 끝까지 밀면 달립니다.') + ' 달리는 동안 왼쪽 파란 막대(스태미나)가 줄고, 쉬면 다시 찹니다.',
-      enter: () => { st.run = 0; }, tick: (dt, T) => { if (player.sprinting) st.run += dt; if (T.near([1, 41], 1.6)) { if (st.run > 0.8) T.done(0); else if (!st.warn) { st.warn = 1; hud.toast('이번에는 달려서 와 보세요', 2); T.at([-8, 41.5]); st.back = 1; } } else if (st.back && T.near([-8, 41.5], 1.8)) { st.back = 0; st.warn = 0; st.run = 0; T.at([1, 41]); } } },
-    { id: 'crouch', title: '앉기', spawn: { x: 1, z: 40, yaw: -PI / 2 }, at: [7.1, LANE.z], tasks: [{ t: '앉아서 낮은 틀 지나가기' }], hl: 'tCrouch',
-      text: (k) => `${k('C', '앉기')}를 한 번 누르면 앉습니다. 줄무늬 틀은 앉아야 지나갈 수 있습니다. 앉으면 몸이 작아지고 발소리도 줄어듭니다.`,
-      tick: (dt, T) => { const p = pos(); if (inLane() && p.x > TUN[0] && p.x < TUN[1] && player.stance) st.cr = 1; if (st.cr && p.x > TUN[1] + 0.2) T.done(0); } },
-    { id: 'dive', title: '다이빙', spawn: { x: 7.1, z: LANE.z, yaw: -PI / 2 }, tasks: [{ t: '몸을 날려 엎드리기' }], hl: 'tDive',
-      text: (k) => `일어서서 앞으로 가며 ${k('Alt', '다이브')}를 누르면 몸을 날려 엎드립니다. 폭발 피해가 크게 줄지만 스태미나를 쓰고 잠깐 못 움직입니다.`,
-      enter: () => { st.dv = 0; }, tick: (dt, T) => { if (player.dive) st.dv = 1; else if (st.dv && player.grounded) T.done(0); } },
-    { id: 'crawl', title: '포복', spawn: { x: 9.6, z: LANE.z, yaw: -PI / 2 }, at: [16.4, LANE.z], tasks: [{ t: '엎드려 철조망 밑으로 지나가기' }, { t: '다시 일어서기' }], hl: 'tCrouch',
-      text: (k) => `${k('C', '앉기')}를 빠르게 두 번 누르면 엎드리고, 두 번 더 누르면 일어섭니다. 엎드리면 가장 느리지만 눈에 가장 덜 띕니다.`,
-      enter: () => { st.pr = 0; }, tick: (dt, T) => { const p = pos(); if (inLane() && player.prone && p.x > NET[0] && p.x < NET[1]) st.pr = 1; if (st.pr && p.x > NET[1] + 0.3) T.done(0); if (T.is(0) && !player.stance) T.done(1); } },
-    { id: 'rifle', title: '주무기', spawn: { ...FIRE }, at: [FIRE.x, FIRE.z], atName: '사격선', tasks: [{ t: '주무기로 표적 맞히기', n: 5 }], hl: ['tFire', 'tAds'],
-      text: (k) => `${k('클릭', '사격')}로 쏘고 ${k('우클릭', '조준')}으로 정조준합니다.${k.touch ? '' : ' 키보드만 쓰면 <kbd>K</kbd> 사격 · <kbd>L</kbd> 조준.'} 정조준하면 더 정확하고, 걷거나 연달아 쏘면 탄이 퍼집니다.`,
-      enter: (T) => { hits(0, () => P[0])(T); weapons.refill(); if (weapons.current !== P[0]) weapons.select(P[0]); }, tick: (dt, T) => { if (T.near([FIRE.x, FIRE.z], 2.4)) T.at(null); if (gun(P[0]).mag + gun(P[0]).reserve < 5) weapons.refill(); }, leave: () => { C.onHit = null; } },
-    { id: 'mag', title: '탄창', spawn: { ...FIRE }, tasks: [{ t: '재장전하기' }], hl: 'tReload', hold: 1.6,
-      text: (k) => `그림은 지금 탄창에 남은 탄, 숫자는 남은 탄창 수입니다. ${k('R', '재장전')} 하면 <b>쓰던 탄창을 버리므로</b> 남은 탄도 사라집니다. 거의 비었을 때 갈아 끼우세요.`,
-      enter: (T) => { const w = WEAPONS[P[0]], s = gun(P[0]); s.mag = Math.min(s.mag, Math.round(w.mag * 0.25)); if (s.reserve < w.mag) s.reserve = w.mag; if (weapons.current !== P[0]) weapons.select(P[0]); st.res = s.reserve; $id('weaponBox')?.classList.add('tutHl2'); void T; },
-      tick: (dt, T) => { const s = gun(P[0]); if (s.reserve < st.res && s.mag > WEAPONS[P[0]].mag * 0.8 && !(weapons.reloadT > 0)) T.done(0); st.res = Math.max(st.res, s.reserve); }, leave: () => $id('weaponBox')?.classList.remove('tutHl2'), onSkip: () => weapons.refill() },
-    { id: 'pistol', title: '보조무기', spawn: { ...FIRE }, tasks: [{ t: '보조무기로 바꾸기' }, { t: '보조무기로 표적 맞히기', n: 3 }], hl: (T) => T.is(0) ? 'tFire' : 'tWeapon',
-      text: (k) => `${k('2', '무기')}를 누르면 보조무기를 듭니다. 주무기 탄이 떨어졌는데 적이 가까우면 재장전보다 바꿔 드는 쪽이 빠릅니다. ${k.touch ? '무기 칸을 직접 눌러도 됩니다.' : '<kbd>1</kbd> 주무기 · <kbd>Q</kbd> 방금 쓰던 무기.'}`,
-      enter: (T) => hits(1, () => P[1])(T), tick: (dt, T) => { if (weapons.current === P[1] && !weapons.switchTo) T.done(0); if (gun(P[1]).mag + gun(P[1]).reserve < 4) weapons.refill(); }, leave: () => { C.onHit = null; } },
-    { id: 'heal', title: '부상과 회복', spawn: { ...FIRE }, tasks: [{ t: '치료 주사기 쓰기' }], hl: 'tHeal', hold: 2,
-      text: (k) => `다쳤습니다! 체력은 <b>저절로 차지 않으니</b> ${k('X', '치료')}로 치료 주사기를 놓으세요. 주사기는 보급에서 채웁니다. 방탄(파란 막대)이 남아 있으면 피해를 나눠 막습니다.`,
-      enter: () => { st.hurt = 1.1; player.stims = Math.max(1, player.stims); }, tick: (dt, T) => {
-        if (st.hurt > 0) { if ((st.hurt -= dt) <= 0) { player.health = Math.round(player.healthMax * 0.35); player.armor = Math.round(player.armorMax * 0.3); hud.damage(0.6, 40); audio.hurt(); c.effects.shake = Math.max(c.effects.shake, 0.4); st.stim = player.stims; } return; }
-        if (player.stims < st.stim) T.done(0); } },
-    { id: 'strat', title: '무기 스트라타젬', spawn: { ...FIRE }, tasks: [...callTasks, { t: kt('기관총 꺼내기', 'E') }], hl: callHl, hold: 1.8,
-      text: (k) => `지원 무기는 하늘에서 받습니다. ${k.or('<kbd>Z</kbd>로 목록을 열고 기관총 코드', '아래 목록을 누르고 기관총 코드')} <b class="tCode">${code('mg')}</b>를 ${k.or('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>나 방향키로 ', '')}넣은 뒤 신호기를 던지세요. 빛기둥 자리에 포드가 떨어지니 비켜서세요.`,
-      enter: () => { st.tutOn(); st.n = 0; }, tick: (dt, T) => { callTick('mg')(T); if (P[2] === 'mg') { for (let i = 0; i < 4; i++) T.done(i); } } },
-    { id: 'supply', title: '재보급', spawn: { ...FIRE }, tasks: [...callTasks, { t: kt('상자 챙기기', 'E') }], hl: callHl, hold: 1.8,
-      text: () => `탄약과 주사기가 모자라면 보급 <b class="tCode">${code('supply')}</b>을 부릅니다. 상자 네 개가 오고, 하나가 탄약 절반 · 수류탄 2 · 주사기 2 · 방탄 일부를 최대치까지 채웁니다.`,
-      enter: () => { st.n = strike.nCalls | 0; for (const k of P.slice(0, 2)) { const s = gun(k); s.reserve = Math.min(s.reserve, WEAPONS[k].mag); } for (const k of [P[3], 'flash']) if (gun(k)) gun(k).count = 0; player.stims = Math.min(player.stims, 1); player.armor *= 0.4; st.box = strike.supTaken | 0; },
-      tick: (dt, T) => { callTick('supply')(T); if ((strike.supTaken | 0) > st.box) { for (let i = 0; i < 4; i++) T.done(i); } } },
-    { id: 'reinf', title: '증원', spawn: { ...FIRE }, tasks: [{ t: '증원 부르기' }, { t: '동료가 내려올 때까지 기다리기' }], hl: callHl, hold: 2.4,
-      text: () => `동료가 쓰러졌습니다! 증원 <b class="tCode">${code('reinf')}</b> 신호기를 던진 자리로 다시 내려옵니다. 남은 증원이 0이면 못 부릅니다. 혼자일 때 쓰러지면 증원 하나로 자동 재투입됩니다.`,
-      enter: (T) => { st.n = strike.nCalls | 0; if (!strike.tut) st.tutOn(); strike.addTutCall('reinf'); C.mateFall(); C.onLand = () => { T.done(0); T.done(1); }; }, tick: (dt, T) => { if (C.M.st === 'drop' || strike.thrown.some(q => strike.calls[q.i].id === 'reinf') || strike.lastCall === 'reinf') T.done(0); }, leave: () => { C.onLand = null; } },
+  const callHl = () => strike.aimCall >= 0 ? 'tFire' : strike.menu ? 'pvPad' : 'pvCalls';
+  const calls = [{ t: kt('목록 열기', 'Z', '스트라타젬 목록 누르기') }, { t: '화살표 코드 입력' }, { t: kt('신호기 던지기', '클릭') }];
+  const how = (k) => k.or('<kbd>Z</kbd>로 목록을 열고 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>나 방향키로 코드를 넣은 뒤 <kbd>클릭</kbd>', '목록을 누르고 화살표로 코드를 넣은 뒤 <b class="tKey">사격</b>');
+  // 무리 세기: 우리마다 몇이 남았나
+  const herd = (T, i, ids, n) => { const left = C.alive(...ids); T.v[i] = Math.max(T.v[i], n - left); if (left === 0) T.done(i); };
+  const S = (id, title, o) => ({ id, title, ...o });
+  const L = [
+    // ═════ 정문 ═════
+    S('gate', '훈련소 입소', { spawn: START(C), at: [...PT.gate.map((v, i) => i ? v + 3.2 : v), C.Y], atName: '정문', hl: 'joyBase', gear: [0], gates: 0, tasks: [{ t: '주위 둘러보기' }, { t: '정문까지 걷기' }],
+      text: (k) => k.or('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>로 걷고 마우스로 둘러봅니다. 마우스가 없으면 <kbd>J</kbd> <kbd>;</kbd>로 시점을 돌립니다.', '왼손 엄지로 화면 왼쪽을 끌면 걷고, 오른쪽을 끌면 둘러봅니다.'),
+      enter: () => { st.yaw = player.yaw; st.turn = 0; C.coach.M.look = true; C.place(C.coach, PT.coach, PI); say('신병! 여기는 캠프 스톤 메사, 나는 네 교관 앤빌이다. 살아서 나갈 방법은 하나, 내 말대로 하는 것. 정문까지 걸어와라.', 8); },
+      tick: (dt, T) => { st.turn += Math.abs(player.yaw - st.yaw); st.yaw = player.yaw; if (st.turn > 0.7) T.done(0); if (T.near([0, 73.2], 2.4)) T.done(1); } }),
+    // ═════ 장애물 코스 ═════
+    S('low', '장애물 ① 낮은 틀', { spawn: C.spot(0, 67.4), at: [0, PT.low[1] - 1.1, C.Y], hl: 'tCrouch', gear: [0], gates: 1, tasks: [{ t: '앉아서 틀 밑으로 지나가기' }],
+      text: (k) => `${k('C', '앉기')}를 한 번 누르면 앉습니다. 다시 누르면 일어섭니다. 앉으면 몸이 작아지고 발소리도 줄어듭니다.`,
+      enter: () => say('차단봉 열어. 첫 관문은 낮은 틀이다. 머리를 아끼고 싶으면 앉아서 지나가라.', 5), tick: (dt, T) => { if (pos().z < PT.low[1] - 0.4) T.done(0); } }),
+    S('climb', '장애물 ② 높은 단', { spawn: C.spot(0, 53.9), at: [0, PT.step[1] + 1.4, C.Y + 1.6], hl: 'tJump', gear: [0], gates: 1, tasks: [{ t: '단 두 개 뛰어오르기' }, { t: '반대쪽으로 내려가기' }],
+      text: (k) => `앞으로 가면서 ${k('Space', '점프')}를 누르면 단 위로 올라섭니다. 두 번 이어서 뛰면 꼭대기입니다.`,
+      enter: () => say('일어서! 이번에는 위로 간다. 두 단을 뛰어올라라.', 4), tick: (dt, T) => { if (player.feetY() > C.Y + 1.45) { T.done(0); T.at([0, 44.6, C.Y]); } if (pos().z < 46.4) { if (T.is(0)) T.done(1); } } }),
+    S('hurdle', '장애물 ③ 방호벽', { spawn: C.spot(0, 44.8), at: [0, PT.hurdle[1] - 1.8, C.Y], hl: 'tJump', gear: [0], gates: 1, tasks: [{ t: '방호벽 뛰어넘기', n: 2 }],
+      text: (k) => `낮은 방호벽은 달려가며 ${k('Space', '점프')}로 넘습니다. 전투에서는 같은 벽이 엄폐물이 됩니다.`,
+      enter: () => say('다음, 방호벽 두 개. 돌아갈 생각 말고 넘어라.', 4), tick: (dt, T) => { const z = pos().z; if (z < PT.hurdle[0] - 0.6) T.v[0] = Math.max(T.v[0], 1); if (z < PT.hurdle[1] - 0.6) T.done(0); } }),
+    S('sprint', '전력 질주', { spawn: C.spot(0, 35), at: [0, PT.sprint[1], C.Y], atName: '결승선', hl: 'joyBase', gear: [0], gates: 1, tasks: [{ t: '달려서 결승선 넘기' }],
+      text: (k) => k.or('<kbd>Shift</kbd>를 누른 채 앞으로 가면 달립니다.', '이동 조이스틱을 앞으로 끝까지 밀면 달립니다.') + ' 달리면 왼쪽 파란 막대(스태미나)가 줄고, 쉬면 다시 찹니다.',
+      enter: () => { st.run = 0; st.back = 0; say('뛰어! 결승선까지 전력 질주!', 3); },
+      tick: (dt, T) => { if (player.sprinting) st.run += dt; if (st.back) { if (pos().z > 33.6) { st.back = 0; st.run = 0; T.at([0, PT.sprint[1], C.Y], '결승선'); } } else if (pos().z < PT.sprint[1] + 0.6) { if (st.run > 0.5) T.done(0); else { st.back = 1; T.at([0, 34.6, C.Y], '출발선'); say('산책하나? 출발선으로 돌아가서 다시 뛰어라.', 4); } } } }),
+    // ═════ 포화 속 포복 ═════
+    S('prone', '포화 속 포복', { spawn: C.spot(2.9, 22.4), at: [PT.lane.out[0] - 1, PT.lane.out[1], C.Y], atName: '출구', hl: ['tCrouch', 'tDive'], gear: [0], gates: 2, hold: 1.2, tasks: [{ t: '엎드려서 사격 구역에 들어가기' }, { t: '포복으로 끝까지 가기' }],
+      text: (k) => `<b>실탄입니다.</b> 서거나 앉아 있으면 맞습니다. 달리다 ${k('Alt', '다이브')}로 몸을 날려 엎드리거나, ${k('C', '앉기')}를 빠르게 두 번 눌러 엎드리세요. 쓰러지면 출발선에서 다시 합니다.`,
+      enter: () => { C.fails = 0; C.fire(true); st.pr = 0; say('저건 진짜 총알이다. 몸을 날려 엎드리고 끝까지 기어라. 엉덩이 들면 후회한다.', 6);
+        C.onFail = (n) => { hud.toast('쓰러졌습니다 · 출발선에서 다시', 2.2); if (n === 1) say('의무병! …아니, 됐다. 살아 있군. 다시 엎드려!', 4); else if (n === 3) say('탄은 무릎 높이가 아니라 허리 높이로 날아온다. 엎드리면 안 맞는다.', 5); else if (n === 5) say('다섯 번째다. 의무실에서 네 이름을 단골로 적어 뒀다더군. 배를 땅에 붙여라!', 6); }; },
+      tick: (dt, T) => { const p = pos(); if (player.prone && p.z < PT.lane.z0 + 0.4) T.done(0); if (p.x < -4.4 && p.z < 0 && p.z > -9.4) { T.done(0); T.done(1); } }, leave: () => { C.fire(false); C.onFail = null; }, onSkip: () => {} }),
+    // ═════ 부상 훈련장 ═════
+    S('hurt', '부상과 치료', { spawn: C.spot(-6.6, -5, HP), at: [...PT.hut.plate, C.Y + 0.08], atName: '발판', hl: (T) => T.is(1) ? 'tHeal' : 'tInteract', gear: [0], gates: 2, hold: 1.8, tasks: [{ t: '발판 위에 서기' }, { t: '보관함에서 주사기 챙기기' }, { t: kt('치료 주사기 쓰기', 'X') }],
+      text: (k, T) => T.is(0) ? `다쳤습니다! 체력은 <b>저절로 차지 않습니다.</b> 벽의 보관함에서 주사기를 챙기고 ${k('X', '치료')}로 놓으세요. 방탄(파란 막대)이 남아 있으면 피해를 나눠 막습니다.` : '줄무늬 발판에 서면 장치가 모의탄을 쏩니다. 다쳤을 때 할 일을 몸으로 익히는 훈련입니다.',
+      enter: () => { st.cd = -1; player.stims = 0; C.stims[1].visible = true; C.lid.on = false; C.lid.k = 0; C.lid.g.rotation.x = 0; C.stimIt.enabled = false; C.showNum('--', '#ffb84a'); if (player.health < player.healthMax) player.health = player.healthMax; say('살아서 기어 나왔군. 이제 총에 맞는 법을 배운다. 농담 아니다. 발판에 서라.', 5); },
+      tick: (dt, T) => {
+        const on = T.near(PT.hut.plate, 0.85);
+        if (!T.is(0)) {
+          if (on && st.cd < 0) { st.cd = 3.2; st.cs = 4; } if (!on && st.cd > 0) { st.cd = -1; C.showNum('--', '#ffb84a'); }
+          if (st.cd > 0) { st.cd -= dt; const n = Math.ceil(st.cd); if (n !== st.cs && n > 0 && n < 4) { st.cs = n; C.showNum(String(n)); audio.timerBeep?.(n === 1); } if (st.cd <= 0) { C.blastPlate(); C.showNum('!!'); T.done(0); C.stimIt.enabled = true; C.onStim = () => T.done(1); T.at([PT.hut.stim[0], PT.hut.stim[1] + 0.9, C.Y], '주사기'); say('그게 부상이다. 벽 보관함에서 주사기를 꺼내 스스로 놔라. 전장에서는 아무도 대신해 주지 않는다.', 6); } } }
+        else { if (T.is(1)) T.at(null); if (T.is(1) && (player.healT > 0 || st.sn > player.stims)) T.done(2); st.sn = player.stims; } },
+      leave: () => { C.onStim = null; }, onSkip: () => { player.health = player.healthMax; } }),
+    // ═════ 권총 사격장 ═════
+    S('pistol', '권총 지급', { spawn: C.spot(-19.6, -4, HP), at: [PT.range.table[0], PT.range.table[1] + 0.9, C.Y], atName: '권총', hl: (T) => T.is(1) ? 'tReload' : 'tInteract', gear: [0], gates: 3, tasks: [{ t: '권총 집기' }, { t: '탄창 챙기기' }, { t: kt('장전하기', 'R', '재장전하기') }],
+      text: (k) => `탁자 앞에서 ${k('E', '집기')}로 물건을 집습니다. 총 옆의 그림은 탄창에 남은 탄, 숫자는 남은 탄창 수입니다. 탄창을 챙겼으면 ${k.or('<kbd>R</kbd>로', '<b class="tKey">재장전</b>으로')} 끼우세요.`,
+      enter: (T) => { C.offer('pistol'); const A = [PT.range.ammo[0], PT.range.ammo[1] + 0.9, C.Y]; C.onPick = (k) => { if (k === 'gun') { T.done(0); C.offer('pistolAmmo'); T.at(A, '탄창'); } if (k === 'ammo') { T.done(1); T.at(null); } }; say('붉은 뒷문으로 나가면 사격장이다. 이제 총을 준다. 권총부터. 잃어버리면 월급에서 깐다.', 6); },
+      tick: (dt, T) => { if (T.is(1) && loaded(P[1])) T.done(2); }, leave: () => { C.onPick = null; C.shelf.pistol.it.enabled = C.shelf.pistolAmmo.it.enabled = false; } }),
+    S('aim', '표적 사격', { spawn: C.spot(-25.4, -13.4), hl: ['tFire', 'tAds'], gear: [1], gates: 3, tasks: [{ t: '표적 맞히기', n: 6 }],
+      text: (k) => `${k('클릭', '사격')}으로 쏘고 ${k('우클릭', '조준')}으로 정조준합니다.${k.touch ? '' : ' 키보드만 쓰면 <kbd>K</kbd> 사격 · <kbd>L</kbd> 조준.'} 정조준하고 서서 쏘면 가장 정확하고, 걷거나 연달아 쏘면 탄이 퍼집니다.`,
+      enter: (T) => { C.standUp('pistol'); C.onHit = () => T.add(0); say('표적 올려! 숨 고르고, 겨누고, 쏴라. 여섯 발 명중시킬 때까지 못 나간다.', 5); }, tick: () => { const s = gun(P[1]); if (s.mag + s.reserve < 4) { C.giveAmmo(P[1], 3); hud.toast('탄창을 더 받았습니다', 1.6); } }, leave: () => { C.onHit = null; C.standUp('pistol', false); } }),
+    S('walker', '살아 있는 표적', { spawn: C.spot(-25.4, -13.4), hl: ['tFire', 'tAds'], gear: [1], gates: 3, hold: 1.6, tasks: [{ t: '감염체 쓰러뜨리기' }],
+      text: () => '감염체는 머리가 약점입니다. 몸을 맞으면 버티며 다가오고, 가까워지면 할퀴니 물러서며 쏘세요.',
+      enter: () => { C.fill('one', ['walker']); st.rel = 2.6; say('종이는 물지 않지. 저 우리 안의 놈은 문다. 머리를 노려라. 문 연다!', 5); },
+      tick: (dt, T) => { if (st.rel > 0 && (st.rel -= dt) <= 0) C.release('one'); if (gun(P[1]).mag + gun(P[1]).reserve < 4) C.giveAmmo(P[1], 3); if (!(st.rel > 0) || !C.alive('one')) herd(T, 0, ['one'], 1); }, onSkip: () => C.clearZ() }),
+    S('nade', '수류탄과 둥지', { spawn: C.spot(-28.4, -13.2), at: [PT.range.nade[0], PT.range.nade[1] + 0.9, C.Y], atName: '수류탄', hl: (T) => T.is(0) ? ['tWeapon', 'tFire'] : 'tInteract', gear: [1], gates: 3, hold: 2.4, tasks: [{ t: '수류탄 챙기기' }, { t: '둥지 부수기' }],
+      text: (k) => `둥지는 총으로 부술 수 없습니다. ${k('4', '무기')}로 수류탄을 들고 ${k('클릭', '사격')}을 누르고 있으면 날아갈 길이 보입니다. 놓으면 던집니다.`,
+      enter: (T) => { C.offer('nade'); C.onPick = () => { T.done(0); const [x, z] = PT.range.nest; T.at([x, z, C.gy(x, z)], '둥지'); }; if (C.nest.done) T.done(1); st.site = (s) => { if (s === C.nest) T.done(1); }; say('저 구덩이에 있는 덩어리가 둥지다. 놈들은 거기서 기어 나온다. 총알은 아까우니 수류탄으로 날려라.', 6); },
+      tick: () => { if (gun(P[3]).count <= 0 && !C.shelf.nade.it.enabled && !C.nest.done) { C.offer('nade'); hud.toast('수류탄 상자를 다시 채웠습니다', 2); } }, leave: () => { C.onPick = null; st.site = null; C.shelf.nade.it.enabled = false; } }),
+    // ═════ 화력 지원 관측대 ═════
+    S('strike', '공중 지원 요청', { spawn: C.spot(-41, -7, HP), at: [PT.deck.x, PT.deck.z - 0.6, C.Y + PT.deck.y], atName: '관측대', hl: (T) => T.is(0) ? callHl() : null, gear: [1, 1], gates: 4, hold: 2.2, tasks: [{ t: '관측대에 오르기' }, ...calls, { t: '감염체 무리 쓸어버리기', n: 6 }],
+      text: (k) => `<b>스트라타젬</b>은 하늘에서 부르는 지원입니다. ${how(k)}으로 신호기를 무리 쪽에 던지세요. 공중 정밀 타격 코드는 <b class="tCode">${code('strike')}</b>, 붉은 빛기둥 자리에 폭탄이 떨어집니다.`,
+      enter: () => { st.n = strike.nCalls | 0; strike.addTutCall('strike'); C.herdAt(PT.deck.field, 6); say('관측대로 올라가라. 저 아래 무리가 보이나? 권총으로 잡을 생각 마라. 하늘에 전투기가 떠 있다.', 6); },
+      tick: (dt, T) => { if (player.feetY() > C.Y + 0.8 && pos().x < -44 && pos().x > -58) { T.done(0); if (!T.is(3)) T.at(null); } callTick('strike', 1)(T); const n = C.wild.filter(z => z.alive).length; T.v[4] = Math.max(T.v[4], 6 - n); if (!n) { for (let i = 0; i < 5; i++) T.done(i); } }, onSkip: () => { C.clearZ(); } }),
+    S('reinf', '증원 요청', { spawn: C.spot(PT.deck.x, PT.deck.z, 0, PT.deck.y), hl: callHl, gear: [1, 1], gates: 4, hold: 2.4, tasks: [{ t: '증원 부르기' }, { t: '동료가 내려올 때까지 기다리기' }],
+      text: () => `훈련병 데커가 쓰러졌습니다! 증원 코드 <b class="tCode">${code('reinf')}</b>를 넣고 던진 자리로 동료가 다시 내려옵니다. 남은 증원이 0이면 못 부릅니다.`,
+      enter: (T) => { st.n = strike.nCalls | 0; strike.addTutCall('reinf'); C.mateFall(); C.onLand = () => { T.done(0); T.done(1); say('데커, 복귀를 환영한다. 다음에는 파편 쪽으로 걸어가지 마라.', 4); }; const M = C.mate.M; T.at([M.x, M.z, M.y], '쓰러진 동료'); say('이런, 데커가 쓰러졌다! 동료를 두고 가는 분대는 없다. 증원을 불러라.', 5); },
+      tick: (dt, T) => { if (C.mate.M.st === 'drop' || strike.thrown.some(q => strike.calls[q.i].id === 'reinf') || strike.lastCall === 'reinf') { T.done(0); T.at(null); } }, leave: () => { C.onLand = null; }, onSkip: () => { if (C.mate.M.st === 'down') { C.mate.s.reset?.(false); C.mate.s.ring.visible = false; C.mate.M.st = 'up'; } } }),
+    // ═════ 소총 사격장 ═════
+    S('rifle', '소총 지급', { spawn: C.spot(-65.8, -9.4, HP), at: [PT.rifle.table[0] + 0.9, PT.rifle.table[1], C.Y], atName: '소총', hl: (T) => T.is(1) ? 'tReload' : 'tInteract', gear: [1, 1], gates: 5, tasks: [{ t: '소총 집기' }, { t: '탄창 챙기기' }, { t: kt('장전하기', 'R', '재장전하기') }],
+      text: (k) => `재장전하면 <b>쓰던 탄창을 버리므로</b> 남은 탄도 사라집니다. 거의 비었을 때 갈아 끼우세요. ${k.or('<kbd>1</kbd> 소총 · <kbd>2</kbd> 권총 · <kbd>Q</kbd> 방금 쓰던 무기', '무기 버튼을 누르면 소총과 권총을 바꿉니다')}.`,
+      enter: (T) => { C.offer('rifle'); const A = [PT.rifle.ammo[0] + 0.9, PT.rifle.ammo[1], C.Y]; C.onPick = (k) => { if (k === 'gun') { T.done(0); C.offer('rifleAmmo'); T.at(A, '탄창'); } if (k === 'ammo') { T.done(1); T.at(null); } }; say('권총은 졸업이다. 탁자 위의 소총을 들어라. 앞으로 네 가장 친한 친구다.', 5); },
+      tick: (dt, T) => { if (T.is(1) && loaded(P[0])) T.done(2); }, leave: () => { C.onPick = null; C.shelf.rifle.it.enabled = C.shelf.rifleAmmo.it.enabled = false; } }),
+    S('burst', '반동 다스리기', { spawn: C.spot(-71, -1, HP), hl: ['tFire', 'tAds'], gear: [2, 1], gates: 5, tasks: [{ t: '표적 맞히기', n: 8 }],
+      text: () => '소총은 쏠수록 총구가 위로 튑니다. 정조준하고 서너 발씩 끊어 쏘거나, 시점을 아래로 살짝 끌어내리며 쏘세요. 앉거나 엎드리면 흔들림이 줄어듭니다.',
+      enter: (T) => { C.standUp('rifle'); C.onHit = () => T.add(0); say('표적 네 개, 거리는 제각각이다. 끊어 쏴라. 난사하는 놈은 탄창부터 떨어진다.', 5); }, tick: () => { const s = gun(P[0]); if (s.mag + s.reserve < 10) { C.giveAmmo(P[0], 4); hud.toast('탄창을 더 받았습니다', 1.6); } }, leave: () => { C.onHit = null; C.standUp('rifle', false); } }),
+    S('pack', '무리 상대하기', { spawn: C.spot(-71, 2, HP), hl: ['tFire', 'tAds', 'tReload'], gear: [2, 1], gates: 5, hold: 1.8, tasks: [{ t: '감염체 무리 쓰러뜨리기', n: 7 }, { t: '둥지 부수기' }],
+      text: (k) => `두 우리에서 한꺼번에 나옵니다. 가까운 놈부터 쏘고, 탄창이 비면 ${k('2', '무기')}로 권총을 뽑는 쪽이 재장전보다 빠릅니다. 수류탄 상자는 오른쪽 탁자에 있습니다.`,
+      enter: (T) => { C.fill('rifle0', ['walker', 'walker', 'walker', 'walker']); C.fill('rifle1', ['walker', 'walker', 'hunter']); C.offer('nade2'); C.onPick = () => T.at([...PT.rifle.nest, C.gy(...PT.rifle.nest)], '둥지'); st.rel = 3; st.site = (s) => { if (s === C.nest2) { T.done(1); T.at(null); } }; if (C.nest2.done) T.done(1); T.at([PT.rifle.nade[0] + 0.9, PT.rifle.nade[1], C.Y], '수류탄'); say('이제 여럿이다. 가까운 놈부터 눕히고, 놈들이 나오는 둥지도 수류탄으로 없애라. 개방!', 5); },
+      tick: (dt, T) => { if (st.rel > 0 && (st.rel -= dt) <= 0) { C.release('rifle0'); C.release('rifle1'); } herd(T, 0, ['rifle0', 'rifle1'], 7); if (gun(P[0]).mag + gun(P[0]).reserve < 20) C.giveAmmo(P[0], 4); if (gun(P[3]).count <= 0 && !C.shelf.nade2.it.enabled && !C.nest2.done) C.offer('nade2'); },
+      leave: () => { C.onPick = null; st.site = null; C.shelf.nade2.it.enabled = false; }, onSkip: () => C.clearZ() }),
+    // ═════ 지원 투하장 ═════
+    S('mg', '지원 무기 투하', { spawn: C.spot(-66.4, 18.6, PI), at: [PT.drop.x, PT.drop.z, C.Y], atName: '투하장', hl: (T) => T.is(2) ? 'tInteract' : callHl(), gear: [2, 1], gates: 6, hold: 1.8, tasks: [...calls, { t: kt('기관총 꺼내기', 'E') }, { t: '감염체 무리 쓸어버리기', n: 10 }],
+      text: (k) => `센 무기도 하늘에서 받습니다. 기관총 코드는 <b class="tCode">${code('mg')}</b>. ${how(k)}으로 신호기를 던지면 푸른 빛기둥 자리에 포드가 떨어지니 비켜서세요. 기관총은 ${k.or('<kbd>3</kbd>번 칸에 들어갑니다', '무기 버튼으로 다시 고를 수 있습니다')}.`,
+      enter: () => { st.n = strike.nCalls | 0; st.rel = 0; strike.addTutCall('mg'); C.fill('drop0', ['walker', 'walker', 'walker']); C.fill('drop1', ['walker', 'walker', 'walker', 'walker']); C.fill('drop2', ['walker', 'hunter', 'walker']); say('소총으로 부족할 때가 온다. 기관총을 불러라. 포드에 깔리면 서류가 복잡해지니 물러서 있어라.', 6); },
+      tick: (dt, T) => { if (T.near([PT.drop.x, PT.drop.z], 4)) T.at(null); callTick('mg')(T); if (P[2] === 'mg') { for (let i = 0; i < 4; i++) T.done(i); if (!st.rel) { st.rel = 1; st.rt = 2.2; T.at(null); say('좋다. 이제 써 봐라. 서쪽 우리 전부 개방!', 4); } }
+        if (st.rt > 0 && (st.rt -= dt) <= 0) for (const i of [0, 1, 2]) C.release('drop' + i); if (st.rel) herd(T, 4, ['drop0', 'drop1', 'drop2'], 10); }, leave: () => { st.rt = 0; }, onSkip: () => C.clearZ() }),
+    S('supply', '재보급', { spawn: C.spot(-62, 28, HP), hl: (T) => T.is(2) ? 'tInteract' : callHl(), gear: [2, 1], gates: 6, hold: 1.6, tasks: [...calls, { t: kt('상자 챙기기', 'E') }],
+      text: () => `탄약과 주사기가 모자라면 보급 <b class="tCode">${code('supply')}</b>을 부릅니다. 상자 네 개가 오고, 하나가 탄약 절반 · 수류탄 2 · 주사기 2 · 방탄 일부를 채웁니다. 분대원과 나눠 쓰세요.`,
+      enter: () => { st.n = strike.nCalls | 0; strike.addTutCall('supply'); for (const k of P.slice(0, 2)) { const s = gun(k); s.reserve = Math.min(s.reserve, WEAPONS[k].mag); } gun(P[3]).count = Math.min(gun(P[3]).count, 1); player.stims = Math.min(player.stims, 1); player.armor *= 0.4; st.box = strike.supTaken | 0; say('다 쏟아부었군. 탄약은 저절로 생기지 않는다. 보급을 불러 채워라.', 5); },
+      tick: (dt, T) => { callTick('supply')(T); if ((strike.supTaken | 0) > st.box) for (let i = 0; i < 4; i++) T.done(i); } }),
+    // ═════ 최종 시험 ═════
+    S('term', '최종 시험 ① 단말기', { spawn: C.spot(-60, 47.6, PI), at: [PT.final.term[0], PT.final.term[1] - 1.5, C.Y + 0.1], atName: '단말기', hl: (T) => T.is(0) ? 'pvPad' : 'tInteract', gear: [2, 1], gates: 7, tasks: [{ t: kt('단말기 켜기', 'E') }, { t: '화살표 코드 세 줄 입력' }],
+      text: (k) => `마지막 시험은 실제 작전과 같습니다. 단말기 앞에서 ${k('E', '조작')}을 누르고, 화면에 뜨는 화살표를 ${k.or('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>나 방향키로', '화살표 버튼으로')} 그대로 넣으세요.`,
+      enter: (T) => { C.term.it.enabled = !C.term.done; if (C.term.done) { T.done(0); T.done(1); } st.site = (s) => { if (s === C.term) { T.done(0); T.done(1); } }; say('최종 시험이다. 지금부터는 손잡아 주지 않는다. 먼저 단말기를 살려 언덕 진지의 봉인을 풀어라.', 6); },
+      tick: (dt, T) => { if (strike.term === C.term) { T.done(0); T.at(null); } }, leave: () => { st.site = null; if (strike.term) strike.closeTerm(); C.term.it.enabled = false; } }),
+    S('flag', '최종 시험 ② 깃발', { spawn: C.spot(-54, 58.4, PI), at: [PT.final.flag[0], PT.final.flag[1] - 1.2, C.Y], atName: '깃발', hl: 'tInteract', gear: [2, 1], gates: 7, tasks: [{ t: '부대 깃발 꺼내기' }, { t: () => C.raise ? `깃발 올리는 중 ${Math.round(Math.min(1, Math.max(0, (C.raise.t - 0.8) / 3.4)) * 100)}%` : '언덕에 깃발 세우기' }],
+      text: (k) => `깃발을 ${k('E', '집기')}로 꺼내 언덕 위 깃대 받침에 세우세요. 무거운 물건을 드는 동안에는 달리거나 몸을 날릴 수 없습니다. 다 올라갈 때까지 곁을 지키세요.`,
+      enter: (T) => { C.flagIt.enabled = true; C.flagRoll.visible = true; const [x, z] = PT.final.hill; C.onFlag = (n) => { if (n === 1) { T.done(0); C.poleIt.enabled = true; T.at([x, z, C.gy(x, z)], '깃대'); } else T.done(1); }; say('좋아. 이제 상자에서 우리 부대 깃발을 꺼내 언덕에 세워라. 떨어뜨리면 팔굽혀펴기 이백 개다.', 6); },
+      tick: () => {}, leave: () => { C.onFlag = null; C.flagIt.enabled = C.poleIt.enabled = false; player.carrying = false; }, onSkip: () => { C.raise = null; C.flagRoll.visible = false; C.pole.visible = true; C.pole.scale.y = 1; C.flag.position.y = 5.7; } }),
+    S('defend', '최종 시험 ③ 진지 사수', { spawn: C.spot(PT.final.hill[0] + 6.5, PT.final.hill[1] + 1, HP), gear: [2, 1], gates: 7, hold: 2.4, tasks: [{ t: '몰려오는 감염체 모두 쓰러뜨리기', n: LITE ? 14 : 18 }],
+      text: () => '깃발을 본 감염체가 서쪽에서 세 번에 나눠 몰려옵니다. 지금까지 배운 것을 모두 쓰세요. 공중 지원 · 기관총 · 보급은 언제든 다시 부를 수 있습니다.',
+      enter: () => { const A = LITE ? [4, 5, 5] : [5, 6, 7]; st.wv = 0; st.wt = 2.6; st.N = A; st.tot = A[0] + A[1] + A[2]; st.dn = 0; player.stims = Math.max(2, player.stims); A.forEach((n, i) => C.fill('final' + i, Array.from({ length: n }, (_, j) => i === 2 && j === 0 && !LITE ? 'bruiser' : j % 4 === 3 ? 'hunter' : 'walker'))); say('깃발이 올라갔다! 놈들도 봤을 거다. 진지를 지켜라. 한 놈도 언덕에 못 올라오게 해!', 5); },
+      tick: (dt, T) => {
+        // 쓰러졌다 돌아오면 · 탄을 다 쓰면 다시 채워 줌
+        if (player.dead) st.dn = 1; else if (st.dn) { st.dn = 0; player.stims = 2; C.giveAmmo(P[0], 4); C.giveAmmo(P[1], 3); say('일어나! 아직 안 끝났다. 거리를 벌리면서 쏴라.', 3); }
+        if ([P[0], P[1]].every(k => !gun(k).mag && !gun(k).reserve)) { C.giveAmmo(P[0], 3); C.giveAmmo(P[1], 3); hud.toast('탄창을 더 받았습니다', 1.8); }
+        const ids = ['final0', 'final1', 'final2'], left = C.alive(...ids), out = ids.slice(0, st.wv), near = out.length ? C.alive(...out) : 0; T.v[0] = Math.max(T.v[0], st.tot - left);
+        if (st.wv < 3) { if ((st.wt -= dt) <= 0 || (st.wv && near === 0 && st.wt > 2)) { C.release(ids[st.wv]); st.wv++; st.wt = 14; if (st.wv === 2) say('두 번째 무리다! 탄창 확인해라!', 3); if (st.wv === 3) say('마지막이다. 큰 놈이 섞여 있을지 모른다. 끝까지 쏟아부어!', 4); } }
+        else if (!left) T.done(0); }, onSkip: () => C.clearZ() }),
+    // ═════ 수료 ═════
+    S('grad', '수료식', { spawn: C.spot(-37.4, 86, -HP), at: [...PT.grad.at, C.Y], atName: '수료식장', hl: 'joyBase', gear: [2, 1], gates: 8, hold: 3.6, tasks: [{ t: '수료식장으로 가기' }],
+      text: () => '모든 훈련을 마쳤습니다. 동쪽 문으로 나가 단상 앞에 서세요.',
+      enter: () => { C.clearZ(); C.party = true; const [x, z] = PT.grad.stage; C.place(C.coach, [x - 0.6, z], HP, 0.6); C.coach.M.look = true; C.place(C.mate, [x - 6.4, z + 3.4], -HP); C.mate.M.look = false; say('사격 중지! …인정한다. 신병, 해냈군. 단상 앞으로 와라.', 5); },
+      tick: (dt, T) => { if (T.near(PT.grad.at, 2.6) && !st.fin) { st.fin = 1; T.done(0); say('오늘부로 너는 태스크 포스 09의 대원이다. 배운 것을 잊지 마라. 축하한다. 가서 놈들에게 보여 줘라.', 6); } }, leave: () => {} }),
   ];
+  C.site = (s) => st.site?.(s);
+  // 모든 단계 공통: 문 · 무장 · (건너뛰었으면) 자리 옮기기
+  const CALLS = { strike: 1, reinf: 1, mg: 1, supply: 1 };   // 그 단계에서 배우는 스트라타젬
+  for (const [n, s] of L.entries()) {
+    const { enter } = s;
+    s.enter = (T) => {
+      try { sessionStorage.setItem(TUT_AT, s.id); } catch (e) {}
+      open(s.gates); const [arm, nd] = s.gear; if (T.tele) { if (arm) C.outfit(arm, !!nd); else if (C.level !== 0) C.arm(0); player.respawn(); player.stims = s.gear[0] ? 2 : 0; for (const q of L.slice(0, n)) if (CALLS[q.id]) strike.addTutCall(q.id); }
+      enter?.(T);
+    };
+  }
+  return L;
 }
-const $id = (id) => document.getElementById(id);

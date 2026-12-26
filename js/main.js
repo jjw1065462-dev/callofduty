@@ -71,8 +71,7 @@ import { OPERATORS, opById, applyOperatorArms, operatorStats } from './meta/oper
 import { createOperatorStage } from './ui/operatorStage.js';
 import { setupAccountUI, insignia, lvLine } from './ui/accountUI.js';
 import { Tutorial, tutScreen, tutDone, setTutDone } from './modes/tutorial.js';
-import { BasicCourse, basicSteps, START as TUT_START } from './modes/tutBasic.js';
-import { RaidCourse, raidSteps } from './modes/tutRaid.js';
+import { RaidCourse, raidSteps, TUT_AT as TUT_ATR } from './modes/tutRaid.js';
 import { AfterAction } from './ui/afterAction.js';
 import { BigMap } from './ui/bigMap.js';
 import { BlackTideIntro } from './campaign/intro.js';
@@ -83,7 +82,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.59.0';
+export const VERSION = '0.60.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -93,6 +92,7 @@ const MAPID = new URLSearchParams(location.search).get('map');
 const CAMP = MAPID === 'campaign';   // 캠페인 맵 (넓은 항구)
 const SHIPMAP = MAPID === 'ship';    // 임무 2 화물선 맵 (기본 항구 + 올라갈 수 있는 화물선)
 const ZONE = MAPID === 'zone';       // 격리구역 7지구 (강습 작전 ② 좀비 전용: 넓은 폐허 들판)
+const TUTC = ZONE && new URLSearchParams(location.search).get('camp') === '1';   // 훈련소 맵 (기본 훈련 전용 · world/zone/camp.js)
 const RAID = MAPID === 'raid';       // 급습 작전 실내 맵 (rm = 어느 건물인지: world/raidMaps.js)
 const RMAP = RAID ? raidMapById(new URLSearchParams(location.search).get('rm') || getRaidMap()).id : null;
 if (RMAP) setRaidMap(RMAP);   // 주소로 들어온 맵을 고른 맵으로 (로비 표시 · 다시하기와 맞춤)
@@ -151,11 +151,11 @@ async function boot() {
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
   const BUILT_DIFF = builtDiff(), SEED = mapSeed();   // 좀비 작전 맵: 임무마다 정해진 seed · 난이도별 무너짐 정도
-  const CUR_MIS = ZONE ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
+  const CUR_MIS = ZONE && !TUTC ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
   // 환경: 임무를 고른 주의 환경 (숲 · 해안 · 설원 · 산악 · 사막 · 평원 · 늪지 · 도심). ?bio= 는 시험용
-  const BIO = ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
+  const BIO = TUTC ? BIOMES.desert : ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
   const zoneOpt = { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP, bio: BIO, renderer, quality: settings.quality };
-  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
+  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : TUTC ? await (await import('./world/zone/camp.js')).buildCamp(scene, physics, M, kit, { bio: BIO, renderer, quality: settings.quality }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
   const light = ZONE ? await setupBioLighting(scene, settings.quality, renderer, BIO) : await setupLighting(scene, settings.quality, renderer, null); if (ZONE) light.ground = level.ground;
   mark('도시: 밤');
@@ -362,7 +362,7 @@ async function boot() {
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
   if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
-  const farHorde = ZONE ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: BIO.id === 'city' ? ZCFG.river + 8 : 6 - ZCFG.bound, ground: level.ground }) : null;
+  const farHorde = ZONE && !TUTC ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: BIO.id === 'city' ? ZCFG.river + 8 : 6 - ZCFG.bound, ground: level.ground }) : null;
   const zCap = PHONE ? 32 : LITE ? 40 : 66;
   const promote = (x, z, yaw) => {
     if (zombies.alive() >= zCap || !zombies.ready('walker')) return false;
@@ -794,7 +794,7 @@ async function boot() {
   let retryRange = false;
   const start = (mode, pointerType, cp = null) => {   // cp: 이어하기 (저장해 둔 판)
     if (!cp) resume.clear();
-    if (mode === 'tut') { if (BASEMAP) tutGo(pointerType); else location.href = location.pathname + '?op=tut' + goTail(pointerType); return; }
+    if (mode === 'tut') { if (TUTC) tutGo(pointerType); else location.href = location.pathname + '?map=zone&camp=1&op=tut' + goTail(pointerType); return; }
     // 급습 튜토리얼: 처음 급습에 나갈 때 한 번 (건너뛸 수 있음) · 설정에서 다시
     if (mode === 'rtut' || mode === 'raid' && !cp && !coop.net?.active && !tutDone('raid')) { if (TRAIN) raidTutAsk(pointerType); else location.href = location.pathname + '?map=raid&rm=train&op=rtut' + goTail(pointerType); return; }
     if (mode === 'coop') {   // 같이 하기: 방 화면 (출격은 방장이 방에서)
@@ -864,19 +864,23 @@ async function boot() {
     input.reset(); state = 'playing'; input.active = true; operator.root.visible = false;
     if (pointerType === 'mouse') lockPointer();
   };
-  // ───── 기본 훈련 (modes/tutorial.js · tutBasic.js): 처음 접속 · 설정에서 다시 하기 ─────
-  const tut = new Tutorial({ scene, camera, audio, hud, input, player, strike, mode: () => uiMode });
-  let course = null, tutAsk = false;   // tutAsk: 처음 온 사람에게 시작 화면을 띄운 상태
-  ctx.onWorldHit = (c) => { if (course && gameMode === 'tut') course.hit(c); };
+  // ───── 기본 훈련 (modes/tutorial.js · tutBasic.js · tutCourse.js · world/zone/camp.js): 처음 접속 · 설정에서 다시 하기. 훈련소 맵(TUTC)을 따로 불러옴 ─────
+  const tut = new Tutorial({ scene, camera, audio, hud, input, player, strike, weapons, mode: () => uiMode });
+  let course = null, tutMod = null, tutAsk = false;   // tutAsk: 처음 온 사람에게 시작 화면을 띄운 상태
+  ctx.onWorldHit = (c, wh) => { if (course && gameMode === 'tut') course.hit(c); else if (rtut) return rCourse.hit(c, wh); };
   // 훈련 코스 · 동료를 만들고 그림 준비까지 (로딩 화면이 떠 있는 동안)
   const makeCourse = async (bar) => {
-    course = new BasicCourse({ scene, physics, kit, player, weapons, strike, hud, audio, effects, level, camera, stats, tpl: operatorTpl });
-    await warmUp(renderer, camera, post.composer?.readBuffer || null, [[course.root, scene, true], [course.mate.s.root, scene, true]], bar);
+    const [A, B] = await Promise.all([import('./modes/tutCourse.js'), import('./modes/tutBasic.js'), zombies.load()]); tutMod = B;
+    strike.stop(); zombies.clear(); weapons.clearGear(); weapons.fixLoadout('rifle', 'pistol');
+    const C = course = new A.CampCourse({ scene, physics, kit, player, weapons, strike, zombies, hud, audio, effects, level, camera, stats, comms, tpl: operatorTpl, hurt: (d, p) => playerHit(d, p) });
+    strike.startTut([], { dead: () => C.mate.M.st === 'down', reinf: (p) => C.mateDrop(p), site: (s) => C.site?.(s) });
+    physics.world.step(); C.sites(); await Promise.race([Promise.allSettled(C.ready), new Promise(r => setTimeout(r, 6000))]);
+    await warmUp(renderer, camera, post.composer?.readBuffer || null, [[C.root, scene, true], [strike.root, scene, true], [C.coach.s.root, scene, true], [C.mate.s.root, scene, true]], bar);
   };
   const tutGo = (pt) => {
     audio.init(); tryFull(); if (pt === 'mouse') lockPointer();
     menu.hideAll(); state = 'loading'; input.active = false;
-    const L = $('loading'), bar = (k) => { $('loadFill').style.width = Math.round(k * 100) + '%'; $('loadText').textContent = '튜토리얼 준비 중…'; };
+    const L = $('loading'), bar = (k) => { $('loadFill').style.width = Math.round(k * 100) + '%'; $('loadText').textContent = '훈련소 준비 중…'; };
     L.hidden = false; bar(0.1);
     (async () => { await nextFrame(); if (!course) await makeCourse((k) => bar(0.2 + k * 0.8)); L.hidden = true; tutStart(pt); })()
       .catch(e => { console.error(e); L.hidden = true; quit(); hud.toast('튜토리얼을 시작하지 못했습니다', 3); });
@@ -884,25 +888,41 @@ async function boot() {
   const tutStart = (pt) => {
     tutAsk = false; awarded = false; applyLoadout();
     if (gameMode === 'campaign') mission.stop();
-    strike.stop(); zombies.clear(); weapons.clearGear(); projectiles.clear?.();
-    gameMode = 'tut'; hud.stealthMode = false; campUi(false); dummies.setCampaign();   // 사격장 표적은 숨김
-    weapons.fixLoadout('rifle', 'pistol'); hud.killLabel = '표적 처치'; hud.scoreFn = null; $('dead').classList.add('red'); $('modeLabel').textContent = MODE_LABEL.tut;
-    player.spawn = { ...TUT_START }; player.respawn(); weapons.refill(); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
+    projectiles.clear?.();
+    gameMode = 'tut'; hud.stealthMode = false; campUi(false); document.body.classList.add('pve'); dummies.setCampaign();
+    hud.killLabel = '감염체 처치'; hud.scoreFn = null; $('dead').classList.add('red'); $('modeLabel').textContent = MODE_LABEL.tut;
+    player.spawn = tutMod.START(course); player.respawn(); weapons.refill(); player.stims = 0; course.arm(0, true); Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
+    let from = null; try { from = sessionStorage.getItem(tutMod.TUT_AT); } catch (e) {}   // 새로고침: 하던 단계부터
+    const t0 = performance.now();
     play(pt);
-    tut.begin('basic', basicSteps({ player, weapons, strike, hud, audio, effects }, course), (done) => {
+    tut.begin('basic', tutMod.basicSteps({ player, weapons, strike, zombies, hud, audio, effects, comms }, course), (done) => {
       setTutDone('basic'); if (!done) return;
+      try { sessionStorage.removeItem(tutMod.TUT_AT); } catch (e) {}
       $('hud').hidden = true;
       state = 'result'; input.active = false; input.releaseTouches(); grenades.hidePreview(); $('clickHint').hidden = true; if (document.pointerLockElement) document.exitPointerLock();
       const need = !account.user;
-      tutScreen({ tag: '훈련 완료', title: '기본 훈련을 마쳤습니다', text: need ? '이제 계정을 만들면 레벨 · 재화 · 산 장비가 저장되고, 다른 기기에서도 이어서 할 수 있습니다. 지금 만들지 않아도 설정에서 언제든 만들 수 있습니다.' : '로비에서 작전을 고르세요. 훈련은 설정에서 언제든 다시 할 수 있습니다.',
+      tutScreen({ tag: '훈련 완료', title: '기본 훈련을 마쳤습니다', text: need ? '이제 계정을 만들면 레벨 · 재화 · 산 장비가 저장되고, 다른 기기에서도 이어서 할 수 있습니다. 지금 만들지 않아도 설정에서 언제든 만들 수 있습니다.' : '로비에서 작전을 고르세요. 훈련은 설정에서 언제든 다시 할 수 있습니다.', list: gradReport(t0),
         btns: need ? [{ t: '계정 만들기', primary: true, go: () => { tutNext = 'acct'; quit(); } }, { t: '나중에', go: () => { tutNext = 'later'; quit(); } }] : [{ t: '로비로', primary: true, go: () => quit() }] });
-    });
+    }, from);
+  };
+  // 훈련 기록 + 첫 수료 보상 (한 계정에 한 번)
+  const GRAD = { credits: 500, xp: 150 };
+  const gradReport = (t0) => {
+    const s = Math.round((performance.now() - t0) / 1000), acc = stats.shots ? Math.round(Math.min(1, stats.hits / stats.shots) * 100) : 0, out = [`걸린 시간 ${Math.floor(s / 60)}분 ${s % 60}초 · 감염체 처치 ${stats.kills}`, `명중률 ${acc}% · 포복 구간 재시도 ${course.fails}번`];
+    if (!account.prog.grad) { account.prog.grad = 1; eco.e.credits += GRAD.credits; account.award(GRAD.xp); eco.save(); out.push(`첫 수료 보상: 킬 크레딧 ${GRAD.credits} · 경험치 ${GRAD.xp}`); }
+    return out;
   };
   let tutNext = '';
+  // 훈련소에서 새로고침: 시작 화면 (하던 단계가 있으면 이어서)
+  const campAsk = () => {
+    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false; state = 'result'; input.active = false; tutAsk = true;
+    const Y = level.camp.y; camera.position.set(-3.2, Y + 1.9, 90); camera.rotation.set(0.05, -0.12, 0, 'YXZ'); camera.updateMatrixWorld(); let at = null; try { at = sessionStorage.getItem('cf_tutAt'); } catch (e) {}
+    tutScreen({ tag: 'CAMP STONE MESA', title: '훈련소', text: at ? '하던 훈련을 이어서 할 수 있습니다.' : '정문에서 교관이 기다리고 있습니다.', btns: [{ t: at ? '이어서 하기' : '훈련 시작', primary: true, go: (p) => start('tut', p) }, ...(at ? [{ t: '처음부터', go: (p) => { try { sessionStorage.removeItem('cf_tutAt'); } catch (e) {} start('tut', p); } }] : []), { t: '로비로', go: () => { setTutDone('basic'); location.href = location.pathname; } }] });
+  };
   // 훈련을 치움 (끝남 · 중간에 나감). 훈련 중이었으면 true
   const tutClean = () => {
     if (gameMode !== 'tut') return false;
-    tut.quit(); course?.dispose(); course = null; weapons.fixLoadout(null); gameMode = 'range'; return true;
+    tut.quit(); try { sessionStorage.removeItem(tutMod.TUT_AT); } catch (e) {} return true;
   };
   const afterTut = () => {
     const n = tutNext; tutNext = ''; if (n === 'later') { if (account.needsLogin) account.guest(); warSoon(); return; }
@@ -911,28 +931,39 @@ async function boot() {
   // ───── 급습 튜토리얼 (modes/tutRaid.js · world/raid/train.js): 훈련 건물은 이 용도로만 불러옴 ─────
   let rtut = false, rCourse = null;
   const raidTutAsk = (pt) => {
-    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false; state = 'result'; input.active = false; tutAsk = true;   // tutAsk: 1인칭 총을 안 그림
-    camera.position.set(-0.4, 1.7, 23); camera.rotation.set(0.03, 0.4, 0, 'YXZ'); camera.updateMatrixWorld(); level.raid.cull(camera);
-    tutScreen({ tag: 'TASK FORCE 09', title: '급습 훈련', text: '급습은 사람이 섞여 있는 건물에 들어가 모두 확보하는 작전입니다. 쏘기 전에 외치는 것이 기본입니다. 먼저 훈련 건물에서 연습합니다.', list: ['문 천천히 열기 · 바로 열기 · 부수기', '민간인 확보 · 용의자 체포 · 무기 회수', '교전 규칙과 감점 · 부위 부상'],
-      btns: [{ t: '훈련 시작', primary: true, go: (p2) => raidTutGo(p2 === 'touch' || p2 === 'pen' || pt === 'touch' && p2 !== 'mouse' ? 'touch' : 'mouse') }, { t: '건너뛰고 급습으로', go: (p2) => { setTutDone('raid'); location.href = raidUrl(getRaidMap(), p2); } }] });
+    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false; state = 'result'; input.active = false; tutAsk = true; light.amb = 0.85; light.hemi.color.setHex(0xe4e9ec); light.hemi.groundColor.setHex(0xa8a49a);   // tutAsk: 1인칭 총을 안 그림
+    camera.position.set(12.6, 1.75, 27.2); camera.rotation.set(-0.06, 0.62, 0, 'YXZ'); camera.updateMatrixWorld(); level.raid.cull(camera); let at = null; try { at = sessionStorage.getItem(TUT_ATR); } catch (e) {}
+    const go = (p2) => raidTutGo(p2 === 'touch' || p2 === 'pen' || pt === 'touch' && p2 !== 'mouse' ? 'touch' : 'mouse');
+    tutScreen({ tag: 'TASK FORCE 09', title: '급습 훈련', text: at ? '하던 훈련을 이어서 할 수 있습니다.' : '급습은 용의자와 민간인이 섞여 있는 건물에 들어가 모두 확보하는 작전입니다. 쏘기 전에 외치는 것이 기본입니다. 실제 작전에 나가기 전에 훈련장을 한 바퀴 돕니다.', list: at ? [] : ['실탄 사격장 · 엄폐와 기울이기 · 암실 표적 식별', '문 열기와 부수기 · 섬광탄 · 민간인과 용의자 다루기', '교전 규칙 · 부상 치료 · 킬하우스 최종 시험'],
+      btns: [{ t: at ? '이어서 하기' : '훈련 시작', primary: true, go }, ...(at ? [{ t: '처음부터', go: (p2) => { try { sessionStorage.removeItem(TUT_ATR); } catch (e) {} go(p2); } }] : []), { t: '건너뛰고 급습으로', go: (p2) => { setTutDone('raid'); location.href = raidUrl(getRaidMap(), p2); } }] });
   };
   const raidTutGo = (pt) => {
-    rtut = true; tutAsk = false; audio.init(); strike.stop(); zombies.clear(); weapons.clearGear();
+    audio.init(); tryFull(); if (pt === 'mouse') lockPointer();
+    rtut = true; tutAsk = false; strike.stop(); zombies.clear(); weapons.clearGear(); state = 'loading'; input.active = false;
     gameMode = 'raid'; hud.stealthMode = false; campUi(false); fx.env?.({}); dummies.setCampaign(); raid.start();
-    rCourse = new RaidCourse({ raid, people, player, hud, injuries, weapons, level, audio });
-    raidGo({ shield: 'off', armor: 'mid', entry: 'door' }, pt); $('modeLabel').textContent = '급습 훈련'; hud.toast('', 0.01);
-    tut.begin('raid', raidSteps({ raid, people, player, hud, injuries, weapons, audio }, rCourse), (done) => {
-      setTutDone('raid'); if (!done) return;
-      state = 'result'; input.active = false; input.releaseTouches(); $('hud').hidden = true; $('clickHint').hidden = true; if (document.pointerLockElement) document.exitPointerLock();
-      const T = uiMode === 'touch';
-      tutScreen({ tag: '훈련 완료', title: '급습 훈련을 마쳤습니다', text: '실제 작전에서는 누가 용의자인지, 외쳤을 때 따를지 알 수 없습니다. 훈련은 설정에서 언제든 다시 할 수 있습니다.', list: [T ? '◀ ▶ 버튼: 모퉁이에서 몸 기울이기' : 'Q · E: 모퉁이에서 몸 기울이기', T ? '손전등 버튼: 어두운 방 비추기' : 'T: 손전등으로 어두운 방 비추기', '건물 안 모두를 확보하면 작전이 끝남'],
-        btns: [{ t: '급습 시작', primary: true, go: (p2) => { location.href = raidUrl(getRaidMap(), T ? 'touch' : p2); } }, { t: '로비로', go: () => { location.href = location.pathname; } }] });
-    }); tut.course = rCourse; rCourse.T = tut;
+    const L = $('loading'); L.hidden = false; $('loadFill').style.width = '60%'; $('loadText').textContent = '훈련장 준비 중…';
+    (async () => {
+      await nextFrame(); rCourse = new RaidCourse({ scene, physics, kit, raid, people, player, hud, injuries, weapons, level, audio, effects, stats, light }); physics.world.step();
+      await Promise.race([Promise.allSettled(rCourse.ready), new Promise(r => setTimeout(r, 6000))]); await warmUp(renderer, camera, post.composer?.readBuffer || null, [[rCourse.root, scene, true]], (k) => { $('loadFill').style.width = 60 + 40 * k + '%'; });
+      L.hidden = true; let at = null; try { at = sessionStorage.getItem(TUT_ATR); } catch (e) {} raidTutRun(pt, at);
+    })().catch(e => { console.error(e); L.hidden = true; location.href = location.pathname; });
+  };
+  const raidTutRun = (pt, from) => {
+    raidGo({ shield: 'off', armor: 'mid', entry: 'door' }, pt); input.lookDX = input.lookDY = 0; $('modeLabel').textContent = '급습 훈련'; hud.toast('', 0.01); rCourse.base = new Set(weapons.banned);
+    tut.course = rCourse; rCourse.T = tut;
+    tut.begin('raid', raidSteps({ raid, people, player, hud, injuries, weapons, audio, comms }, rCourse), (done) => {
+      setTutDone('raid'); if (!done) return; try { sessionStorage.removeItem(TUT_ATR); } catch (e) {}
+      state = 'result'; input.active = false; input.releaseTouches(); comms.clearRadio(); $('hud').hidden = true; $('clickHint').hidden = true; if (document.pointerLockElement) document.exitPointerLock();
+      const T = uiMode === 'touch', R = rCourse.result, q = R?.T, bad = R ? R.events.reduce((a, e) => a + e.pts, 0) : 0;
+      tutScreen({ tag: R ? `최종 시험 · 등급 ${R.grade}` : '훈련 완료', title: '급습 훈련을 마쳤습니다', text: '훈련은 설정에서 언제든 다시 할 수 있습니다.',
+        list: R ? [`점수 ${R.total} · 걸린 시간 ${Math.floor(R.time / 60)}분 ${R.time % 60}초`, `용의자 ${q.susN}명: 체포 ${q.arrested + q.incap} · 사살 ${q.killed}`, `민간인 ${q.safe}/${q.civN}명 확보`, R.events.length ? `부당한 무력 사용 ${R.events.length}건 (${bad}점)` : '부당한 무력 사용 없음'] : ['최종 시험은 건너뛰었습니다'],
+        btns: [{ t: '급습 시작', primary: true, go: (p2) => { location.href = raidUrl(getRaidMap(), T ? 'touch' : p2); } }, { t: '시험 다시 보기', go: (p2) => { if (p2 === 'mouse' && !T) lockPointer(); raidTutRun(T ? 'touch' : p2, 'exam'); } }, { t: '로비로', go: () => { location.href = location.pathname; } }] });
+    }, from);
   };
   const tutWelcome = () => {
-    tutAsk = true; menu.hideAll(); const skip = (n) => { tutAsk = false; tutNext = n; setTutDone('basic'); course?.dispose(); course = null; menu.show('title'); afterTut(); };
-    tutScreen({ tag: 'TASK FORCE 09', title: '환영합니다, 신입 대원', text: '작전에 나가기 전에 기본 훈련부터 시작합니다. 한 단계씩 따라 하면 되고, 아는 단계는 건너뛸 수 있습니다.', list: ['점프 · 이동 · 달리기 · 앉기 · 다이빙 · 포복', '주무기 · 보조무기 · 탄창 · 부상과 회복', '무기 스트라타젬 · 재보급 · 증원'],
-      btns: [{ t: '훈련 시작', primary: true, go: (pt) => { audio.init(); tutStart(pt === 'touch' || pt === 'pen' ? 'touch' : 'mouse'); } }, { t: '건너뛰기', go: () => skip('') }, { t: '이미 계정이 있음', go: () => skip('login') }] });
+    tutAsk = true; menu.hideAll(); const skip = (n) => { tutAsk = false; tutNext = n; setTutDone('basic'); menu.show('title'); afterTut(); };
+    tutScreen({ tag: 'TASK FORCE 09', title: '환영합니다, 신입 대원', text: '작전에 나가기 전에 훈련소 캠프 스톤 메사에서 기본 훈련을 받습니다. 한 단계씩 따라 하면 되고, 아는 단계는 건너뛸 수 있습니다.', list: ['장애물 코스 · 실탄 포복 · 부상 치료', '권총과 소총 · 수류탄 · 살아 있는 감염체', '공중 지원 · 증원 · 기관총 투하 · 최종 시험'],
+      btns: [{ t: '훈련 시작', primary: true, go: (pt) => start('tut', pt) }, { t: '건너뛰기', go: () => skip('') }, { t: '이미 계정이 있음', go: () => skip('login') }] });
   };
   // 합동 정찰 (멀티 M1): 적 · 목표 없이 같은 맵을 같이 돌아다님. 모두 시작 지점 옆에 분대 순서대로 섬
   const beginCoop = (pt) => {
@@ -1006,7 +1037,7 @@ async function boot() {
   // ───── 하던 게임 저장 · 이어하기 (modes/resume.js) ─────
   const RUN_ID = { map: MAPID || '', rm: RMAP || '', seed: ZONE || RAID ? SEED : '', diff: ZONE ? BUILT_DIFF : '', mp: MPMAP || RMP ? 1 : '', mis: CUR_MIS ? CUR_MIS.id : '' };
   const snapRun = () => {
-    if (rtut) return null;
+    if (rtut || TUTC) return null;
     const base = { id: RUN_ID, v: VERSION };
     if (coop.net?.active) return coop.inGame && coop.net.role === 'guest' ? { ...base, ph: 'room', mode: 'room', code: coop.net.code, did: coop.did, name: `멀티 방 ${coop.net.code}` } : null;   // 참가자: 방으로 다시 들어감 (방장이 꺼지면 방이 없어짐)
     const p = player.position(), n = (v) => Math.round(v * 1000) / 1000;
@@ -1092,7 +1123,7 @@ async function boot() {
   const raidFinish = () => { setTimeout(() => { if (gameMode === 'raid' && (state === 'playing' || state === 'paused')) raidEnd('ok'); }, 2600); };
   // 사망: 잠깐 쓰러진 화면 → 결과
   const raidDie = () => {
-    if (rtut) { player.respawn(); injuries.reset(); weapons.refill(); hud.toast('쓰러짐 — 이 단계부터 다시', 2.4); return; }
+    if (rtut) { player.respawn(); injuries.reset(); weapons.refill(); if (!rCourse.died()) hud.toast('쓰러짐 — 이 단계부터 다시', 2.4); return; }
     resume.clear();
     raidWhy = 'dead';
     $('deadTitle').textContent = '작전 실패'; $('deadText').textContent = '대원이 쓰러졌습니다.';
@@ -1148,7 +1179,7 @@ async function boot() {
   };
   const quit = () => {
     if (rtut) { setTutDone('raid'); location.href = location.pathname; return; }   // 훈련 건물에는 로비를 두지 않음
-    const wasTut = tutClean();
+    if (tutClean()) { if (tutNext === 'later' && account.needsLogin) account.guest(); location.href = location.pathname; return; }   // 훈련소에도 (계정 만들기는 로비로 돌아가면 저절로 물어봄)
     grenades.clearGhosts?.(); cfx.clear();
     if (gameMode === 'range' && stats.kills) grant('range', stats);
     if (gameMode === 'coop' || cs.on || cr.on) coop.quitGame();
@@ -1166,7 +1197,6 @@ async function boot() {
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     menu.show('title'); showBest(); lobbyPanel?.();
     if (AAR.pending) AAR.run('닫기', () => {});   // 방이 닫히는 등 정산을 못 보고 로비로 온 경우
-    if (wasTut) afterTut();
     war.sync(); warSoon();
   };
   // 전체화면: 지원하지 않는 브라우저(아이패드 Chrome 등)는 '홈 화면에 추가' 안내
@@ -1495,7 +1525,7 @@ async function boot() {
       }
       effects.shake = Math.max(effects.shake, Math.max(0, (W.small ? 0.5 : 1.1) - dist / 22));
       if (ghost) return;
-      if (gameMode === 'pve') strike.blast(pos, W.radius, W.damage);
+      if (gameMode === 'pve' || gameMode === 'tut') strike.blast(pos, W.radius, W.damage);
       if (pveh.list.length) pveh.blast(pos, W.radius, W.damage, W.pen ?? 2);
       // 차량: 폭발 관통(pen)과 맞은 쪽 장갑 비교 (적 포탄 · 차량 폭발 말고는 맞히면 표시)
       if (vehicles.list.length) { const r = vehicles.blast(pos, W.radius, W.damage * boost, W.pen ?? 2);
@@ -1669,7 +1699,8 @@ async function boot() {
     if (!it && vPrompt && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) { interactCd = 0.4; pveh.enter(); }
     if (it && !raid.on && interactCd <= 0 && (input.hit('KeyE') || input.tap.has('interact'))) {
       interactCd = 1;
-      if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
+      if (it.use) { interactCd = 0.4; it.use(); }
+      else if (it.type === 'ammo' && gameMode === 'range') {   // 사격장: 보급 상자에서 지원 무기를 돌아가며 시험
         const i = (SUPPORT.indexOf(SLOT_ORDER[2]) + 1) % (SUPPORT.length + 1);
         weapons.refill(); player.armor = player.armorMax; audio.pickup();
         weapons.dropPack(); if (WEAPONS[SUPPORT[i]]?.pack) weapons.givePack(WEAPONS[SUPPORT[i]].pack);   // 크리메이터 · 맥시건은 이어지는 배낭까지
@@ -1750,7 +1781,7 @@ async function boot() {
     const rp = well ? raid.prompt(uiMode === 'touch' ? 'btn' : false) : cr.me.st === 'out' && uiMode === 'touch' && cr.ups().length > 1 ? '다음' : null;
     $('tInteract').hidden = !it && !tdTarget && !vPrompt && !rp;
     if (rp) { if ($('tInteract').textContent !== rp) $('tInteract').textContent = rp; }
-    else if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? pveh.ride.v.post ? '놓기' : '내리기' : vPrompt.includes('잡기') ? '잡기' : '타기') : it.type === 'ammo' ? '보급' : '조작'; if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
+    else if (it || tdTarget || vPrompt) { const t = tdTarget ? '제압' : !it ? (pveh.ride ? pveh.ride.v.post ? '놓기' : '내리기' : vPrompt.includes('잡기') ? '잡기' : '타기') : it.act || (it.type === 'ammo' ? '보급' : '조작'); if ($('tInteract').textContent !== t) $('tInteract').textContent = t; }
     { const h = input.locked || uiMode !== 'keyboard'; if ($('clickHint').hidden !== h) $('clickHint').hidden = h; }
     { const t = ['앉기', '앉음', '엎드림'][player.stance]; if ($('tCrouch').textContent !== t) { $('tCrouch').textContent = t; $('tCrouch').classList.toggle('lit', player.stance > 0); } }
     const kind = WEAPONS[weapons.current].kind;
@@ -1795,7 +1826,7 @@ async function boot() {
     zombies.update(dt, acc / STEP);
     mission.update(dt);
     raid.update(dt);
-    if (rtut) rCourse.update(dt);
+    if (rtut) { rCourse.update(dt); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: null }); }
     if (gameMode === 'tut' && course) { course.update(dt); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: null }); }
     if (gameMode !== 'pve' && strike.active) strike.update(dt, { fire: fire || input.hit('KeyK') });
     if (gameMode === 'pve') { strike.update(dt, { fire: fire || input.hit('KeyK') }); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: strike.target() }); objective.update(dt, camera.position); }
@@ -2038,7 +2069,7 @@ async function boot() {
   { const q = new URLSearchParams(location.search);
     if (BASEMAP && !tutDone('basic') && !['go', 'room', 'mkroom', 'resume'].some(k => q.get(k)) && !resume.read()) {
       await loadStep(1, '튜토리얼 준비 중…'); await Promise.race([account.ready, new Promise(r => setTimeout(r, 6000))]);
-      if (account.needsLogin) try { await makeCourse(() => {}); firstTut = true; } catch (e) { console.error(e); course?.dispose(); course = null; }
+      if (account.needsLogin) firstTut = true;
     } }
   await loadStep(1, firstTut ? '튜토리얼 준비 중…' : '완료');
   $('loading').hidden = true; bootDone = true; if (ctxLost) onLost();
@@ -2049,7 +2080,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // 로비에서 고른 모드로 바로 (페이지를 옮겨 온 경우): 같은 작업 안에서 시작해 로비가 한 번도 보이지 않음
   //   하던 게임이 저장돼 있으면 (브라우저가 탭을 닫았거나 그래픽이 끊김): 같은 맵이면 바로 불러와 멈춰 두고, 아니면 물어봄
-  { const q = new URLSearchParams(location.search), op = q.get('op'), want = q.get('resume') === '1', cp = q.get('go') === '1' || q.get('room') || q.get('mkroom') ? null : resume.read();
+  { const q = new URLSearchParams(location.search), op = q.get('op'), want = q.get('resume') === '1', cp = TUTC || q.get('go') === '1' || q.get('room') || q.get('mkroom') ? null : resume.read();
     if (want) { q.delete('resume'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
     const same = cp && resume.same(cp, RUN_ID);
     if (cp && same && cp.mode !== 'room' && (want || resume.auto(cp))) { try { resumeRun(cp); } catch (e) { console.error(e); resume.clear(); quit(); hud.toast('이어하지 못했습니다. 처음부터 다시 시작해 주세요.', 4); } }
@@ -2060,6 +2091,7 @@ async function boot() {
       start(op, pt);
     } }
   if (firstTut) tutWelcome();
+  if (TUTC && state === 'title') campAsk();
   window.__game = { war, warNews, eco, openWarMap, warCheck, tut, get course() { return course; }, injuries, AAR, warMap, prep, goMission, get mission_() { return opRun?.m; }, resume, saveRun, raid, people, level, coop, cs, cr, raidPlan, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }

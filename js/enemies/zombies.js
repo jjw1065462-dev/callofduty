@@ -125,7 +125,7 @@ export class Zombie {
   spawn(pos, yaw, opt = {}) {
     const D = this.D;
     const hm = this.M?.hpMul || 1, big0 = this.s > 1.5;
-    this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
+    this.alive = true; this.baked = false; this.hp = D.hp * (big0 ? hm : 1 + (hm - 1) * 0.3); this.dormant = false; this.still = 0; this.root.visible = true;   // 사람 크기는 난이도 체력 배율을 조금만
     this.deadT = 0; this.stun = 0; this.burnT = 0; this.wpT = 0;
     const big = this.s > 1.5;
     const sc = big ? rnd(0.97, 1.04) : this.kind === 'walker' || this.kind === 'armor' ? rnd(1.04, 1.2) : this.kind === 'high' ? rnd(0.96, 1.06) : rnd(0.98, 1.12),   // v0.17: 워커를 플레이어보다 조금 크게
@@ -168,7 +168,7 @@ export class Zombie {
   hit(dmg, info = {}) {
     if (!this.alive) return false;
     if (this.puppet) return this.puppetHit(dmg, info);
-    this.dormant = false;
+    if (this.still !== 1) this.still = this.dormant = false;   // still (훈련소): 1 우리에 갇힘 · 2 맞을 때까지 가만히
     const D = this.D, zone = info.zone || info.proxy?.userData.zone || 'body';
     let mul = zone === 'weak' ? 2.5 : zone === 'plate' ? PLATE_MUL[info.blast || info.burn ? 0 : info.gun ?? 0] : 1;   // 뼈 방패: 관통이 높은 무기일수록 덜 막힘
     if (info.blast) mul *= D.blastMul || 1;
@@ -358,7 +358,7 @@ export class Zombie {
     const busy = this.staggerT > 0 || this.stun > 0;
     // 잠든 떼: 가까이 오거나(큰 것은 더 멀리서) 맞거나 총소리를 들으면 깨어남
     if (this.dormant) {
-      if (dist < (this.s > 1.5 ? 40 : 24) * (M.c.player?.detectMul ?? 1) || this.hp < D.hp) { this.dormant = false; M.groan(this, 1.3, true); }
+      if (!this.still && (dist < (this.s > 1.5 ? 40 : 24) * (M.c.player?.detectMul ?? 1) || this.hp < D.hp)) { this.dormant = false; M.groan(this, 1.3, true); }
       else { R.play('idle'); if ((this.rayT -= dt) <= 0) { this.rayT = rnd(3, 7); this.goalYaw = this.yaw + rnd(-1.2, 1.2); } this.turn(this.goalYaw, dt, 0.3); return this.finish(dt, 0); }
     }
     // 소리
@@ -571,7 +571,7 @@ export class Zombies {
     return z;
   }
   // 총소리·폭발: 반경 안의 잠든 좀비를 깨움
-  noise(p, r) { this.cs?.noise(p, r); for (const z of this.list) if (z.alive && z.dormant && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
+  noise(p, r) { this.cs?.noise(p, r); for (const z of this.list) if (z.alive && z.dormant && !z.still && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
   clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } for (const L of this.slimes) { L.on = false; L.m.visible = false; } }
   afterStep() { if (this.rags) for (const z of this.list) z.rag?.snap(); }

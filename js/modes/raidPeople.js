@@ -246,14 +246,16 @@ export class RaidPeople {
     for (const d of dummies.list) { d.soak = null; if (d.brain) d.brain.tac = null; dummies.hide(d); }
   }
   // kind: 'civ' 민간인 · 'plain' 사복 용의자 · 'armed' 무장 조직원 차림
-  place(kind, p, yaw, { hg = false, force = 'comply', dmg = 8 }) {
-    const { dummies, civs } = this.o, civ = kind === 'civ', d = (civ ? civs : dummies.list.filter(x => !civs.includes(x) && (kind === 'plain') === !!x.look?.sus)).find(x => !this.byD.has(x)) || dummies.list.find(x => !civs.includes(x) && !this.byD.has(x)), room = this.o.level.raid.rooms[0];
+  //   live: 가만히 서 있지 않고 실제 작전처럼 움직임 (최종 시험). room 방 · trait 성향 · hide 무기를 숨기고 있음
+  place(kind, p, yaw, { hg = false, force = 'comply', dmg = 8, live = false, room = this.o.level.raid.rooms[0], trait = 'normal', hide = false }) {
+    const { dummies, civs } = this.o, civ = kind === 'civ', d = (civ ? civs : dummies.list.filter(x => !civs.includes(x) && (kind === 'plain') === !!x.look?.sus)).find(x => !this.byD.has(x)) || dummies.list.find(x => !civs.includes(x) && !this.byD.has(x));
     if (civ) {
       d.base.copy(p); d.patrol = null; d.yaw0 = yaw; d.reset(); d.rise = 1; d.hp = 40; d.rifle.visible = false; d.noRifle = true; d.disarmed = true; d.ring.visible = false;
       this.add({ d, kind: 'civ', trait: 'civ', st: 'idle', room });
     } else {
       dummies.spawnGuard(d, { p: V(p.x, p.y, p.z), yaw, patrol: null, hp: HP0 }); d.relaxed = !!d.rest; d.setHandgun(hg, null); d.brain.gun = { dmg }; d.brain.boost = 1; d.brain.acc = 1;
-      this.add({ d, kind: 'sus', trait: 'normal', st: 'free', room, m0: 100, morale: 100, hg, hold: null }); const P = this.byD.get(d); P.vest = null; P.conceal = 0; P.wait = true; d.ctl = () => ({ crouch: 0 }); d.noAim = true;
+      const T = TRAITS[trait], m0 = live ? T.m[0] + Math.random() * (T.m[1] - T.m[0]) : 100; this.add({ d, kind: 'sus', trait, st: 'free', room, m0, morale: m0, hg, hold: null }); const P = this.byD.get(d); P.vest = null; P.conceal = 0;
+      if (live) { d.relaxed = false; P.conceal = hide && hg && d.look?.sus ? 1 : 0; } else { P.wait = true; d.ctl = () => ({ crouch: 0 }); d.noAim = true; }
       if (hg) skinMeshes('mpistol').then(g => { if (P.d.handgun && !P.d.hgMesh) P.d.setHandgun(true, g.clone()); }).catch(() => {});
       this.tac.attach(P, false);
     }
@@ -838,7 +840,7 @@ export class RaidPeople {
     return { ...scoreOf(c), events: this.events.map(({ t, label, pts }) => ({ t, label, pts })) };
   }
   finishRaid() {
-    this.done = true;
+    this.done = true; if (this.exam) { this.exam(this.score()); return; }   // 훈련 시험: 훈련 화면에서 결과를 보여 줌
     const s = this.score(); this.mp?.send({ k: 'rok', g: s.grade });
     this.doneFx(s.grade);
     this.o.onFinish?.(s);   // 결과 화면 · 보상은 main 에서 (조금 뒤)

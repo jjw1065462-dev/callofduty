@@ -566,16 +566,23 @@ export class StrikeOps {
     void soldiers; void level;
   }
   // 기본 훈련 (modes/tutBasic.js): 적 · 목표 없이 부르기와 포드만. 재사용 대기는 아주 짧게
-  //   tut: { dead: () => 쓰러진 동료가 있는지, reinf: (자리) => 동료 다시 내려보내기 }
+  //   tut: { dead: () => 쓰러진 동료가 있는지, reinf: (자리) => 동료 다시 내려보내기, site: (s) => 둥지 · 단말기를 끝냄 }
   startTut(ids, tut) {
     this.stop(true); this.tut = tut; this.variant = 'tut'; this.D = DIFFS[1]; this.nP = 1; this.active = true; this.over = false; this.planning = false; this.t = 0;
     this.mods = []; this.modCd = 0.04; this.lives = this.livesMax = this.D.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null; this.calm = { on: true, t: 1e9 }; this.fog = false;
     for (const k of ['events', 'flyers', 'pods', 'falling', 'turrets', 'mines', 'flares', 'beacons', 'shells', 'sites', 'outposts', 'pois', 'items', 'zones']) this[k] = [];
-    this.taken = new Set(); this.markEls = new Map(); this.ui.marks.replaceChildren(); this.op = null; this.cur = null; this.samples = 0; this.nCalls = 0; this.supTaken = 0; this.lastCall = '';
+    this.taken = new Set(); this.markEls = new Map(); this.ui.marks.replaceChildren(); this.op = null; this.cur = null; this.samples = 0; this.nCalls = 0; this.supTaken = 0; this.lastCall = ''; this.airT = 0; this.airHold = {}; this.airMine = true;
     this.calls = ids.map(id => tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
-    this.root.visible = true; this.renderCalls(); this.ui.box.hidden = true; this.ui.calls.hidden = false; document.body.classList.add('pve');
+    this.root.visible = true; this.renderCalls(); this.ui.box.hidden = true; this.ui.calls.hidden = !ids.length; document.body.classList.add('pve');
   }
-  addTutCall(id) { if (this.tut && !this.calls.some(c => c.id === id)) { this.calls.push(id === 'reinf' ? { ...REINF } : tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool.push(0); this.renderCalls(); } }
+  // 훈련소 단말기: 강습 작전의 단말기와 같은 물건 (코드 줄은 정해 줌)
+  addTerminal({ id, title, x, y, z, ry, codes }) {
+    const m = terminalModel(); m.g.position.set(x, y, z); m.g.rotation.y = ry; this.root.add(m.g);
+    const s = { id, title, kind: 'terminal', side: true, known: true, at: [x, y, z], term: V(x, y, z), codes, round: 0, inp: '', m, short: '훈련 단말기', holdSec: 0, hold: null, done: false, targets: [], guards: [], prog: '' };
+    const it = s.it = { type: 'pve', id: 'pv_' + id, pos: V(x, y + 1.1, z), label: '훈련 단말기 접속', enabled: true, pve: { kind: 'terminal', site: s } };
+    this.c.level.interactables.push(it); this.items.push(it); this.sites.push(s); return s;
+  }
+  addTutCall(id) { if (this.tut) this.ui.calls.hidden = false; if (this.tut && !this.calls.some(c => c.id === id)) { this.calls.push(id === 'reinf' ? { ...REINF } : tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool.push(0); this.renderCalls(); } }
   // 호출 목록: 출격 준비에서 고른 스트라타젬 + 공통(보급 · 멀티면 증원)
   setCalls() {
     this.calls = stratLoadout.active().map(id => tuneCall({ id, ...STRATAGEMS[id] }, this.up));   // up: 격납고 강화 단계 (main.js applyLoadout)
@@ -1192,6 +1199,7 @@ export class StrikeOps {
   }
   siteDone(s) {
     if (s.done) return;
+    if (this.tut) { s.done = true; s.prog = ''; if (s.it) s.it.enabled = false; if (this.term === s) this.closeTerm(); this.c.audio.objDone?.(); this.tut.site?.(s); return; }   // 훈련소
     s.done = true; s.prog = ''; s.hold = null; s.known = true; this.tx({ k: 'done', s: s.id });
     if (s.it) s.it.enabled = false; if (this.term === s) this.closeTerm();
     const left = this.sites.filter(x => !x.done && !x.side).length, O = this.op;
@@ -1216,7 +1224,7 @@ export class StrikeOps {
   // ───── 지원 요청 ─────
   // Z / 목록 탭: 단말기 열기·닫기. 조준(호출 대기) 중이면 취소
   toggleMenu() {
-    if (!this.active || this.over || this.c.player.dead) return;
+    if (!this.active || this.over || this.c.player.dead || !this.calls.length) return;
     if (this.term) this.closeTerm();
     if (this.aimCall >= 0) { this.aimCall = -1; this.menu = false; }
     else this.menu = !this.menu;

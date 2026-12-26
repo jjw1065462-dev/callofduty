@@ -453,7 +453,7 @@ export class Night {
       const inv = camera.quaternion.clone().invert();
       if (tot > 0.001) vm.key.position.copy(dir.normalize().applyQuaternion(inv));
       vm.key.intensity = Math.min(2.4, 0.08 + tot * 1.3);
-      vm.hemi.intensity = 0.22 + f * 1.5;
+      vm.hemi.intensity = 0.22 + (this.light.amb || 0) * 0.35 + f * 1.5;
       vm.rim.intensity = 0.35 + f * 2;
       vm.flash.intensity = muzzle * 0.25;
     }
