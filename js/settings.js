@@ -57,7 +57,9 @@ export function enterTest(code) { if (codeHash(String(code)) !== TEST_KEY) retur
 delete settings.strongRecoil;   // v0.58.1: 반동을 줄이는 설정을 없앰 (모두 같은 반동)
 
 const subs = new Set();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(forceLow && settings.quality === 'low' ? { ...settings, quality: savedQ } : settings)); } catch (e) {} }
+const keep = {};   // 이 페이지에서만 바꿔 쓰는 값 (저장할 때는 원래 값)
+export function holdSetting(k, v) { if (!(k in keep)) keep[k] = settings[k]; settings[k] = v; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...settings, ...(forceLow && settings.quality === 'low' ? { quality: savedQ } : {}), ...keep })); } catch (e) {} }
 export function setSetting(k, v) { settings[k] = v; save(); subs.forEach(f => f(k, v)); }
 export function onSettings(f) { subs.add(f); }
 export function resetSettings() { for (const k in defaults) settings[k] = defaults[k]; save(); subs.forEach(f => f('*')); }

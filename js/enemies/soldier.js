@@ -39,7 +39,7 @@ function setWorldQuat(bone, wq) {
   bone.updateMatrixWorld(true);
 }
 // 두 뼈 IK: upper(어깨)-lower(팔꿈치)-end(손목). target, pole 은 월드 좌표
-function twoBoneIK(upper, lower, end, target, pole) {
+export function twoBoneIK(upper, lower, end, target, pole) {
   upper.getWorldPosition(_a); lower.getWorldPosition(_b); end.getWorldPosition(_c);
   const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c);
   _t.copy(target).sub(_a); const d = clamp(_t.length(), 0.05, (l1 + l2) * 0.998); _t.normalize();
@@ -81,7 +81,7 @@ export class Soldier {
     this.model = skClone(tpl.scene); this.body.add(this.model);
     // 병사마다 다른 외모 (체형은 템플릿, 키·얼굴·피부색·배낭·소매는 여기서)
     this.look = opts.look || null;
-    if (this.look?.person) { wearPerson(this.model, this.look.person, this.look.dye, this.look.gear); this.body.scale.setScalar(this.look.h); if (this.look.arm) this.outfit = { vest: !!this.look.gear }; }   // 실사 민간인 (people.js)
+    if (this.look?.person) { this.eyes = wearPerson(this.model, this.look.person, this.look.dye, this.look.gear).userData.eyes || null; this.body.scale.setScalar(this.look.h); if (this.look.arm) this.outfit = { vest: !!this.look.gear }; }   // 실사 민간인 (people.js)
     else if (this.look) { this.dress = dressSoldier(this.model, this.look, idx); this.body.scale.setScalar(this.look.h); }
     // 사진 장비: 드러난 피부(얼굴 틈·손목·목)를 이 병사 피부색으로 (구운 정점 색의 평균에 대한 비율로 곱함 → 명암은 그대로)
     if (tpl.uniform && this.dress) {
@@ -96,6 +96,9 @@ export class Soldier {
     const bone = (n) => this.model.getObjectByName('mixamorig' + n);
     this.b = {};
     for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) this.b[n] = bone(n);
+    this.habit = this.look?.habit || null;   // 서 있는 버릇 · 총 드는 법 (캠페인 소대원)
+    if (this.look?.sh) for (const s of ['Left', 'Right']) bone(s + 'Arm').position.multiplyScalar(this.look.sh);   // 어깨 너비
+    if (this.look?.person) this.b.Head.position.multiplyScalar(0.6);   // 실사 사람: 병사 뼈대는 목이 길어(12cm) 원래 비율(7cm)로
     for (const s of ['Left', 'Right']) {
       for (const n of ['Shoulder', 'Arm', 'ForeArm', 'Hand']) this.b[s + n] = bone(s + n);
       this.b[s + 'Fingers'] = ['Index', 'Middle', 'Ring', 'Pinky'].map(f => [1, 2, 3].map(k => bone(s + 'Hand' + f + k)));
@@ -180,13 +183,13 @@ export class Soldier {
     if (this.rifleBody) { this.physics.world.removeRigidBody(this.rifleBody); this.rifleBody = null; }
     if (this.rifle.parent !== this.body) this.body.add(this.rifle);
     for (const w of this.wounds) w.visible = false;
-    this.pooled = false;
+    this.pooled = false; this.actor = null;
     // 부상 되돌리기: 잘린 팔다리, 주저앉음, 총 놓침
     for (const b of this.cutBones || []) b.scale.setScalar(1);
     for (const m of this.stumps || []) m.parent?.remove(m);
     for (const g of this.gibs || []) { this.physics?.world.removeRigidBody(g.body); g.mesh.parent?.remove(g.mesh); if (g.own) g.mesh.traverse(o => o.geometry?.dispose()); }
     this.cut = new Set(); this.cutBones = []; this.stumps = []; this.gibs = [];
-    this.gore?.reset(); this.segDmg = {};
+    this.gore?.reset(); this.segDmg = {}; if (this.eyes) this.eyes.dead = false;
     for (const h of this.hitMeshes) h.layers.set(0);
     this.down = false; this.downK = 0; this.downSide = null; this.downPool = false; this.disarmed = false;
     this.hp = HP; this.alive = true; this.deathT = 0; this.stun = 0; this.rise = 1; this.flinch = 0; this.flinchT = 9; this.burnT = 0; this.wpT = 0; this.held = false; this.subdued = false;
@@ -580,10 +583,10 @@ export class Soldier {
   placeRifle(aim, pitch) {
     const inv = _mat2.copy(this.body.matrixWorld).invert();
     const chest = this.b.Spine2.getWorldPosition(V()).applyMatrix4(inv);
-    const pocket = chest.add(this.tpl.pocket || _pk);
+    const pocket = chest.add(this.tpl.pocket || _pk), C = this.habit?.carry, lo = 1 - aim;
     const butt = V(0, -0.018, 0.334);
-    const down = (1 - aim) * 0.62;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch - down, 0.06 + (1 - aim) * 0.35, (1 - aim) * 0.25, 'YXZ'));
+    const down = lo * (C ? C.down : 0.62); if (C?.at) pocket.add(V(C.at[0] * lo, C.at[1] * lo, C.at[2] * lo));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch - down, 0.06 + lo * (C ? C.yaw : 0.35), lo * (C ? C.roll : 0.25), 'YXZ'));
     this.rifle.quaternion.copy(q);
     this.rifle.position.copy(pocket).sub(butt.applyQuaternion(q));
     this.rifle.updateMatrixWorld(true);
@@ -688,6 +691,7 @@ export class Soldier {
     if (this.gibs.length) this.syncGibs();
     if (!this.alive) {
       this.deathT += dt;
+      if (this.eyes && this.root.visible) { if (!this.eyes.dead) this.eyes.still(0.45 + (this.idx % 5) * 0.09); if (this.eyes.hair && this.deathT < 12) this.eyes.tick(dt, this.b.Head); }   // 반쯤 감긴 눈
       if (this.ragdoll) {
         this.ragdoll.tick(dt);
         if (this.ragdoll.active(alpha != null)) { this.ragBind.sync(alpha); this.anatDirty = true; }
@@ -785,7 +789,9 @@ export class Soldier {
       this.b.Spine2.rotateX(Math.sin(this.breath * 1.6) * 0.012 * kl); this.b.Spine.rotateZ(Math.sin(this.breath * 0.45) * 0.02 * kl);
       this.b.Head.rotateY(Math.sin(this.breath * 0.31) * 0.12 * kl);
     }
-    if (this.down) {
+    if (this.habit && !this.actor) this.habitPose(dt, speed, crouch);
+    if (this.actor) this.actor.body(dt);   // 캠페인 연기 (campaign/act.js)
+    else if (this.down) {
       this.downK = Math.min(1, this.downK + dt * 2.4);
       this.sitPose(1 - (1 - this.downK) ** 3);
       if (!this.downPool && this.downK >= 1 && this.effects) { this.downPool = true; this.effects.bloodPool(this.root.position.clone().add(V(0, 0.2, 0))); }
@@ -804,7 +810,8 @@ export class Soldier {
       this.b.Head.rotateX(-0.18 * k * back);
     } else this.flinch = 0;
     this.root.updateMatrixWorld(true);
-    if (this.pose && this.poseK > 0.01) this.posePerson(this.pose, this.poseK);
+    if (this.actor) this.actor.arms(dt);
+    else if (this.pose && this.poseK > 0.01) this.posePerson(this.pose, this.poseK);
     else if (!this.disarmed && this.handgun) {   // 권총: 두 손으로 겨눔 · 경계 중엔 아래로 내림
       this.aimPitch = this.pitch - (1 - this.aimT) * 0.85; const G = this.tpl.pgrip;
       if (G) this.posePistol(G); else {
@@ -816,8 +823,26 @@ export class Soldier {
     } else if (!this.disarmed) { this.placeRifle(this.aimT, this.pitch); this.poseArms(); }
     this.root.updateMatrixWorld(true);
     if (this.anat && this.root.visible) this.anat.update();
+    if (this.eyes && this.root.visible && playerPos) {   // 눈 (가까이서만)
+      const q = this.root.position; if (Math.hypot(q.x - playerPos.x, q.z - playerPos.z) < 16) { const a = this.actor, foe = this.brain?.foe; if (a && a.k.limp > 0.55 && !this.eyes.dead) this.eyes.still(0.62); (this.gazeV ||= V()).set(playerPos.x, Math.max(playerPos.y, q.y + 1.5), playerPos.z); this.eyes.tick(dt, this.b.Head, a?.o.look || this.gazeAt || (foe?.root && this.aimT > 0.4 ? this.gazeF = (this.gazeF || V()).copy(foe.root.position).setY(foe.root.position.y + 1.4) : null), this.gazeV, a?.o.lids ?? (a && a.k.limp > 0.4 ? 0.62 : a && a.k.lie > 0.5 ? 0.3 : this.actor?.name === 'hurt' ? 0.22 : 0.05)); }
+    }
   }
 
+  // 버릇: 허리 · 고개 기울기와 두 발 자리. 겨누거나 앉거나 뛰면 사라짐
+  //   { lean, side, turn, head: [숙임, 돌림, 기울임], hip: [옆, 내려앉음], feet: [왼발 옆, 왼발 앞(-), 오른발 옆, 오른발 앞], look: 두리번 정도, carry: { down, yaw, roll, at } }
+  habitPose(dt, speed, crouch) {
+    const H = this.habit, up = clamp(1 - crouch * 2, 0, 1), calm = up * clamp(1 - this.aimT * 1.3, 0, 1), still = up * clamp(1 - speed / 0.7, 0, 1), k = this.habK = (this.habK || 0) + (calm - (this.habK || 0)) * Math.min(1, dt * 4), f = this.habF = (this.habF || 0) + (still - (this.habF || 0)) * Math.min(1, dt * 5); if (k < 0.01 && f < 0.01) return; this.habT = (this.habT ?? this.phase * 3) + dt; const t = this.habT, b = this.b, h = H.head || [0, 0, 0];
+    // 평상시엔 전투 자세(굽힌 무릎 · 틀어진 허리)를 펴고 섬. 걷는 동안 다리는 걷기 동작 그대로
+    this.habR ||= ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [this.model.getObjectByName('mixamorig' + n), this.tpl.scene.getObjectByName('mixamorig' + n), n]).filter(x => x[0] && x[1]); const r = f * k * 0.94;
+    for (const [o, q, n] of this.habR) o.quaternion.slerp(q.quaternion, /Leg|Foot|Hips/.test(n) ? r : k * 0.8); const hb = this.habR[0]; hb[0].position.lerp(hb[1].position, r); if (r > 0.01) this.root.updateMatrixWorld(true);
+    b.Spine.rotateX((H.lean || 0) * 0.5 * k); b.Spine1.rotateX((H.lean || 0) * 0.5 * k); b.Spine.rotateZ((H.side || 0) * k); b.Spine1.rotateY((H.turn || 0) * k); b.Spine2.rotateX(Math.sin(t * 1.5) * 0.012);
+    b.Head.rotateY((h[1] + (H.look || 0) * Math.sin(t * 0.43) * Math.sin(t * 0.17 + 1)) * k); b.Head.rotateX((h[0] - (H.lean || 0) * 0.6) * k); b.Head.rotateZ(((h[2] || 0) - (H.side || 0) * 0.6) * k);
+    if (H.feet && f > 0.01) {
+      const N = this.nodes, F = H.feet, tgt = ['Left', 'Right'].map((s, i) => { const p = this.body.worldToLocal(N[s + 'Foot'].getWorldPosition(V())); p.x += F[i * 2] * f; p.z += F[i * 2 + 1] * f; return p; }), hp = this.body.worldToLocal(N.Hips.getWorldPosition(V())), sw = Math.sin(t * 0.37) * 0.012;
+      hp.x += ((H.hip?.[0] || 0) + sw) * f; hp.y -= ((H.hip?.[1] || 0) + 0.012) * f; const par = N.Hips.parent; N.Hips.position.copy(par.worldToLocal(this.body.localToWorld(hp))); this.root.updateMatrixWorld(true);
+      ['Left', 'Right'].forEach((s, i) => twoBoneIK(N[s + 'UpLeg'], N[s + 'Leg'], N[s + 'Foot'], this.body.localToWorld(tgt[i]), this.body.localToWorld(V((i ? 1 : -1) * 0.22, 0.6, -1.5))));
+    }
+  }
   // 권총을 쥔 두 손: 총을 먼저 놓고, 총 표면에 맞춰 둔 자세(tpl.pgrip)로 손목 · 손 · 손가락을 붙임. 방패를 들면 왼손은 방패 손잡이로
   posePistol(G) {
     const R = this.rifle, h = this.tpl.hk || 1, p = this.aimPitch, sh = this.shieldArm && this.shieldG, t = this.body.worldToLocal(this.b.Neck.getWorldPosition(V()));
@@ -892,6 +917,15 @@ function outfitOf(i) {
   return { vest, tint: [KEEP, pick(SHIRT, 2), pick(VEST, 3), KEEP, pick(PANTS, 4), KEEP].map(c => new THREE.Vector4(...c)) };
 }
 
+// 빈손 모양: 손가락이 향하는 쪽 K, 손바닥이 보는 쪽 N (월드), curl 0 = 곧게 ~ 1 = 주먹, w 섞는 정도
+const FREE = [[0.55, 0.75, 0.5], [0.62, 0.85, 0.55], [0.72, 0.95, 0.6], [0.82, 1.05, 0.65]];
+export function poseHand(s, sd, K, N, curl = 0.25, w = 1) {
+  const bind = s.bind[sd], h = s.b[sd + 'Hand'], F = s.b[sd + 'Fingers'], T = s.b[sd + 'Thumb'], all = [h, ...F.flat(), ...T], was = w < 0.99 ? all.map(b => b.quaternion.clone()) : null;
+  setWorldQuat(h, basisQuat(K.clone(), N.clone()).multiply(bind.basis.clone().invert()).multiply(bind.q)); F.flat().concat(T).forEach((b, i) => b.quaternion.copy(s.bind[sd + 'Fingers'][i])); h.updateMatrixWorld(true);
+  const rel = h.getWorldQuaternion(new THREE.Quaternion()).multiply(bind.q.clone().invert()), k = bind.K.clone().applyQuaternion(rel), n = bind.N.clone().applyQuaternion(rel), ax = V().crossVectors(k, n).normalize();
+  F.forEach((c, i) => c.forEach((b, j) => rotateWorld(b, _q.setFromAxisAngle(ax, FREE[i][j] * curl * 1.5)))); const ta = ax.clone().lerp(k, 0.5).normalize(); T.forEach((b, j) => rotateWorld(b, _q.setFromAxisAngle(ta, [0.12, 0.3, 0.3][j] + curl * 0.35)));
+  if (was) { all.forEach((b, i) => b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), w)); h.updateMatrixWorld(true); }
+}
 // 오토바이 손잡이를 위에서 감싸 쥔 손 (손가락은 앞으로 넘어가 아래로 말림)
 export const BIKE_WRIST = [0.285, -0.335, -0.39];   // 눈에서 손목까지
 function gripBar(s, sd, x) {

@@ -85,10 +85,11 @@ function woundTexture(exit, seed) {
 }
 const bloodMats = {};
 // 젖은 느낌: 거칠기 낮게 → 하늘이 살짝 비침
+export const BLOOD = { rough: 0.22, env: 1 };   // 한낮 · 해가 낮은 맵: 젖은 광택이 하늘을 비춰 하얗게 뜨므로 낮춤 (만들기 전에 정함)
 export function bloodMaterial(kind) {
   return bloodMats[kind] ??= new THREE.MeshStandardMaterial({
     map: bloodTexture(kind, kind.length * 31 + 7 + (parseInt(kind.slice(-1)) || 0) * 113), transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.22, metalness: 0,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: BLOOD.rough, envMapIntensity: BLOOD.env, metalness: 0,
   });
 }
 

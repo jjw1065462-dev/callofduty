@@ -22,7 +22,7 @@ export class Comms {
     this.act = el('div', 'actCard', '', '<small></small><b></b><span></span>'); document.body.append(this.act);
     this.alarmEl = el('div', 'alarmTint'); hud.append(this.alarmEl);
     this.q = []; this.cur = null; this.waveT = 0;
-    this.timer = null; this.alarm = 0;
+    this.timer = null; this.alarm = 0; this.near = null;   // 곁에 있는 사람 이름 (무전이 아니라 그냥 말로 표시)
   }
 
   // ───── 무전 ─────
@@ -47,18 +47,18 @@ export class Comms {
         const talk = c.t < c.typeT + 0.3 ? 1 : 0.15;
         this.bars.forEach((b, i) => { b.style.transform = `scaleY(${(0.12 + talk * Math.random() * (0.6 + 0.4 * Math.sin(c.t * 9 + i))).toFixed(2)})`; });
       }
-      if (c.t >= c.dur) { this.box.classList.remove('on'); a.radioEnd?.(); this.cur = null; this.gap = 0.35; }
+      if (c.t >= c.dur) { this.box.classList.remove('on'); if (!this.isNear) a.radioEnd?.(); this.cur = null; this.gap = 0.35; }
       return;
     }
     if (this.gap > 0) { this.gap -= dt; return; }
     const r = this.q.shift(); if (!r) return;
     this.cur = { ...r, t: 0, n: -1 };
     this.who.textContent = r.speaker;
-    this.tag.textContent = r.hostile ? '적 무전 감청' : '보안 채널';
+    const near = !!this.near?.has(r.speaker); this.box.classList.toggle('near', near); this.tag.textContent = near ? '' : r.hostile ? '적 무전 감청' : '보안 채널'; this.isNear = near;
     this.txt.textContent = '';
     this.box.classList.toggle('hostile', r.hostile);
     this.box.classList.remove('on'); void this.box.offsetWidth; this.box.classList.add('on');
-    a.squawk ? a.squawk(r.hostile) : a.radio?.();
+    if (!near) a.squawk ? a.squawk(r.hostile) : a.radio?.();
   }
 
   // ───── 제한 시간 (미사일 발사 · 해상 폭격) ─────
@@ -95,8 +95,8 @@ export class Comms {
   drawCompass(yaw, eye, target) {
     const c = this.cc, W = 840, H = 64, mid = W / 2, span = Math.PI * 0.75;   // 화면 폭 = 135°
     c.clearRect(0, 0, W, H);
-    // 바라보는 방위 (북 = +z 기준 시계 방향). 시점 yaw 0 은 -z(남)를 봄
-    const head = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
+    // 바라보는 방위 (북 = -z 기준 시계 방향, 동 = +x: 큰 지도와 같음). 시점 yaw 0 은 북쪽을 봄
+    const head = Math.atan2(-Math.sin(yaw), Math.cos(yaw));
     const X = (ang) => { let d = ang - head; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) > span / 2 ? null : mid + d / (span / 2) * mid; };
     const g = c.createLinearGradient(0, 0, W, 0);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.15, 'rgba(0,0,0,.32)'); g.addColorStop(0.85, 'rgba(0,0,0,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -116,7 +116,7 @@ export class Comms {
     c.fillStyle = '#f0b429'; c.beginPath(); c.moveTo(mid - 6, 48); c.lineTo(mid + 6, 48); c.lineTo(mid, 42); c.fill();   // 가운데 표시
     if (target) {
       const dx = target[0] - eye.x, dz = target[2] - eye.z, dist = Math.hypot(dx, dz);
-      const ang = Math.atan2(dx, dz);
+      const ang = Math.atan2(dx, -dz);
       let x = X(ang), edge = false;
       if (x == null) { let d = ang - head; d = Math.atan2(Math.sin(d), Math.cos(d)); x = d > 0 ? W - 22 : 22; edge = true; }
       c.save(); c.translate(x, 22); c.rotate(Math.PI / 4);

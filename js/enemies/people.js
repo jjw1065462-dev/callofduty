@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 import { wornLods, wornHook, GEAR_ID } from '../gear-worn.js';
+import { Eyes } from './eyes.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const PEOPLE = {   // id: 성별 (키 범위)
@@ -63,8 +64,11 @@ function frame(J, n, fwd) {
 }
 
 // 병사 템플릿(tpl.P: T포즈 관절 위치, tpl.layerCtx.skeleton)에 맞춘 그물 (템플릿마다 한 번)
-export function fitPerson(per, tpl) {
-  if (per.fitted.has(tpl)) return per.fitted.get(tpl);
+//   girth 더: waist · hip [두께, 너비] · fore 아래팔 · hand · foot · shin 정강이 · head 머리 크기 (여성 체형)
+//   girth: 체격 { w: 몸통 너비, d: 몸통 두께(배 · 가슴), arm, leg, neck } — 뼈 길이는 그대로 두고 둘레만 (뼈 구간마다 옆 · 앞뒤로 늘림)
+export function fitPerson(per, tpl, girth = null) {
+  const key = girth ? 'g' + JSON.stringify(girth) : tpl; if (per.fitted.has(key)) return per.fitted.get(key);
+  const gk = (n) => { if (!girth) return [1, 1]; const { w = 1, d = 1, arm = 1, leg = 1, neck = 1 } = girth, G = girth; if (n === 'Head') return [G.head || 1, G.head || 1]; if (/Hand/.test(n)) return [G.hand || 1, G.hand || 1]; if (/Foot|Toe/.test(n)) return [G.foot || 1, G.foot || 1]; if (n === 'Hips' && G.hip) return G.hip; if (n === 'Spine' && G.waist) return G.waist; if (n === 'Spine1' && G.waist) return [(G.waist[0] + d) / 2, (G.waist[1] + w) / 2]; if (/ForeArm/.test(n) && G.fore) return [G.fore, G.fore]; if (/(Left|Right)Leg/.test(n) && G.shin) return [G.shin, G.shin]; if (n === 'Neck') return [neck, neck]; if (/Shoulder/.test(n)) return [(d + 1) / 2, 1]; if (/Arm/.test(n)) return [arm, arm]; if (/Leg/.test(n)) return [leg, leg]; return n === 'Hips' ? [(d + leg) / 2, (w + leg) / 2] : [d, w]; };   // [앞뒤, 옆]
   const skel = tpl.layerCtx.skeleton, P = tpl.P;
   const bi0 = new Map(skel.bones.map((b, i) => [b.name.replace('mixamorig', ''), i]));
   // 병사 뼈대에 없는 뼈(일부 손가락 끝)는 부모 뼈로
@@ -77,10 +81,10 @@ export function fitPerson(per, tpl) {
   const M = per.names.map(n => {
     if (!P[n] || !CHILD[n]) return null;
     const s = frame(P, n, V(0, 0, fS)), r = frame(R, n, V(0, 0, fR));
-    const ls = n === 'Head' || !s.len || !r.len ? 1 : THREE.MathUtils.clamp(s.len / r.len, 0.6, 1.6);
+    const ls = n === 'Head' ? girth?.head || 1 : !s.len || !r.len ? 1 : THREE.MathUtils.clamp(s.len / r.len, 0.6, 1.6);
     // v' = pS + [aS bS cS] diag(ls,1,1) [aR bR cR]^T (v·k - pR)
     const BS = new THREE.Matrix4().makeBasis(s.a, s.b, s.c), BR = new THREE.Matrix4().makeBasis(r.a, r.b, r.c).transpose();
-    const D = new THREE.Matrix4().makeScale(ls, 1, 1);
+    const D = new THREE.Matrix4().makeScale(ls, ...gk(n));
     const m = new THREE.Matrix4().makeTranslation(s.p.x, s.p.y, s.p.z).multiply(BS).multiply(D).multiply(BR)
       .multiply(new THREE.Matrix4().makeTranslation(-r.p.x, -r.p.y, -r.p.z)).multiply(new THREE.Matrix4().makeScale(k, k, k));
     const nm = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().multiplyMatrices(BS, BR));
@@ -101,7 +105,49 @@ export function fitPerson(per, tpl) {
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(nsi, 4));
   g.computeBoundingSphere(); g.computeBoundingBox();
   const out = { geo: g, mats: per.mats, id: per.id };
-  per.fitted.set(tpl, out); return out;
+  per.fitted.set(key, out); return out;
+}
+
+// 군인 (캠페인 소대원 · 장교): s## = 헬멧 · 조끼를 갖춘 몸, o## = 모자를 쓴 장교복. 얼굴만 다른 사람 것으로 바꿔 같은 몸을 여럿이 나눠 씀 (그림은 한 벌만 올림)
+//   other 의 머리에서 모자(천 무늬 조각)는 빼고 얼굴 · 눈 · 입 안만 가져옴 — 조각은 그림 위의 자리로 가름
+//   hair: 묶은 머리 · 앞머리처럼 따로 붙은 머리카락 조각까지 가져옴 (헬멧을 벗은 모습)
+export function swapHead(fit, other, hair = false) {
+  const hi = fit.mats.findIndex(m => m.name === 'head'), ho = other.mats.findIndex(m => m.name === 'head'); if (hi < 0 || ho < 0) return fit;
+  const take = (g, ok) => { const ix = g.index.array, by = new Map(g.groups.map(x => [x.materialIndex, x])), out = []; for (const [m, x] of by) if (ok(m)) out.push([m, ix.subarray(x.start, x.start + x.count)]); return out; };
+  const gA = fit.geo, gB = other.geo, nA = gA.attributes.position.count, uv = gB.attributes.uv, head = take(gB, m => m === ho)[0][1];
+  // 조각 나누기 (꼭짓점을 함께 쓰는 면끼리)
+  const root = new Int32Array(uv.count).map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }; for (let i = 0; i < head.length; i += 3) { const a = find(head[i]); root[find(head[i + 1])] = a; root[find(head[i + 2])] = a; }
+  const box = new Map(); for (const v of new Set(head)) { const r = find(v), u = uv.getX(v), w = uv.getY(v), b = box.get(r); if (!b) box.set(r, [u, u, w, w]); else { b[0] = Math.min(b[0], u); b[1] = Math.max(b[1], u); b[2] = Math.min(b[2], w); b[3] = Math.max(b[3], w); } }
+  const keep = (v) => { const b = box.get(find(v)), cu = (b[0] + b[1]) / 2, cv = (b[2] + b[3]) / 2; return cv > 0.55 || (cu < 0.3 && cv < 0.42) || (hair && cu > 0.45 && b[3] < 0.42 && uv.getY(v) < 0.42); }, idx = [], groups = [], mats = [];
+  for (const [m, a] of take(gA, m => m !== hi && !(hair && fit.mats[m].name === 'opacity'))) { groups.push({ start: idx.length, count: a.length, materialIndex: mats.length }); mats.push(fit.mats[m]); for (const v of a) idx.push(v); }
+  const st = idx.length; for (let i = 0; i < head.length; i += 3) if (keep(head[i])) idx.push(head[i] + nA, head[i + 1] + nA, head[i + 2] + nA); groups.push({ start: st, count: idx.length - st, materialIndex: mats.length }); mats.push(other.mats[ho]);
+  const tail = new Set(); if (hair) for (const v of new Set(head)) { const b = box.get(find(v)); if ((b[0] + b[1]) / 2 > 0.45 && b[3] < 0.42) tail.add(v); }   // 묶은 머리채
+  // 머리카락 조각 (속눈썹은 눈꺼풀을 따라 움직이지 않으므로 뺌: 높이가 3cm 도 안 되는 조각)
+  if (hair) for (const [m, a] of take(gB, m => other.mats[m].name === 'opacity')) {
+    const s0 = idx.length, P = gB.attributes.position, key = new Map(), rt = new Map(), fd = (i) => { while (rt.get(i) !== i) i = rt.get(i); return i; }, id = (v) => { const k = [P.getX(v), P.getY(v), P.getZ(v)].map(q => Math.round(q * 5e3)).join(); if (!key.has(k)) { key.set(k, v); rt.set(v, v); } return key.get(k); }, Y = new Map();
+    for (let i = 0; i < a.length; i += 3) { const q = fd(id(a[i])); rt.set(fd(id(a[i + 1])), q); rt.set(fd(id(a[i + 2])), q); } for (const v of a) { const q = fd(id(v)), y = P.getY(v), c = Y.get(q); if (c) { c[0] = Math.min(c[0], y); c[1] = Math.max(c[1], y); } else Y.set(q, [y, y]); }
+    for (let i = 0; i < a.length; i += 3) { const c = Y.get(fd(id(a[i]))); if (c[0] > 1.25 && c[1] - c[0] > 0.03) { idx.push(a[i] + nA, a[i + 1] + nA, a[i + 2] + nA); tail.add(a[i]).add(a[i + 1]).add(a[i + 2]); } }
+    groups.push({ start: s0, count: idx.length - s0, materialIndex: mats.length }); mats.push(other.mats[m]);
+  }
+  const o = new THREE.BufferGeometry(); for (const k of Object.keys(gA.attributes)) { const a = gA.attributes[k], b = gB.attributes[k] || (k === 'color' && new THREE.BufferAttribute(new Float32Array(gB.attributes.position.count * a.itemSize).fill(1), a.itemSize)); if (!b) continue; const T = k === 'skinIndex' ? Uint16Array : Float32Array, n = a.itemSize, r = new T((nA + b.count) * n); for (const [q, off] of [[a, 0], [b, nA]]) for (let i = 0; i < q.count; i++) for (let c = 0; c < n; c++) r[(off + i) * n + c] = q.getComponent(i, c); o.setAttribute(k, new THREE.BufferAttribute(r, n)); }
+  o.setIndex(idx); for (const g of groups) o.addGroup(g.start, g.count, g.materialIndex); o.computeBoundingSphere(); o.computeBoundingBox();
+  if (tail.size > 20) {   // 묶은 자리(끈)에서 멀수록 잘 휘게
+    const P = gB.attributes.position; let hi = -9, lo = 9; for (const v of tail) { hi = Math.max(hi, P.getY(v)); lo = Math.min(lo, P.getY(v)); } const T = [0, 0, 0], E = [0, 0, 0]; let n = 0, e = 0; for (const v of tail) { if (P.getY(v) > hi - 0.02) { T[0] += P.getX(v); T[1] += P.getY(v); T[2] += P.getZ(v); n++; } if (P.getY(v) < lo + 0.05) { E[0] += P.getX(v); E[1] += P.getY(v); E[2] += P.getZ(v); e++; } }
+    const w = new Float32Array(o.attributes.position.count); for (const v of tail) w[v + nA] = Math.max(0.001, Math.min(1, (hi - P.getY(v)) / (hi - lo))); o.setAttribute('aHair', new THREE.BufferAttribute(w, 1)); o.userData.tie = T.map(x => x / n); o.userData.tip = E.map(x => x / e);
+  }
+  return { geo: o, mats, id: fit.id + other.id + (hair ? 'h' : '') };
+}
+
+// 헬멧을 벗은 모습: 헬멧(턱끈 포함)과 이마 위에 걸친 고글 · 끈을 빼고 머리카락이 드러나게 함. 꼭짓점은 함께 쓰고 면 목록만 새로 만듦
+//   머리에 얹혀 있던 조각 = 정수리 가까이에만 있고 머리 너비만큼 넓은, 얼굴과 이어지지 않은 조각 (눈알 · 선글라스는 남김)
+export function bareHead(fit) {
+  const g = fit.geo, P = g.attributes.position, ix = g.index.array, key = new Map(), rep = new Int32Array(P.count); for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) * 5e3) + ',' + Math.round(P.getY(i) * 5e3) + ',' + Math.round(P.getZ(i) * 5e3); if (!key.has(k)) key.set(k, i); rep[i] = key.get(k); }
+  const root = rep.slice(), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, idx = [], groups = [];
+  const skip = new Set(fit.mats.map((m, i) => /helmet/i.test(m.name) ? i : -1)); for (const q of g.groups) if (!skip.has(q.materialIndex)) for (let i = q.start; i < q.start + q.count; i += 3) { const a = find(rep[ix[i]]); root[find(rep[ix[i + 1]])] = a; root[find(rep[ix[i + 2]])] = a; }
+  const C = new Map(); let top = 0; for (const q of g.groups) if (!skip.has(q.materialIndex)) for (let i = q.start; i < q.start + q.count; i++) { const v = ix[i], r = find(rep[v]), x = P.getX(v), y = P.getY(v), c = C.get(r); top = Math.max(top, y); if (c) { c[0] = Math.min(c[0], y); c[1] = Math.min(c[1], x); c[2] = Math.max(c[2], x); } else C.set(r, [y, x, x]); }
+  const drop = new Set(); for (const [r, c] of C) if (c[0] > top - 0.115 && c[2] - c[1] > 0.12) drop.add(r);
+  for (const q of g.groups) { if (skip.has(q.materialIndex)) continue; const st = idx.length; for (let i = q.start; i < q.start + q.count; i += 3) if (!drop.has(find(rep[ix[i]]))) idx.push(ix[i], ix[i + 1], ix[i + 2]); groups.push([st, idx.length - st, q.materialIndex]); }
+  const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(idx); for (const q of groups) o.addGroup(...q); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; o.userData = { tie: g.userData.tie, tip: g.userData.tip }; return { ...fit, geo: o, bare: true, full: fit.full || fit, id: fit.id + 'b' };
 }
 
 // 옷 색만 바꾸기 (손 · 신발은 그대로): 몸 그림에서 손이 놓인 두 귀퉁이는 빼고 곱함. 케피예는 빨강 무늬 → 검정 무늬
@@ -149,7 +195,7 @@ export function wearPerson(model, fit, dye = null, vest = null) {
   const m = new THREE.SkinnedMesh(fit.geo, mats);
   m.name = 'person'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
   for (const o of [...body.children]) body.remove(o);
-  body.add(m); m.bind(old.skeleton, old.bindMatrix);
+  body.add(m); m.bind(old.skeleton, old.bindMatrix); Eyes.on(m);
   if (vest) {
     const { geo, mat, tint } = vest, t = tint % VTINT.length, z = () => new THREE.Vector4(0, 0, 0, 0);
     if (!vmats[t]) { const U = { uTint: { value: [z(), z(), new THREE.Vector4(...VTINT[t]), z(), z(), z()] }, uVest: { value: 1 } }; vmats[t] = mat.clone(); vmats[t].onBeforeCompile = (sh) => wornHook(sh, U); vmats[t].customProgramCacheKey = () => 'wornTint'; }

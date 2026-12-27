@@ -199,6 +199,7 @@ body:not(.phone) { --rise: 22px; }
 #tHeal { --x: 214; --y: 44; border-color: #5fd27a; color: #9ff0b0; }
 #tPack { --x: 234; --y: 100; border-color: #6fb8ff; color: #a9d4ff; }
 #tDive, #tSeat { --x: 166; --y: 154; }
+#tSquad { --x: 234; --y: 100; border-color: #6fb8ff; color: #a9d4ff; }
 body.riding #tDive, body.riding #tCrouch, body.riding #tMelee, body.riding #tPack { display: none; }
 body.riding.posted :is(#tSeat, #tReload, #tJump, #tWeapon, #tAds) { display: none; }   /* 거치포: 사격 · 놓기만 */
 body.riding.biking :is(#tReload, #tWeapon, #tAds) { display: none; }   /* 오토바이: 두 손이 핸들에 */
@@ -623,6 +624,19 @@ body.camp #topLeft #score { display: none; }
 #cine .cCap small { display: block; font: 800 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .3em; color: var(--accent); margin-bottom: 6px; }
 #cine .cCap span { font-size: clamp(15px, 1.8vw, 20px); font-weight: 700; }
 #cine .cFade { position: absolute; inset: 0; background: #000; opacity: 0; }
+/* 이야기 컷신 · 게임 도중의 대사 자막 (cutscene.js · story.js) */
+#cine .cSub, #storySub { position: absolute; left: 50%; translate: -50% 0; bottom: calc(9vh + 26px); width: max-content; max-width: min(860px, 82vw); text-align: center; font-size: clamp(16px, 1.75vw, 22px); line-height: 1.5; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000, 0 2px 10px rgba(0,0,0,.9); opacity: 0; transition: opacity .25s; pointer-events: none; word-break: keep-all; }
+#cine .cSub.on, #storySub.on { opacity: 1; }
+#cine .cSub b, #storySub b { display: block; font-size: .74em; letter-spacing: .06em; color: #d9c48a; margin-bottom: 2px; }
+#cine .cSub.me b, #storySub.me b { color: #8fc7ff; }
+#storySub { position: fixed; z-index: 19; bottom: calc(17vh + var(--sab)); }
+#cine .cCard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; transition: opacity .9s; color: #fff; }
+#cine .cCard.on { opacity: 1; }
+#cine .cCard small { font: 700 13px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .32em; color: var(--accent); }
+#cine .cCard b { font-size: clamp(30px, 5vw, 60px); letter-spacing: .04em; }
+#cine .cCard span { font-size: clamp(14px, 1.6vw, 19px); color: #c9cdd0; }
+#comms.near .cmWave { display: none; }
+#storyFx { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(20,14,10,.18) 0%, rgba(14,9,7,.72) 62%, rgba(4,2,2,.97) 100%); backdrop-filter: blur(3px) saturate(.45); -webkit-backdrop-filter: blur(3px) saturate(.45); }
 #nvgFx { position: fixed; inset: 0; z-index: 19; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(80,255,120,.0) 40%, rgba(0,20,0,.85) 75%); mix-blend-mode: multiply; }
 /* 컷신 중 HUD: 무전 창만 (나머지는 부팅 때 차례로) */
 #hud.cine > *:not(#comms):not(#alarmTint) { visibility: hidden !important; }
