@@ -10,13 +10,13 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // 2소대 1분대 (key: 이야기 끝까지 살아 있어야 하는 사람)
 //   체격: h 키 · sh 어깨 너비 · girth 몸통 너비/두께 · 팔 · 다리 · 목 굵기, habit: 서 있는 버릇과 총 드는 법 (soldier.js habitPose)
 export const SQUAD = [
-  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's05+s20', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 0.95, sh: 0.8, girth: { w: 0.9, d: 0.96, waist: [0.84, 0.82], hip: [1, 1.04], arm: 0.84, fore: 0.86, hand: 0.9, foot: 0.92, leg: 0.98, shin: 0.92, neck: 0.8, head: 0.96 },   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
+  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's07+s20', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 0.945, sh: 0.86, girth: { w: 0.94, d: 0.97, waist: [0.94, 0.94], hip: [1, 1.02], arm: 0.9, fore: 0.9, hand: 0.88, foot: 0.95, leg: 1, shin: 0.96, neck: 0.8, head: 0.99 },   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
     habit: { lean: -0.02, turn: 0.08, head: [0, 0.05, 0], look: 0.75, hip: [-0.02, 0.015], feet: [-0.05, -0.08, 0.04, 0.05], carry: { down: 0.68, yaw: 0.7, roll: 0.3, at: [0, -0.1, 0] } } },
   { id: 'whitaker', name: '휘태커', full: '휘태커 하사', role: '분대장', face: 's01', key: true, hp: 130, dmg: 1.15, h: 0.995, sh: 1.06, girth: { w: 1.09, d: 1.13, arm: 1.12, leg: 1.07, neck: 1.08 },   // 다부진 고참: 발을 넓게, 총구를 낮게
     habit: { lean: -0.03, head: [0.02, 0, 0], look: 0.35, hip: [0, 0.03], feet: [-0.07, -0.02, 0.07, 0.03], carry: { down: 0.82, yaw: 0.42, roll: 0.2 } } },
   { id: 'parker', name: '파커', full: '파커 상병', role: '정찰병', face: 's03', h: 1.03, sh: 0.98, girth: { w: 0.93, d: 0.93, arm: 0.92, leg: 0.94, neck: 0.95 },   // 마르고 큰 정찰병: 짝다리, 총구를 위로
     habit: { lean: 0.02, side: 0.05, turn: 0.1, head: [-0.04, 0.15, -0.05], look: 0.6, hip: [0.055, 0.02], feet: [-0.09, -0.16, 0.02, 0.02], carry: { down: -0.55, yaw: 0.62, roll: 0.3, at: [0.02, -0.2, -0.02] } } },
-  { id: 'collins', name: '콜린스', full: '콜린스 이병', role: '소총수', face: 's03+m16', h: 0.955, sh: 0.93, girth: { w: 0.89, d: 0.9, arm: 0.87, leg: 0.89, neck: 0.9 },   // 작고 마른 막내: 움츠린 어깨, 총을 가슴에 끌어안음
+  { id: 'collins', name: '콜린스', full: '콜린스 이병', role: '소총수', face: 's03+m16', bare: true, h: 0.955, sh: 0.93, girth: { w: 0.89, d: 0.9, arm: 0.87, leg: 0.89, neck: 0.9 },   // 작고 마른 막내: 움츠린 어깨, 총을 가슴에 끌어안음
     habit: { lean: 0.13, turn: -0.06, head: [-0.05, 0, 0.03], look: 0.95, hip: [0, 0.035], feet: [0.03, -0.03, -0.03, 0.04], carry: { down: 0.2, yaw: 0.78, roll: 0.45, at: [-0.02, -0.02, 0] } } },
   { id: 'ortiz', name: '오티즈', full: '오티즈 병장', role: '의무병', face: 's01+o01', medic: true, key: true, hp: 110, h: 0.98, sh: 1, girth: { w: 1.02, d: 1.08, arm: 0.99, leg: 1.02 },   // 보통 체격: 총은 늘 아래로 늘어뜨림
     habit: { lean: 0.06, side: -0.03, head: [0.06, -0.08, 0.04], look: 0.4, hip: [-0.05, 0.015], feet: [-0.02, 0.02, 0.09, -0.12], carry: { down: 1.12, yaw: 0.3, roll: 0.1, at: [0.02, -0.05, 0.02] } } },
@@ -24,7 +24,7 @@ export const SQUAD = [
     habit: { lean: -0.05, head: [-0.03, 0.1, 0], look: 0.45, hip: [0, 0.045], feet: [-0.1, 0, 0.1, 0], carry: { down: 0.2, yaw: 0.86, roll: 0.2, at: [-0.02, -0.12, -0.02] } } },
   { id: 'grant', name: '그랜트', full: '그랜트 일병', role: '통신병', face: 's01+m11', h: 1.01, sh: 0.95, girth: { w: 0.94, d: 0.96, arm: 0.9, leg: 0.93, neck: 0.93 },   // 호리호리한 통신병: 구부정하게 고개를 기울여 무전을 들음
     habit: { lean: 0.12, side: 0.03, head: [0.08, -0.12, 0.12], look: 0.25, hip: [0.045, 0.02], feet: [-0.01, 0.05, 0.05, -0.14], carry: { down: 0.6, yaw: 0.62, roll: 0.4, at: [0, -0.06, 0.01] } } },
-  { id: 'bennett', name: '베넷', full: '베넷 상병', role: '유탄수', face: 's04+m08', dmg: 1.1, h: 1.04, sh: 1.05, girth: { w: 1.03, d: 1, arm: 1.07, leg: 1.02 },   // 크고 느긋함: 뒤로 기댄 듯 서서 총을 배 앞에 걸쳐 둠
+  { id: 'bennett', name: '베넷', full: '베넷 상병', role: '유탄수', face: 's04+m08', bare: true, dmg: 1.1, h: 1.04, sh: 1.05, girth: { w: 1.03, d: 1, arm: 1.07, leg: 1.02 },   // 크고 느긋함: 뒤로 기댄 듯 서서 총을 배 앞에 걸쳐 둠
     habit: { lean: -0.09, side: -0.04, turn: -0.1, head: [0.04, 0.12, -0.03], look: 0.5, hip: [-0.055, 0.02], feet: [-0.03, 0.04, 0.1, -0.15], carry: { down: 0.92, yaw: 0.95, roll: 0.5, at: [0.03, -0.14, 0.01] } } },
   { id: 'mckay', name: '맥케이', full: '맥케이 일병', role: '기관총 사수', face: 's01+o03', dmg: 1.2, lite: 0, h: 1.075, sh: 1.12, girth: { w: 1.16, d: 1.15, arm: 1.22, leg: 1.14, neck: 1.14 },   // 소대에서 가장 큰 덩치: 다리를 벌리고 앞으로 숙임
     habit: { lean: 0.07, head: [-0.02, 0, 0], look: 0.3, hip: [0, 0.05], feet: [-0.12, -0.05, 0.12, 0.04], carry: { down: 0.5, yaw: 0.2, roll: 0.05, at: [0.02, -0.16, 0.02] } } },

@@ -33,6 +33,11 @@ class MgNest {
   }
 }
 
+// 소대의 소총: 밝은 회색 개머리판 · 탄창을 어둡게 (같은 그림을 쓰되 밝은 곳만 눌러 줌)
+function darkGun(rifle) {
+  const g = rifle.clone(), M = new Map(); g.traverse(o => { if (!o.isMesh || !o.material?.map) return; let m = M.get(o.material); if (!m) { m = o.material.clone(); const old = o.material.onBeforeCompile; m.onBeforeCompile = function (sh, r) { old?.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float gl = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb *= 1. - .8 * smoothstep(.1, .42, gl); }'); }; m.customProgramCacheKey = () => 'sqgun'; M.set(o.material, m); } o.material = m; }); return g;
+}
+
 export class Story {
   // o: { scene, level, physics, ground, player, camera, effects, audio, hud, weapons, grenades, foes, tpl, flashTex, comms, objective, input, light, lite, phone, playCine(cut), rect }
   constructor(o) {
@@ -52,7 +57,7 @@ export class Story {
       if (d.bare) p = bareHead(p);   // 헬멧을 쓰지 않은 대원
       d.look = { person: p, h: d.h || 1, build: 'sq', dye: d.dye || null, sh: d.sh || 1, habit: d.habit || null }; } catch (e) { console.warn('소대원 모델', d.id, e); } }));
   }
-  body(def) { return def.look ? { looks: [def.look], byBuild: { sq: this.o.civTpl } } : this.o.tpl; }
+  body(def) { return def.look ? { looks: [def.look], byBuild: { sq: this.sq ||= { ...this.o.civTpl, rifle: darkGun(this.o.civTpl.rifle) } } } : this.o.tpl; }
   // ───── 대본 도구 ─────
   seq(list, key = null) { if (key) this.seqs = this.seqs.filter(q => q.key !== key); this.seqs.push({ t: 0, list: [...list].sort((a, b) => a[0] - b[0]), key }); }
   say(who, text, dur = null, hostile = null) { this.o.comms.triggerRadioComms(who, text, dur, hostile); }

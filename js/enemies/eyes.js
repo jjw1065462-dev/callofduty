@@ -70,7 +70,7 @@ function hook(m, U, H = null) {
         sampledDiffuseColor.rgb = c;
       }
       diffuseColor *= sampledDiffuseColor;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (isEye) roughnessFactor = .16;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (isEye) roughnessFactor = .16; else roughnessFactor = mix(.92, roughnessFactor, smoothstep(.04, .16, dot(diffuseColor.rgb, vec3(.3, .6, .1))));')
       .replace('#include <normal_fragment_maps>', 'vec3 nEye0 = normal;\n#include <normal_fragment_maps>\nif (isEye) normal = nEye0;');
   };
   m.customProgramCacheKey = () => 'eyes2' + (H ? 'h' : ''); return m;

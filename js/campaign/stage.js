@@ -99,6 +99,20 @@ export function medalCase() {
   for (const k of [0, 1, 2]) { const m = medal(k); m.position.set((k - 1) * 0.085, 0.024, 0.012); m.rotation.x = -PI / 2; T.add(m); } g.add(T); g.userData.medals = T.children; g.traverse(o => { o.userData.dyn = o.userData.noCull = true; }); return g;
 }
 
+// 야전용 쇠컵 (커피가 든)
+export function mug() {
+  const g = new THREE.Group(), st = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.85, roughness: 0.38, side: THREE.DoubleSide }), R = 0.041, H = 0.088, put = (geo, m, y = 0) => { const q = new THREE.Mesh(geo, m); q.position.y = y; g.add(q); return q; };
+  put(new THREE.LatheGeometry([[0, 0], [R * 0.9, 0], [R * 0.96, 0.004], [R, H - 0.003], [R + 0.002, H], [R - 0.002, H], [R - 0.003, H - 0.004], [R * 0.93, 0.01]].map(([x, y]) => new THREE.Vector2(x, y)), 26), st); const c = put(new THREE.CircleGeometry(R - 0.003, 24), new THREE.MeshStandardMaterial({ color: 0x1c0f08, roughness: 0.12 }), H - 0.017); c.rotation.x = -PI / 2;
+  const h = put(new THREE.TorusGeometry(0.024, 0.0036, 8, 18, PI), st, H * 0.52); h.position.x = R - 0.002; h.rotation.z = -PI / 2; g.traverse(o => { o.userData.dyn = o.userData.noCull = true; if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g;
+}
+
+// 탄약 나무 상자 (높이 0.4)
+export function crate(lib) {
+  const g = new THREE.Group(), wd = lib.get('weathered_planks', { repeat: [0.6, 0.5], tint: 0x6f7350 }), st = lib.get('weathered_planks', { repeat: [0.2, 0.8], tint: 0x5a5d40 }), ir = new THREE.MeshStandardMaterial({ color: 0x2b2d2c, metalness: 0.6, roughness: 0.55 }); box(g, wd, 0, 0.2, 0, 0.36, 0.36, 0.62); box(g, wd, 0, 0.392, 0, 0.39, 0.02, 0.66);
+  for (const z of [-0.24, 0.24]) { box(g, st, 0.188, 0.2, z, 0.018, 0.36, 0.07); box(g, st, -0.188, 0.2, z, 0.018, 0.36, 0.07); box(g, st, 0, 0.012, z, 0.4, 0.024, 0.07); } for (const s of [-1, 1]) { box(g, st, 0, 0.27, s * 0.318, 0.3, 0.045, 0.02); box(g, ir, s * 0.2, 0.36, 0, 0.012, 0.06, 0.05); }
+  g.traverse(o => { o.userData.dyn = o.userData.noCull = true; }); return g;
+}
+
 // ───── 전사자 추모 표식 ───── 거꾸로 세운 소총 + 헬멧 + 군화 + 인식표. src: 그 대원의 병사(Soldier)
 function cut(geo, ok, off) {   // 그물에서 조건에 맞는 면만 (T포즈 자리 그대로)
   const ix = geo.index.array, P = geo.attributes.position, to = new Map(), idx = [], grp = []; for (const g of geo.groups.length ? geo.groups : [{ start: 0, count: ix.length, materialIndex: 0 }]) { const st = idx.length; for (let i = g.start; i < g.start + g.count; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (!t.every(v => ok(g.materialIndex, P.getX(v), P.getY(v), P.getZ(v)))) continue; for (const v of t) { if (!to.has(v)) to.set(v, to.size); idx.push(to.get(v)); } } if (idx.length > st) grp.push([st, idx.length - st, g.materialIndex]); }
@@ -115,7 +129,7 @@ export function covered(s, lib) {
   g.traverse(o => { o.userData.dyn = o.userData.noCull = true; }); return g;
 }
 export function memorial(s, name) {
-  const g = new THREE.Group(), fit = s.look?.person, R = s.tpl.rifle.clone(); R.visible = true; R.traverse(o => (o.visible = true)); const B = new THREE.Box3(); R.position.set(0, 0, 0); R.rotation.set(0, 0, 0); R.updateMatrixWorld(true); B.setFromObject(R);
+  const g = new THREE.Group(), fit = s.look?.person?.full || s.look?.person, R = s.tpl.rifle.clone(); R.visible = true; R.traverse(o => (o.visible = true)); const B = new THREE.Box3(); R.position.set(0, 0, 0); R.rotation.set(0, 0, 0); R.updateMatrixWorld(true); B.setFromObject(R);
   const H = new THREE.Group(); R.rotation.x = -PI / 2; R.position.set(0, -B.min.z - 0.02, 0.02); H.add(R); g.add(H);   // 총구(-z)가 아래로
   const top = B.max.z - B.min.z - 0.03;
   if (fit) {
