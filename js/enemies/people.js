@@ -67,7 +67,7 @@ function frame(J, n, fwd) {
 //   girth 더: waist · hip [두께, 너비] · fore 아래팔 · hand · foot · shin 정강이 · head 머리 크기 (여성 체형)
 //   girth: 체격 { w: 몸통 너비, d: 몸통 두께(배 · 가슴), arm, leg, neck } — 뼈 길이는 그대로 두고 둘레만 (뼈 구간마다 옆 · 앞뒤로 늘림)
 export function fitPerson(per, tpl, girth = null) {
-  const key = girth ? 'g' + JSON.stringify(girth) : tpl; if (per.fitted.has(key)) return per.fitted.get(key);
+  const key = girth || tpl.frame ? (tpl.frame || '') + 'g' + JSON.stringify(girth) : tpl; if (per.fitted.has(key)) return per.fitted.get(key);
   const gk = (n) => { if (!girth) return [1, 1]; const { w = 1, d = 1, arm = 1, leg = 1, neck = 1 } = girth, G = girth; if (n === 'Head') return [G.head || 1, G.head || 1]; if (/Hand/.test(n)) return [G.hand || 1, G.hand || 1]; if (/Foot|Toe/.test(n)) return [G.foot || 1, G.foot || 1]; if (n === 'Hips' && G.hip) return G.hip; if (n === 'Spine' && G.waist) return G.waist; if (n === 'Spine1' && G.waist) return [(G.waist[0] + d) / 2, (G.waist[1] + w) / 2]; if (/ForeArm/.test(n) && G.fore) return [G.fore, G.fore]; if (/(Left|Right)Leg/.test(n) && G.shin) return [G.shin, G.shin]; if (n === 'Neck') return [neck, neck]; if (/Shoulder/.test(n)) return [(d + 1) / 2, 1]; if (/Arm/.test(n)) return [arm, arm]; if (/Leg/.test(n)) return [leg, leg]; return n === 'Hips' ? [(d + leg) / 2, (w + leg) / 2] : [d, w]; };   // [앞뒤, 옆]
   const skel = tpl.layerCtx.skeleton, P = tpl.P;
   const bi0 = new Map(skel.bones.map((b, i) => [b.name.replace('mixamorig', ''), i]));

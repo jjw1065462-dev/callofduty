@@ -35,20 +35,16 @@ function loadBody(id) {
   return data.get(id);
 }
 
-// 병사 템플릿(base)의 뼈대를 이 사람 치수로 바꾼 템플릿 (Soldier 가 그대로 씀)
-function build(base, B) {
-  const { hk, pocket, sit, curl } = OP_BODY[B.id], P0 = base.P, root = skClone(base.scene), J = {}; root.updateMatrixWorld(true);
-  for (const [k, v] of Object.entries(B.J)) J[k] = V(...v);
-  const drop = []; root.traverse(o => { if (o.isMesh || o.name.startsWith('anat_')) drop.push(o); }); for (const o of drop) o.removeFromParent();
-  const N = {}, walk = (o) => {   // 위에서 아래로: 관절을 새 자리에 (회전은 그대로)
+// 병사 템플릿(base)의 뼈대를 다른 사람 치수로: 관절만 옮기고(회전은 그대로) 걷기 높이 · 총 쥐는 손도 맞춤 (관절 J: 이름 → 자리)
+function reframe(base, J, { pocket = null, curl = 0 } = {}, strip = null) {
+  const P0 = base.P, root = skClone(base.scene); root.updateMatrixWorld(true); strip?.(root);
+  const N = {}, walk = (o) => {   // 위에서 아래로: 관절을 새 자리에
     o.updateMatrix(); if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix);
     if (o.name.startsWith(MX)) { const n = o.name.slice(MX.length); N[n] = o; if (J[n]) { o.position.copy(o.parent.worldToLocal(J[n].clone())); o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); } }
     for (const c of o.children) walk(c);
   };
   walk(root); root.updateMatrixWorld(true);
   const P = {}; for (const [n, o] of Object.entries(N)) P[n] = o.getWorldPosition(V());
-  const m = new THREE.SkinnedMesh(B.lods[0], B.mat); m.name = 'person'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-  (root.getObjectByName('soldierBody') || root).add(m); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B.bones.map(n => N[n])), m.matrixWorld);
   // 엉덩이 높이 트랙: 다리 길이 비율로
   const leg = (Q) => Q.LeftUpLeg.y - Q.LeftFoot.y, r = leg(P) / leg(P0), L0 = base.scene.getObjectByName(MX + 'Hips').position, L1 = N.Hips.position, clips = {};
   for (const [k, c0] of Object.entries(base.clips)) {
@@ -68,8 +64,22 @@ function build(base, B) {
   };
   const g0 = base.grip, g1 = base.pgrip, grip = g0 && { Left: fit(g0.Left, 'Left', curl), Right: fit(g0.Right, 'Right', 0) };
   const pgrip = g1 && { Left: fit(g1.Left, 'Left', curl / 2), Right: fit(g1.Right, 'Right', 0), Shield: fit(g1.Shield, 'Left', 0) };
-  const sp = P.RightArm.clone().add(V(...pocket)).sub(P.Spine2);
-  return { scene: root, clips, rifle: base.rifle, P, materials: base.materials, build: 'op', anatomy: null, headOff: B.J.eye ? B.J.eye[1] - P.Head.y : 0.1 * hk, layerCtx: null, grip, pgrip, hk, sit, pocket: sp, lods: true, lodDist: LITE || PHONE ? [7, 18] : [12, 32], op: B.id };
+  return { root, N, P, clips, grip, pgrip, leg: r, pocket: pocket && P.RightArm.clone().add(V(...pocket)).sub(P.Spine2) };
+}
+function build(base, B) {
+  const { hk, sit } = OP_BODY[B.id], J = {}; for (const [k, v] of Object.entries(B.J)) J[k] = V(...v);
+  const { root, N, P, clips, grip, pgrip, pocket } = reframe(base, J, OP_BODY[B.id], (root) => { const drop = []; root.traverse(o => { if (o.isMesh || o.name.startsWith('anat_')) drop.push(o); }); for (const o of drop) o.removeFromParent(); });
+  const m = new THREE.SkinnedMesh(B.lods[0], B.mat); m.name = 'person'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+  (root.getObjectByName('soldierBody') || root).add(m); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(B.bones.map(n => N[n])), m.matrixWorld);
+  return { scene: root, clips, rifle: base.rifle, P, materials: base.materials, build: 'op', anatomy: null, headOff: B.J.eye ? B.J.eye[1] - P.Head.y : 0.1 * hk, layerCtx: null, grip, pgrip, hk, sit, pocket, lods: true, lodDist: LITE || PHONE ? [7, 18] : [12, 32], op: B.id };
+}
+// 실사 사람(people.js)이 자기 키 · 다리 · 어깨 비율로 서게 하는 템플릿 (캠페인 인물). F = { J: { 관절: [x, y, z] (왼쪽만 · T포즈 m) }, hand: 손 크기, hk }
+export function personFrame(base, F, id) {
+  const J = {}, P0 = base.P; for (const [k, v] of Object.entries(F.J)) { J[k] = V(...v); if (k.startsWith('Left')) J[k.replace('Left', 'Right')] = V(-v[0], v[1], v[2]); }
+  for (const s of ['Left', 'Right']) for (const k of Object.keys(P0)) if (k.startsWith(s + 'Hand') && k !== s + 'Hand') J[k] = P0[k].clone().sub(P0[s + 'Hand']).multiplyScalar(F.hand || 1).add(J[s + 'Hand']);
+  const { root, P, clips, grip, pgrip, pocket } = reframe(base, J, F);
+  root.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.boneInverses = []; o.skeleton.calculateInverses(); } });   // 되돌림 행렬은 원본과 나눠 쓰던 것이라 새로 만듦
+  return { ...base, scene: root, P, clips, grip, pgrip, hk: F.hk || 1, pocket: pocket || base.pocket, frame: id };
 }
 
 const tpls = new Map(), wait = new Map();   // id → 다 만든 템플릿 · 만드는 중인 약속
