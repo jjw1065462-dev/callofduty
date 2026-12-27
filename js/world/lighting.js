@@ -12,7 +12,8 @@ const MOON = 0.62, HEMI = 0.9;   // 달빛·하늘빛 (v0.7.33: 0.3·0.38 → �
 // 높이 안개: 바닥 가까이는 짙고 위로 갈수록 옅어짐 (크레인 꼭대기·먼 건물 실루엣이 살아남고 바닥엔 습한 안개)
 // 모든 재질의 안개 계산을 바꿈 (FogExp2 의 fogDensity·fogColor 를 그대로 씀)
 const FOG_HB = 0.075;   // 높이에 따른 감쇠 (1/m)
-export function patchHeightFog() {
+//   banks: 안개가 고르지 않게 뭉쳐 있음 (눈과 물체 사이 두 곳의 짙기로)
+export function patchHeightFog(banks = false) {
   const C = THREE.ShaderChunk;
   if (C.fog_vertex.includes('vFogWP')) return;
   C.fog_pars_vertex = `#ifdef USE_FOG
@@ -36,6 +37,7 @@ export function patchHeightFog() {
       float fogK = ${FOG_HB.toFixed(3)} * fogR.y;
       float fogAvg = exp(-${FOG_HB.toFixed(3)} * max(cameraPosition.y, 0.0)) * (abs(fogK) > 1e-3 ? (1.0 - exp(-fogK)) / fogK : 1.0);
       float fogOD = fogDensity * fogD * (0.3 + 0.7 * min(fogAvg, 1.6));
+      ${banks ? 'for (int i = 0; i < 2; i++) { vec3 b = cameraPosition + fogR * (i == 0 ? 0.4 : 0.85); fogOD *= 1.0 + 0.24 * sin(b.x * 0.105 + 1.7 * sin(b.z * 0.071)) * sin(b.z * 0.127 + 2.1 * sin(b.x * 0.053)); }' : ''}
       float fogFactor = 1.0 - exp(- fogOD * fogOD);
     #else
       float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
@@ -47,12 +49,12 @@ export function patchHeightFog() {
 // map 'zone': 격리구역 7지구 — 해 질 녘 매연 낀 하늘, 옅은 갈색 안개 (넓은 들판 끝까지 실루엣이 보이게)
 export async function setupLighting(scene, quality, renderer, map = null) {
   const Z = map === 'zone', O = map === 'outpost';   // outpost: 도시 불빛이 없는 외딴 기지의 밤
-  patchHeightFog();
+  patchHeightFog(O);
   // 하늘: 빛 공해로 밑이 주황·갈색으로 밝은 흐린 밤하늘 (크레인·건물 실루엣이 하늘에 비쳐 보임)
   // 안개: 하늘 지평선보다 어둡게 → 먼 물체가 하늘보다 어두운 실루엣으로 남음
   const hor = new THREE.Color(Z ? 0x5a4a3c : O ? 0x1b232c : 0x1d2430), glow = new THREE.Color(Z ? 0x8a4a22 : O ? 0x0e1012 : 0x3a2615);
-  const fogCol = new THREE.Color(Z ? 0x4a4038 : O ? 0x151b22 : 0x222733);
-  scene.fog = new THREE.FogExp2(fogCol, Z ? (LITE ? 0.0052 : 0.0044) : O ? 0.0098 : 0.0135);
+  const fogCol = new THREE.Color(Z ? 0x4a4038 : O ? 0x2b343b : 0x222733);
+  scene.fog = new THREE.FogExp2(fogCol, Z ? (LITE ? 0.0052 : 0.0044) : O ? 0.027 : 0.0135);
   scene.background = fogCol;
   const sunDir = (Z ? new THREE.Vector3(-0.62, 0.42, 0.66) : new THREE.Vector3(-0.42, 0.78, 0.46)).normalize();
   const SUN = Z ? MOON * 2.2 : O ? MOON * 0.7 : MOON, SKY = Z ? HEMI * 1.25 : O ? HEMI * 1.55 : HEMI;
@@ -76,9 +78,9 @@ export async function setupLighting(scene, quality, renderer, map = null) {
 
   // 하늘 돔 (카메라를 따라다님, 항상 가장 먼 곳에 그려짐)
   const sky = new THREE.Mesh(new THREE.SphereGeometry(Z ? 900 : 400, 32, 16), new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(Z ? 0x1a1a22 : 0x07090e) }, uGlow: { value: glow }, uMoon: { value: sunDir } },
+    uniforms: { uTime: U.uTime, uFlash: U.uFlash, uHor: { value: hor }, uZen: { value: new THREE.Color(Z ? 0x1a1a22 : 0x07090e) }, uGlow: { value: glow }, uMoon: { value: sunDir }, uFogC: { value: scene.fog.color }, uFogK: { value: O ? 1 : 0 } },
     vertexShader: `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform float uTime, uFlash; uniform vec3 uHor, uZen, uGlow, uMoon; varying vec3 vDir;
+    fragmentShader: `uniform float uTime, uFlash, uFogK; uniform vec3 uHor, uZen, uGlow, uMoon, uFogC; varying vec3 vDir;
       ${NOISE_GLSL}
       void main() {
         vec3 d = normalize(vDir); float h = max(d.y, 0.0);
@@ -94,6 +96,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogC + vec3(0.03, 0.036, 0.046) * uFlash, uFogK * (0.16 + 0.84 * exp(-h * h * 9.0)));   // 짙은 안개: 지평선이 안개에 묻힘
       }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
   }));

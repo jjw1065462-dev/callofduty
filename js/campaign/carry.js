@@ -69,6 +69,7 @@ export class Carry {
     } else {
       this.K = null; const a = nrm(yaw - h.root.rotation.y), sway = Math.sin(this.ph) * 0.02 * pull, k = this.sw > 0 ? Math.min(1, dt * 7) : 1; h.root.rotation.y += a * Math.min(1, dt * 9); const q = V(p.x, 0, p.z).addScaledVector(rt, -0.43 + sway).addScaledVector(fw, 0.17); q.y = this.floor(q.x, q.z); h.root.position.lerp(q, k);
     }
+    if (this.st.blood && h.b.Hips) { const q = h.b.Hips.getWorldPosition(V()); if (drag) this.st.blood.trail(q, 0.34); else if ((this.drip = (this.drip || 0) - mv) <= 0) { this.drip = 0.5 + Math.random() * 0.5; this.st.blood.smear(q, Math.random() * 6, 0.16, 0.12); } }
     h.base.copy(h.root.position); (h.lastP ||= V()).copy(h.root.position); h.brain.speed = 0; this.it.pos.copy(h.root.position); this.it.pos.y += 0.6; if (drag) this.it.pos.addScaledVector(this.dir, BODY * 0.8);
     // 손: 끌 때는 왼손이 목덜미를, 부축할 때는 헤이즈의 손이 내 조끼를 잡음
     if (drag) { po.over = null; const c = this.collar(); po.grip = c.wrist; po.gripK = 0; if (this.free < 0.6) this.hands.set(-1, { at: c.at, k: c.k, n: c.n, pose: HAND_POSES.fist, rate: 26, out: 0.5, down: -0.55 }); else this.hands.hide(-1); }

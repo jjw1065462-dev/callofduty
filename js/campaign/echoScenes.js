@@ -7,6 +7,7 @@ import { HAND_POSES } from './povHands.js';
 import { Cast } from './stage.js';
 import { deskSet, deskLamp, pouch, ring, chart, foldedMemo } from './echoProps.js';
 import { OP } from '../world/zone/outpost.js';
+import { gloveBlood } from '../assets/arms.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, HP = PI / 2, ME = '레이스', HZ = '헤이즈', UP = V(0, 1, 0);
 const DESK = 0.672;   // 책상 윗면 높이
@@ -74,18 +75,17 @@ export class EchoScenes {
     return {
       T, fadeIn: 0.5, open: 1.2, cuts: [CUT], fp: false,
       start: () => {
-        st.battle.noTags = true; st.shield = 30; o.audio.muffle?.(5, 0); h = S.pose('wound', W(foot[0], 0, foot[1]), yaw, 'lie', { wound: [0.03, 1.02, -0.16], knee: 'Left', turn: -0.35 }); S.pose('dead1', W(-0.7, 0, 2.3), 2.3, 'lie', { limp: true, turn: 0.7 }); S.pose('dead2', W(2.2, 0, -2.6), -1.9, 'lie', { limp: true, turn: -0.6 }); if (S.cast.by('dead3')?.def.look) S.pose('dead3', W(4.1, 0, 2.5), 0.4, 'lie', { limp: true, turn: 0.3 });
+        st.battle.noTags = true; st.shield = 30; o.audio.muffle?.(5, 0); h = S.pose('wound', W(foot[0], 0, foot[1]), yaw, 'lie', { wound: [0.03, 1.02, -0.16], knee: 'Left', turn: -0.35 }); S.bodies(W); st.dim = 0.3; if (h.tq) h.tq.visible = false; gloveBlood.value = 0;
         for (const id of ['dead1', 'dead2', 'dead3']) S.cast.by(id)?.eyes?.still?.(0.7);
-        if (!S.pooled) { S.pooled = true; setTimeout(() => { for (const id of ['wound', 'dead1', 'dead2']) { const s = S.cast.by(id); if (s?.root.visible) o.effects.bloodPool?.(s.b.Hips.getWorldPosition(V())); } }, 120); }
       },
       events: [
         [0.7, () => st.speak('echo/w_no', ME, '안 돼! 안 돼, 안 돼, 안 돼… 헤이즈!')], [3.3, () => { o.audio.fall?.(1, 0, 0); o.effects.shake = 0.5; }], [4.5, () => { h.actor.cough = 0.05; st.speak('echo/h_scream1', HZ, '(비명)'); }],
         [6.4, () => st.speak('echo/w_breathe', ME, '내 말 들려? 말하지 말고, 숨만 쉬어.')], [9.8, () => { h.actor.cough = 0.05; st.speak('echo/h_gasp1', HZ, '(가쁘게 몰아쉬는 숨)', { dur: 1.6 }); }], [11.5, () => { h.actor.cough = 0.05; st.speak('echo/h_gasp3', HZ, '(기침)', { dur: 1.4 }); o.effects.blood?.(face(), V(0, 1, 0)); }],
         [13.0, () => st.speak('echo/w_hold', ME, '내 조끼 꽉 잡아. 놓지 마.')], [15.0, () => st.speak('echo/h_scream2', HZ, '(억눌린 비명)', { dur: 1.4 })], [7.2, () => o.audio.one?.('fx/thump', 0.4)], [12.2, () => { o.effects.shake = 0.7; o.audio.explosion?.(46, false); }],
-        [CUT, () => { const q = out.c; h.root.rotation.y = 0; S.pose('wound', V(q.x, S.L.floorAt(q.x, q.z), q.z), 0, 'drag', { pull: 0.6, ph: 0, agony: 0.6, wound: [0.03, 1.03, -0.15] }); S.dg = 0; }], [16.9, () => st.speak('echo/w_medic', ME, '의무병! 여기다, 들것 가져와!')], [CUT + 0.4, () => { o.weapons.banned = new Set(); o.weapons.select('pistol'); o.weapons.cineDown = 0; }],
+        [CUT, () => { const q = out.c; st.dim = 1; st.flare(12); if (h.tq) h.tq.visible = true; gloveBlood.value = 1; h.root.rotation.y = 0; S.pose('wound', V(q.x, S.L.floorAt(q.x, q.z), q.z), 0, 'drag', { pull: 0.6, ph: 0, agony: 0.6, wound: [0.03, 1.03, -0.15] }); S.dg = 0; }], [16.9, () => st.speak('echo/w_medic', ME, '의무병! 여기다, 들것 가져와!')], [CUT + 0.4, () => { o.weapons.banned = new Set(); o.weapons.select('pistol'); o.weapons.cineDown = 0; }],
       ],
       tick: (dt, t) => {
-        const H = S.hands, e = o.camera.position; if (Math.random() < dt * 2.4) { const a = W(...[[2.1, 1.5, -0.6], [0.7, 1.75, 0.9], [3.2, 1.9, 1.7]][(Math.random() * 3) | 0]); for (let i = 0; i < 7; i++) o.effects.emit(a, { vel: [(Math.random() - 0.5) * 2, Math.random() * 1.4, (Math.random() - 0.5) * 2], life: 0.35 + Math.random() * 0.4, size: [0.03, 0.01], color: 0xffd9a0, tex: 'spark', additive: true, gravity: 6 }); if (Math.random() < 0.5) o.audio.one?.('fx/static', 0.12); }
+        const H = S.hands, e = o.camera.position; if (!S.bled && t > 0.05) { S.bled = true; S.bleedOut(h, W); } if (t > 4.6 && t < CUT) gloveBlood.value = Math.min(1, gloveBlood.value + dt * 0.4); if (Math.random() < dt * 2.4) { const a = W(...[[2.1, 1.5, -0.6], [0.7, 1.75, 0.9], [3.2, 1.9, 1.7]][(Math.random() * 3) | 0]); for (let i = 0; i < 7; i++) o.effects.emit(a, { vel: [(Math.random() - 0.5) * 2, Math.random() * 1.4, (Math.random() - 0.5) * 2], life: 0.35 + Math.random() * 0.4, size: [0.03, 0.01], color: 0xffd9a0, tex: 'spark', additive: true, gravity: 6 }); if (Math.random() < 0.5) o.audio.one?.('fx/static', 0.12); }
         if (t < CUT) {
           const b = belly(), n = V(0, -1, 0.02), press = sm(span(t, 4.0, 5.2)), pu = Math.max(0, Math.sin(t * 5)) * 0.012; H.shake = 0.7 + 0.5 * Math.sin(t * 2.1);
           if (t > 3.6 && t < 12.9) { const from = (s) => e.clone().add(V(0, -0.45, 0)).add(V(Math.cos(t) * 0.02 + s * 0.2, 0, -0.2)), kd = b.clone().sub(e).setY(0).normalize(), rt = V(-kd.z, 0, kd.x); for (const s of [-1, 1]) H.set(s, { at: from(s).lerp(b.clone().addScaledVector(rt, s * 0.028).add(V(0, (s > 0 ? 0.035 : 0.012) - pu, 0)), press), k: kd.clone().addScaledVector(rt, -s * 0.75).add(V(0, -0.12, 0)), n, pose: RX, rate: 13, out: 0.7, down: -0.45 }); }
@@ -97,11 +97,25 @@ export class EchoScenes {
       },
       cam: (t) => {
         if (t >= CUT) { const s = 1.35 * Math.max(0, t - CUT - 0.2) * 0.75, dv = V(0.62, 0, 0.78).normalize(), p = out.me.clone().addScaledVector(dv, s), y = S.L.floorAt(p.x, p.z), c = out.c.clone().addScaledVector(dv, s); return { pos: V(p.x, y + 1.12, p.z), look: V(c.x - dv.x * 1.3, y + keys(t, [[CUT, 0.45], [T, 0.8]]), c.z - dv.z * 1.3), fov: o.camera.userData.base || 75, sway: 0.012 }; }
-        const f = face(), b = belly(), kn = W(2.72, 1.02, 0.95), near = W(2.62, 0.9, 0.72);
-        return { pos: keys(t, [[0, W(1.95, 1.64, 5.0)], [1.7, W(1.95, 1.62, 3.2)], [2.9, W(2.35, 1.5, 1.9)], [4.0, kn], [6.6, kn], [8.6, near], [11.2, near], [13.0, kn], [15.2, W(2.9, 1.1, 0.0)], [CUT, W(2.9, 1.15, 0.0)]]), look: keys(t, [[0, W(1.7, 0.9, 0)], [0.9, W(-0.5, 0.3, 1.9)], [1.9, W(1.6, 0.2, 0.9)], [2.9, f], [3.6, f], [4.6, b], [5.8, b.clone().lerp(f, 0.35)], [7.0, f], [11.4, f], [12.6, b.clone().lerp(f, 0.5)], [13.6, f.clone().add(V(0, -0.1, 0))], [CUT, f]]), fov: keys(t, [[0, 74], [2.9, 68], [4, 66], [7.4, 54], [11.8, 54], [13, 64]]), sway: t < 4 ? 0.02 : 0.011 };
+        const f = face(), b = belly(), kn = W(2.5, 1.02, 1.0), near = W(2.52, 0.92, 0.7), leg = h.nodes.LeftLeg.getWorldPosition(V());
+        return { pos: keys(t, [[0, W(1.95, 1.64, 5.0)], [1.7, W(1.95, 1.62, 3.2)], [2.9, W(2.35, 1.5, 1.9)], [4.0, kn], [6.6, kn], [8.6, near], [11.2, near], [13.0, kn], [15.2, W(2.9, 1.1, 0.0)], [CUT, W(2.9, 1.15, 0.0)]]), look: keys(t, [[0, W(1.7, 0.9, 0)], [0.9, W(-0.5, 0.3, 1.9)], [1.9, W(1.6, 0.2, 0.9)], [2.7, f], [3.1, f], [3.8, leg.clone().lerp(b, 0.25)], [4.7, b], [5.8, b.clone().lerp(f, 0.35)], [7.0, f], [11.4, f], [12.6, b.clone().lerp(f, 0.5)], [13.6, f.clone().add(V(0, -0.1, 0))], [CUT, f]]), fov: keys(t, [[0, 74], [2.9, 68], [4, 66], [7.4, 54], [11.8, 54], [13, 64]]), sway: t < 4 ? 0.02 : 0.011 };
       },
-      end: () => { S.hands.hide(); S.hands.shake = 0; for (const id of ['dead1', 'dead2', 'dead3']) void id; st.battle.noTags = false; st.shield = 3; const dv = S.dgv || V(0.62, 0, 0.78).normalize(), c = S.dgp || out.c, p = o.player.position(), x = c.x + dv.x * 0.75, z = c.z + dv.z * 0.75; S.begin = { c: [c.x, c.z], dir: Math.atan2(dv.x, dv.z) }; o.player.teleport(x - p.x, S.L.floorAt(x, z) - S.L.floorAt(p.x, p.z), z - p.z); o.player.yaw = Math.atan2(dv.x, dv.z); o.player.pitch = -0.25; o.player.stanceQueued = 1; },
+      end: () => { S.hands.hide(); S.hands.shake = 0; st.dim = 1; gloveBlood.value = 1; if (h?.tq) h.tq.visible = true; st.battle.noTags = false; st.shield = 3; const dv = S.dgv || V(0.62, 0, 0.78).normalize(), c = S.dgp || out.c, p = o.player.position(), x = c.x + dv.x * 0.75, z = c.z + dv.z * 0.75; S.begin = { c: [c.x, c.z], dir: Math.atan2(dv.x, dv.z) }; o.player.teleport(x - p.x, S.L.floorAt(x, z) - S.L.floorAt(p.x, p.z), z - p.z); o.player.yaw = Math.atan2(dv.x, dv.z); o.player.pitch = -0.25; o.player.stanceQueued = 1; },
     };
+  }
+
+  // 통신동의 숨진 병사들: 등을 대고 비틀린 사람 · 엎어진 사람 · 벽 앞에 꺾인 사람
+  bodies(W) {
+    this.bled = false; const C = this.cast, ok = (id) => C.by(id)?.def.look;
+    this.pose('dead1', W(-0.5, 0, 2.25), 2.0, 'lie', { limp: true, turnDead: 0.95, twist: 0.42, side: 0.16, armL: [-0.62, 1.42, 0.08], armR: [0.2, 0.78, -0.12], legs: { Left: [-0.3, 0.12, -0.05], Right: [0.34, 0.2, 0.02] }, knees: { Right: [1.1, 0.6, -0.5] } });
+    this.pose('dead2', W(-1.45, 0.06, -0.35), 1.86, 'lie', { limp: true, prone: true, lift: 0.19, turnDead: -1.0, twist: -0.3, armL: [-0.36, 1.86, -0.1], armR: [0.44, 1.1, -0.08], legs: { Left: [-0.32, 0.14, -0.02], Right: [0.16, 0.05, 0.0] }, knees: { Left: [-1.1, 0.7, -0.7] } });
+    if (ok('dead3')) this.pose('dead3', W(3.35, 0, -2.75), -0.55, 'lie', { limp: true, turnDead: -0.9, twist: -0.5, side: -0.2, armL: [-0.3, 0.8, -0.14], armR: [0.66, 1.5, 0.08], legs: { Right: [0.3, 0.14, 0.0], Left: [-0.3, 0.16, 0.02] }, knees: { Left: [-1.0, 0.7, -0.6] } });
+  }
+  // 고인 피 · 튄 피
+  bleedOut(h, W) {
+    const B = this.st.blood, at = (s, b) => s.b[b].getWorldPosition(V()); B.clear(); const hb = at(h, 'Hips'); B.pool(hb.clone().add(V(0.1, 0, 0.12)), 0.62, 9, 0.6); B.pool(h.nodes.LeftLeg.getWorldPosition(V()).add(V(0.12, 0, 0.1)), 0.34, 11, 2);
+    for (const [id, bone, r, limb, lr] of [['dead1', 'Spine', 0.78, 'LeftLeg', 0.55], ['dead2', 'Spine', 0.72, 'RightForeArm', 0.42], ['dead3', 'Spine', 0.7, 'RightLeg', 0.5]]) { const s = this.cast.by(id); if (!s?.root.visible) continue; B.pool(at(s, bone), r, 0, r * 9); B.pool(s.nodes[limb].getWorldPosition(V()), lr, 0, lr * 7); }
+    B.spray(W(4.29, 1.02, -2.1), V(-1, 0, 0), 1.5); B.spray(W(2.55, 0.95, -3.29), V(0, 0, 1), 1.5, 0.3); for (let i = 0; i < 6; i++) B.smear(W(0.5 - i * 0.17, 0, 1.4 + i * 0.12), -1.0, 0.5, 0.34);
   }
 
   // ═════ 3. 의무대 → 병실 → 6년 후 ═════
@@ -115,14 +129,14 @@ export class EchoScenes {
           const m = S.pose('medic2', at(2.5, 0, 0.55), HP * 1.02 - PI, 'stand', { hold: V() }); S.md = m; },
         lines: [], events: [[0.9, () => { h.actor.cough = 0.05; st.speak('echo/h_gasp2', HZ, '(끊어지는 숨소리)', { dur: 1.5 }); }], [2.7, () => st.speak('echo/m_bleed', '의무병', '출혈이 심합니다. 압박 붕대 준비해 주십시오.')], [6.0, () => st.cut.line(ME, '…헤이즈. 다 왔어. 나 봐.', 2.6)], [8.6, () => { h.actor.to('lie', { ...h.actor.o, limp: true, reach: null }, 1.5); au.muffle?.(5, 0.35); }], [9.5, () => st.cut.line(ME, '…헤이즈? 헤이즈!', 2.2)], [10.4, () => st.cut.line('의무병', '쇼크다! 수액 열어! 후송기 불러!', 2.2)]],
         tick: (dt, t, cs) => {
-          const b = h.b.Spine.getWorldPosition(V()).add(V(0, 0.13, 0)), oz = S.oz; if (oz?.actor) { oz.actor.o.at = b.clone().add(V(0, 0.01 * Math.sin(t * 6), 0)); } if (S.md?.actor) S.md.actor.o.hold = h.b.LeftLeg.getWorldPosition(V()).lerp(h.b.RightLeg.getWorldPosition(V()), 0.5).add(V(0, 0.22, 0));
+          const b = h.b.Spine.getWorldPosition(V()).add(V(0, 0.13, 0)), oz = S.oz; if (oz?.actor) { oz.actor.o.at = b.clone().add(V(0, 0.01 * Math.sin(t * 6), 0)); } if (S.md?.actor) S.md.actor.o.hold = h.nodes.LeftLeg.getWorldPosition(V()).lerp(h.nodes.RightLeg.getWorldPosition(V()), 0.5).add(V(0, 0.22, 0));
           h.actor.o.agony = 0.8; const hw = h.b.LeftHand.getWorldPosition(V()), pw = hw.clone().add(V(0, 0, 0)), let_ = sm(span(t, 9.0, 9.8)); hands.shake = 0.5; const e = o.camera.position, kd = hw.clone().sub(e).setY(0).normalize();
           hands.set(-1, { at: pw.clone().add(V(0, -0.035, 0)).lerp(S.hw0 || pw, let_), k: kd.clone().add(V(0, -0.1, 0)), n: V(0, 1, 0), pose: t < 9.1 ? G : HAND_POSES.open, rate: 14, out: 0.8, down: -0.6 }); if (t < 8.6) S.hw0 = pw.clone().add(V(0, -0.02, 0)); hands.set(1, { at: pw.clone().add(V(0.01, 0.045, 0)).lerp((S.hw0 || pw).clone().add(V(0, 0.09, 0)), let_), k: kd.clone().add(V(-0.35, -0.25, 0)), n: V(0, -1, 0), pose: t < 9.1 ? G : HAND_POSES.open, rate: 12, out: 0.8, down: -0.6 });
           cs.black = Math.max(sm(span(t, 10.6, 12.2)), 1 - sm(span(t, 0, 0.8))); },
         cam: (t) => { const f = h.b.Head.getWorldPosition(V()).add(V(0, 0.05, 0)), b = h.b.Spine1.getWorldPosition(V()); return { pos: keys(t, [[0, eye.clone().add(V(-0.5, 0.25, 0.1))], [2.4, eye], [12, eye.clone().add(V(0, -0.06, -0.04))]]), look: keys(t, [[0, b], [1.6, f], [2.9, b.clone().lerp(S.oz ? S.oz.b.Head.getWorldPosition(V()) : f, 0.5)], [5.0, b], [6.2, f], [8.8, f], [9.4, h.b.LeftHand.getWorldPosition(V())], [10.4, f]]), fov: keys(t, [[0, 68], [6, 58], [9, 50]]), sway: 0.012 }; },
         end: () => { hands.hide(); hands.shake = 0; S.cast.hide(); if (S.oz) { S.oz.rifle.visible = true; S.oz.actor?.clear(); } } }); }
     // ── 암전: 심박 모니터 ──
-    { let n = 0; seg.push({ T: 3.8, start: () => { n = 0; S.room('room'); }, tick: (dt, t, cs) => { cs.black = 1; if (t > 0.7 + n * 0.92) { n++; S.beep(); } }, cam: () => ({ pos: V(OP.room[0] - 0.9, OP.room[1] + 1.2, OP.room[2] - 0.85), look: V(OP.room[0] + 1.5, OP.room[1] + 1.2, OP.room[2] - 2.1), fov: 50 }) }); }
+    { let n = 0; seg.push({ T: 3.8, start: () => { n = 0; gloveBlood.value = 0; S.room('room'); }, tick: (dt, t, cs) => { cs.black = 1; if (t > 0.7 + n * 0.92) { n++; S.beep(); } }, cam: () => ({ pos: V(OP.room[0] - 0.9, OP.room[1] + 1.2, OP.room[2] - 0.85), look: V(OP.room[0] + 1.5, OP.room[1] + 1.2, OP.room[2] - 2.1), fov: 50 }) }); }
     // ── 병실 ──
     { const [rx, ry, rz] = OP.room, P = (x, y, z) => V(rx + x, ry + y, rz + z), T = 37; let h = null, nb = 0, take = 0; const E = P(-0.92, 1.2, -0.78), B = R.bed, tbl = P(-0.56, 0.683, -2.13), RG = S.rg ||= S.add(ring(true)), CH = S.ch ||= S.add(chart());
       seg.push({ T, fadeIn: 2.4,

@@ -151,8 +151,8 @@ function signTexture(text, color, H = 52) {   // H: 그림 높이 (간판 비율
 export class Night {
   // lamps: [{head:Vector3, shadow}], signs: [{x,y,z,ry,n:[nx,nz]}], extraLights(번쩍이는 경고등 등)
   // indoor(p): 카메라가 지붕 아래(실내)면 true → 비를 끔
-  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6, indoor = null, roofs = null }) {
-    this.indoor = indoor; this.roofs = roofs;   // roofs: [{x0,x1,z0,z1,h}] 지붕 밑으로는 비가 안 떨어짐 (이야기 맵)
+  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6, indoor = null, roofs = null, thick = false }) {
+    this.thick = thick; this.indoor = indoor; this.roofs = roofs;   // roofs: [{x0,x1,z0,z1,h}] 지붕 밑으로는 비가 안 떨어짐 (이야기 맵)
     this.quayZ = quayZ; this.waterY = waterY;
     this.scene = scene; this.light = light; this.quality = quality; this.ground = ground;
     this.lamps = lamps; this.sources = [];
@@ -165,7 +165,7 @@ export class Night {
 
   buildLamps() {
     const { scene, quality } = this;
-    const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: LAMP_COLOR, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true });
+    const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: LAMP_COLOR, blending: THREE.AdditiveBlending, depthWrite: false, fog: !!this.thick, transparent: true });   // thick: 짙은 안개 — 먼 등은 흐려짐
     const coneGeo = new THREE.ConeGeometry(3.4, 7.5, 24, 1, true); coneGeo.translate(0, -3.75, 0);
     const coneMat = new THREE.ShaderMaterial({
       uniforms: { uTime: U.uTime, uCol: { value: new THREE.Color(LAMP_COLOR) } },
@@ -204,8 +204,8 @@ export class Night {
     for (const l of this.lamps) {
       // power: 세기 배율(높은 조명탑은 멀리서 비추므로 큼), h: 바닥에서 높이, color, indoor: 실내 천장등 (원뿔·큰 번짐 없음)
       const hk = (l.h || 7.6) / 7.6, lc = l.color || LAMP_COLOR;
-      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }) : halo);
-      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(l.indoor ? 0.9 : 3.2 * Math.sqrt(hk)); if (!l.quiet) scene.add(sp);   // quiet: 번짐 없이 빛만
+      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: !!this.thick, transparent: true }) : halo);
+      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(l.indoor ? 0.9 : (this.thick ? 4.6 : 3.2) * Math.sqrt(hk)); if (!l.quiet) scene.add(sp);   // quiet: 번짐 없이 빛만
       const vis = [sp];
       if (!l.indoor) {
         const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.copy(l.head).y -= 0.1; cone.scale.set(hk * 0.8, hk, hk * 0.8); cone.renderOrder = 2; scene.add(cone);
@@ -291,7 +291,7 @@ export class Night {
           float a = exp(-x * x * 5.0) * pow(max(sin(3.14159 * clamp(y, 0.0, 1.0)), 0.0), 1.4);
           float wet = vWP.y < -1.0 ? 1.0 : puddleMask(vWP.xz);
           a *= 0.25 + 0.75 * wet;
-          a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));
+          a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));${this.thick ? ' { float fd = distance(vWP.xz, cameraPosition.xz) * 0.034; a *= 0.6 * exp(-fd * fd); }' : ''}
           a *= 0.55 + 0.45 * vnoise(vec2(vWP.x * 4.0 + vWP.z * 1.3, vWP.z * 0.7 - uTime * 3.0));
           gl_FragColor = vec4(vCol, a);
         }`,

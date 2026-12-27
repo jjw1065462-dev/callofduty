@@ -169,8 +169,8 @@ async function boot() {
   mark('도시: 조명');
   const light = FRONT ? await setupLighting(scene, settings.quality, renderer, 'outpost') : ZONE ? await setupBioLighting(scene, settings.quality, renderer, BIO) : await setupLighting(scene, settings.quality, renderer, null); if (ZONE) light.ground = level.ground;
   mark('도시: 밤');
-  const night = FRONT ? new Night(scene, { lamps: level.lamps, quality: settings.quality, light, ground: level.ground, indoor: level.indoor, roofs: level.roofs, quayZ: -9999 }) : ZONE ? new Day(scene, { light, bio: BIO, terrain: level.terrain, quality: settings.quality }) : new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor || level.indoor, quayZ: -36 });
-  if (RAID) night.lampOk = level.raid.lampOk; if (FRONT) night.lampOk = level.lampOk;
+  const night = FRONT ? new Night(scene, { lamps: level.lamps, quality: settings.quality, light, ground: level.ground, indoor: level.indoor, roofs: level.roofs, quayZ: -9999, thick: true }) : ZONE ? new Day(scene, { light, bio: BIO, terrain: level.terrain, quality: settings.quality }) : new Night(scene, { lamps: level.lamps, signs: level.signs, quality: settings.quality, light, ground: level.ground, indoor: level.campaign?.indoor || level.indoor, quayZ: -36 });
+  if (RAID) night.lampOk = level.raid.lampOk; if (FRONT) { night.lampOk = level.lampOk; camera.far = 300; camera.updateProjectionMatrix(); }   // 짙은 안개 너머는 그리지 않음
   mark('도시: 항구');
   const harbor = ZONE || RAID ? { update() {} } : buildHarbor(scene, kit.lib, night, { cranes: CAMP ? [-10, 26, -118, 116] : [-10, 26], physics, bound: level.bound, yard: !CAMP, ship: !SHIPMAP, gap: SHIPMAP ? SHIP.quayGap : null });
   // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시

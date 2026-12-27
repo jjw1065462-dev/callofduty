@@ -3,7 +3,10 @@
 //   맵: world/zone/outpost.js (OP = 자리). 연출 도구: story.js · battle.js · act.js · cutscene.js · echoScenes.js(컷신) · carry.js(후송)
 import * as THREE from 'three';
 import { OP } from '../world/zone/outpost.js';
-import { SQUAD, CAST, dressCast, sootFace } from './echoCast.js';
+import { SQUAD, CAST, dressCast, sootFace, dressWounds, killed } from './echoCast.js';
+import { Blood } from './echoGore.js';
+import { Mist } from '../world/zone/mist.js';
+import { gloveBlood, bloodyGloves } from '../assets/arms.js';
 import { Cast, convoyCar } from './stage.js';
 import { PovHands } from './povHands.js';
 import { EchoScenes } from './echoScenes.js';
@@ -49,6 +52,7 @@ export function prologue1({ level, lite, phone, story }) {
   // ───── 자리 · 상태 (시작 · 체크포인트에서 다시) ─────
   def.onRestart = (i) => {
     at = i; near = false; carry?.end(); st().hands?.hide(); st().cast?.hide(); sc?.ops?.hide(); st().cut.black = 0; if (sc) { sc.room(null); sc.begin = null; } flareT = 0; L.ruin(i > 6); L.breach(i > 3); for (const [x, z, r] of [[bx, bz, 11], [OP.comms.x, OP.comms.z, 13]]) B().nav.forget(x, z, r);
+    gloveBlood.value = i > 8 ? 1 : 0; st().blood?.clear(); st().dim = 1; { const w = st().cast?.by('wound'); if (w?.tq) w.tq.visible = i > 8; }
     if (tank) tank.visible = i > 6; st().o.audio.siren?.(false); st().o.weapons.banned = new Set(); st().o.player.locked = 0;
   };
   const hold = (x, z, front) => { const b = B(); b.hold = { x, z }; if (front) b.front = front; b.slots(true); };
@@ -139,16 +143,17 @@ export function prologue1({ level, lite, phone, story }) {
   const debris = (c) => { const E = st().o.effects, R = () => Math.random() - 0.5; for (let i = 0; i < (lite ? 24 : 60); i++) E.emit(c.clone().add(V(R() * 5, R() * 2, R() * 4)), { vel: [R() * 16, 4 + Math.random() * 11, R() * 16], life: 1.4 + Math.random() * 1.4, size: i % 3 ? [0.12, 0.1] : [0.05, 0.01], color: i % 3 ? 0x6c675c : 0xffa850, tex: i % 3 ? 'smoke' : 'spark', additive: !(i % 3), opacity: 1, gravity: 9.8, drag: 0.3 }); };
   // ───── 준비 ─────
   def.load = async (s) => {
-    await dressCast(s); const o = s.o, C = s.cast = new Cast(s, Object.values(CAST)); await C.load(); C.make(); sootFace(C.by('wound')); s.hands = new PovHands(o.kit.lib, o.scene); sc = s.sc = new EchoScenes(s); await sc.loadOps(); sc.makeOps(); sc.desk0(); o.audio.loadSet('echo', SOUNDS);
+    await dressCast(s); const o = s.o, C = s.cast = new Cast(s, Object.values(CAST)); await C.load(); C.make(); sootFace(C.by('wound')); dressWounds(C.by('wound')); for (const id of ['dead1', 'dead2', 'dead3']) if (C.by(id)?.def.look) killed(C.by(id)); bloodyGloves(); s.blood = new Blood(o.scene, y, lite); s.flare = (n) => { flareT = Math.max(flareT, n); }; s.hands = new PovHands(o.kit.lib, o.scene); sc = s.sc = new EchoScenes(s); await sc.loadOps(); sc.makeOps(); sc.desk0(); o.audio.loadSet('echo', SOUNDS);
     carry = s.carry = new Carry(s, { hayes: C.by('wound'), hands: s.hands, mission: null, aid: OP.aidIn, phone }); C.hide();
     try { tank = convoyCar('tank'); if (tank) { const [x, z] = OP.ridge; tank.position.set(x, level.terrain.ground(x, z), z); tank.rotation.y = -HP; tank.visible = false; o.scene.add(tank); } } catch (e) { console.warn('전차', e); }
     // 능선의 포구 화염
     const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: o.flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fl.scale.setScalar(9); fl.visible = false; o.scene.add(fl); let ft = 0; s.muzzle = (p) => { fl.position.copy(p); fl.visible = true; ft = 0.13; };
     // 조명탄: 천천히 떨어지며 흔들리는 빛
-    const fs = new THREE.Sprite(new THREE.SpriteMaterial({ map: o.flashTex, color: 0xfff0cc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fs.scale.setScalar(7); fs.visible = false; o.scene.add(fs); let k = 0, T = 0;
+    const fs = new THREE.Sprite(new THREE.SpriteMaterial({ map: o.flashTex, color: 0xfff0cc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); fs.scale.setScalar(7); fs.visible = false; o.scene.add(fs); let k = 0, T = 0, fc = null; const FLARE = new THREE.Color(0.115, 0.12, 0.12); s.mist = new Mist(o.scene, { n: phone ? 18 : lite ? 26 : 52, color: o.scene.fog.color, roofs: level.roofs });
     (s.always ||= []).push((dt) => {
-      T += dt; if (ft > 0 && (ft -= dt) <= 0) fl.visible = false; const eye = o.camera.position; C.update(dt, eye); sc.ops?.update(dt, eye); if (s.cut.on) s.hands.update(dt, o.camera); else carry.update(dt);
-      flareT = Math.max(0, flareT - dt); k += ((flareT > 0 ? Math.min(1, flareT / 5) : 0) - k) * Math.min(1, dt * 1.6); if (eye.y < 40) { o.light.sk = 1 + k * (2.5 + 0.3 * Math.sin(T * 23) * Math.sin(T * 7.1)); o.light.hk = 1 + k * 0.85; } fs.visible = k > 0.03 && eye.y < 40; if (fs.visible) { fs.position.set(-64 + Math.sin(T * 0.3) * 4, 62 + Math.min(1, flareT / 26) * 26, -34 + Math.cos(T * 0.23) * 3); fs.material.opacity = k * (0.85 + 0.15 * Math.sin(T * 31)); }
+      T += dt; s.blood.update(dt); if (ft > 0 && (ft -= dt) <= 0) fl.visible = false; const eye = o.camera.position; C.update(dt, eye); sc.ops?.update(dt, eye); if (s.cut.on) s.hands.update(dt, o.camera); else carry.update(dt);
+      flareT = Math.max(0, flareT - dt); k += ((flareT > 0 ? Math.min(1, flareT / 5) : 0) - k) * Math.min(1, dt * 1.6); if (eye.y < 40) { const q = s.dim ?? 1; o.light.sk = q * (1 + k * (4.6 + 0.4 * Math.sin(T * 23) * Math.sin(T * 7.1))); o.light.hk = q * (1 + k * 1.5); }
+      const fg = o.scene.fog; if (fg) { fc ||= { c: fg.color.clone(), d: fg.density }; fg.color.copy(fc.c).lerp(FLARE, k * 0.8 * (s.dim ?? 1)); fg.density = eye.y < 40 ? fc.d : fc.d * 0.15; s.mist.mesh.visible = eye.y < 40; } fs.visible = k > 0.03 && eye.y < 40; if (fs.visible) { fs.position.set(-64 + Math.sin(T * 0.3) * 4, 62 + Math.min(1, flareT / 26) * 26, -34 + Math.cos(T * 0.23) * 3); fs.material.opacity = k * (0.85 + 0.15 * Math.sin(T * 31)); }
     });
   };
   def.intro = () => sc.desk();

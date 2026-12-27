@@ -1,5 +1,6 @@
 // 프롤로그 '잔향의 항로'에 나오는 사람들: 소대원 · 헤이즈(평소 · 부상 · 병실) · 의무병 · 6년 뒤의 세 사람
 import * as THREE from 'three';
+import { stain, pin, tatter, tourniquet, amputate } from './echoGore.js';
 
 // 헤이즈의 뼈대: 캐릭터 시트에서 잰 관절 자리 (키 1.70m, T포즈, 왼쪽만)
 const HAYES = { hk: 0.94, hand: 0.94, pocket: [-0.075, 0, -0.125], J: {
@@ -28,26 +29,44 @@ export const SQUAD = [
     habit: { lean: 0.07, head: [-0.02, 0, 0], look: 0.3, hip: [0, 0.05], feet: [-0.12, -0.05, 0.12, 0.04], carry: { down: 0.5, yaw: 0.2, roll: 0.05, at: [0.02, -0.16, 0.02] } } },
 ];
 
-// ───── 재질: 원래 자세(T포즈)의 좌표로 자리를 정해 물들임 ─────
-const NOISE = `varying vec3 vBP; float hN(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float vN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hN(i), hN(i + vec3(1,0,0)), f.x), mix(hN(i + vec3(0,1,0)), hN(i + vec3(1,1,0)), f.x), f.y), mix(mix(hN(i + vec3(0,0,1)), hN(i + vec3(1,0,1)), f.x), mix(hN(i + vec3(0,1,1)), hN(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float fN(vec3 p) { return vN(p) * .55 + vN(p * 2.3 + 7.) * .3 + vN(p * 5.1 + 3.) * .15; }`;
-function stain(src, key, mask, col) {
-  const m = src.clone(), old = src.onBeforeCompile, ok = src.customProgramCacheKey?.() || ''; m.name = src.name;
-  m.onBeforeCompile = function (sh, r) {
-    old?.call(this, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBP = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <alphahash_fragment>', `#include <alphahash_fragment>\nfloat sk; { vec3 q = vBP; ${mask} ${col} }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, sk);');
-  }; m.customProgramCacheKey = () => ok + key; return m;
-}
+// ───── 재질: 원래 자세(T포즈)의 좌표로 자리를 정해 물들임 (상처의 층은 echoGore.js) ─────
 // 배와 골반 · 허벅지에 스민 피, 아래로 흘러내린 자국, 그을음
 const SOAK = `float n = fN(q * 15.), n2 = fN(q * 41. + 4.), n3 = vN(vec3(q.x * 46., q.y * 5., q.z * 46.)); float b = length((q - vec3(.035, 1.0, -.06)) / vec3(.2, .17, .24)); float th = smoothstep(.16, .7, q.y) * (1. - smoothstep(.98, 1.1, q.y)) * (q.x > 0. ? 1. : .72);
 sk = max(smoothstep(1.35, .6, b + (n - .5) * 1.0), smoothstep(.36, .66, th * .52 + (n - .5) * .85 + (n3 - .5) * .35)); sk = max(sk, step(q.y, .62) * smoothstep(.62, .8, n3 * .8 + n * .35) * .8);`;
 const SOAKC = `vec3 cl = diffuseColor.rgb; float so = smoothstep(.42, .75, fN(q * 6. + 9.)) * .62; cl *= 1. - so; vec3 bl = cl * vec3(.3, .085, .075) + mix(vec3(.034, .0022, .002), vec3(.009, .0008, .0008), smoothstep(.35, .7, n2)); diffuseColor.rgb = mix(cl, bl, min(1., sk * 1.15)); sk *= .35 + .65 * smoothstep(.55, .8, n2) * smoothstep(1.1, .4, b);`;
 const FACE = `float n = fN(q * 26.), n2 = vN(vec3(q.x * 90., q.y * 9., q.z * 60.)); sk = smoothstep(.052, .018, length((q - vec3(-.045, 1.655, -.09)) * vec3(1., .7, .6)) + (n - .5) * .03); sk = max(sk, smoothstep(.022, .008, abs(q.x + .052 + (n - .5) * .02)) * step(1.55, q.y) * step(q.y, 1.66) * step(q.z, -.06) * smoothstep(.3, .6, n2)); sk = max(sk, smoothstep(.012, .004, length(q.xy - vec2(.006, 1.565)) - .006 * n) * step(q.z, -.1) * .8);`;
 const FACEC = `float so = smoothstep(.42, .72, fN(q * 17. + 2.)) * .5; diffuseColor.rgb *= vec3(1. - so, 1. - so * 1.05, 1. - so * 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .008, .008), sk * .85); sk *= .8;`;
-const wounded = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-w', mats: L.person.mats.map(m => /head|opacity/.test(m.name) ? m : stain(m, 'hzB', SOAK, SOAKC)) } });
+// 헤이즈: 왼쪽 아랫배의 찢긴 상처, 허벅지의 파편상 넷, 무릎 아래가 넓게 찢긴 왼 정강이
+const HW = [{ c: [-0.062, 1.022], z: -0.03, r: [0.062, 0.026], a: 0.42, t: 1.75, d: 0.018 }, { c: [0.058, 0.972], z: -0.03, r: [0.015, 0.02], t: 2.3, d: 0.01 }, { c: [-0.118, 0.69], z: -0.02, r: [0.021, 0.062], a: -0.16, t: 1.9, d: 0.016 }, { c: [-0.07, 0.585], z: -0.02, r: [0.012, 0.016], t: 2.2, d: 0.008 }, { c: [0.112, 0.63], z: -0.02, r: [0.017, 0.038], a: 0.3, t: 2, d: 0.012 },
+  { c: [-0.108, 0.335], z: 0.0, r: [0.036, 0.094], a: 0.1, t: 1.55, d: 0.022 }, { c: [0.116, 0.3], z: 0.0, r: [0.014, 0.03], a: -0.3, t: 2.1, d: 0.009 }];
+const HANDS = ` { float hx = abs(q.x); if (hx > .5) { float hb = smoothstep(.56, .66, hx + (fN(q * 38.) - .5) * .16) * (.35 + .65 * smoothstep(.3, .55, fN(q * 60. + 2.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .007, .006), hb * .86); sk = max(sk, hb * .8); } }`;
+const wounded = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-w', mats: L.person.mats.map(m => /head|opacity/.test(m.name) ? m : stain(m, 'hzB', SOAK, SOAKC + HANDS, HW, 'vec3(.56, .35, .26)')) } });
+export function dressWounds(s) {
+  if (s.dressed) return; s.dressed = true; pin(s, 'Spine', tatter([-0.062, 1.022, -0.118], [-0.25, 0.1, -1], [0.082, 0.038], { k: 8, seed: 2 })); pin(s, 'LeftUpLeg', tatter([-0.118, 0.69, -0.088], [-0.3, 0, -1], [0.032, 0.09], { k: 7, seed: 5 })); pin(s, 'RightUpLeg', tatter([0.112, 0.63, -0.082], [0.2, 0, -1], [0.028, 0.058], { k: 6, seed: 7 })); pin(s, 'LeftLeg', tatter([-0.108, 0.335, -0.06], [-0.1, 0, -1], [0.048, 0.125], { k: 10, seed: 9, shard: 2 }));
+  s.tq = pin(s, 'LeftUpLeg', tourniquet([-0.1, 0.775, -0.012], [0.088, 0.094], 0.06)); if (s.tq) s.tq.visible = false;
+}
+// 숨진 병사들: 옷이 타고 몸이 크게 찢김. c: 그을린 넓이의 가운데, 위아래
+const SOAK2 = (cy, k) => `float n = fN(q * 13. + 3.), n2 = fN(q * 41. + 4.); float b = length((q - vec3(.0, ${cy}, -.04)) / vec3(.27, .3, .3)); sk = smoothstep(1.3, .55, b + (n - .5) * 1.25); sk = max(sk, smoothstep(.5, .74, n * .8 + n2 * .35) * .8);
+  float burn = smoothstep(${k}, ${k} + .22, fN(q * 7. + 21.) + .25 * smoothstep(.6, .0, b));`;
+const SOAK2C = `vec3 cl = diffuseColor.rgb; cl *= 1. - .55 * smoothstep(.35, .7, fN(q * 6. + 9.)); vec3 bl = cl * vec3(.26, .07, .06) + mix(vec3(.034, .0022, .002), vec3(.009, .0008, .0008), smoothstep(.35, .7, n2)); diffuseColor.rgb = mix(cl, bl, min(1., sk * 1.15)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.0085, .0072, .0066) * (.6 + n2), burn * .94); sk *= (.35 + .65 * smoothstep(.5, .75, n2)) * (1. - burn * .7);`;
+const DW = { dead1: { cy: '1.18', k: '.62', L: [{ c: [0.045, 1.2], z: -0.02, r: [0.105, 0.075], a: 0.5, t: 1.45, d: 0.045 }, { c: [-0.09, 1.02], z: -0.02, r: [0.045, 0.03], a: -0.4, t: 1.8, d: 0.024 }, { c: [0.115, 0.68], z: -0.01, r: [0.03, 0.09], a: 0.15, t: 1.6, d: 0.025 }] },
+  dead2: { cy: '1.0', k: '.5', L: [{ c: [0.03, 1.13], z: 0.02, back: true, r: [0.09, 0.12], a: -0.3, t: 1.45, d: 0.035 }, { c: [-0.1, 0.72], z: 0.01, back: true, r: [0.034, 0.075], a: 0.2, t: 1.7, d: 0.022 }, { c: [0.1, 0.4], z: 0.0, back: true, r: [0.03, 0.07], t: 1.6, d: 0.02 }] },
+  dead3: { cy: '1.12', k: '.44', L: [{ c: [-0.05, 1.08], z: -0.02, r: [0.1, 0.085], a: -0.35, t: 1.45, d: 0.05 }, { c: [0.1, 1.3], z: -0.02, r: [0.04, 0.045], a: 0.3, t: 1.7, d: 0.025 }, { c: [-0.12, 0.62], z: -0.01, r: [0.032, 0.085], a: -0.1, t: 1.6, d: 0.022 }] } };
+const HANDS2 = ` { float hx = abs(q.x); if (hx > .56) { float hb = smoothstep(.35, .62, fN(q * 30.)); vec3 g = vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))); diffuseColor.rgb = mix(diffuseColor.rgb, g * vec3(.92, .9, .94), .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .005, .0045), hb * .85); sk = max(sk, hb * .6); } }`;
+const corpse = (L, id) => { const D = DW[id]; return { ...L, person: { ...L.person, id: L.person.id + '-' + id, mats: L.person.mats.map(m => /head|opacity/.test(m.name) ? m : stain(m, 'dd' + id, SOAK2(D.cy, D.k), SOAK2C + HANDS2, D.L, 'vec3(.34, .25, .2)')) } }; };
+// 숨진 얼굴: 핏기가 빠진 잿빛 + 한쪽을 덮은 피와 그을음
+const DFACE = (sx, y) => `float n = fN(q * 24. + ${sx}.), n2 = vN(vec3(q.x * 80., q.y * 10., q.z * 55.)); sk = smoothstep(.115, .05, length((q - vec3(${(0.05 * Math.sign(sx)).toFixed(3)}, ${y}, -.06)) * vec3(1., .62, .55)) + (n - .5) * .09); sk = max(sk, smoothstep(.55, .7, n2 * .7 + n * .4) * step(q.z, -.02) * .8);`;
+const DFACEC = `float lu = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lu) * vec3(.93, .93, 1.), .72) * .8; diffuseColor.rgb *= 1. - .6 * smoothstep(.42, .7, fN(q * 15. + 6.)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.085, .005, .0045), vec3(.02, .0015, .0012), smoothstep(.4, .7, n)), sk * .94); sk *= .85;`;
+const HEADW = { dead1: { s: -1, y: '1.70', L: [] }, dead2: { s: 1, y: '1.72', L: [{ c: [0.045, 1.705], z: -0.03, r: [0.026, 0.036], a: 0.4, t: 1.5, d: 0.014 }] }, dead3: { s: 1, y: '1.62', L: [{ c: [0.052, 1.6], z: -0.03, r: [0.02, 0.034], a: -0.3, t: 1.5, d: 0.01 }] } };
 // 얼굴의 그을음 · 피: 눈 재질(eyes.js)이 사람마다 새로 만들어지므로 배우를 만든 뒤에 덧입힘
-export function sootFace(s) { s.model.traverse(o => { if (!o.isSkinnedMesh || !Array.isArray(o.material) || o.userData.soot) return; const i = o.material.findIndex(m => m.name === 'head'); if (i < 0) return; o.userData.soot = true; o.material = o.material.slice(); o.material[i] = stain(o.material[i], 'hzF', FACE, FACEC); }); }
+const headMat = (s, f) => s.model.traverse(o => { if (!o.isSkinnedMesh || !Array.isArray(o.material) || o.userData.soot) return; const i = o.material.findIndex(m => m.name === 'head'); if (i < 0) return; o.userData.soot = true; o.material = o.material.slice(); o.material[i] = f(o.material[i]); });
+export function sootFace(s) { headMat(s, (m) => stain(m, 'hzF', FACE, FACEC)); }
+export function killed(s) {
+  const id = s.def.id, H = HEADW[id]; if (!H || s.dressed) return; s.dressed = true; headMat(s, (m) => stain(m, 'df' + id, DFACE(H.s, H.y), DFACEC, H.L, 'vec3(.34, .24, .2)'));
+  if (id === 'dead1') { amputate(s, 'LeftLeg', 0.066, 3); pin(s, 'Spine2', tatter([0.045, 1.2, -0.16], [0.1, 0, -1], [0.13, 0.095], { k: 10, seed: 11, shard: 2 })); pin(s, 'RightUpLeg', tatter([0.115, 0.68, -0.09], [0.1, 0, -1], [0.042, 0.125], { k: 8, seed: 13 })); }
+  if (id === 'dead2') amputate(s, 'RightForeArm', 0.05, 5);
+  if (id === 'dead3') { amputate(s, 'RightLeg', 0.064, 8); pin(s, 'Spine', tatter([-0.05, 1.08, -0.15], [-0.1, 0, -1], [0.125, 0.1], { k: 10, seed: 17, shard: 2 })); }
+}
 // 병실: 수수한 긴 옷 (군복 무늬를 지우고 옅은 천 색만)
 const gown = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-h', mats: L.person.mats.map(m => { if (/head|opacity/.test(m.name)) return m; const n = m.clone(); n.name = m.name; n.map = null; n.color = new THREE.Color(0xb9c6cc); n.roughness = 0.94; n.roughnessMap = n.metalnessMap = null; n.metalness = 0; n.normalScale = new THREE.Vector2(0.55, 0.55); return n; }) } });
 
@@ -55,5 +74,5 @@ const gown = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-h', mats
 export const CAST = { hayes: hayes('hayes'), wound: hayes('wound'), ward: hayes('ward'), medic: { id: 'medic2', name: '의무병', full: '의무병', face: 's03+m11', bare: true, h: 0.99, sh: 0.98, girth: { w: 0.96, d: 0.98, arm: 0.95, leg: 0.96 } }, dead1: { id: 'dead1', face: 's01+m11', h: 1, sh: 0.97 }, dead2: { id: 'dead2', face: 's04+m08', bare: true, h: 1.02, sh: 1 }, dead3: { id: 'dead3', face: 's03', h: 0.98, sh: 1 },
   me: { id: 'me', face: 's03', body: true, h: 1.0, sh: 1 } };
 export async function dressCast(story) {
-  const C = CAST; await story.dress([C.hayes, C.medic, C.dead1, C.dead2, ...(story.o.phone ? [] : [C.dead3])]); const L = C.hayes.look; if (L) { C.wound.look = wounded(L); C.ward.look = gown(L); } return C;
+  const C = CAST; await story.dress([C.hayes, C.medic, C.dead1, C.dead2, ...(story.o.phone ? [] : [C.dead3])]); const L = C.hayes.look; if (L) { C.wound.look = wounded(L); C.ward.look = gown(L); } for (const id of ['dead1', 'dead2', 'dead3']) if (C[id].look?.person && !C[id].worn) { C[id].worn = true; C[id].look = corpse(C[id].look, id); } return C;
 }
