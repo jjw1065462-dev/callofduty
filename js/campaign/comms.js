@@ -27,10 +27,10 @@ export class Comms {
 
   // ───── 무전 ─────
   // duration(초): 창이 떠 있는 시간 (없으면 글자 수로). isHostile: 적 무전 감청(붉은 창). 대기열에 쌓여 차례로 나옴
-  triggerRadioComms(speaker, text, duration = null, isHostile = null) {
+  triggerRadioComms(speaker, text, duration = null, isHostile = null, onShow = null) {   // onShow: 창이 뜨는 순간 (녹음된 목소리를 맞춰 틀 때)
     const hostile = isHostile ?? HOSTILE.test(speaker);
     const typeT = Math.min(2.6, text.length * 0.034);
-    this.q.push({ speaker, text, hostile, typeT, dur: Math.max(duration || 0, typeT + Math.max(1.6, text.length * 0.045)) });
+    this.q.push({ speaker, text, hostile, typeT, dur: Math.max(duration || 0, typeT + Math.max(1.6, text.length * 0.045)), onShow });
   }
   clearRadio() { this.q = []; this.cur = null; this.box.classList.remove('on'); }
   busy() { return !!this.cur || this.q.length > 0; }
@@ -58,7 +58,7 @@ export class Comms {
     this.txt.textContent = '';
     this.box.classList.toggle('hostile', r.hostile);
     this.box.classList.remove('on'); void this.box.offsetWidth; this.box.classList.add('on');
-    if (!near) a.squawk ? a.squawk(r.hostile) : a.radio?.();
+    if (!near) a.squawk ? a.squawk(r.hostile) : a.radio?.(); r.onShow?.();
   }
 
   // ───── 제한 시간 (미사일 발사 · 해상 폭격) ─────

@@ -41,6 +41,8 @@ export class Audio {
         b.on = i < n ? Math.max(0, i / b.sampleRate - 0.002) : 0; return b;
       }).catch(() => null);
   }
+  // 한 이야기에만 쓰는 소리 묶음: loadSet('echo', ['w_cover', …]) → play('echo/w_cover')
+  loadSet(dir, keys) { return Promise.all(keys.map(k => { const n = `${dir}/${k}`; return this.buf[n] ? null : this.fetchBuf(n + '.mp3').then(b => { if (b) this.buf[n] = b; }); })); }
   setup() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;

@@ -84,6 +84,7 @@ export class Player {
     if (this.diveFail > 0) this.diveFail -= dt;
     if (this.diveRec > 0) this.diveRec -= dt;
     else {
+      if (this.fixStance != null) { this.crouchQueued = false; this.stanceQueued = this.stance === this.fixStance ? -1 : this.fixStance; }   // 이야기: 자세가 정해진 동안 (부상자를 끌고 갈 때)
       if (this.crouchQueued) { this.crouchQueued = false; this.setCrouch(!this.crouched); }
       if (this.stanceQueued >= 0) { this.setStance(this.stanceQueued); this.stanceQueued = -1; }
     }

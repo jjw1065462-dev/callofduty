@@ -64,6 +64,12 @@ export class Story {
   say(who, text, dur = null, hostile = null) { this.o.comms.triggerRadioComms(who, text, dur, hostile); }
   // 곁에서 하는 말 (자막). say 는 무전 창
   line(who, text, dur = 3) { this.sub.querySelector('b').textContent = who; this.sub.querySelector('span').textContent = text; this.sub.classList.toggle('me', who === '레이스'); this.sub.classList.add('on'); this.subT = dur; }
+  // 녹음된 대사: 소리 + 자막을 같이. radio 면 무전 창이 뜨는 순간에 무전기 소리로, 컷신 중이면 컷신 자막으로
+  speak(key, who, text, { radio = false, vol = 1, delay = 0, dur = 0, pan = 0, lp = 0 } = {}) {
+    const a = this.o.audio, b = a.buf[key], d = Math.max(dur, b ? b.duration + 0.5 : 0) || null, say = () => { if (a.ok && b) a.play(key, radio ? { vol: vol * 0.9, hp: 420, lp: 3100, delay: 0.16 } : { vol, delay, pan, lp }); };
+    if (radio) { this.o.comms.triggerRadioComms(who, text, d, null, say); return d; }
+    say(); if (text) this.cut.on ? this.cut.line(who, text, d) : this.line(who, text, d || 3); return d;
+  }
   // 시선 이끌기: k 만큼 부드럽게 (플레이어가 마우스를 움직이면 그만큼 자유롭게)
   glance(p, sec, k = 3) { this.glances = [{ p, t: sec, k }]; }
   // 대원의 짧은 말 (너무 자주 나오지 않게)

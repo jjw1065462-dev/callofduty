@@ -349,7 +349,7 @@ async function boot() {
   let missionDef = null;
   if (STORY) {
     const [A, P] = await Promise.all([import('./campaign/story.js'), import('./campaign/prologue.js')]);
-    story = new A.Story({ kit, scene, level, physics, ground: level.ground, rect: FRONT.RECT, player, camera, effects, audio, hud, weapons, grenades, foes: dummies, tpl: operatorTpl, civTpl: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), flashTex: kit.vfx.textures.flash, comms, objective, light, renderer, lite: LITE, phone: PHONE,
+    story = new A.Story({ kit, scene, level, physics, ground: level.ground, rect: FRONT.RECT, player, camera, effects, audio, hud, weapons, grenades, foes: dummies, tpl: operatorTpl, civTpl: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), flashTex: kit.vfx.textures.flash, comms, objective, light, night, renderer, lite: LITE, phone: PHONE,
       setHud: (m) => setHud(m), playCine: (c, f) => playCine(c, f), voice: (s, k) => voiceHook.fn?.(s, k), loadOp: (id) => loadOperator(id, operatorTpl) });
     storyDef = P.STORY[STORY]({ level, lite: LITE, phone: PHONE, story }); mission.c.story = story; Object.assign(fx, storyDef.fx || {}); hud.allies = () => gameMode === 'campaign' ? story.battle.allies : [];
     comms.near = new Set(['레이스', ...storyDef.squad.flatMap(s => [s.name, s.full])]);
