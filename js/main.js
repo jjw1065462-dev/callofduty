@@ -454,7 +454,7 @@ async function boot() {
 
   const MODE_LABEL = { range: '사격장 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · 베타', tut: '기본 훈련', coop: '합동 정찰 · 멀티 시험' };
   if (STORY) $('tSquad').hidden = false;
-  const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
+  const CAMP_LOCK = true;   // 예전 항구 임무 3개 잠금 (새 이야기에 맞게 고칠 때까지 · 이야기 자체는 아래 CHAPTERS)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
     if (strike.active) { strike.stop(); zombies.clear(); weapons.clearGear(); player.spawn = level.spawn; }
@@ -484,7 +484,7 @@ async function boot() {
   const INTRO_KEY = 'cityfront.intro.bt1';
   // 캠페인 잠시 막음 (개편 중): 목록은 보이지만 출격 불가
   function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 강습 작전을 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
-  document.querySelector('#clMenu [data-panel="camp"]')?.classList.add('locked');
+  if (CAMP_LOCK) $('clList').hidden = $('clBrief').hidden = true;
   let lastPointer = null;
   addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; if (e.pointerType === 'touch' && document.pointerLockElement) document.exitPointerLock(); }, true);   // 트랙패드로 하다가 손가락을 대면 잠금을 풂
   const setHud = (m) => { const h = $('hud'); h.hidden = false; h.classList.toggle('cine', m === 'cine'); if (m === 'boot') h.classList.add('boot'); };
@@ -1307,7 +1307,7 @@ async function boot() {
   $('btnDeadMap').addEventListener('click', (e) => { audio.init(); const pt = e.pointerType; leave('다른 임무 고르기', () => toMap(pt)); });
   const menu = new Menu({ action: (k, pt) => menuAct(k, pt), start, resume: play, retry: (pt) => leave($('btnRetry').textContent, () => retry(pt)), quit: () => { if (gameMode === 'range' && stats.kills) grant('range', stats); leave('로비로', quit); }, fullscreen,
     campaign: () => { location.href = location.pathname + '?map=campaign'; },
-    resultRetry: (pt) => leave($('btnResRetry').textContent, () => gameMode === 'raid' ? (cr.on ? (quit(), coop.open()) : raidRetry(pt)) : startMission(missionDef, null, pt)) });
+    resultRetry: (pt) => leave($('btnResRetry').textContent, () => gameMode === 'raid' ? (cr.on ? (quit(), coop.open()) : raidRetry(pt)) : STORY ? storyGo(false, pt) : startMission(missionDef, null, pt)) });
   // 설정 화면의 버튼: 튜토리얼 다시 하기 · 계정 (로비에서만)
   const menuAct = (k, pt) => {
     if (k === 'acct') { acctUI.open(false, 'up'); return; }
@@ -1345,17 +1345,22 @@ async function boot() {
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     if (stats.kills > b.kills) { b.kills = stats.kills; b.acc = acc; saveBest(b); }
   };
+  // 캠페인: 이야기 장 고르기 (장마다 다른 맵으로 불러옴)
+  const CHAPTERS = [
+    { id: 'p1', no: '프롤로그 1', title: '해로 크릭', sub: '버지니아주 해로 크릭 // 05:52', img: 'camp_p1.jpg', desc: '갓 임관한 레이스 소위가 부소대장 헤이즈 중사와 함께 2소대를 이끌고 첫 전투에 나선다. 여덟 시까지 본대가 지나갈 길을 열어야 한다. 돌아올 거라고 생각하는 사람은 아무도 없다.', foot: [['주인공', '레이스 소위'], ['인원', '1명']] },
+    { id: 'p2', no: '프롤로그 2', title: '준비 중', sub: '다음 업데이트', img: 'mis_x.jpg', soon: true, desc: '니콜 소령의 팀. 다음 업데이트에서 이어집니다.', foot: [] },
+  ];
   const showBest = () => {
     const b = loadBest(), parts = [];
     if (b) parts.push(`처치 ${b.kills} · 명중률 ${b.acc}%`);
     $('bestLine').textContent = parts.length ? `이 기기 최고 기록: ${parts.join(' / ')}` : '';
     // 프로필 카드 (이 기기 기록)
-    const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
+    const cs = loadCampaign(), CH = CHAPTERS.filter(c => !c.soon), done = CH.filter(c => cs[c.id]?.best || cs[c.id]?.done).length;
     const L = account.level;
     $('acctLabel').textContent = account.user ? account.user.email : '게스트 · 로그인'; menu.ctrls['@acct'].input.textContent = account.user ? '내 계정' : '만들기 · 로그인';
     $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><u></u></i><div class="pfId"><b>${account.callsign}</b><span>LV. ${L.lv}${account.stateShort}</span></div></div>
       <div class="pfXp"><div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div><em>${lvLine(L).replace(/^Lv \d+ · /, '')}</em></div>
-      <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${done}/${MISSIONS.length} 작전 완료</span></div>`;
+      <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>캠페인 ${done}/${CH.length} 완료</span></div>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
   const acctUI = setupAccountUI(account, { onClose: () => { showBest(); warSoon(); }, onState: () => showBest() });
@@ -1377,6 +1382,17 @@ async function boot() {
   $('raidMaps').querySelector('.diffRow').innerHTML = RAID_MAPS.map((m, i) => `<button data-rm="${m.id}"${m.co ? ' class="co"' : ''}>${i + 1} ${m.name}</button>`).join('');
   $('raidMaps').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; e.stopPropagation(); setRaidMap(b.dataset.rm); drawOpDetail(); });
   let panel = null, opSel = 'raid';
+  let chSel = 'p1';
+  const chapter = () => CHAPTERS.find(c => c.id === chSel), chState = (c) => { const sv = loadCampaign()[c.id]; return c.soon ? 'soon' : sv?.cp ? 'cont' : sv?.done || sv?.best ? 'done' : ''; };
+  const drawChapters = () => {
+    const c = chapter(), st = chState(c), R = $('chRow'), N = { soon: '준비 중', cont: '진행 중', done: '완료' };
+    if (!R.children.length) for (const x of CHAPTERS) { const b = document.createElement('button'); b.className = 'opCard'; b.dataset.ch = x.id; b.style.setProperty('--img', `url(assets/ui/${x.img})`); b.innerHTML = `<i>${x.no}</i><em class="lzBdg"></em><b>${x.title}</b><span>${x.sub.split(' // ')[0]}</span>`; b.addEventListener('click', () => { audio.init(); if (chSel !== x.id) audio.hudBlip?.(0); chSel = x.id; setPanel('camp'); }); R.append(b); }
+    for (const b of R.children) { const x = CHAPTERS.find(y => y.id === b.dataset.ch), t = chState(x), e = b.querySelector('.lzBdg'); b.classList.toggle('sel', x.id === chSel); b.classList.toggle('soon', t === 'soon'); e.hidden = false; e.textContent = N[t] || 'NEW'; }
+    $('chTitle').textContent = c.soon ? c.no : c.title; $('chSub').textContent = c.sub; $('chDesc').textContent = c.desc; $('chBdg').hidden = !st; $('chBdg').textContent = N[st] || '';
+    $('chFoot').innerHTML = c.foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>'); $('chFoot').hidden = !c.foot.length;
+    $('clStartT').textContent = c.soon ? '준비 중' : st === 'cont' ? '이어서 하기 [SPACE]' : '시작 [SPACE]'; $('clStartS').textContent = c.soon ? '다음 업데이트' : `${c.no}부 · ${c.title}`;
+    $('clCur').innerHTML = c.soon ? '<b>준비 중</b>  |  다음 업데이트에서 이어집니다' : `SELECTED: <b>${c.no}부 · ${c.title}</b>  |  맵을 불러옵니다`;
+  };
   // 작전 모드 상세 (로비 왼쪽 카드)
   const OPINFO = {
     range: { sub: '포트 그레이헤이븐 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 그레이헤이븐'], ['표적', '고정'], ['시간', '제한 없음']] },
@@ -1417,7 +1433,7 @@ async function boot() {
       if (r.left < q.left) row.scrollLeft += r.left - q.left - 6; else if (r.right > q.right) row.scrollLeft += r.right - q.right + 6; } }
     const m = lobby?.current();
     $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'raid' ? RMAP !== getRaidMap() : opSel !== 'pvez' && (CAMPUI || ZONE || RAID)) ? '맵을 불러옵니다' : opSel === 'pvez' && id === 'ops' ? '지역을 고르세요' : '매칭 대기 중');
-    if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
+    if (id === 'camp') drawChapters();
     if (id === 'ops') drawOpDetail();
     if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : id === 'hangar' ? 'HANGAR · 격납고' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
@@ -1471,7 +1487,7 @@ async function boot() {
   account.onChange = () => refreshEco();
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
   const lobbyGo = (pt) => {
-    if (panel === 'camp') { if (CAMP_LOCK) campLocked(); else if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
+    if (panel === 'camp') { const c = chapter(); if (c.soon) { audio.hudBlip?.(0); hud.toast('다음 업데이트에서 이어집니다', 2.2); } else location.href = location.pathname + '?map=zone&story=' + c.id; }
     else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); openWarMap({ pointer: pt }); } else start(opSel, pt); }
   };
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
@@ -1488,6 +1504,7 @@ async function boot() {
     if (panel === 'gear') { if (e.code === 'Escape') { e.preventDefault(); setPanel('ops'); } else if (gearUI.key(e.code)) e.preventDefault(); return; }
     if (panel === 'hangar') { if (e.code === 'Escape') { e.preventDefault(); setPanel('ops'); } else if (hangar.key(e.code)) e.preventDefault(); return; }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
+    else if (panel === 'camp' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); const i = CHAPTERS.findIndex(c => c.id === chSel), n = CHAPTERS.length; chSel = CHAPTERS[(i + (/Down|Right/.test(e.code) ? 1 : n - 1)) % n].id; setPanel('camp'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
   // 모드 카드는 고르기만 함. 시작은 아래 큰 버튼 (또는 SPACE)

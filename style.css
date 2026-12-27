@@ -355,11 +355,7 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 #pCamp .clCard .clTxt small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pCamp .clCard .clLock { display: none; }
 #pCamp .clCard .clMed { position: absolute; right: 8px; top: 8px; width: 20px; } #pCamp .clCard .clMed svg { width: 20px; }
-#campLobby:not(.campHere) #pCamp .clList, #campLobby:not(.campHere) #pCamp .clBrief, #campLobby.campHere .clPromo { display: none; }
-.clPromo { padding: 20px 22px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 8px; max-width: 560px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.clPromo h2 { margin: 0 0 10px; font-size: clamp(22px, 2.6vw, 30px); letter-spacing: .06em; }
-.clPromo p { margin: 0 0 10px; line-height: 1.6; color: rgba(242,242,238,.86); font-size: 14px; }
-.clPromo ul { margin: 0 0 16px; padding-left: 18px; color: var(--hud-dim); font-size: 13px; line-height: 1.7; }
+#campLobby:not(.campHere) #pCamp .clList, #campLobby:not(.campHere) #pCamp .clBrief, #pCamp > [hidden] { display: none !important; }
 .opsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
 #campLobby .opsOther { display: none; }
 .opsOther { padding: 18px 20px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
@@ -996,13 +992,12 @@ body.phone .oprSide { width: 210px; } body.phone .oprCard > span { display: none
 /* 캠페인 브리핑 · 안내 카드 */
 #campLobby .clBrief.lzCard { padding: 0; top: 150px; bottom: 175px; width: 420px; display: flex; flex-direction: column; overflow: hidden; }
 #campLobby .clBrief .clScroll { padding: 14px 16px 6px; overflow-y: auto; }
-#campLobby .clBrief .clKicker, #campLobby .clPromo .clKicker { font: 600 12px/1 var(--lzF); letter-spacing: .08em; color: rgba(255,255,255,.65); margin-bottom: 6px; }
-#campLobby .clBrief .clTitle, #campLobby .clPromo h2 { margin: 0 0 6px; font: 700 23px/1.2 var(--lzF); letter-spacing: .01em; }
-#campLobby .clBrief .clText, #campLobby .clPromo p { font: 500 13.5px/1.55 var(--lzF); color: rgba(255,255,255,.88); }
+#campLobby .clBrief .clKicker { font: 600 12px/1 var(--lzF); letter-spacing: .08em; color: rgba(255,255,255,.65); margin-bottom: 6px; }
+#campLobby .clBrief .clTitle { margin: 0 0 6px; font: 700 23px/1.2 var(--lzF); letter-spacing: .01em; }
+#campLobby .clBrief .clText { font: 500 13.5px/1.55 var(--lzF); color: rgba(255,255,255,.88); }
 #campLobby .clBrief .clActs { padding: 8px 16px 12px; border-top: 1px solid rgba(255,255,255,.16); background: none; }
-#campLobby .clBrief .clActs .btn, #campLobby .clPromo .btn { border-radius: 2px; font-family: var(--lzF); font-weight: 700; }
-#campLobby .clPromo.lzCard { top: 160px; width: 420px; }
-#campLobby .clPromo ul { font: 500 13px/1.6 var(--lzF); }
+#campLobby .clBrief .clActs .btn { border-radius: 2px; font-family: var(--lzF); font-weight: 700; }
+#campLobby .opCard.soon { opacity: .55; }
 /* 장비 · 스토어: 넓은 카드 */
 /* ───── 스토어 · 패스 (v0.39): 표지 카드 → 단계별 페이지 + 상세 칸 ───── */
 #title.passOn #campLobby .clProfile, #title.passOn #campLobby .pfIcons, #title.passOn #campLobby .clDeploy, #title.passOn #campLobby .btLogo span { display: none; }

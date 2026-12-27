@@ -112,6 +112,17 @@ export class Battle {
     Object.defineProperties(w, { camera: { get: () => U().cam }, player: { get: () => U().player }, pos: { get: () => U().pos }, ear: { value: this.o.camera }, floor: { value: this.o.ground }, audio: { get: () => d.tgt ? this.mute : w0.audio },
       onPlayerHit: { value: (dmg, from, kind, round) => d.tgt ? this.hurt(d.tgt, dmg, from, d) : w0.onPlayerHit(dmg, from, kind) } });
     d.brain.w = w;
+    // 사냥하는 적의 길: 벽 · 장벽에 막히면 격자로 길을 찾아 돌아옴 (ai.js 의 곧장 나아가기 대신, 한 프레임에 한 명만 계산)
+    const B = d.brain, nav = this.nav, near0 = B.advancePoint.bind(B); let way = null, wt = -9, goal = null;
+    B.advancePoint = (eye) => {
+      if (!this.on) return near0(eye); const me = d.root.position;
+      while (way?.length && Math.hypot(way[0][0] - me.x, way[0][2] - me.z) < 0.6) way.shift();
+      const old = !way?.length || this.t - wt > 5 || goal && Math.hypot(goal.x - eye.x, goal.z - eye.z) > 7;
+      if (old && this.foePath !== this.tick) { this.foePath = this.tick; wt = this.t; goal = { x: eye.x, z: eye.z }; way = nav.path(me.x, me.z, eye.x, eye.z) || []; if (!way.length) return near0(eye); }
+      if (!way?.length) return null; const [x, , z] = way[0], L = Math.hypot(x - me.x, z - me.z), k = Math.min(1, 6 / L), q = V(me.x + (x - me.x) * k, me.y, me.z + (z - me.z) * k);
+      if (d.stuckAt && Math.hypot(d.stuckAt.x - me.x, d.stuckAt.z - me.z) < 0.25) { d.stuckN = (d.stuckN || 0) + 1; if (d.stuckN > 3) { d.stuckN = 0; way = null; return near0(eye); } } else d.stuckN = 0;
+      d.stuckAt = { x: me.x, z: me.z }; return q;
+    };
   }
   // ───── 소대 만들기 ───── list: [{ id, name, role, key(안 죽음), medic, hp, dmg }]
   squad(list) {

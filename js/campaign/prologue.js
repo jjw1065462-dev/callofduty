@@ -55,6 +55,7 @@ export function prologue1({ level, lite, phone, story }) {
   const def = {
     id: 'p1', no: 0, map: 'zone', story: 'p1', title: '해로 크릭', sub: '프롤로그 1부', place: '버지니아주 해로 크릭', time: '05:52',
     desc: '갓 임관한 레이스 소위가 부소대장 헤이즈 중사와 함께 2소대를 이끌고 첫 전투에 나선다. 본대가 지나갈 길을 여덟 시까지 열어야 한다. 돌아올 거라고 생각하는 사람은 아무도 없다.',
+    view: [0.5, y(0.5, 172) + 4.4, 172, 0, -0.03],   // 첫 화면 시점
     start: [...P(...FT.start), 0], groups, squad: SQUAD, live: story,
     steps: [
       { cp: [...P(...FT.start), 0], act: [1, '해로 크릭', 'HARROW CREEK'], obj: '소대를 이끌고 출발선까지 전진', marker: M(roadX(114), 114), front: [roadX(100), 100], until: { reach: [roadX(114), 114, 7] },
@@ -204,7 +205,9 @@ export function prologue1({ level, lite, phone, story }) {
       s.ticks = [() => { const z = pl.position().z; lead(rj, Math.min(-51, z + 9), 0.8); lead(gr, Math.min(-54, z + 5.4), -1.7); if (!hy?.alive || hy.gone || !go && z < bz + 8.5) return; if (!go) { go = true; hy.actor?.to('hurt', { rifle: true }, 4); } const hz = Math.max(bz + 1, z - 6.5); hy.brain.script = { p: [X(hz), hz], run: true, sp: 4.6 }; }];
     },
     // 2차 매복 (다리 위): 로켓에 로하스, 기관총에 그랜트, 그리고 헤이즈
-    ambush2: () => {
+    ambush2: (m) => {
+      { const L = m.groups.get('ambush2') || [], b = B(), pp = st().o.player.position(), rest = b.foes.list.filter(d => d.alive && d.root.visible && !L.includes(d)).sort((a, c) => a.root.position.distanceToSquared(pp) - c.root.position.distanceToSquared(pp));   // 장벽을 지킬 때 남은 적: 두 명만 함께 싸우고 나머지는 물러남
+        rest.forEach((d, i) => { if (i > 1 && !b.inView(d.root.position)) b.foes.hide(d); else { d.brain.hunt = true; L.push(d); } }); }
       const s = st(), { player, camera, audio, effects, weapons } = s.o, b = B(), hy = b.by('hayes'), oz = b.by('ortiz'), rj = b.by('rojas'); s.ticks = []; s.quietDeath = true; b.hot = true; s.shield = 9; const pp = player.position().clone(), N = V(0, 0, -1), G0 = level.story.floorAt || G;
       const at = rj?.alive && rj.root.position.distanceTo(pp) < 16 && rj.root.position.distanceTo(pp) > 4 ? rj.root.position.clone() : V(FT.bridge.x + 1, 0, pp.z + 8); at.y = G0(at.x, at.z) + 0.1; at.x += 0.6; at.z += 0.5;
       s.boom([at.x, at.y + 0.2, at.z], 1.3); fall('rojas', [0, 1], at.clone()); s.stun(2.4, 0.9); weapons.cineDown = 1; player.locked = 6;
