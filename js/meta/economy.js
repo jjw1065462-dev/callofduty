@@ -92,12 +92,12 @@ export const MISSION_POOL = [
   { k: 'dash', t: n => `대시 워커 ${n}마리 처치`, g: [[5, 1], [12, 2]], w: 1.2 },
   { k: 'charger', t: n => `차저 워커 ${n}마리 처치`, g: [[1, 2], [3, 3]], w: 1 },
   { k: 'giga', t: n => `기가 워커 ${n}마리 처치`, g: [[1, 3]], w: 0.6 },
-  { k: 'raid', t: n => `급습 작전 ${n}회 성공`, g: [[1, 1], [3, 2]], w: 1.5 },
+  { k: 'raid', t: n => `현장 진압 ${n}회 성공`, g: [[1, 1], [3, 2]], w: 1.5 },
   { k: 'kills', t: n => `아무 적 ${n}명 처치`, g: [[150, 1], [300, 2]], w: 1.5 },
   { k: 'heads', t: n => `헤드샷 ${n}회`, g: [[25, 1], [60, 2]], w: 2 },
   { k: 'obj', t: n => `작전 목표 ${n}개 완료`, g: [[3, 1], [6, 2]], w: 2 },
   { k: 'extract', t: n => `헬기 탈출 ${n}회 성공`, g: [[1, 1], [3, 2]], w: 2 },
-  { k: 'ops', t: n => `강습 작전 ${n}판 출격`, g: [[2, 1], [4, 2]], w: 1.5 },
+  { k: 'ops', t: n => `세계 수호 ${n}판 출격`, g: [[2, 1], [4, 2]], w: 1.5 },
   { k: 'strat', t: n => `스트라타젬 ${n}번 호출`, g: [[6, 1], [15, 2]], w: 1.5 },
   { k: 'hard', t: n => `난이도 4 이상에서 탈출 ${n}회`, g: [[1, 2]], w: 1 },
 ];
@@ -164,7 +164,7 @@ export class Economy {
     if (!LINE[k]) return '없는 강화';
     const cost = this.upNext(k); if (!cost) return '이미 끝까지 강화함';
     const c = this.upCur(k), miss = cost - this.e[c];
-    if (miss > 0) return c === 'rare' ? `희귀 샘플이 ${miss}개 모자랍니다 · 난이도 8 이상 보스가 남김` : `샘플이 ${miss}개 모자랍니다 · 강습 작전에서 모아 탈출하면 남음`;
+    if (miss > 0) return c === 'rare' ? `희귀 샘플이 ${miss}개 모자랍니다 · 난이도 8 이상 보스가 남김` : `샘플이 ${miss}개 모자랍니다 · 세계 수호에서 모아 탈출하면 남음`;
     this.e[c] -= cost; this.e.up[k] = this.upLevel(k) + 1; this.save(); return null;
   }
   // ── 작전 진행도 (operations.js): 'TX.5.1' → 작전 번호 × 8 + 깬 임무 비트 ──

@@ -87,7 +87,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.65.0';
+export const VERSION = '0.66.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -452,7 +452,7 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { if (state === 'playing' && e.pointerType === 'mouse' && !input.locked) lockPointer(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
-  const MODE_LABEL = { range: '사격장 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · 베타', tut: '기본 훈련', coop: '합동 정찰 · 멀티 시험' };
+  const MODE_LABEL = { range: '사격장 · 베타', pve: '세계 수호 · 병사 · 베타', pvez: '세계 수호 · 베타', raid: '현장 진압 · 베타', tut: '기본 훈련', coop: '합동 정찰 · 멀티 시험' };
   if (STORY) $('tSquad').hidden = false;
   const CAMP_LOCK = true;   // 예전 항구 임무 3개 잠금 (새 이야기에 맞게 고칠 때까지 · 이야기 자체는 아래 CHAPTERS)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
@@ -483,7 +483,7 @@ async function boot() {
   //   임무를 먼저 시작해 두고(병력 배치 · 플레이어는 엄폐물 옆), 컷신이 끝나면 그 자리에서 바로 조작
   const INTRO_KEY = 'cityfront.intro.bt1';
   // 캠페인 잠시 막음 (개편 중): 목록은 보이지만 출격 불가
-  function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 강습 작전을 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
+  function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 세계 수호를 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   if (CAMP_LOCK) $('clList').hidden = $('clBrief').hidden = true;
   let lastPointer = null;
   addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; if (e.pointerType === 'touch' && document.pointerLockElement) document.exitPointerLock(); }, true);   // 트랙패드로 하다가 손가락을 대면 잠금을 풂
@@ -663,7 +663,7 @@ async function boot() {
     // 정산 화면에서 보여 줄 것 (로비로 나갈 때: leave)
     const got = { credits: ec.credits, coins: ec.coins + (r.mr?.coins | 0), tokens: ec.tokens + (r.mr?.tok | 0), samples: r.samples | 0, rare: r.rare | 0 }, have = {};
     for (const k in got) have[k] = eco.e[k] | 0;
-    AAR.set({ title: `${{ pve: '강습 작전', raid: '급습 작전', mission: '캠페인', range: '사격장' }[kind] || '작전'} 정산`, ok: kind === 'range' || win, lines: x.lines, cur: got, have,
+    AAR.set({ title: `${{ pve: '세계 수호', raid: '현장 진압', mission: '캠페인', range: '사격장' }[kind] || '작전'} 정산`, ok: kind === 'range' || win, lines: x.lines, cur: got, have,
       res: x.total > 0 ? account.award(x.total, { kills: r.kills, heads: r.heads, win }) : null, mis: D0.filter(d => d.m.n > d.from), war: r.war || null });
     showBest();
   };
@@ -818,7 +818,7 @@ async function boot() {
     opRun = { m: CUR_MIS && CUR_MIS.key === op.key ? CUR_MIS : { ...freeMission(), key: op.key, mods: op.mods || [], diff: op.diff } };
     hud.stealthMode = false; hud.killLabel = '감염체 처치'; hud.scoreFn = null;
     Object.assign(stats, { shots: 0, hits: 0, kills: 0, heads: 0 }); $('dead').classList.add('red');
-    $('modeLabel').textContent = '강습 작전 ② 좀비 · 멀티';
+    $('modeLabel').textContent = '세계 수호 · 멀티';
     audio.init(); tryFull(); if (pt === 'mouse') lockPointer();
     menu.hideAll(); state = 'loading'; input.active = false;
     const L = $('loading'); L.hidden = false; L.classList.add('op');
@@ -986,8 +986,8 @@ async function boot() {
     menu.hideAll(); $('hud').hidden = true; operator.root.visible = false; state = 'result'; input.active = false; tutAsk = true; light.amb = 0.85; light.hemi.color.setHex(0xe4e9ec); light.hemi.groundColor.setHex(0xa8a49a);   // tutAsk: 1인칭 총을 안 그림
     camera.position.set(12.6, 1.75, 27.2); camera.rotation.set(-0.06, 0.62, 0, 'YXZ'); camera.updateMatrixWorld(); level.raid.cull(camera); let at = null; try { at = sessionStorage.getItem(TUT_ATR); } catch (e) {}
     const go = (p2) => raidTutGo(p2 === 'touch' || p2 === 'pen' || pt === 'touch' && p2 !== 'mouse' ? 'touch' : 'mouse');
-    tutScreen({ tag: 'TASK FORCE 09', title: '급습 훈련', text: at ? '하던 훈련을 이어서 할 수 있습니다.' : '급습은 용의자와 민간인이 섞여 있는 건물에 들어가 모두 확보하는 작전입니다. 쏘기 전에 외치는 것이 기본입니다. 실제 작전에 나가기 전에 훈련장을 한 바퀴 돕니다.', list: at ? [] : ['실탄 사격장 · 엄폐와 기울이기 · 암실 표적 식별', '문 열기와 부수기 · 섬광탄 · 민간인과 용의자 다루기', '교전 규칙 · 부상 치료 · 킬하우스 최종 시험'],
-      btns: [{ t: at ? '이어서 하기' : '훈련 시작', primary: true, go }, ...(at ? [{ t: '처음부터', go: (p2) => { try { sessionStorage.removeItem(TUT_ATR); } catch (e) {} go(p2); } }] : []), { t: '건너뛰고 급습으로', go: (p2) => { setTutDone('raid'); location.href = raidUrl(getRaidMap(), p2); } }] });
+    tutScreen({ tag: 'TASK FORCE 09', title: '현장 진압 훈련', text: at ? '하던 훈련을 이어서 할 수 있습니다.' : '현장 진압은 용의자와 민간인이 섞여 있는 건물에 들어가 모두 확보하는 작전입니다. 쏘기 전에 외치는 것이 기본입니다. 실제 작전에 나가기 전에 훈련장을 한 바퀴 돕니다.', list: at ? [] : ['실탄 사격장 · 엄폐와 기울이기 · 암실 표적 식별', '문 열기와 부수기 · 섬광탄 · 민간인과 용의자 다루기', '교전 규칙 · 부상 치료 · 킬하우스 최종 시험'],
+      btns: [{ t: at ? '이어서 하기' : '훈련 시작', primary: true, go }, ...(at ? [{ t: '처음부터', go: (p2) => { try { sessionStorage.removeItem(TUT_ATR); } catch (e) {} go(p2); } }] : []), { t: '건너뛰고 현장 진압으로', go: (p2) => { setTutDone('raid'); location.href = raidUrl(getRaidMap(), p2); } }] });
   };
   const raidTutGo = (pt) => {
     audio.init(); tryFull(); if (pt === 'mouse') lockPointer();
@@ -1001,15 +1001,15 @@ async function boot() {
     })().catch(e => { console.error(e); L.hidden = true; location.href = location.pathname; });
   };
   const raidTutRun = (pt, from) => {
-    raidGo({ shield: 'off', armor: 'mid', entry: 'door' }, pt); input.lookDX = input.lookDY = 0; $('modeLabel').textContent = '급습 훈련'; hud.toast('', 0.01); rCourse.base = new Set(weapons.banned);
+    raidGo({ shield: 'off', armor: 'mid', entry: 'door' }, pt); input.lookDX = input.lookDY = 0; $('modeLabel').textContent = '현장 진압 훈련'; hud.toast('', 0.01); rCourse.base = new Set(weapons.banned);
     tut.course = rCourse; rCourse.T = tut;
     tut.begin('raid', raidSteps({ raid, people, player, hud, injuries, weapons, audio, comms }, rCourse), (done) => {
       setTutDone('raid'); if (!done) return; try { sessionStorage.removeItem(TUT_ATR); } catch (e) {}
       state = 'result'; input.active = false; input.releaseTouches(); comms.clearRadio(); $('hud').hidden = true; $('clickHint').hidden = true; if (document.pointerLockElement) document.exitPointerLock();
       const T = uiMode === 'touch', R = rCourse.result, q = R?.T, bad = R ? R.events.reduce((a, e) => a + e.pts, 0) : 0;
-      tutScreen({ tag: R ? `최종 시험 · 등급 ${R.grade}` : '훈련 완료', title: '급습 훈련을 마쳤습니다', text: '훈련은 설정에서 언제든 다시 할 수 있습니다.',
+      tutScreen({ tag: R ? `최종 시험 · 등급 ${R.grade}` : '훈련 완료', title: '현장 진압 훈련을 마쳤습니다', text: '훈련은 설정에서 언제든 다시 할 수 있습니다.',
         list: R ? [`점수 ${R.total} · 걸린 시간 ${Math.floor(R.time / 60)}분 ${R.time % 60}초`, `용의자 ${q.susN}명: 체포 ${q.arrested + q.incap} · 사살 ${q.killed}`, `민간인 ${q.safe}/${q.civN}명 확보`, R.events.length ? `부당한 무력 사용 ${R.events.length}건 (${bad}점)` : '부당한 무력 사용 없음'] : ['최종 시험은 건너뛰었습니다'],
-        btns: [{ t: '급습 시작', primary: true, go: (p2) => { location.href = raidUrl(getRaidMap(), T ? 'touch' : p2); } }, { t: '시험 다시 보기', go: (p2) => { if (p2 === 'mouse' && !T) lockPointer(); raidTutRun(T ? 'touch' : p2, 'exam'); } }, { t: '로비로', go: () => { location.href = location.pathname; } }] });
+        btns: [{ t: '현장 진압 시작', primary: true, go: (p2) => { location.href = raidUrl(getRaidMap(), T ? 'touch' : p2); } }, { t: '시험 다시 보기', go: (p2) => { if (p2 === 'mouse' && !T) lockPointer(); raidTutRun(T ? 'touch' : p2, 'exam'); } }, { t: '로비로', go: () => { location.href = location.pathname; } }] });
     }, from);
   };
   const tutWelcome = () => {
@@ -1097,9 +1097,9 @@ async function boot() {
       w: weapons.saveRun(), stats: { ...stats }, runK: { ...runK }, nv: nvOn ? 1 : 0 });
     const live = state === 'playing' || state === 'paused' || state === 'dead';
     if (gameMode === 'raid' && people?.on) {
-      if (state === 'rplan') return { ...base, mode: 'raid', ph: 'plan', name: `급습 작전 · ${opName(SEED)}` };
+      if (state === 'rplan') return { ...base, mode: 'raid', ph: 'plan', name: `현장 진압 · ${opName(SEED)}` };
       if (!live || people.done || player.dead || state === 'dead') return null;
-      return { ...base, mode: 'raid', ph: 'run', name: `급습 작전 · ${opName(SEED)}`, time: people.time, kit: raidKit, pl: pl(), raid: { ppl: people.saveRun(), doors: raid.doors?.saveRun(), light: raid.lightOn ? 1 : 0 } };
+      return { ...base, mode: 'raid', ph: 'run', name: `현장 진압 · ${opName(SEED)}`, time: people.time, kit: raidKit, pl: pl(), raid: { ppl: people.saveRun(), doors: raid.doors?.saveRun(), light: raid.lightOn ? 1 : 0 } };
     }
     if (gameMode === 'pve' && strike.active && !strike.over && strike.variant === 'zombie' && opRun) {
       const b2 = { ...base, mode: 'pvez', name: `좀비 작전 · ${opRun.m.free ? '' : missionPlace(opRun.m) + ' · '}${strike.op?.name || ''}`, runSeed, op: { m: opRun.m } };
@@ -1397,7 +1397,7 @@ async function boot() {
   const OPINFO = {
     range: { sub: '포트 그레이헤이븐 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 그레이헤이븐'], ['표적', '고정'], ['시간', '제한 없음']] },
     pve: { sub: '포트 그레이헤이븐 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', foot: [] },
-    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 무장 조직이 차지한 건물을 급습합니다. 먼저 한 번 외치고, 따르면 수갑. 안 따르거나, 적이 한 번이라도 쏘면 사살해도 됩니다. 몇 발만 맞아도 쓰러지니 문과 모퉁이를 천천히 여세요. 용의자는 작은 건물에 5~11명, 협동 권장 건물에 20명 이상.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '1~4명 (멀티는 같이 하기)']] },
+    raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 무장 조직이 차지한 건물에 들어가 현장을 진압합니다. 먼저 한 번 외치고, 따르면 수갑. 안 따르거나, 적이 한 번이라도 쏘면 사살해도 됩니다. 몇 발만 맞아도 쓰러지니 문과 모퉁이를 천천히 여세요. 용의자는 작은 건물에 5~11명, 협동 권장 건물에 20명 이상.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '1~4명 (멀티는 같이 하기)']] },
     pvez: { war: true, sub: '미국 50개 주 // PVE', bdg: 'NEW', desc: '작전 지도에서 주와 도시, 난이도, 임무를 고르고 낙하산으로 강하합니다. 몰려드는 감염체를 뚫고 목표를 끝낸 뒤 헬기로 탈출하세요. 한 작전의 임무를 이어서 깰수록 미션 토큰을 더 많이 줍니다.' },
     coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
   };
@@ -1411,7 +1411,7 @@ async function boot() {
     $('clStartT').textContent = I.war ? '작전 지도 [SPACE]' : opSel === 'coop' ? '같이 하기 [SPACE]' : 'DEPLOY [SPACE]'; $('clStartS').textContent = I.war ? '지역 · 난이도 · 임무 고르기' : opSel === 'coop' ? '방 만들기 · 코드로 참가' : `${OPN[opSel]} 시작`;
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
-  const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '강습 작전 ① 병사', raid: '급습 작전', pvez: '강습 작전 ② 좀비', coop: '합동 정찰 · 같이 하기' };
+  const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '세계 수호 · 병사', raid: '현장 진압', pvez: '세계 수호', coop: '합동 정찰 · 같이 하기' };
   let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
     const panel0 = panel; panel = id;

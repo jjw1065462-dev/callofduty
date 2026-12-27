@@ -211,8 +211,8 @@ export function raidSteps(c, C) {
   const hits = (ids, i, ok) => { C.onHit = (t) => { if (!ids.includes(t.id)) return; if (ok && !ok(t)) return; C.score(); C.show(t.id, false); C.T.add(i); }; };
   const L = [
     { id: 'gear', title: '장비실', tasks: [{ t: kt('작업대의 총과 섬광탄 챙기기', 'F') }, { t: kt('방탄조끼와 헬멧 입기', 'F') }], hl: ['tInteract'], spawn: S(...PT.start), hold: 0.8,
-      text: (k) => `노란 표시를 따라가 물건을 보고 ${k('F', '집기')}를 누르세요. 급습은 <b>소음기 소총 · 소음 권총 · 섬광탄</b>으로 나갑니다.`,
-      enter: (T) => { C.bare(); T.at([PT.bench[0], PT.bench[1] + 1], '작업대'); say('TF-09 급습 훈련장이다. 나는 교관 세이블. 여기서는 빨리 쏘는 놈보다 안 쏠 줄 아는 놈이 살아남는다. 장비부터 챙겨라.', 7); },
+      text: (k) => `노란 표시를 따라가 물건을 보고 ${k('F', '집기')}를 누르세요. 현장 진압은 <b>소음기 소총 · 소음 권총 · 섬광탄</b>으로 나갑니다.`,
+      enter: (T) => { C.bare(); T.at([PT.bench[0], PT.bench[1] + 1], '작업대'); say('TF-09 진압 훈련장이다. 나는 교관 세이블. 여기서는 빨리 쏘는 놈보다 안 쏠 줄 아는 놈이 살아남는다. 장비부터 챙겨라.', 7); },
       tick: (dt, T) => { const w = !T.is(0) ? [PT.bench[0], PT.bench[1] + 1] : !T.is(1) ? [PT.locker[0] - 1.6, PT.locker[1]] : null; if (w && T.pt?.[0] !== w[0]) T.at(w, T.is(0) ? '방탄 장비' : '작업대'); }, onSkip: () => C.outfit() },
     { id: 'aim', title: '조준 사격', tasks: [{ t: '2번 사로에 서기' }, { t: '조준해서 표적 맞히기', n: 3 }], hl: (T) => T.is(0) ? ['tAds', 'tFire'] : null, spawn: S(6, 19), at: PT.range.stand, atName: '2번 사로',
       text: (k) => `${k('우클릭', '조준')}을 누르고 있으면 조준합니다. 그냥 쏘면 빠르지만 흩어지고, 조준하면 느리지만 정확합니다. <b>두세 발씩 끊어</b> 쏘세요. 표적은 8 · 14 · 20m에서 돌아섭니다.`,
@@ -234,7 +234,7 @@ export function raidSteps(c, C) {
       tick: (dt, T) => { if (raid.lightOn) T.done(0); if (T.pt && pos().z < 7.4) T.at(null); } },
     { id: 'slow', title: '문 천천히 열기', tasks: [{ t: kt('누르고 있어 조금씩 열기', 'F') }, { t: '안으로 들어가기' }], hl: ['tInteract'], spawn: S(dr[0][0], dr[0][1] + 1.6), at: doorAt(0), atName: '문 1', hold: 0.5, gate: 0,
       text: (k) => `문을 보고 ${k('F', '문')}를 <b>누르고 있으면</b> 조금씩 열립니다. 소리가 거의 안 나고, 벌어진 틈으로 안을 먼저 살필 수 있습니다.`,
-      enter: () => say('다음은 문이다. 급습에서 사람이 가장 많이 죽는 자리다. 틈으로 먼저 봐라.', 5), tick: (dt, T) => { if (Math.abs(C.doors[0].a) > 0.45) T.done(0); if (pos().z < dr[0][1] - 0.5) { T.done(0); T.done(1); } } },
+      enter: () => say('다음은 문이다. 현장 진압에서 사람이 가장 많이 죽는 자리다. 틈으로 먼저 봐라.', 5), tick: (dt, T) => { if (Math.abs(C.doors[0].a) > 0.45) T.done(0); if (pos().z < dr[0][1] - 0.5) { T.done(0); T.done(1); } } },
     { id: 'fast', title: '문 바로 열기', tasks: [{ t: kt('톡 눌러 활짝 열기', 'F') }, { t: '다음 방으로' }], hl: ['tInteract'], spawn: S(dr[1][0], dr[1][1] + 1.6), at: doorAt(1), atName: '문 2', hold: 0.5, gate: 1,
       text: (k) => `${k('F', '문')}를 <b>톡</b> 누르면 문이 한 번에 활짝 열립니다. 빠르지만 소리가 나서 안에 있는 사람이 눈치챕니다. 다시 톡 누르면 닫힙니다.`,
       tick: (dt, T) => { if (pos().z < dr[1][1] - 0.5) { T.done(0); T.done(1); } } },

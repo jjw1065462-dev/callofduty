@@ -73,7 +73,7 @@ export function setupWarNews({ war, eco, audio, openMap }) {
     ls.set(K_SEEN, { t: Math.max(W.log[0]?.t || 0, seen?.t || 0), mo: m.id });
     const T = war.tally(), first = !seen;
     show(first ? '해방 전쟁' : '전황 보고', `제${W.w}차 해방 전쟁 · ${T.free} / ${T.all} 해방`,
-      (first ? '<p class="wbLead">미국 전역이 감염체에게 넘어갔습니다. 강습 임무를 깨면 그 주의 해방도가 오르고, 모든 대원의 기록이 한 지도에 합쳐집니다.</p>' : '')
+      (first ? '<p class="wbLead">미국 전역이 감염체에게 넘어갔습니다. 세계 수호 임무를 깨면 그 주의 해방도가 오르고, 모든 대원의 기록이 한 지도에 합쳐집니다.</p>' : '')
       + got.map(g => `<div class="wbGot"><small>주요 명령 완수</small><b>${orderText(g)}</b><span>참여 보상 ${TOK('+' + g.r)}</span></div>`).join('')
       + (L.length ? `<ul class="wbNews">${L.map(l => `<li class="${tone(l)}"><b>${newsText(l)}</b><small>${agoText(now - l.t)}</small></li>`).join('')}</ul>` : '')
       + (fresh ? `<div class="wbOrd"><small>새 주요 명령</small><b>${orderText(m)}</b><p>${orderDesc(m)}</p><span>${leftText(m.end - now)} 남음 · 이루면 참여한 대원 모두에게 ${TOK(m.r)}</span></div>` : ''),
@@ -81,7 +81,7 @@ export function setupWarNews({ war, eco, audio, openMap }) {
     (got.length ? audio?.pickup : audio?.hudBlip)?.call(audio, 1); return true;
   }
   const HELP = [
-    ['함께 해방하기', '강습 임무를 성공하면 그 주의 <b>해방도</b>가 오릅니다. 모든 대원의 기록이 합쳐지고, 누구나 같은 지도를 봅니다. 난이도가 높을수록, 특히 작전의 마지막 임무까지 깰수록 많이 오릅니다.'],
+    ['함께 해방하기', '세계 수호 임무를 성공하면 그 주의 <b>해방도</b>가 오릅니다. 모든 대원의 기록이 합쳐지고, 누구나 같은 지도를 봅니다. 난이도가 높을수록, 특히 작전의 마지막 임무까지 깰수록 많이 오릅니다.'],
     ['전선과 보급선', '해방한 주와 <b>맞닿은 주</b>에만 출격할 수 있습니다. 해방도 100%가 되면 그 주가 해방되고 전선이 이웃 주로 넓어집니다.'],
     ['적 저항', '점령된 주는 시간이 지나면 해방도가 조금씩 줄어듭니다. 이웃한 주를 모두 해방해 <b>포위</b>하면 저항이 멈춥니다.'],
     ['방어전', '적은 해방한 주를 되찾으러 옵니다. <b>제한 시간</b> 안에 그 주의 임무를 깨서 방어도를 채우지 못하면 주를 잃고 해방도 절반에서 다시 시작합니다.'],

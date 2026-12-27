@@ -21,7 +21,7 @@ export const SHIELD_KIT = {
   off: { name: '방패 없이', desc: '소음기 소총 + 소음 권총' },
   on: { name: '진압 방패', desc: '소음 권총만 · 앞의 권총탄을 막음 · 느려짐' },
 };
-const GRADE_NAME = { S: '완벽한 급습', A: '모범적인 작전', B: '무난한 작전', C: '아쉬운 작전', D: '규정 위반이 많음', F: '작전 실패' };
+const GRADE_NAME = { S: '완벽한 진압', A: '모범적인 작전', B: '무난한 작전', C: '아쉬운 작전', D: '규정 위반이 많음', F: '작전 실패' };
 export const fmtT = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const KEY = 'cf.raidKit';
 
@@ -33,7 +33,7 @@ export class RaidPlan {
     this.kit = { entry: 'front', armor: 'mid', shield: 'off', ...(this.kit || {}) };
     const el = document.createElement('div'); el.id = 'raidPlan'; el.className = 'screen'; el.hidden = true;
     el.innerHTML = `<div class="rpWrap">
-      <header class="rpHead"><div><div class="rpKick">TF-09 · 급습 작전 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">${this.R.info.name} · ${this.R.info.loc} · ${this.R.info.sub} · ${this.R.info.size}</div></div><div class="rpBest" id="rpBest"></div></header>
+      <header class="rpHead"><div><div class="rpKick">TF-09 · 현장 진압 브리핑</div><h2 id="rpTitle"></h2><div class="rpSub">${this.R.info.name} · ${this.R.info.loc} · ${this.R.info.sub} · ${this.R.info.size}</div></div><div class="rpBest" id="rpBest"></div></header>
       <div class="rpMaps" id="rpMaps">${RAID_MAPS.map((m, i) => `<button data-m="${m.id}"${m.id === this.R.id ? ' class="on"' : ''}><b>${i + 1} ${m.name}</b><small>${m.co ? '<i>협동 권장</i>' : m.level}</small></button>`).join('')}</div>
       <div class="rpBody">
         <div class="rpMap"><div class="rpTabs" id="rpTabs"></div><div class="rpCvBox"><canvas id="rpCv"></canvas></div>
@@ -71,7 +71,7 @@ export class RaidPlan {
     if (!SHIELD_KIT[this.kit.shield]) this.kit.shield = 'off';
     if (!this.R.entries.some(E => E.id === this.kit.entry)) this.kit.entry = this.R.entries[0].id;
     $('rpTitle').textContent = `작전 ${opName(info.seed)}`;
-    const b = info.best; $('rpBest').innerHTML = b ? `최고 기록<b class="g${b.grade}">${b.grade}</b><span>${b.total}점 · ${fmtT(b.time)}</span>` : '<span>첫 급습</span>';
+    const b = info.best; $('rpBest').innerHTML = b ? `최고 기록<b class="g${b.grade}">${b.grade}</b><span>${b.total}점 · ${fmtT(b.time)}</span>` : '<span>첫 진압</span>';
     $('rpHint').textContent = info.touch ? '진입구는 지도에서 눌러도 고를 수 있습니다' : '진입구는 지도에서 눌러도 고를 수 있습니다 · Enter 진입';
     if (mp) $('rpHint').textContent = mp.run ? '분대가 이미 들어가 있습니다' : mp.host ? '진입을 누르면 모두 함께 들어갑니다' : '방장이 진입을 누르면 함께 들어갑니다';
     this.goText(); this.f = this.g; this.el.hidden = false; this.tabs(); this.side();
@@ -253,7 +253,7 @@ export class RaidPlan {
 // r: { ok, why, s(score), time, kills, heads, shots, hits, acc, arrested, killed, safe, civN, bad, best(이전 최고), isNew }
 export function showRaidResult(r) {
   const s = r.s;
-  $('resKicker').textContent = `급습 작전 ${r.name} · 결과 보고`;
+  $('resKicker').textContent = `현장 진압 ${r.name} · 결과 보고`;
   $('resTitle').textContent = r.ok ? '건물 확보' : `${r.dq ? '실격' : '작전 실패'} — ${r.why}`;
   const st = document.querySelector('#result .dbStamp'); st.textContent = r.ok ? '작전 성공' : r.dq ? '실격' : '작전 실패'; st.classList.toggle('fail', !r.ok);
   $('resMedal').innerHTML = `<div class="rrGrade g${s.grade}">${s.grade}</div>`;

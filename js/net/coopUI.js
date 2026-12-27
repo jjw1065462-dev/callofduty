@@ -10,7 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast, audio, onMsg, onZs, canZombie, mission, missionInfo, urlOf, pickMission, prepOp, raid }) {
   // raid: { maps: 건물 목록, here(): 이 화면이 멀티용 급습 건물인지, pick(): 고른 건물 id, set(id), url(op) }
-  const MODES = { patrol: '합동 정찰', pvez: '강습 작전 ② 좀비', raid: '급습 작전' };
+  const MODES = { patrol: '합동 정찰', pvez: '세계 수호', raid: '현장 진압' };
   const urlQ = new URLSearchParams(location.search);
   let mode = MODES[urlQ.get('cmode')] ? urlQ.get('cmode') : { zone: 'pvez', raid: 'raid' }[mapOp().map] || 'patrol', used = false;   // used: 이 건물에서 이미 한 판 함
   // ── 화면 ──
@@ -20,16 +20,16 @@ export function setupCoop({ ver, account, settings, mapOp, onStart, onEnd, toast
   <div class="panel coopP">
     <div class="coopHead"><b>같이 하기</b><span>최대 ${MAX_PLAYERS}명 협동</span><button class="coopX" data-x aria-label="닫기">✕</button></div>
     <div class="coopPick">
-      <div class="coopModes" data-modes><button data-mode="pvez">강습 작전 ② 좀비<i>격리구역 · 목표 · 증원 · 탈출</i></button><button data-mode="raid">급습 작전<i>실내 체포 · 인질 · 쓰러지면 일으키기</i></button><button data-mode="patrol">합동 정찰<i>적 없이 같이 돌아다니기</i></button></div>
+      <div class="coopModes" data-modes><button data-mode="pvez">세계 수호<i>격리구역 · 목표 · 증원 · 탈출</i></button><button data-mode="raid">현장 진압<i>실내 체포 · 인질 · 쓰러지면 일으키기</i></button><button data-mode="patrol">합동 정찰<i>적 없이 같이 돌아다니기</i></button></div>
       <label class="coopName">내 이름 <input id="coopName" maxlength="16" autocomplete="off" spellcheck="false"></label>
       <div class="coopRow">
         <button class="btn primary" id="coopHost">방 만들기</button>
         <div class="coopJoin"><input id="coopCode" maxlength="6" placeholder="방 코드 6자리" autocomplete="off" spellcheck="false" autocapitalize="characters"><button class="btn" id="coopJoinB">참가</button></div>
       </div>
-      <p class="coopNote">방장이 작전을 고르고 방을 만들면 6자리 코드가 나옵니다. 좀비 작전은 먼저 작전 지도에서 지역 · 난이도 · 임무를 고릅니다. 친구는 코드를 넣거나 초대 링크를 열면 됩니다 (작전 · 맵은 방장을 따라감).<br>좀비 작전 · 급습은 방장 기기가 적을 모두 계산합니다 — <b>방장은 PC 권장</b>.</p>
+      <p class="coopNote">방장이 작전을 고르고 방을 만들면 6자리 코드가 나옵니다. 세계 수호는 먼저 작전 지도에서 지역 · 난이도 · 임무를 고릅니다. 친구는 코드를 넣거나 초대 링크를 열면 됩니다 (작전 · 맵은 방장을 따라감).<br>세계 수호 · 현장 진압은 방장 기기가 적을 모두 계산합니다 — <b>방장은 PC 권장</b>.</p>
     </div>
     <div class="coopRoom" hidden>
-      <div class="coopModes room" data-modes><button data-mode="pvez">강습 작전 ② 좀비</button><button data-mode="raid">급습 작전</button><button data-mode="patrol">합동 정찰</button></div>
+      <div class="coopModes room" data-modes><button data-mode="pvez">세계 수호</button><button data-mode="raid">현장 진압</button><button data-mode="patrol">합동 정찰</button></div>
       <div class="coopOp" id="coopOp" hidden></div>
       <div class="coopCodeBox"><span>방 코드</span><b id="coopCodeV"></b><button class="btn small" id="coopCopy">초대 링크 복사</button></div>
       <ul class="coopList" id="coopList"></ul>
