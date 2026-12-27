@@ -19,7 +19,7 @@ for craft, lines in LINES.items():
     comp = base.copy(); spots[craft] = {}
     for k in lines:
         spots[craft][k] = []
-        for n in (1, 2, 3):
+        for n in (1, 2, 3, 4):   # 4 = 희귀 샘플로 여는 정예 도장
             im = load(SRC / f'{craft}_{k}{n}.png'); d = np.abs(A(im) - A(base)).max(axis=2)
             m = Image.fromarray(((d > 5) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2.2))
             x0, y0, x1, y1 = m.getbbox(); x0, y0, x1, y1 = max(0, x0 - 2), max(0, y0 - 2), min(W, x1 + 2), min(H, y1 + 2)

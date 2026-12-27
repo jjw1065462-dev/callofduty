@@ -8,13 +8,14 @@ import { BossHole, soilOf } from './bossHole.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), r2 = (v) => Math.round(v * 100) / 100, HQ = 'TF-09 HQ';
 const QUAKE = 11;          // 땅이 울리기 시작해서 올라오기까지 (초)
 export const BOSS_SMP = 8; // 쓰러뜨리면 남기는 샘플
+export const bossRare = (n) => Math.max(3, Math.min(5, (n | 0) - 5));   // 희귀 샘플: 난이도 8 → 3 · 9 → 4 · 10 → 5
 
 export class BossRun {
   constructor(strike) { this.s = strike; this.reset(); }
   get Z() { return this.s.c.zombies; }
   get W() { return this.s.c.level.wreck; }
   soil() { return soilOf(this.s.c.level.terrain?.bio?.id); }
-  reset() { this.hole?.drop(); this.hole = null; this.left = 0; this.quake = null; this.drop = null; this.netT = 0; this.last = ''; this.fullT = 0; this.keepL = null; this.outT = 0; }
+  reset() { this.hole?.drop(); this.hole = null; this.left = 0; this.quake = null; this.drop = null; this.item = null; this.netT = 0; this.last = ''; this.fullT = 0; this.keepL = null; this.outT = 0; }
   // 작전 시작: 좀비 무리 관리와 이어 줌
   start(D) {
     this.reset(); const S = this.s, Z = this.Z; if (!Z || !D.boss) return;
@@ -82,9 +83,10 @@ export class BossRun {
   }
   // 희귀 샘플: 모든 기기에 같은 번호로 하나
   dropAt(x, y, z) {
-    if (this.drop) return; const S = this.s, m = S.newCanister(); this.drop = [r2(x), r2(y), r2(z)]; m.position.set(x, y, z); m.scale.setScalar(1.25); S.root.add(m);
+    if (this.drop) return; const S = this.s, m = S.newCanister(), R = bossRare(S.D?.n); this.drop = [r2(x), r2(y), r2(z)]; m.position.set(x, y, z); m.scale.setScalar(1.25); S.root.add(m);
     const L = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, 9, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); L.position.y = 4.5 / 1.25; L.scale.setScalar(1 / 1.25); m.add(L);
-    const it = { type: 'pve', id: 'pv_smpB', pos: V(x, y + 0.6, z), label: `희귀 샘플 줍기 (+${BOSS_SMP})`, enabled: true, pve: { kind: 'sample', n: BOSS_SMP, mesh: m, got: false } }; S.c.level.interactables.push(it); S.items.push(it);
+    const og = new THREE.MeshBasicMaterial({ color: 0xff9a30, toneMapped: false }); m.traverse(o => { if (o.isMesh && o !== L && o.material.color?.getHex() === 0x7dff3a) o.material = og; });   // 초록 띠 → 주황: 일반 샘플과 구별
+    const it = { type: 'pve', id: 'pv_smpB', pos: V(x, y + 0.6, z), label: `희귀 샘플 줍기 (+${R})`, enabled: true, pve: { kind: 'sample', n: BOSS_SMP, r: R, mesh: m, got: false } }; this.item = it; S.c.level.interactables.push(it); S.items.push(it);
   }
 
   // ───── 부수기 ─────

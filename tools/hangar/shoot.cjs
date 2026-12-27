@@ -11,8 +11,8 @@ const LINES = { cargo: ['mag', 'sen', 'veh'], jet: ['bomb', 'boom', 'air', 'fast
   await p.goto('http://localhost:8766/index.html?map=zone&op=pvez&quality=medium&noauto'); await p.waitForFunction(() => window.__game && document.getElementById('loading').hidden, null, { timeout: 100000, polling: 300 });
   await p.evaluate(async () => { window.requestAnimationFrame = () => 0; await new Promise(r => setTimeout(r, 400)); window.__hg = (await import('/tools/hangar/stage.js')).createHangar({ renderer: __game.renderer }); });
   for (const k of ONLY.split(',')) {
-    const jobs = process.env.ONLYALL ? [] : [['0', {}]]; if (!process.env.BASE && !process.env.ONLYALL) for (const l of LINES[k]) for (let n = 1; n <= 3; n++) jobs.push([l + n, { [l]: n }]);
-    if (process.env.ALL || process.env.ONLYALL) jobs.push(['all', Object.fromEntries(LINES[k].map(l => [l, 3]))]);   // 확인용: 전부 3단계
+    const jobs = process.env.ONLYALL ? [] : [['0', {}]]; if (!process.env.BASE && !process.env.ONLYALL) for (const l of LINES[k]) for (let n = 1; n <= 4; n++) if (!process.env.JOBS || process.env.JOBS.split(',').includes(l + n)) jobs.push([l + n, { [l]: n }]);
+    if (process.env.ALL || process.env.ONLYALL) jobs.push(['all', Object.fromEntries(LINES[k].map(l => [l, +(process.env.ALLN || 3)]))]);   // 확인용: 전부 3단계 (ALLN 으로 바꿈)
     for (const [name, up] of jobs) {
       const d = await p.evaluate(([k, up, W, H, N]) => __hg.shot(k, up, W, H, N).toDataURL('image/png'), [k, up, W, H, +(process.env.N || 16)]);
       fs.writeFileSync(path.join(OUT, `${k}_${name}.png`), Buffer.from(d.split(',')[1], 'base64')); process.stdout.write(`${k}_${name} `);

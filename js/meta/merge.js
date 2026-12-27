@@ -3,7 +3,7 @@
 //   모으고 쓰는 수(경험치 · 재화)는 '이 기기에서 늘거나 준 만큼'을 서버 값에 더함 → 두 기기에서 따로 놀아도 둘 다 남고, 쓴 재화가 되살아나지 않음
 import { XP_MAX, betterRaid } from './progress.js';
 
-const COUNT = new Set(['xp', 'plays', 'kills', 'heads', 'wins', 'credits', 'tokens', 'coins', 'samples']);
+const COUNT = new Set(['xp', 'plays', 'kills', 'heads', 'wins', 'credits', 'tokens', 'coins', 'samples', 'rare']);
 const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 export function same(a, b) {
   if (a === b) return true;

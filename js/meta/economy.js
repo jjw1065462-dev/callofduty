@@ -5,12 +5,13 @@
 //   로비 스토어 → 패스 화면 (매일 미션은 패스 화면 안에서 확인)
 //     코인: 판이 끝날 때 성과에 따라 → 스토어의 '스트라타젬 상점'에서 공중 지원·포탑 스트라타젬 구매
 //     샘플: 강습 작전에서 줍고 탈출하면 남음 → 격납고에서 수송기 · 공격기 강화 (hangar.js)
+//     희귀 샘플: 보스(시타델 워커)만 남김 · 탈출하면 남음 → 격납고 마지막 단계(Ⅳ) 강화
 //   처음 가진 것: 주무기 돌격소총 · 보조무기 소음 권총 · 스트라타젬 기관총 · 공중 정밀 타격 (보급 투하는 항상)
 //   매일 미션: 5개 무작위 · 5개를 다 깨면 새로 5개 (하루 2번까지) · 이 기기 시각 자정에 새로 뽑음
 //   테스트: 설정 '테스트: 전부 해제'를 켜면 잠긴 것도 다 씀 (구매 기록은 그대로)
 import { settings } from '../settings.js';
 import { DIFF_MUL } from './progress.js';
-import { LINE, LINES, TIERS, TIER_COST } from './hangar.js';
+import { LINE, LINES, TIERS, TIER_COST, RARE_TIER } from './hangar.js';
 import { DIFFS } from '../modes/difficulty.js';
 
 export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['grenade'], melee: ['knife'], strat: ['mg', 'strike'] };
@@ -127,7 +128,7 @@ export function coinsFor(kind, r) {
 // 작전 완료 보너스 코인 (작전 안의 임무를 모두 깼을 때)
 export const opBonus = (diff) => Math.round(30 * DIFFS[diff].mis * DIFF_MUL[diff] / 5) * 5;
 
-const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, ops: {}, mo: {}, moN: {}, daily: null });
+const blank = () => ({ credits: 0, tokens: 0, coins: 0, samples: 0, rare: 0, items: {}, passes: { base: 1 }, strat: {}, up: {}, ops: {}, mo: {}, moN: {}, daily: null });
 
 export class Economy {
   constructor(account) { this.acc = account; this.onChange = null; }
@@ -158,11 +159,13 @@ export class Economy {
   upLevel(k) { return Math.min(TIERS, this.e.up[k] | 0); }
   upLevels() { return Object.fromEntries(LINES.map(L => [L.k, this.upLevel(L.k)])); }
   upNext(k) { const n = this.upLevel(k); return n >= TIERS ? 0 : TIER_COST[n]; }   // 다음 단계 값 (다 올렸으면 0)
+  upCur(k) { return this.upLevel(k) >= RARE_TIER ? 'rare' : 'samples'; }   // 다음 단계를 무엇으로 사는지
   buyUp(k) {
     if (!LINE[k]) return '없는 강화';
     const cost = this.upNext(k); if (!cost) return '이미 끝까지 강화함';
-    if (this.e.samples < cost) return `샘플이 ${cost - this.e.samples}개 모자랍니다 · 강습 작전에서 모아 탈출하면 남음`;
-    this.e.samples -= cost; this.e.up[k] = this.upLevel(k) + 1; this.save(); return null;
+    const c = this.upCur(k), miss = cost - this.e[c];
+    if (miss > 0) return c === 'rare' ? `희귀 샘플이 ${miss}개 모자랍니다 · 난이도 8 이상 보스가 남김` : `샘플이 ${miss}개 모자랍니다 · 강습 작전에서 모아 탈출하면 남음`;
+    this.e[c] -= cost; this.e.up[k] = this.upLevel(k) + 1; this.save(); return null;
   }
   // ── 작전 진행도 (operations.js): 'TX.5.1' → 작전 번호 × 8 + 깬 임무 비트 ──
   opState(st, diff, ar) {
@@ -242,7 +245,7 @@ export class Economy {
     let credits = smp * C.sample; for (const k of ['bruiser', 'warrior', 'charger', 'giga', 'citadel']) credits += (rec[k] | 0) * C[k];
     if (r.ok) credits += kind === 'pve' ? C.win + (r.diff | 0) * C.winDiff : kind === 'raid' ? C.raid[r.grade] || 0 : 0;
     const coins = coinsFor(kind, r);
-    this.e.credits += credits; this.e.coins += coins; this.e.samples += smp;
+    this.e.credits += credits; this.e.coins += coins; this.e.samples += smp; this.e.rare += r.rare | 0;
     const done = this.progress(rec);
     this.save();
     return { credits, coins, tokens: done.reduce((s, m) => s + m.tok, 0), done };

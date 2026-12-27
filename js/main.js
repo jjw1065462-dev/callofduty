@@ -87,7 +87,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.63.0';
+export const VERSION = '0.64.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -586,7 +586,7 @@ async function boot() {
     res.war = mr ? war.report({ st: M.st, diff: M.diff, k: mr.k, n: mr.n, z: { ...runK }, smp: res.samples | 0 }) : null;   // 해방 전쟁에 반영 (멀티는 저마다 자기 몫)
     const wr = res.war, wl = !wr ? '' : wr.kind === 'none' ? '<span class="dWar">지금은 전선이 아닌 주라 해방도는 오르지 않았습니다.</span>' : `<span class="dWar">${wr.kind === 'def' ? '방어도' : '해방도'} <b>+${pc(wr.gain)}%</b> → ${pc(wr.after)}%${wr.freed ? ' · 해방!' : wr.held ? ' · 방어 성공' : ''}</span>`;
     $('deadTitle').textContent = !res.ok ? '임무 실패' : mr?.full ? `${M.op} 완료` : '임무 성공';
-    const smp = res.samples ? ` · 샘플 ${res.samples} 확보` : res.samplesLost ? ` · 샘플 ${res.samplesLost} 잃음` : '';
+    const smp = (res.samples ? ` · 샘플 ${res.samples} 확보` : res.samplesLost ? ` · 샘플 ${res.samplesLost} 잃음` : '') + (res.rare ? ` · 희귀 샘플 ${res.rare} 확보` : res.rareLost ? ` · 희귀 샘플 ${res.rareLost} 잃음` : '');
     const opLine = !M || M.free ? '' : `${missionPlace(M)} · ${M.op}${mr ? ` ${mr.k}/${mr.n}` : ''}`;
     $('deadText').innerHTML = (opLine ? `<b class="dOp">${opLine}</b>` : '') + (mr ? `<span class="dTok">${mr.n > 1 ? `${mr.k}번째 임무 ` : ''}보상 ${curChip('tokens', mr.tok, true)}${mr.coins ? `작전 완료 ${curChip('coins', mr.coins, true)}` : ''}</span>` : '') + wl
       + `${res.ok ? '탈출 완료.' : res.why}${mr && !mr.full ? ` 이 작전에 남은 임무 ${mr.n - mr.k}개 — 다음 임무는 토큰을 더 많이 줍니다.` : mr?.full ? ' 이 지역에 새 작전이 열렸습니다.' : !res.ok && opLine ? ' 진행도는 그대로입니다.' : ''}<br>거점 ${res.outposts}/${res.outpostsN}${smp} · 목표 ${res.done}/${res.total}${res.sideN ? ` (부가 ${res.side}/${res.sideN})` : ''} · 난이도 ${res.diff} · 처치 ${res.kills} (헤드샷 ${res.heads}) · 명중률 ${res.acc}% · 증원 사용 ${res.used} · ${m}분 ${String(sec).padStart(2, '0')}초`;
@@ -626,7 +626,7 @@ async function boot() {
     const D0 = eco.daily().list.filter(m => !m.done).map(m => ({ m, from: m.n }));
     const ec = eco.finish(kind, { ...r, diff: r.diff ?? getDiff() }, rec);
     // 정산 화면에서 보여 줄 것 (로비로 나갈 때: leave)
-    const got = { credits: ec.credits, coins: ec.coins + (r.mr?.coins | 0), tokens: ec.tokens + (r.mr?.tok | 0), samples: r.samples | 0 }, have = {};
+    const got = { credits: ec.credits, coins: ec.coins + (r.mr?.coins | 0), tokens: ec.tokens + (r.mr?.tok | 0), samples: r.samples | 0, rare: r.rare | 0 }, have = {};
     for (const k in got) have[k] = eco.e[k] | 0;
     AAR.set({ title: `${{ pve: '강습 작전', raid: '급습 작전', mission: '캠페인', range: '사격장' }[kind] || '작전'} 정산`, ok: kind === 'range' || win, lines: x.lines, cur: got, have,
       res: x.total > 0 ? account.award(x.total, { kills: r.kills, heads: r.heads, win }) : null, mis: D0.filter(d => d.m.n > d.from), war: r.war || null });

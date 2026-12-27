@@ -2,7 +2,8 @@
 //   찍기: tools/hangar/shoot.cjs (브라우저로 단계마다 촬영) → tools/hangar/pack.py (기본 사진 + 늘어난 장비 조각으로 나눔)
 import * as THREE from 'three';
 import { planeModel, jetModel } from '../../js/assets/aircraft.js';
-import { podModel, bombModel, turretModel } from '../../js/assets/facilities.js';
+import { bombModel, turretModel } from '../../js/assets/facilities.js';
+import { DropPod } from '../../js/modes/dropPod.js';
 import { bikeModel, buggyModel, lightTankModel } from '../../js/assets/playerVehicles.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -15,6 +16,14 @@ function tex(w, h, draw, rx = 1, ry = 1) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t;
 }
 const rng = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
+
+// 닫힌 투하 포드를 받침틀에 세워 둔 모습
+function podModel() {
+  const P = new DropPod(), g = P.g, st = M(0xc99a22, 0.55, 0.3), dk = M(0x17191b, 0.8); P.body.position.y = 1.0;
+  add(g, new THREE.TorusGeometry(0.72, 0.06, 8, 28), st, 0, 0.78, 0, Math.PI / 2); add(g, new THREE.TorusGeometry(0.86, 0.05, 8, 28), st, 0, 0.06, 0, Math.PI / 2);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; cyl(g, 0.05, 0.05, 0.76, st, Math.cos(a) * 0.79, 0.42, Math.sin(a) * 0.79, 0, 0, 0, 8); box(g, 0.2, 0.06, 0.2, dk, Math.cos(a) * 0.86, 0.03, Math.sin(a) * 0.86); }
+  return g;
+}
 
 // 기체 자리 · 카메라 (보는 점, 방향, 높이각, 화면에 담을 너비, 세로 자리 0~1)
 const SPOT = {
@@ -112,16 +121,25 @@ export function createHangar({ renderer }) {
   // 강화 단계만큼 기체 앞 바닥에 장비를 줄 맞춰 놓음
   function refresh(craft, levels) {
     up = levels || {}; for (const p of props) gear.remove(p); props = [];
-    const n = (k) => up[k] | 0, az = SPOT[craft].az;
-    const put = (make, u, v, ry = 0, s = 1) => { let g = make(); g = g.g || g; const h = new THREE.Group(), q = spot(u, v); h.add(g); h.position.set(q.x, 0, q.z); h.rotation.y = az + ry; h.scale.setScalar(s); h.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material.isMeshBasicMaterial && !o.material.map) o.visible = false; } if (o.isSprite) o.visible = false; }); gear.add(h); props.push(h); };
+    const n = (k) => Math.min(3, up[k] | 0), az = SPOT[craft].az; let elite = false;   // 4단계: 자리는 3단계와 같고 정예 도장 (먹색 + 금빛) + 바닥 주황 빛
+    const gilt = (h, r) => {
+      h.traverse(o => { if (!o.isMesh || !o.visible) return; const f = (m) => { m = m.clone(); if (!m.color) return m; const L = m.color.getHSL({}); if (m.map) m.color.multiply(new THREE.Color(1.5, 0.98, 0.42)); else m.color.setHSL(0.095, L.l > 0.12 ? 0.72 : 0.2, Math.min(0.46, L.l * 1.05)); if ('metalness' in m) { m.metalness = Math.max(m.metalness, 0.55); m.roughness = Math.min(m.roughness, 0.42); } return m; }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); });
+      const glow = tex(256, 256, (c, W) => { const q = c.createRadialGradient(W / 2, W / 2, W * 0.12, W / 2, W / 2, W / 2); q.addColorStop(0, 'rgba(255,150,40,.62)'); q.addColorStop(0.55, 'rgba(255,130,30,.4)'); q.addColorStop(1, 'rgba(255,110,20,0)'); c.fillStyle = q; c.fillRect(0, 0, W, W); });
+      const d = add(h, new THREE.PlaneGeometry(r * 3, r * 3), new THREE.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, toneMapped: false }), 0, 0.02, 0, -Math.PI / 2); d.castShadow = d.receiveShadow = false; d.scale.setScalar(1 / h.scale.x);
+      const g2 = add(h, new THREE.RingGeometry(r, r + 0.07, 56), new THREE.MeshBasicMaterial({ color: 0xff9a30, toneMapped: false }), 0, 0.03, 0, -Math.PI / 2); g2.castShadow = g2.receiveShadow = false; g2.scale.setScalar(1 / h.scale.x);
+    };
+    const put = (make, u, v, ry = 0, s = 1, r = 1.2) => { let g = make(); g = g.g || g; const h = new THREE.Group(), q = spot(u, v); h.add(g); h.position.set(q.x, 0, q.z); h.rotation.y = az + ry; h.scale.setScalar(s); h.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material.isMeshBasicMaterial && !o.material.map) o.visible = false; } if (o.isSprite) o.visible = false; }); if (elite) gilt(h, r); gear.add(h); props.push(h); };
     const yel = M(0xb98f1c, 0.5, 0.25), blk = M(0x17191b, 0.8), gry = M(0x2c3237, 0.55, 0.45), sil = M(0x9aa1a5, 0.35, 0.7), red = M(0xb23a24, 0.5, 0.1);
     const wheel = (g, x, z, R = 0.26, w = 0.18) => { cyl(g, R, R, w, blk, x, R, z, 0, 0, Math.PI / 2, 22); cyl(g, R * 0.5, R * 0.5, w + 0.02, sil, x, R, z, 0, 0, Math.PI / 2, 16); };
     if (craft === 'cargo') {
-      for (let i = 0; i < 1 + n('mag'); i++) put(podModel, 0.07 + i * 0.056, 0.86, 0.5 + i * 0.35, 0.88);   // 투하 상자
+      elite = up.mag > 3;
+      for (let i = 0; i < 1 + n('mag'); i++) put(podModel, 0.07 + i * 0.056, 0.86, 0.35, 0.72);   // 투하 상자
+      elite = up.sen > 3;
       for (let i = 0; i < n('sen'); i++) put(() => turretModel(i === 2, i === 1), 0.325 + i * 0.052, 0.845, 0.35, 1.12);   // 포탑
-      if (n('veh') > 0) put(bikeModel, 0.275, 0.732, 1.0, 1.15);
-      if (n('veh') > 1) put(() => buggyModel('lav'), 0.19, 0.735, 0.75, 1.05);
-      if (n('veh') > 2) put(lightTankModel, 0.082, 0.728, 0.75);
+      elite = up.veh > 3;
+      if (n('veh') > 0) put(bikeModel, 0.275, 0.732, 1.0, 1.15, 1.5);
+      if (n('veh') > 1) put(() => buggyModel('lav'), 0.19, 0.735, 0.75, 1.05, 2.5);
+      if (n('veh') > 2) put(lightTankModel, 0.082, 0.728, 0.75, 1, 3.6);
       return;
     }
     // 폭탄 수레: 난간 · 손잡이 · 바퀴 + 폭탄
@@ -129,14 +147,18 @@ export function createHangar({ renderer }) {
       cyl(g, 0.035, 0.035, 1.5, gry, 0, 0.42, 2.05, Math.PI / 2 - 0.1); box(g, 0.5, 0.05, 0.05, gry, 0, 0.36, 2.78); for (const z of [-0.8, 0.8]) for (const x of [-0.33, 0.33]) box(g, 0.5, 0.12, 0.16, gry, x, 0.6, z);
       for (const x of [-0.72, 0.72]) for (const z of [-0.95, 0.95]) wheel(g, x, z);
       for (let i = 0; i < nb; i++) { const b = bombModel(nap); b.scale.setScalar(0.85); b.position.set(((i % 2) - 0.5) * 0.66, 0.84 + (i > 1 ? 0.5 : 0), 0); g.add(b); } return g; };
+    elite = up.bomb > 3;
     for (let i = 0; i < 1 + n('bomb'); i++) put(cart(i === 0 ? 2 : 4, i === 2), 0.08 + i * 0.104, 0.865, 0.95, 0.95);
     // 대형 폭탄 받침
+    elite = up.boom > 3;
     for (let i = 0; i < n('boom'); i++) put(() => { const g = new THREE.Group(), b = bombModel(false); b.scale.setScalar(1.6); b.position.y = 1.0; g.add(b); for (const z of [-0.62, 0.62]) { box(g, 1.0, 0.16, 0.18, gry, 0, 0.08, z); for (const x of [-0.34, 0.34]) box(g, 0.12, 0.6, 0.16, gry, x, 0.38, z, 0, 0, x > 0 ? -0.5 : 0.5); } return g; }, 0.04 + i * 0.047, 0.72, 0.75, 0.95);
     // 예비 연료통: 뾰족한 앞뒤 + 꼬리 날개
+    elite = up.fast > 3;
     for (let i = 0; i < n('fast'); i++) put(() => { const g = new THREE.Group(), m = M(0x7b8388, 0.38, 0.45), pts = []; for (let k = 0; k <= 24; k++) { const t = k / 24, z = (t - 0.5) * 5; pts.push(new THREE.Vector2(0.46 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0.001, t < 0.3 ? t / 0.6 : t > 0.6 ? 1 - (1 - t) / 0.8 + 0.0 : 0.5) )), 0.7) * (t > 0.6 ? 1 : 1) + 0.004, z)); }
       add(g, new THREE.LatheGeometry(pts, 26), m, 0, 1.0, 0, Math.PI / 2); for (const a of [0, 1, 2]) { const f = new THREE.Group(); f.position.set(0, 1.0, -1.95); f.rotation.z = a * Math.PI * 2 / 3; g.add(f); box(f, 0.03, 0.62, 0.62, m, 0, 0.42, 0); } cyl(g, 0.465, 0.465, 0.07, red, 0, 1.0, 0.55, Math.PI / 2, 0, 0, 26);
       for (const z of [-1.0, 1.0]) { box(g, 0.95, 0.14, 0.16, gry, 0, 0.07, z); for (const x of [-0.32, 0.32]) box(g, 0.1, 0.56, 0.14, gry, x, 0.36, z, 0, 0, x > 0 ? -0.45 : 0.45); } return g; }, 0.2 + i * 0.047, 0.722, 0.75, 0.92);
     // 전원 · 정비차: 흡기 격자 · 문 · 계기판 · 줄 감개
+    elite = up.air > 3;
     for (let i = 0; i < n('air'); i++) put(() => { const g = new THREE.Group(); box(g, 1.5, 0.95, 2.5, yel, 0, 0.92, 0); box(g, 1.54, 0.1, 2.54, blk, 0, 0.44, 0); box(g, 1.3, 0.16, 2.2, gry, 0, 1.45, 0);
       for (let k = 0; k < 7; k++) for (const x of [-0.76, 0.76]) box(g, 0.03, 0.05, 0.85, blk, x, 0.68 + k * 0.09, -0.6); for (const x of [-0.76, 0.76]) { box(g, 0.025, 0.7, 0.03, blk, x, 0.92, 0.1); box(g, 0.025, 0.62, 0.8, gry, x, 0.94, 0.68); box(g, 0.035, 0.07, 0.2, sil, x, 1.1, 0.4); }
       box(g, 1.1, 0.42, 0.04, blk, 0, 1.08, 1.27); for (const x of [-0.32, 0, 0.32]) cyl(g, 0.1, 0.1, 0.03, sil, x, 1.12, 1.3, Math.PI / 2); cyl(g, 0.05, 0.05, 0.5, gry, -0.45, 1.72, -0.7); cyl(g, 0.26, 0.26, 0.42, blk, 0.3, 1.66, 0.4, 0, 0, Math.PI / 2, 20); cyl(g, 0.34, 0.34, 0.04, red, 0.08, 1.66, 0.4, 0, 0, Math.PI / 2, 20); cyl(g, 0.34, 0.34, 0.04, red, 0.52, 1.66, 0.4, 0, 0, Math.PI / 2, 20);

@@ -1,12 +1,14 @@
-// 격납고 화면: 왼쪽 = 기체 사진 + 강화 단계만큼 늘어나는 장비 조각 · 오른쪽 = 강화 4줄 × 3단계 · 샘플로 삼
+// 격납고 화면: 왼쪽 = 기체 사진 + 강화 단계만큼 늘어나는 장비 조각 · 오른쪽 = 강화 4줄 × 4단계 · 샘플로 삼 (마지막 단계만 보스가 남기는 희귀 샘플)
 //   사진은 tools/hangar 의 3D 장면을 미리 찍은 것 (게임 중에 3D 를 더 안 불러옴)
-import { CRAFT, LINES, TIERS } from '../meta/hangar.js';
+import { CRAFT, LINES, TIERS, RARE_TIER } from '../meta/hangar.js';
 import { PHOTOS } from './hangarPhotos.js';
 
 const $ = id => document.getElementById(id);
 export const SAMPLE_ICON = '<svg viewBox="0 0 24 24"><path d="M9 2h6v2l-.8.6v5.1l5 8.6A2.5 2.5 0 0 1 17 22H7a2.5 2.5 0 0 1-2.2-3.7l5-8.6V4.6L9 4z"/><path d="M8.3 15.5h7.4l2 3.6a.7.7 0 0 1-.6 1H6.9a.7.7 0 0 1-.6-1z" fill="#0c1013" opacity=".55"/></svg>';
-const SAM = (n) => `<span class="smp"><i>${SAMPLE_ICON}</i>${(n | 0).toLocaleString()}</span>`;
-const ROM = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+// 희귀 샘플: 보스의 뼈 장갑 조각 (뾰족한 결정 셋)
+export const RARE_ICON = '<svg viewBox="0 0 24 24"><path d="M12 1l4 6.5-1.6 13L12 23l-2.4-2.5L8 7.5z"/><path d="M4.6 8.5L8 13l.7 8L6 21l-3.4-6.5zM19.4 8.5L16 13l-.7 8 2.7 0 3.4-6.5z"/><path d="M12 3.4V20.6L10.6 19 9.4 7.8z" fill="#0c1013" opacity=".38"/></svg>';
+const SAM = (n, rare) => `<span class="smp${rare ? ' rare' : ''}"><i>${rare ? RARE_ICON : SAMPLE_ICON}</i>${(n | 0).toLocaleString()}</span>`;
+const ROM = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'];
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4 12.5l5.2 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg>';
 const LIC = {   // 줄 아이콘 (단색)
   pod: '<path d="M12 2l5 5v8l-2 2h-6l-2-2V7zM5 20h14v2H5z"/><path d="M12 6v7M9.4 10.6L12 13.2l2.6-2.6" stroke="#0c1013" stroke-width="1.7" fill="none"/>',
@@ -26,14 +28,14 @@ export function setupHangarUI(eco, { audio, onChange }) {
   const total = (c) => LINES.filter(L => L.craft === c).length * TIERS;
 
   const lineHtml = (L) => {
-    const n = eco.upLevel(L.k), cost = eco.upNext(L.k), short = cost && eco.e.samples < cost;
+    const n = eco.upLevel(L.k), cost = eco.upNext(L.k), rare = n >= RARE_TIER, short = cost && eco.e[eco.upCur(L.k)] < cost;
     return `<div class="hgLine${n >= TIERS ? ' full' : ''}" data-line="${L.k}"><svg class="hgIc" viewBox="0 0 24 24">${LIC[L.k]}</svg><div class="hgTx" data-w="${L.what}"><b>${L.name}</b><p>${L.desc}</p></div>`
-      + (cost ? `<button class="hgBuy${short ? ' short' : ''}" data-up="${L.k}" aria-label="${L.name} ${n + 1}단계 강화"><small>${ROM[n]}단계 강화</small>${SAM(cost)}</button>` : `<div class="hgMax">${CHECK}강화 완료</div>`)
-      + `<div class="hgTiers"><span>${L.what}</span><ol>${L.t.map((t, i) => `<li class="${i < n ? 'on' : i === n ? 'next' : ''}"><i>${i < n ? CHECK : ROM[i]}</i><em>${t}</em></li>`).join('')}</ol></div></div>`;
+      + (cost ? `<button class="hgBuy${short ? ' short' : ''}${rare ? ' rare' : ''}" data-up="${L.k}" aria-label="${L.name} ${n + 1}단계 강화"><small>${ROM[n]}단계 강화</small>${SAM(cost, rare)}</button>` : `<div class="hgMax">${CHECK}강화 완료</div>`)
+      + `<div class="hgTiers"><span>${L.what}</span><ol>${L.t.map((t, i) => `<li class="${i < n ? 'on' : i === n ? 'next' : ''}${i >= RARE_TIER ? ' rare' : ''}"><i>${i < n ? CHECK : ROM[i]}</i><em>${t}</em></li>`).join('')}</ol></div></div>`;
   };
   function render() {
     if (!box) return;
-    $('hgWallet').innerHTML = `<span class="cur"><i>${SAMPLE_ICON}</i>${eco.e.samples.toLocaleString()}<small>샘플</small></span>`;
+    $('hgWallet').innerHTML = `<span class="cur"><i>${SAMPLE_ICON}</i>${eco.e.samples.toLocaleString()}<small>샘플</small></span><span class="cur rare"><i>${RARE_ICON}</i>${eco.e.rare.toLocaleString()}<small>희귀 샘플</small></span>`;
     $('hgCraft').innerHTML = Object.entries(CRAFT).map(([k, C]) => `<button class="${k === craft ? 'sel' : ''}" data-craft="${k}"><b>${C.name}</b><small>${C.en}</small><u>${Array.from({ length: total(k) }, (_, i) => `<i class="${i < count(k) ? 'on' : ''}"></i>`).join('')}</u></button>`).join('');
     $('hgList').innerHTML = `<div class="hgHead"><b>${CRAFT[craft].name} 강화</b><span>${CRAFT[craft].sub}</span><em>${count(craft)} / ${total(craft)}</em></div>` + LINES.filter(L => L.craft === craft).map(lineHtml).join('');
   }

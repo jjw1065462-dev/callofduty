@@ -302,7 +302,7 @@ export class StrikeOps {
         case 'det': if (s && !s.done && s.boom == null) { s.boom = 12; s.beep = 12; if (s.it) s.it.enabled = false; comms.triggerRadioComms('TF-09 HQ', '동료가 기폭 장치를 설치했다. 12초! 분기점에서 떨어져!', 3); } break;
         case 'al': this.airHeld(m.from | 0, Math.min(AIR_AFTER, +m.h || 0)); break;
         case 'poi': { const P = (this.pois || []).find(q => q.id === m.id); if (P && !P.opened) this.poiFx(P); break; }
-        case 'smp': { const it = this.items.find(q => q.id === m.id); if (it?.pve && !it.pve.got) { it.pve.got = true; it.enabled = false; it.pve.mesh.visible = false; this.samples += it.pve.n; hud.toast(`동료가 샘플 +${it.pve.n} (지금 ${this.samples})`, 2); } break; }
+        case 'smp': { const it = this.items.find(q => q.id === m.id); if (it?.pve && !it.pve.got) { it.pve.got = true; it.enabled = false; it.pve.mesh.visible = false; this.samples += it.pve.n; this.rare += it.pve.r | 0; hud.toast(it.pve.r ? `동료가 희귀 샘플 +${it.pve.r} · 샘플 +${it.pve.n}` : `동료가 샘플 +${it.pve.n} (지금 ${this.samples})`, 2); } break; }
         case 'psmp': this.samples += m.n | 0; break;
         case 'died': if (this.cs?.host) this.loseLife(); break;
         case 'lives': this.lives = m.n; break;
@@ -324,7 +324,7 @@ export class StrikeOps {
   syncState() {
     const all = this.sites.concat(this.outposts || []);
     return { k: 'sync', go: this.planning ? null : this.cs?.go || this.insert, done: this.sites.filter(s => s.done).map(s => s.id), dead: all.flatMap(s => s.targets.map((T, i) => T.dead ? [s.id, i] : null).filter(Boolean)),
-      poi: (this.pois || []).filter(P => P.opened).map(P => P.id), smp: this.items.filter(it => it.pve?.kind === 'sample' && it.pve.got).map(it => it.id), samples: this.samples, lives: this.lives, exfilT: this.exfilT, air: Math.ceil(Math.max(0, this.airT || 0)), boss: this.D?.boss ? this.boss.state() : 0,
+      poi: (this.pois || []).filter(P => P.opened).map(P => P.id), smp: this.items.filter(it => it.pve?.kind === 'sample' && it.pve.got).map(it => it.id), samples: this.samples, rare: this.rare, lives: this.lives, exfilT: this.exfilT, air: Math.ceil(Math.max(0, this.airT || 0)), boss: this.D?.boss ? this.boss.state() : 0,
       valves: this.sites.flatMap(s => (s.valves || []).map((v, i) => v.done ? [s.id, i] : null).filter(Boolean)), cells: this.sites.flatMap(s => (s.cells || []).map((c, i) => c.got ? [s.id, i] : null).filter(Boolean)) };
   }
   // ───── 이어하기 (혼자 하는 좀비 작전): 같은 seed 로 start() 한 뒤 되돌림 ─────
@@ -378,7 +378,7 @@ export class StrikeOps {
       for (const id of m.poi || []) { const P = this.pois.find(q => q.id === id); if (P && !P.opened) this.poiFx(P); }
       if (m.boss) this.boss.apply(m.boss);   // 부서진 자리 · 희귀 샘플
       for (const id of m.smp || []) { const it = this.items.find(q => q.id === id); if (it?.pve) { it.pve.got = true; it.enabled = false; it.pve.mesh.visible = false; } }
-      this.samples = m.samples | 0; this.lives = m.lives ?? this.lives; this.airT = Math.max(this.airT || 0, m.air | 0);
+      this.samples = m.samples | 0; this.rare = m.rare | 0; this.lives = m.lives ?? this.lives; this.airT = Math.max(this.airT || 0, m.air | 0);
       if (m.exfilT != null && this.phase === 'exfil') this.exfilT = m.exfilT;
     } finally { this.rx = false; this.c.comms.triggerRadioComms = say; }
   }
@@ -454,7 +454,7 @@ export class StrikeOps {
       L.push(`<li class="sub opt${left.length ? '' : ' done'}">부가 ${side.length - left.length}/${side.length} · 발견 ${found}/${side.length} · 폭발물로 파괴${kn.length ? ` <em>${kn[0].title}</em>` : left.length ? ' <em>남은 곳은 돌아다니며 찾기</em>' : ''}</li>`);
     }
     const O = this.outposts || [];
-    if (O.length || this.samples) L.push(`<li class="sub opt">적 거점 ${O.filter(o => o.cleared).length}/${O.length} 제압 · 샘플 ${this.samples | 0}${this.mods?.length ? ' · ' + this.mods.map(k => MODS[k].name).join(' · ') : ''}</li>`);
+    if (O.length || this.samples) L.push(`<li class="sub opt">적 거점 ${O.filter(o => o.cleared).length}/${O.length} 제압 · 샘플 ${this.samples | 0}${this.rare ? ` · 희귀 ${this.rare}` : ''}${this.mods?.length ? ' · ' + this.mods.map(k => MODS[k].name).join(' · ') : ''}</li>`);
     L.splice(this.sites.filter(s => !s.side).length, 0, `<li class="${this.phase === 'exfil' ? 'cur' : ''}${this.sites.every(s => s.done || s.side) ? '' : ' wait'}">탈출${this.exfilT != null && this.phase === 'exfil' ? ` <em>${this.exfilT > 0 ? Math.ceil(this.exfilT) + '초' : '탑승!'}</em>` : ''}</li>`);
     const h = L.join('');
     if (h !== this._objsHtml) { this._objsHtml = h; this.ui.objs.innerHTML = h; }
@@ -524,7 +524,7 @@ export class StrikeOps {
     this.surge = false; this.counter = false; this.gigaT = 0;
     for (const m of this.makeMain(opts.op)) this.sites.push(m);   // 주 목표: 작전 하나 (선행 단계 + 최종 단계)
     for (const st of this.sites) if (!st.side) st.seen = !this.fog;   // 연무: 가까이 가야 지도에 정확히
-    this.samples = 0;
+    this.samples = 0; this.rare = 0;
     this.outposts = this.makeOutposts();   // 적 거점 (경 · 중 · 대): 생산 구조물을 부수면 그 거점은 잠잠
     this.pois = this.makePois();           // 관심 지점 (?): 보급 · 샘플 · 지원 무기
     this.cur = null;
@@ -575,7 +575,7 @@ export class StrikeOps {
     this.stop(true); this.tut = tut; this.variant = 'tut'; this.D = DIFFS[1]; this.nP = 1; this.active = true; this.over = false; this.planning = false; this.t = 0;
     this.mods = []; this.modCd = 0.04; this.lives = this.livesMax = this.D.lives; this.phase = 'ops'; this.exfilT = null; this.ship = null; this.calm = { on: true, t: 1e9 }; this.fog = false;
     for (const k of ['events', 'flyers', 'pods', 'falling', 'turrets', 'mines', 'flares', 'beacons', 'shells', 'sites', 'outposts', 'pois', 'items', 'zones']) this[k] = [];
-    this.taken = new Set(); this.markEls = new Map(); this.ui.marks.replaceChildren(); this.op = null; this.cur = null; this.samples = 0; this.nCalls = 0; this.supTaken = 0; this.lastCall = ''; this.airT = 0; this.airHold = {}; this.airMine = true;
+    this.taken = new Set(); this.markEls = new Map(); this.ui.marks.replaceChildren(); this.op = null; this.cur = null; this.samples = 0; this.rare = 0; this.nCalls = 0; this.supTaken = 0; this.lastCall = ''; this.airT = 0; this.airHold = {}; this.airMine = true;
     this.calls = ids.map(id => tuneCall({ id, ...STRATAGEMS[id] }, this.up)); this.cool = this.calls.map(() => 0); this.menu = false; this.aimCall = -1; this.block = false; this.seq = '';
     this.root.visible = true; this.renderCalls(); this.ui.box.hidden = true; this.ui.calls.hidden = !ids.length; document.body.classList.add('pve');
   }
@@ -647,7 +647,7 @@ export class StrikeOps {
     this.over = true;
     this.hx({ k: 'end', ok, why });
     const s = this.c.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
-    const res = { ok, why, samples: ok ? this.samples | 0 : 0, samplesLost: ok ? 0 : this.samples | 0, outposts: (this.outposts || []).filter(o => o.cleared).length, outpostsN: (this.outposts || []).length, op: this.op?.name, mission: this.mission, time: this.t, kills: s.kills, heads: s.heads, acc, done: this.sites.filter(x => x.done).length, side: this.sites.filter(x => x.side && x.done).length, sideN: this.sites.filter(x => x.side).length, used: (this.livesMax ?? this.D?.lives ?? LIVES) - Math.max(0, this.lives), diff: this.D?.n, total: this.sites.length };
+    const res = { ok, why, samples: ok ? this.samples | 0 : 0, samplesLost: ok ? 0 : this.samples | 0, rare: ok ? this.rare | 0 : 0, rareLost: ok ? 0 : this.rare | 0, outposts: (this.outposts || []).filter(o => o.cleared).length, outpostsN: (this.outposts || []).length, op: this.op?.name, mission: this.mission, time: this.t, kills: s.kills, heads: s.heads, acc, done: this.sites.filter(x => x.done).length, side: this.sites.filter(x => x.side && x.done).length, sideN: this.sites.filter(x => x.side).length, used: (this.livesMax ?? this.D?.lives ?? LIVES) - Math.max(0, this.lives), diff: this.D?.n, total: this.sites.length };
     this.c.comms.stopTimer(); this.c.hud.waveBanner(null);
     this.menu = false; this.aimCall = -1; this.seq = ''; document.body.classList.remove('pvMenu', 'pvTyping');
     this.c.onEnd?.(res);
@@ -1105,8 +1105,8 @@ export class StrikeOps {
     }
     if (T.kind === 'sample') {
       if (T.got) return true;
-      this.samples += T.n; it.enabled = false; T.mesh.visible = false; audio.pickup(); T.got = true; this.tx({ k: 'smp', id: it.id });
-      hud.toast(`샘플 +${T.n} (지금 ${this.samples}) · 탈출해야 보상으로 남음`, 2.4); return true;
+      this.samples += T.n; this.rare += T.r | 0; it.enabled = false; T.mesh.visible = false; audio.pickup(); T.got = true; this.tx({ k: 'smp', id: it.id });
+      hud.toast(`${T.r ? `희귀 샘플 +${T.r} · ` : ''}샘플 +${T.n}${T.r ? '' : ` (지금 ${this.samples})`} · 탈출해야 보상으로 남음`, T.r ? 3.2 : 2.4); return true;
     }
     if (T.kind === 'detonate') {   // 가스관 분기점: 기폭 장치 → 12초 뒤 큰 폭발 (멀리 물러나야 함)
       const s = T.site; if (s.done || s.boom != null) return true;
@@ -1149,7 +1149,7 @@ export class StrikeOps {
       return true;
     }
     if (T.kind === 'supply') {
-      const got = weapons.supplyBox({ nades: 2 + (T.plus > 0), stims: 2 + (T.plus > 1) });   // 탄약 절반 · 수류탄 · 주사기 · 방탄판 (모두 최대치까지만)
+      const got = weapons.supplyBox({ nades: 2 + (T.plus > 0) + (T.plus > 2), stims: 2 + (T.plus > 1) });   // 탄약 절반 · 수류탄 · 주사기 · 방탄판 (모두 최대치까지만)
       if (!got.length) { hud.toast('이미 모두 가득 찼습니다', 1.6); return true; }
       audio.pickup(); this.supTaken = (this.supTaken | 0) + 1; this.dropItem(it); this.tx({ k: 'wpk', id: it.nid });   // 멀티: 상자 네 개를 나눠 씀
       hud.toast(`${got.join(' · ')} · 남은 상자 ${it.pod.items.filter(q => q.enabled).length}`, 2.2);
@@ -2102,6 +2102,7 @@ export class StrikeOps {
     });
     for (const o of this.outposts || []) if (o.known && !o.cleared && Math.hypot(o.at[0] - pp.x, o.at[2] - pp.z) < 120) this.placeMark(this.mark('o_' + o.id, `${o.title} ${o.targets.filter(t => t.dead).length}/${o.targets.length}`, 'veh'), [o.at[0], o.at[1] + 4, o.at[2]]);
     for (const o of this.outposts || []) if (o.sample?.enabled && Math.hypot(o.sample.pos.x - pp.x, o.sample.pos.z - pp.z) < 25) this.placeMark(this.mark(o.sample.id, '샘플', 'sup'), [o.sample.pos.x, o.sample.pos.y + 0.8, o.sample.pos.z]);
+    { const B = this.boss?.item; if (B?.enabled) this.placeMark(this.mark('smpB', '희귀 샘플', 'sup'), [B.pos.x, B.pos.y + 1.2, B.pos.z]); }   // 보스가 남긴 것은 멀리서도 보이게
     for (const P of this.pois || []) if (!P.opened && Math.hypot(P.at.x - pp.x, P.at.z - pp.z) < 45) this.placeMark(this.mark('p_' + P.id, '?', 'sup'), [P.at.x, P.at.y + 1.3, P.at.z]);
     if (this.phase === 'exfil') this.placeMark(this.mark('exfil', this.ship ? '탑승' : '탈출', 'ex'), [this.exfil.x, this.exfil.y + 2.5, this.exfil.z]);
     for (const F of this.pods) {   // 포드: 남은 것 개수와 함께 표시 하나

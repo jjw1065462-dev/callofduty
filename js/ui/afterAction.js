@@ -4,14 +4,14 @@ import { levelOf, need, MAX_LV } from '../meta/progress.js';
 import { CUR, missionText } from '../meta/economy.js';
 import { insignia, lvLine } from './accountUI.js';
 import { ICON } from './economyUI.js';
-import { SAMPLE_ICON } from './hangarUI.js';
+import { SAMPLE_ICON, RARE_ICON } from './hangarUI.js';
 import { STATES } from '../meta/operations.js';
 import { orderText, pc } from './warNews.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => Math.round(n).toLocaleString();
-const NAME = { ...CUR, samples: '샘플' }, ART = { ...ICON, samples: SAMPLE_ICON };
-const USE = { credits: '패스를 열 때 씀', coins: '스트라타젬 상점에서 씀', tokens: '패스 안의 보상을 살 때 씀', samples: '격납고에서 기체를 강화할 때 씀' };
+const NAME = { ...CUR, samples: '샘플', rare: '희귀 샘플' }, ART = { ...ICON, samples: SAMPLE_ICON, rare: RARE_ICON };
+const USE = { credits: '패스를 열 때 씀', coins: '스트라타젬 상점에서 씀', tokens: '패스 안의 보상을 살 때 씀', samples: '격납고에서 기체를 강화할 때 씀', rare: '격납고 마지막 Ⅳ단계 강화에 씀' };
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7l-2.2-2.2-8.3 8.7-3.3-3.3z"/></svg>';
 
 export class AfterAction {
@@ -32,7 +32,7 @@ export class AfterAction {
     }, true);
   }
   get open() { return !this.el.hidden; }
-  // d: { title, ok, res: account.award 결과 | null, lines: [[이름, 점수]], cur: { credits, coins, tokens, samples } 얻은 양, have: 지금 가진 양, mis: [{ m, from }] 이번 판에 나아간 매일 미션 }
+  // d: { title, ok, res: account.award 결과 | null, lines: [[이름, 점수]], cur: { credits, coins, tokens, samples, rare } 얻은 양, have: 지금 가진 양, mis: [{ m, from }] 이번 판에 나아간 매일 미션 }
   set(d) { this.data = d; }
   get pending() { return !!this.data; }
   // 보여 준 뒤 then(). label: 마지막 단추 글자
@@ -87,7 +87,7 @@ export class AfterAction {
   }
   // 3. 보상: 재화마다 얻은 양 · 가진 양
   pCur({ cur, have }) {
-    const L = ['credits', 'coins', 'tokens', 'samples'].filter(k => cur[k] > 0);
+    const L = ['credits', 'coins', 'tokens', 'samples', 'rare'].filter(k => cur[k] > 0);
     this.body.innerHTML = `<h3 class="aaT">보상</h3><ul class="aaCur">${L.map(k => `<li class="${k}"><i>${ART[k]}</i><div><b>${NAME[k]}</b><small>${USE[k]}</small></div><strong>0</strong><span></span></li>`).join('')}</ul>`;
     const li = [...this.body.querySelectorAll('li')]; let said = 0;
     this.play(0.7 + L.length * 0.45, (k) => {
