@@ -1,7 +1,7 @@
 // CITY FRONT — 진입점, 게임 루프
 import * as THREE from 'three';
 import { initPhysics, Physics, PLAYER_QUERY, PLAYER_GROUPS } from './physics.js';
-import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHONE, sessionLow } from './settings.js';
+import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHONE, sessionLow, holdSetting } from './settings.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
@@ -37,7 +37,7 @@ import { Soldiers, Soldier, seatedFigure, voiceHook } from './enemies/soldier.js
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
-import { Effects, bloodMaterial } from './fx/effects.js';
+import { BLOOD, Effects, bloodMaterial } from './fx/effects.js';
 import { growMaterial } from './fx/wounds.js';
 import { Audio } from './fx/audio.js';
 import { Weapons } from './weapons/weapons.js';
@@ -87,7 +87,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.64.0';
+export const VERSION = '0.65.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -98,6 +98,9 @@ const CAMP = MAPID === 'campaign';   // 캠페인 맵 (넓은 항구)
 const SHIPMAP = MAPID === 'ship';    // 임무 2 화물선 맵 (기본 항구 + 올라갈 수 있는 화물선)
 const ZONE = MAPID === 'zone';       // 격리구역 7지구 (강습 작전 ② 좀비 전용: 넓은 폐허 들판)
 const TUTC = ZONE && new URLSearchParams(location.search).get('camp') === '1';   // 훈련소 맵 (기본 훈련 전용 · world/zone/camp.js)
+const STORY = ZONE && !TUTC ? new URLSearchParams(location.search).get('story') : null;   // 캠페인 이야기 맵 (p1: 프롤로그 첫 전투 · world/zone/front.js)
+if (STORY) holdSetting('operator', STORY === 'p2' ? 'heavy' : 'base');   // 이야기의 주인공 (저장된 내 대원은 그대로)
+const FIXZ = TUTC || !!STORY;        // 들판 엔진을 쓰지만 좀비 작전이 아닌 고정 맵
 const RAID = MAPID === 'raid';       // 급습 작전 실내 맵 (rm = 어느 건물인지: world/raidMaps.js)
 const RMAP = RAID ? raidMapById(new URLSearchParams(location.search).get('rm') || getRaidMap()).id : null;
 if (RMAP) setRaidMap(RMAP);   // 주소로 들어온 맵을 고른 맵으로 (로비 표시 · 다시하기와 맞춤)
@@ -156,12 +159,13 @@ async function boot() {
   await loadStep(0.7, '도시 짓는 중…');
   mark('도시: 지형');
   const BUILT_DIFF = builtDiff(), SEED = mapSeed();   // 좀비 작전 맵: 임무마다 정해진 seed · 난이도별 무너짐 정도
-  const CUR_MIS = ZONE && !TUTC ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
+  const CUR_MIS = ZONE && !FIXZ ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
   // 환경: 임무를 고른 주의 환경 (숲 · 해안 · 설원 · 산악 · 사막 · 평원 · 늪지 · 도심). ?bio= 는 시험용
-  const BIO = TUTC ? BIOMES.desert : ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
-  const WRECK = ZONE && !TUTC && BUILT_DIFF >= 8; PARTS.on = WRECK;   // 보스가 나오는 난이도: 배경을 부술 수 있게 조각 목록을 적어 둠
+  const FRONT = STORY ? await import('./world/zone/front.js') : null;
+  const BIO = TUTC ? BIOMES.desert : FRONT ? FRONT.frontBio() : ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
+  const WRECK = ZONE && !FIXZ && BUILT_DIFF >= 8; PARTS.on = WRECK;   // 보스가 나오는 난이도: 배경을 부술 수 있게 조각 목록을 적어 둠
   const zoneOpt = { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP, bio: BIO, renderer, quality: settings.quality };
-  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : TUTC ? await (await import('./world/zone/camp.js')).buildCamp(scene, physics, M, kit, { bio: BIO, renderer, quality: settings.quality }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
+  const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : TUTC ? await (await import('./world/zone/camp.js')).buildCamp(scene, physics, M, kit, { bio: BIO, renderer, quality: settings.quality }) : FRONT ? await FRONT.buildFront(scene, physics, M, kit, { bio: BIO, renderer, quality: settings.quality }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
   const light = ZONE ? await setupBioLighting(scene, settings.quality, renderer, BIO) : await setupLighting(scene, settings.quality, renderer, null); if (ZONE) light.ground = level.ground;
   mark('도시: 밤');
@@ -195,10 +199,10 @@ async function boot() {
   // ?uniform: 적 병사에 사진 장비 입히기 (시험 중)
   mark('병사 모델');
   // 격리구역(좀비) 맵에는 병사가 나오지 않음 → 병사 모델 6벌을 불러오지 않음 (휴대폰 메모리 약 100MB 절약 · 로딩도 빨라짐)
-  const soldierSet = ZONE ? { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? (RAID && LITE ? [7, 20] : [14, 36]) : RAID && LITE ? [4.5, 14] : [8, 24], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
+  const soldierSet = ZONE && !STORY ? { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? (RAID && LITE ? [7, 20] : [14, 36]) : RAID && LITE ? [4.5, 14] : [8, 24], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
   const plainN = RAID ? level.raid.cfg.plain ?? Math.min(LITE || RMP ? 5 : 6, Math.ceil(level.dummySpots.length * 0.6)) : 0;   // 급습: 용의자 열에 여섯쯤은 사복 (나머지는 무장 조직원 차림)
   const ARAB = RAID && level.raid.cfg.folk === 'arab';   // 중동 맵: 용의자 · 민간인 모두 아랍인
-  const dummies = new Soldiers(scene, soldierSet, ZONE || ARAB ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
+  const dummies = new Soldiers(scene, soldierSet, (ZONE && !STORY) || ARAB ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
   if (RAID && level.raid.zones) dummies.unseen = (p) => !level.raid.visAt(p);   // 큰 급습 맵: 안 보이는 사람은 덜 자주 계산
   // 급습: 민간인 · 인질 (헬멧 · 장비 없는 맨얼굴 모델, 체형 2가지)
   let civs = [], kids = [];
@@ -237,6 +241,7 @@ async function boot() {
   };
   setOperator(ownTpl());
   const avatars = new Avatars(scene, operatorTpl, physics);   // 멀티: 동료 대원 (같은 플레이어 모델)
+  if (STORY) { BLOOD.rough = 0.5; BLOOD.env = 0.3; }
   const effects = new Effects(scene, kit.vfx.textures); effects.view = camera;
   effects.physics = physics;
   // 상처 자국 셰이더 미리 만들기용 (안 보이는 견본 1개 — 첫 총상 때 멈칫 방지)
@@ -304,7 +309,7 @@ async function boot() {
   const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
   dummies.setupAI({
     physics, player, camera, effects, audio, hud, grenades, flashTex: kit.vfx.textures.flash,
-    onPlayerHit: (dmg, from, kind, round) => playerHit(dmg, from, kind, round),
+    onPlayerHit: (dmg, from, kind, round) => { if (!(story?.shield > 0)) playerHit(dmg, from, kind, round); },   // shield: 이야기 연출로 못 움직이는 동안
   });
   for (const c of [...civs, ...kids]) c.brain = null;   // 민간인: AI 두뇌 없음 (raidPeople 이 조종)
   function playerHit(dmg, from, kind, round) {   // round: 용의자가 쓴 무기 (급습 방패가 막는지)
@@ -320,7 +325,7 @@ async function boot() {
   }
   // 총소리: 소총은 멀리까지 (들은 적은 교전), 소음 권총은 가까운 적만 '의심'. 소음 권총 탄착음도 바로 옆 적에게 들림
   ctx.onShot = (pos, quiet) => { cr.noise(pos, quiet || 0); shotNoise(pos, quiet); };
-  const shotNoise = (pos, quiet) => { if (quiet === 'mid') dummies.noise(pos, 13, 'quiet'); else if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); people?.heard(pos, quiet === 'mid' ? 9 : quiet ? 5 : 22); };
+  const shotNoise = (pos, quiet) => { if (!quiet && gameMode === 'campaign') story?.battle.onShot(); if (quiet === 'mid') dummies.noise(pos, 13, 'quiet'); else if (quiet) dummies.noise(pos, 7, 'quiet'); else dummies.noise(pos, hearR()); zombies?.noise(pos, quiet ? 6 : 32); people?.heard(pos, quiet === 'mid' ? 9 : quiet ? 5 : 22); };
   ctx.onImpact = (pos) => { cr.noise(pos, 'imp'); dummies.noise(pos, 4.5, 'quiet'); };
   hud.onAlarm = (full) => audio.detect(full);
   // 사람이 맞거나 쓰러질 때: 신음 · 숨 끊어지는 소리 · 몸이 바닥에 닿는 소리 (soldier.js 가 부름)
@@ -338,9 +343,18 @@ async function boot() {
   comms.compass.hidden = true;
   const BTS = level.campaign?.bt || null;   // 블랙 타이드 세트 (캠페인 맵)
   const fx = makeFx();
+  let story = null, storyDef = null;   // 캠페인 이야기 (campaign/story.js · prologue.js) — 이야기 맵에서만
   const mission = new Mission({ soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, comms, objective, fx,
-    onComplete: (res, best, prev) => missionDone(res, best, prev), onFail: (why) => missionFail(why) });
+    onComplete: (res, best, prev) => { const end = () => missionDone(res, best, prev), c = story && missionDef.outro?.(story); if (c) playCine(c, end); else end(); }, onFail: (why) => missionFail(why) });
   let missionDef = null;
+  if (STORY) {
+    const [A, P] = await Promise.all([import('./campaign/story.js'), import('./campaign/prologue.js')]);
+    story = new A.Story({ kit, scene, level, physics, ground: level.ground, rect: FRONT.RECT, player, camera, effects, audio, hud, weapons, grenades, foes: dummies, tpl: operatorTpl, civTpl: await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }), flashTex: kit.vfx.textures.flash, comms, objective, light, renderer, lite: LITE, phone: PHONE,
+      setHud: (m) => setHud(m), playCine: (c, f) => playCine(c, f), voice: (s, k) => voiceHook.fn?.(s, k), loadOp: (id) => loadOperator(id, operatorTpl) });
+    storyDef = P.STORY[STORY]({ level, lite: LITE, phone: PHONE, story }); mission.c.story = story; Object.assign(fx, storyDef.fx || {}); hud.allies = () => gameMode === 'campaign' ? story.battle.allies : [];
+    comms.near = new Set(['레이스', ...storyDef.squad.flatMap(s => [s.name, s.full])]);
+    mark('소대원 모델'); await story.dress(storyDef.squad); await storyDef.load?.(story);
+  }
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
     explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res), onBossDown: () => { runK.citadel = (runK.citadel | 0) + 1; } });   // 보스: 분대 모두의 전과
@@ -377,9 +391,9 @@ async function boot() {
     onKill: () => { stats.kills++; hud.kill(false, 'ram'); audio.kill(); }, onShot: (pos) => ctx.onShot(pos, false), onShotFx: (...a) => cfx.shot(...a) });
   strike.c.pveh = pveh; pveh.net = strike; cfx.o.postMuzzle = (slot) => pveh.postMuzzle(slot); player.rideHit = (amt, kind) => pveh.riderHit(amt, kind);
   zombies.corpses = new CorpseField(scene, physics, { max: PHONE ? 80 : LITE ? 120 : 240 });   // 쓰러진 좀비: 저품질 정적 시체로 오래 남김
-  if (CAMP || ZONE) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
+  if (CAMP || (ZONE && !STORY)) setTimeout(() => zombies.load(), ZONE ? 300 : 2500);
   // 격리구역: 멀리서 떠도는 수백 마리 (가까이 오면 진짜 좀비로)
-  const farHorde = ZONE && !TUTC ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: BIO.id === 'city' ? ZCFG.river + 8 : 6 - ZCFG.bound, ground: level.ground }) : null;
+  const farHorde = ZONE && !FIXZ ? new FarHorde(scene, { n: PHONE ? 150 : LITE ? 220 : 420, half: ZCFG.bound - 6, minZ: BIO.id === 'city' ? ZCFG.river + 8 : 6 - ZCFG.bound, ground: level.ground }) : null;
   const zCap = PHONE ? 32 : LITE ? 40 : 66;
   const promote = (x, z, yaw) => {
     if (zombies.alive() >= zCap || !zombies.ready('walker')) return false;
@@ -439,15 +453,18 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
 
   const MODE_LABEL = { range: '사격장 · 베타', pve: '강습 작전 1 · 병사 · 베타', pvez: '강습 작전 2 · 좀비 · 베타', raid: '급습 작전 · 베타', tut: '기본 훈련', coop: '합동 정찰 · 멀티 시험' };
-  const CAMP_LOCK = true;   // 캠페인 잠금 (풀 때 false)
+  if (STORY) $('tSquad').hidden = false;
+  const CAMP_LOCK = true;   // 예전 항구 임무 3개 잠금 (새 이야기에 맞게 고칠 때까지 · 이야기 자체는 아래 CHAPTERS)
   const startMission = (def, fromCp, pointerType, opts = {}) => {
     applyLoadout();
     if (strike.active) { strike.stop(); zombies.clear(); weapons.clearGear(); player.spawn = level.spawn; }
     gameMode = 'campaign'; missionDef = def;
     campUi(true);
+    if (def.squad) { weapons.fixLoadout('rifle', 'pistol'); document.body.classList.add('story'); awarded = false; }
     mission.start(def, fromCp, opts.fromStep ?? null);
-    hud.killLabel = '적 처치'; hud.scoreFn = null; hud.stealthMode = true;
+    hud.killLabel = '적 처치'; hud.scoreFn = null; hud.stealthMode = !def.squad;
     $('modeLabel').textContent = def.title;
+    if (def.squad) { if (!opts.intro) play(pointerType); return; }
     if (opts.intro) return;   // 인트로 컷신이 이어서 조작을 넘겨줌
     play(pointerType);
     if (!fromCp && !opts.fromStep) setTimeout(() => { if (state === 'playing') hud.toast('C 두 번: 엎드려 포복 · F: 근접 공격 (뒤에서 치면 한 번에)', 5); }, 1200);
@@ -467,7 +484,7 @@ async function boot() {
   const INTRO_KEY = 'cityfront.intro.bt1';
   // 캠페인 잠시 막음 (개편 중): 목록은 보이지만 출격 불가
   function campLocked() { audio.hudBlip?.(0); hud.toast('캠페인은 개편 중입니다', 2.6); const c = $('clCur'); c.innerHTML = '<b>캠페인 개편 중</b>  |  지금은 OPERATIONS 의 강습 작전을 플레이하세요'; c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
-  document.querySelector('#clMenu [data-panel="camp"]')?.classList.add('locked');
+  if (CAMP_LOCK) $('clList').hidden = $('clBrief').hidden = true;
   let lastPointer = null;
   addEventListener('pointerdown', (e) => { if (e.pointerType) lastPointer = e.pointerType; if (e.pointerType === 'touch' && document.pointerLockElement) document.exitPointerLock(); }, true);   // 트랙패드로 하다가 손가락을 대면 잠금을 풂
   const setHud = (m) => { const h = $('hud'); h.hidden = false; h.classList.toggle('cine', m === 'cine'); if (m === 'boot') h.classList.add('boot'); };
@@ -488,16 +505,34 @@ async function boot() {
     $('hud').classList.remove('cine');
     play(document.pointerLockElement ? 'mouse' : null);
   }
+  // 이야기 컷신 (cutscene.js): 게임 도중에도 이어서 틀 수 있음. 끝나면 그 자리에서 다시 조작
+  function playCine(c, onEnd) {
+    if (!c) { onEnd?.(); return; }
+    state = 'intro'; input.active = false; input.releaseTouches(); grenades.hidePreview(); menu.hideAll(); $('clickHint').hidden = true; bigMap.open && mapShow(false);
+    story.cut.play(c, (skipped) => { $('hud').classList.remove('cine'); if (!c.keep) play(document.pointerLockElement ? 'mouse' : null); onEnd?.(skipped); });
+  }
+  // 이야기 맵의 첫 화면: 제목 · 이어서 하기 · 처음부터 (주소의 pt = 로비에서 누른 방식)
+  const storyAsk = () => {
+    menu.hideAll(); $('hud').hidden = true; operator.root.visible = false; state = 'result'; input.active = false; tutAsk = true;
+    const D = storyDef, v = D.view || [0, 2, 0, 0, 0]; camera.position.set(v[0], v[1], v[2]); camera.rotation.set(v[4], v[3], 0, 'YXZ'); camera.updateMatrixWorld();
+    const sv = loadCampaign()[D.id], cont = sv?.cp ? sv : null, go = (cp, p) => storyGo(cp, p === 'touch' || p === 'pen' ? 'touch' : 'mouse');
+    tutScreen({ tag: `${D.sub} · ${D.place}`, title: D.title, text: D.desc, btns: [...(cont ? [{ t: '이어서 하기', primary: true, go: (p) => go(true, p) }] : []), { t: cont ? '처음부터' : '시작', primary: !cont, go: (p) => go(false, p) }, { t: '로비로', go: () => { location.href = location.pathname; } }] });
+  };
+  const storyGo = (cp, pt) => {
+    audio.init(); tryFull(); if (pt === 'mouse') lockPointer(); menu.hideAll(); tutAsk = false; operator.root.visible = false;
+    physics.world.step();   // 아직 한 번도 안 돌았으면 바닥 광선이 빗나감 (길찾기 격자가 막힌 것으로 앎)
+    const c = !cp && storyDef.intro?.(story); startMission(storyDef, cp ? true : null, pt, { intro: !!c }); if (c) playCine(c, () => {});
+  };
   // 컷신 중: 입력 잠금, 세계(병사·물리)는 계속 돌아감. 적은 플레이어를 못 봄 (player.cine)
   function cineFrame(dt) {
-    input.consumeLook();
-    cine.update(dt);
+    input.consumeLook(); const C = story?.cut.on ? story.cut : cine;
+    C.update(dt); if (state !== 'intro') return;
     acc += dt; let n = 0;
-    while (acc >= STEP && n < 5) { player.fixedUpdate(STEP, { move: { x: 0, y: 0 }, sprint: false, ads: false }); physics.world.step(); dummies.afterStep(); acc -= STEP; n++; }
+    while (acc >= STEP && n < 5) { player.fixedUpdate(STEP, { move: { x: 0, y: 0 }, sprint: false, ads: false }); physics.world.step(); dummies.afterStep(); story?.battle.afterStep(); acc -= STEP; n++; }
     if (n === 5) acc = 0;
     physics.sync();
-    if (cine.fp) weapons.update(dt, { fire: false, ads: false, sprinting: false, autoFire: false });
-    dummies.update(dt, player.position(), acc / STEP);
+    if (C.fp) weapons.update(dt, { fire: false, ads: false, sprinting: false, autoFire: false });
+    dummies.update(dt, player.position(), acc / STEP); story?.update(dt, acc / STEP); updateBooms(dt);
     comms.update(dt, { yaw: player.yaw, eye: camera.position, target: mission.target() });
     objective.update(dt, camera.position);
     if ($('hud').classList.contains('boot')) hud.update(dt, { player, weapons, stats, prompt: null, aim, yaw: player.yaw, dummies, eye: camera.position });
@@ -1195,6 +1230,7 @@ async function boot() {
     $('nvTag').hidden = !on; $('tNV').classList.toggle('lit', on);
   };
   const quit = () => {
+    if (STORY) { mission.stop(); location.href = location.pathname; return; }   // 이야기 맵에는 로비를 두지 않음
     if (rtut) { setTutDone('raid'); location.href = location.pathname; return; }   // 훈련 건물에는 로비를 두지 않음
     if (tutClean()) { if (tutNext === 'later' && account.needsLogin) account.guest(); location.href = location.pathname; return; }   // 훈련소에도 (계정 만들기는 로비로 돌아가면 저절로 물어봄)
     grenades.clearGhosts?.(); cfx.clear();
@@ -1271,7 +1307,7 @@ async function boot() {
   $('btnDeadMap').addEventListener('click', (e) => { audio.init(); const pt = e.pointerType; leave('다른 임무 고르기', () => toMap(pt)); });
   const menu = new Menu({ action: (k, pt) => menuAct(k, pt), start, resume: play, retry: (pt) => leave($('btnRetry').textContent, () => retry(pt)), quit: () => { if (gameMode === 'range' && stats.kills) grant('range', stats); leave('로비로', quit); }, fullscreen,
     campaign: () => { location.href = location.pathname + '?map=campaign'; },
-    resultRetry: (pt) => leave($('btnResRetry').textContent, () => gameMode === 'raid' ? (cr.on ? (quit(), coop.open()) : raidRetry(pt)) : startMission(missionDef, null, pt)) });
+    resultRetry: (pt) => leave($('btnResRetry').textContent, () => gameMode === 'raid' ? (cr.on ? (quit(), coop.open()) : raidRetry(pt)) : STORY ? storyGo(false, pt) : startMission(missionDef, null, pt)) });
   // 설정 화면의 버튼: 튜토리얼 다시 하기 · 계정 (로비에서만)
   const menuAct = (k, pt) => {
     if (k === 'acct') { acctUI.open(false, 'up'); return; }
@@ -1309,17 +1345,22 @@ async function boot() {
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     if (stats.kills > b.kills) { b.kills = stats.kills; b.acc = acc; saveBest(b); }
   };
+  // 캠페인: 이야기 장 고르기 (장마다 다른 맵으로 불러옴)
+  const CHAPTERS = [
+    { id: 'p1', no: '프롤로그 1', title: '해로 크릭', sub: '버지니아주 해로 크릭 // 05:52', img: 'camp_p1.jpg', desc: '갓 임관한 레이스 소위가 부소대장 헤이즈 중사와 함께 2소대를 이끌고 첫 전투에 나선다. 여덟 시까지 본대가 지나갈 길을 열어야 한다. 돌아올 거라고 생각하는 사람은 아무도 없다.', foot: [['주인공', '레이스 소위'], ['인원', '1명']] },
+    { id: 'p2', no: '프롤로그 2', title: '준비 중', sub: '다음 업데이트', img: 'mis_x.jpg', soon: true, desc: '니콜 소령의 팀. 다음 업데이트에서 이어집니다.', foot: [] },
+  ];
   const showBest = () => {
     const b = loadBest(), parts = [];
     if (b) parts.push(`처치 ${b.kills} · 명중률 ${b.acc}%`);
     $('bestLine').textContent = parts.length ? `이 기기 최고 기록: ${parts.join(' / ')}` : '';
     // 프로필 카드 (이 기기 기록)
-    const cs = loadCampaign(), done = MISSIONS.filter(m => cs[m.id]?.best).length;
+    const cs = loadCampaign(), CH = CHAPTERS.filter(c => !c.soon), done = CH.filter(c => cs[c.id]?.best || cs[c.id]?.done).length;
     const L = account.level;
     $('acctLabel').textContent = account.user ? account.user.email : '게스트 · 로그인'; menu.ctrls['@acct'].input.textContent = account.user ? '내 계정' : '만들기 · 로그인';
     $('clProfile').innerHTML = `<div class="pfTop"><i class="pfAv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><u></u></i><div class="pfId"><b>${account.callsign}</b><span>LV. ${L.lv}${account.stateShort}</span></div></div>
       <div class="pfXp"><div class="pfBar"><span style="width:${Math.round(L.frac * 100)}%"></span></div><em>${lvLine(L).replace(/^Lv \d+ · /, '')}</em></div>
-      <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${done}/${MISSIONS.length} 작전 완료</span></div>`;
+      <div class="pfRow"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>캠페인 ${done}/${CH.length} 완료</span></div>`;
   };
   // 계정: 같은 기기는 로그인 상태를 기억 (처음 한 번만 물어봄)
   const acctUI = setupAccountUI(account, { onClose: () => { showBest(); warSoon(); }, onState: () => showBest() });
@@ -1341,6 +1382,17 @@ async function boot() {
   $('raidMaps').querySelector('.diffRow').innerHTML = RAID_MAPS.map((m, i) => `<button data-rm="${m.id}"${m.co ? ' class="co"' : ''}>${i + 1} ${m.name}</button>`).join('');
   $('raidMaps').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; e.stopPropagation(); setRaidMap(b.dataset.rm); drawOpDetail(); });
   let panel = null, opSel = 'raid';
+  let chSel = 'p1';
+  const chapter = () => CHAPTERS.find(c => c.id === chSel), chState = (c) => { const sv = loadCampaign()[c.id]; return c.soon ? 'soon' : sv?.cp ? 'cont' : sv?.done || sv?.best ? 'done' : ''; };
+  const drawChapters = () => {
+    const c = chapter(), st = chState(c), R = $('chRow'), N = { soon: '준비 중', cont: '진행 중', done: '완료' };
+    if (!R.children.length) for (const x of CHAPTERS) { const b = document.createElement('button'); b.className = 'opCard'; b.dataset.ch = x.id; b.style.setProperty('--img', `url(assets/ui/${x.img})`); b.innerHTML = `<i>${x.no}</i><em class="lzBdg"></em><b>${x.title}</b><span>${x.sub.split(' // ')[0]}</span>`; b.addEventListener('click', () => { audio.init(); if (chSel !== x.id) audio.hudBlip?.(0); chSel = x.id; setPanel('camp'); }); R.append(b); }
+    for (const b of R.children) { const x = CHAPTERS.find(y => y.id === b.dataset.ch), t = chState(x), e = b.querySelector('.lzBdg'); b.classList.toggle('sel', x.id === chSel); b.classList.toggle('soon', t === 'soon'); e.hidden = false; e.textContent = N[t] || 'NEW'; }
+    $('chTitle').textContent = c.soon ? c.no : c.title; $('chSub').textContent = c.sub; $('chDesc').textContent = c.desc; $('chBdg').hidden = !st; $('chBdg').textContent = N[st] || '';
+    $('chFoot').innerHTML = c.foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>'); $('chFoot').hidden = !c.foot.length;
+    $('clStartT').textContent = c.soon ? '준비 중' : st === 'cont' ? '이어서 하기 [SPACE]' : '시작 [SPACE]'; $('clStartS').textContent = c.soon ? '다음 업데이트' : `${c.no}부 · ${c.title}`;
+    $('clCur').innerHTML = c.soon ? '<b>준비 중</b>  |  다음 업데이트에서 이어집니다' : `SELECTED: <b>${c.no}부 · ${c.title}</b>  |  맵을 불러옵니다`;
+  };
   // 작전 모드 상세 (로비 왼쪽 카드)
   const OPINFO = {
     range: { sub: '포트 그레이헤이븐 // 훈련', desc: '가만히 있는 표적으로 사격과 조작을 연습합니다.', foot: [['맵', '포트 그레이헤이븐'], ['표적', '고정'], ['시간', '제한 없음']] },
@@ -1381,7 +1433,7 @@ async function boot() {
       if (r.left < q.left) row.scrollLeft += r.left - q.left - 6; else if (r.right > q.right) row.scrollLeft += r.right - q.right + 6; } }
     const m = lobby?.current();
     $('clCur').innerHTML = 'SELECTED: <b>' + (id === 'ops' ? OPN[opSel] : id === 'camp' ? (m ? `작전 ${String(m.no).padStart(2, '0')} · ${m.title}` : '캠페인') : '—') + '</b>  |  ' + (id === 'ops' && (opSel === 'raid' ? RMAP !== getRaidMap() : opSel !== 'pvez' && (CAMPUI || ZONE || RAID)) ? '맵을 불러옵니다' : opSel === 'pvez' && id === 'ops' ? '지역을 고르세요' : '매칭 대기 중');
-    if (id === 'camp' && CAMP_LOCK) $('clCur').innerHTML = '<b>캠페인 개편 중</b>  |  잠시 플레이할 수 없습니다';
+    if (id === 'camp') drawChapters();
     if (id === 'ops') drawOpDetail();
     if (0) $('clCur').textContent = id === 'ops' ? `SELECTED MODE: ${OPN[opSel]}${(opSel === 'pve' ? !CAMP : opSel === 'pvez' ? !ZONE : CAMPUI || ZONE) ? ' — 맵을 불러옵니다' : ''}`
       : id === 'camp' ? (m ? `CURRENT OPERATION: ${String(m.no).padStart(2, '0')} — ${m.title}${m.en ? ' · ' + m.en : ''}` : 'OPERATION BLACK TIDE — 캠페인 맵을 불러옵니다') : id === 'gear' ? `PRIMARY: ${WEAPONS[SLOT_ORDER[0]].name}` : id === 'pass' ? 'STORE · 스토어' : id === 'hangar' ? 'HANGAR · 격납고' : `TASK FORCE 09 · 출격 대원: ${opById(settings.operator).name}`;
@@ -1435,7 +1487,7 @@ async function boot() {
   account.onChange = () => refreshEco();
   for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
   const lobbyGo = (pt) => {
-    if (panel === 'camp') { if (CAMP_LOCK) campLocked(); else if (lobby) lobby.go(pt); else location.href = location.pathname + '?map=campaign'; }
+    if (panel === 'camp') { const c = chapter(); if (c.soon) { audio.hudBlip?.(0); hud.toast('다음 업데이트에서 이어집니다', 2.2); } else location.href = location.pathname + '?map=zone&story=' + c.id; }
     else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); openWarMap({ pointer: pt }); } else start(opSel, pt); }
   };
   $('clStart').addEventListener('pointerdown', (e) => { $('clStart').pt = e.pointerType; });
@@ -1452,6 +1504,7 @@ async function boot() {
     if (panel === 'gear') { if (e.code === 'Escape') { e.preventDefault(); setPanel('ops'); } else if (gearUI.key(e.code)) e.preventDefault(); return; }
     if (panel === 'hangar') { if (e.code === 'Escape') { e.preventDefault(); setPanel('ops'); } else if (hangar.key(e.code)) e.preventDefault(); return; }
     if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); lobbyGo('mouse'); }
+    else if (panel === 'camp' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); const i = CHAPTERS.findIndex(c => c.id === chSel), n = CHAPTERS.length; chSel = CHAPTERS[(i + (/Down|Right/.test(e.code) ? 1 : n - 1)) % n].id; setPanel('camp'); }
     else if (panel === 'ops' && /^Arrow(Up|Down|Left|Right)$/.test(e.code)) { e.preventDefault(); opSel = OPS[(OPS.indexOf(opSel) + (/Down|Right/.test(e.code) ? 1 : OPS.length - 1)) % OPS.length]; setPanel(panel); }
   });
   // 모드 카드는 고르기만 함. 시작은 아래 큰 버튼 (또는 SPACE)
@@ -1822,7 +1875,7 @@ async function boot() {
       player.reloadLock = !riding && weapons.isReloading() && !isLight(weapons.current);   // 중량 무기: 재장전이 끝날 때까지 달리기 · 점프 · 다이빙 못 함
       player.fixedUpdate(STEP, { move: riding ? { x: 0, y: 0 } : move, sprint, ads: ads && kind === 'gun' });
       pveh.fixedUpdate(STEP, { move, brake: input.down('Space') });
-      physics.world.step(); dummies.afterStep(); zombies.afterStep();
+      physics.world.step(); dummies.afterStep(); zombies.afterStep(); if (gameMode === 'campaign') story?.battle.afterStep();
       acc -= STEP; n++;
     }
     if (n === 5) acc = 0;
@@ -1842,7 +1895,8 @@ async function boot() {
     updateBooms(dt);
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
     zombies.update(dt, acc / STEP); if (level.wreck?.act.length) level.wreck.update(dt); bossHud?.update(dt, zombies.boss);
-    mission.update(dt);
+    if (story && gameMode === 'campaign') { story.update(dt, acc / STEP); if (input.hit('KeyH') || input.tap.has('squad')) story.battle.order(); }
+    mission.update(dt); if (state !== 'playing') return;
     raid.update(dt);
     if (rtut) { rCourse.update(dt); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: null }); }
     if (gameMode === 'tut' && course) { course.update(dt); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: null }); }
@@ -2000,7 +2054,7 @@ async function boot() {
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
     const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan' || state === 'rplan';   // 작전 지도도 화면을 다 덮음
     const far = RAID && people?.on && !lobbyPic ? [...people.hideFar(), ...(avatars.list.size ? avatars.hideFar(level.raid) : [])] : null;   // 숨긴 층의 사람은 그리는 동안만 감춤 (판정은 그대로)
-    if (!lobbyPic) post.render(state !== 'title' && !tutAsk && (state !== 'intro' || !!cine?.fp) && !(state === 'playing' && strike.ins.hideVM));
+    if (!lobbyPic) post.render(state !== 'title' && !tutAsk && (state !== 'intro' || !!(story ? story.cut.fp : cine?.fp)) && !(state === 'playing' && strike.ins.hideVM));
     if (far) for (const r of far) r.visible = true;
     post.lens.on = false;   // 렌즈는 매 프레임 placeCamera 가 다시 켬
     if (state === 'playing') post.watch(now, onBlack);
@@ -2111,7 +2165,8 @@ async function boot() {
     } }
   if (firstTut) tutWelcome();
   if (TUTC && state === 'title') campAsk();
-  window.__game = { war, warNews, eco, openWarMap, warCheck, tut, get course() { return course; }, injuries, AAR, warMap, prep, goMission, get mission_() { return opRun?.m; }, resume, saveRun, raid, people, level, coop, cs, cr, raidPlan, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
+  if (STORY && state === 'title') storyAsk();
+  window.__game = { story, storyDef, storyGo, playCine, war, warNews, eco, openWarMap, warCheck, tut, get course() { return course; }, injuries, AAR, warMap, prep, goMission, get mission_() { return opRun?.m; }, resume, saveRun, raid, people, level, coop, cs, cr, raidPlan, cfx, avatars, projectiles, grenades, vehicles, pveh, account, grant, farHorde, strike, zombies, runIntro, endIntro, cine, comms, objective, fx, get intro() { return intro; }, get td() { return td; }, takedownTarget, startTakedown, hud, night, light, start, mission, startMission, MISSIONS, level, dyn, effects, audio, scene, camera, player, weapons, dummies, physics, input, stats, get state() { return state; }, play, pause, explode, renderer, setNV, post };
   void eyeTmp;
 }
 

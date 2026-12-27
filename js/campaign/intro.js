@@ -47,7 +47,7 @@ export class BlackTideIntro {
   constructor(g) {
     this.g = g; this.on = false;
     this.dom = document.createElement('div'); this.dom.id = 'cine'; this.dom.hidden = true;
-    this.dom.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="cCap"><small></small><span></span></div><div class="cSkip"><i></i><span>Space / Esc 길게 — 건너뛰기</span></div><div class="cFade"></div>';
+    this.dom.innerHTML = '<div class="lb top"></div><div class="lb bot"></div><div class="cCap"><small></small><span></span></div><div class="cSkip"><i></i><span>' + (matchMedia('(pointer: coarse)').matches ? '길게 눌러 건너뛰기' : 'Space / Esc 길게 — 건너뛰기') + '</span></div><div class="cFade"></div>';
     document.body.append(this.dom);
     this.cap = this.dom.querySelector('.cCap'); this.fade = this.dom.querySelector('.cFade'); this.skipEl = this.dom.querySelector('.cSkip');
     this.hold = 0; this.holdKeys = new Set(); this.touchHold = false;

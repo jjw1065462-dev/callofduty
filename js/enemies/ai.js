@@ -27,6 +27,7 @@ const LEASH = 14;          // 처음 자리에서 이 거리 안에서만 움직
 const SHOT_GAP = 0.11;     // 점사 중 발 간격
 const HANDGUN = { burst: [1, 3], gap: 0.26, rest: [0.7, 1.4], dmg: 11 };   // 권총 (급습): 한 발씩 끊어 쏨 · 방패로 막힘
 
+export { rand, diff, SPEED };
 export class Brain {
   constructor(soldier, world) {
     this.s = soldier; this.w = world;   // world: { physics, player, camera, effects, audio, hud, flashTex, all(), onPlayerHit } · 멀티 급습: pos(상대 몸 가운데) · ear(이 기기에서 듣는 자리)
@@ -57,7 +58,7 @@ export class Brain {
     if (this.state !== 'search') { this.state = 'search'; this.searchT = 0; this.lookT = rand(0.6, 1.1); this.cover = null; }
     else this.searchT = Math.min(this.searchT, 2);
   }
-  leash() { return this.hunt ? 1e9 : LEASH; }
+  leash() { return this.hunt ? 1e9 : this.leashR ?? LEASH; }   // leashR: 캠페인 전장 (진지 사수 · 아군)
   // 사냥: 플레이어 쪽으로 몇 m 나아갈 지점 (막히면 좌우로 틀어 봄, 마지막으로 틀었던 쪽을 먼저)
   advancePoint(eye) {
     const me = this.s.root.position, base = Math.atan2(eye.z - me.z, eye.x - me.x);
@@ -190,41 +191,9 @@ export class Brain {
     return d < 0.15;
   }
 
-  update(dt) {
-    const s = this.s, w = this.w, D = diff();
-    const eye = w.camera.position, me = s.root.position;
-    this.speed = 0; this.run = false;
-    const toP = V(eye.x - me.x, 0, eye.z - me.z), dist = toP.length();
-    const yawToP = Math.atan2(-toP.x, -toP.z);
-    let wantCrouch = 0, wantAim = 0;
-    this.faceYaw = null;
-    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.flash.visible = false; }
-
-    // 시야 검사 (초당 5번 정도)
-    this.think -= dt;
-    if (this.think <= 0) {
-      this.think = 0.2 + Math.random() * 0.06;
-      const head = s.head(V());
-      let see = false;
-      const P = w.player, st = P.stance || 0;
-      this.vis = VIS[st] * (P.sprinting ? 1.25 : 1) * (P.moving > 0.5 || st === 0 ? 1 : 0.8);
-      const alerted = this.state === 'combat' || this.hunt;
-      const range = (alerted ? D.view * 1.5 : D.view * (0.55 + 0.45 * Math.min(1, this.vis))) * (alerted ? 1 : P.detectMul ?? 1);   // 레이스: 감지 범위 30% 감소
-      if (dist < range && !P.dead && !P.cine) {   // cine: 컷신 중엔 못 봄
-        const fwd = V(-Math.sin(s.root.rotation.y), 0, -Math.cos(s.root.rotation.y));
-        const facing = toP.clone().normalize().dot(fwd);
-        const inView = alerted || facing > (this.state === 'patrol' ? 0.4 : 0.1) || dist < NEAR[st];
-        see = inView && this.clearTo(head, eye);
-      }
-      if (see && !this.seen) this.settle = 0;
-      this.seen = see;
-      if (see) { this.lastKnown = eye.clone(); this.lostT = 0; }
-      else if (this.hunt && !w.player.dead) this.lastKnown = eye.clone();   // 사냥: 위치는 계속 앎 (발소리·무전)
-    }
-    if (!this.seen) this.lostT += dt;
-    this.settle = Math.min(1, this.settle + dt / 1.5);
-
-    // 수류탄을 보면 하던 일을 멈추고 반대쪽으로 전력 질주 (터질 때까지 / 충분히 멀어질 때까지)
+  // 수류탄을 보면 하던 일을 멈추고 반대쪽으로 전력 질주 (터질 때까지 / 충분히 멀어질 때까지). 피하는 중이면 true
+  evade(dt) {
+    const s = this.s, me = s.root.position, eye = this.w.camera.position;
     this.nadeT -= dt;
     if (this.nadeT <= 0 && !this.flee && !s.down) {
       this.nadeT = 0.12 + Math.random() * 0.08;
@@ -249,9 +218,47 @@ export class Brain {
         // 갈 데가 없으면 그 자리에 웅크림
         this.crouch += ((F.target ? 0 : 1) - this.crouch) * Math.min(1, dt * 8);
         this.aim += (0 - this.aim) * Math.min(1, dt * 8);
-        return;
+        return true;
       }
     }
+    return false;
+  }
+
+  update(dt) {
+    const s = this.s, w = this.w, D = diff();
+    const eye = w.camera.position, me = s.root.position;
+    this.speed = 0; this.run = false;
+    const toP = V(eye.x - me.x, 0, eye.z - me.z), dist = toP.length();
+    const yawToP = Math.atan2(-toP.x, -toP.z);
+    let wantCrouch = 0, wantAim = 0;
+    this.faceYaw = null;
+    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.flash.visible = false; }
+
+    // 시야 검사 (초당 5번 정도)
+    this.think -= dt;
+    if (this.think <= 0) {
+      this.think = 0.2 + Math.random() * 0.06;
+      const head = s.head(V());
+      let see = false;
+      const P = w.player, st = P.stance || 0;
+      this.vis = VIS[st] * (P.sprinting ? 1.25 : 1) * (P.moving > 0.5 || st === 0 ? 1 : 0.8);
+      const alerted = this.state === 'combat' || this.hunt;
+      const range = (this.sight || 1) * (alerted ? D.view * 1.5 : D.view * (0.55 + 0.45 * Math.min(1, this.vis))) * (alerted ? 1 : P.detectMul ?? 1);   // 레이스: 감지 범위 30% 감소
+      if (dist < range && !P.dead && !P.cine) {   // cine: 컷신 중엔 못 봄
+        const fwd = V(-Math.sin(s.root.rotation.y), 0, -Math.cos(s.root.rotation.y));
+        const facing = toP.clone().normalize().dot(fwd);
+        const inView = alerted || facing > (this.state === 'patrol' ? 0.4 : 0.1) || dist < NEAR[st];
+        see = inView && this.clearTo(head, eye);
+      }
+      if (see && !this.seen) this.settle = 0;
+      this.seen = see;
+      if (see) { this.lastKnown = eye.clone(); this.lostT = 0; }
+      else if (this.hunt && !w.player.dead) this.lastKnown = eye.clone();   // 사냥: 위치는 계속 앎 (발소리·무전)
+    }
+    if (!this.seen) this.lostT += dt;
+    this.settle = Math.min(1, this.settle + dt / 1.5);
+
+    if (this.evade(dt)) return;
 
     if (s.stun > 0) { this.state = this.state === 'patrol' ? 'combat' : this.state; this.mode = this.mode === 'run' ? 'run' : this.cover ? 'hide' : this.mode === 'pick' ? 'open' : this.mode; }
 
@@ -270,7 +277,7 @@ export class Brain {
             s.phase += dt;
             const [ax, az, range] = s.patrol;
             const k = Math.sin(s.phase * 0.55), v = Math.cos(s.phase * 0.55);
-            me.set(s.base.x + ax * k * range, s.base.y, s.base.z + az * k * range);
+            { const px = s.base.x + ax * k * range, pz = s.base.z + az * k * range; me.set(px, this.w.floor ? this.w.floor(px, pz) : s.base.y, pz); }   // floor: 경사진 전장
             this.speed = Math.abs(v * range * 0.55);
             if (this.speed > 0.1) this.faceYaw = Math.atan2(-ax * Math.sign(v), -az * Math.sign(v));
           } else this.faceYaw = s.yaw0 + Math.sin(s.phase += dt * 0.3) * 0.6;
@@ -403,9 +410,9 @@ export class Brain {
 
   shot(dist) {
     const w = this.w, D = diff(), p = w.player, me = this.s.root.position;
-    const muzzle = this.s.rifle.localToWorld((this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE).clone());
+    const muzzle = this.mg ? this.mg.fire() : this.s.rifle.localToWorld((this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE).clone());   // mg: 거치 기관총 (전장 진지)
     this.flash.position.copy(this.s.handgun ? HAND_MUZZLE : RIFLE_MUZZLE); this.flash.position.z -= 0.05;
-    this.flash.visible = true; this.flash.material.rotation = Math.random() * 6.28; this.flashT = 0.05;
+    this.flash.visible = !this.mg; this.flash.material.rotation = Math.random() * 6.28; this.flashT = 0.05;
     // 명중 확률: 거리, 플레이어 움직임, 앉기, 막 발견했을 때(조준이 덜 됨)
     let acc = D.acc * clamp(1.25 - dist / 55, 0.35, 1.15);
     if (p.sprinting) acc *= 0.55; else if (p.moving > 1) acc *= 0.8;

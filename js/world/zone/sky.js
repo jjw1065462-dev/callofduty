@@ -24,12 +24,12 @@ export async function setupBioLighting(scene, quality, renderer, bio) {
   const map = new THREE.Texture(img); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.minFilter = map.magFilter = THREE.LinearFilter; map.generateMipmaps = false; map.flipY = false; map.needsUpdate = true;
   const disc = J.pk > 100 ? 1 : 0;   // 맑은 하늘만 해가 또렷함
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uFlash: U.uFlash, uFog: { value: fogC }, uSun: { value: real }, uSC: { value: new THREE.Color(bio.sunC) }, uK: { value: new THREE.Vector4(SKY, 1 / J.cut, disc, 0) } },
+    uniforms: { map: { value: map }, uFlash: U.uFlash, uFog: { value: fogC }, uSun: { value: real }, uSC: { value: new THREE.Color(bio.sunC) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uK: { value: new THREE.Vector4(SKY, 1 / J.cut, disc, 0) } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform sampler2D map; uniform float uFlash; uniform vec3 uFog, uSun, uSC; uniform vec4 uK; varying vec3 vDir;
+    fragmentShader: `uniform sampler2D map; uniform float uFlash; uniform vec3 uFog, uSun, uSC, uTint; uniform vec4 uK; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, min(acos(clamp(d.y, -1.0, 1.0)) * 0.31830989 * uK.y, 0.995));
-        vec3 c = texture2D(map, uv).rgb; c = c * uK.x * (1.0 + 0.9 * smoothstep(0.55, 1.0, dot(c, vec3(0.333))));
+        vec3 c = texture2D(map, uv).rgb; c = c * uK.x * (1.0 + 0.9 * smoothstep(0.55, 1.0, dot(c, vec3(0.333)))) * mix(vec3(1.0), uTint, smoothstep(0.75, 0.0, d.y));
         float s = max(dot(d, uSun), 0.0); c += uSC * uK.z * (9.0 * smoothstep(0.99985, 0.99995, s) + 0.35 * pow(s, 220.0));
         c = mix(uFog, c, smoothstep(-0.01, 0.13, d.y)); c += vec3(0.5, 0.56, 0.72) * uFlash * 0.5;
         gl_FragColor = vec4(c, 1.0);

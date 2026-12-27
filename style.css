@@ -199,6 +199,7 @@ body:not(.phone) { --rise: 22px; }
 #tHeal { --x: 214; --y: 44; border-color: #5fd27a; color: #9ff0b0; }
 #tPack { --x: 234; --y: 100; border-color: #6fb8ff; color: #a9d4ff; }
 #tDive, #tSeat { --x: 166; --y: 154; }
+#tSquad { --x: 234; --y: 100; border-color: #6fb8ff; color: #a9d4ff; }
 body.riding #tDive, body.riding #tCrouch, body.riding #tMelee, body.riding #tPack { display: none; }
 body.riding.posted :is(#tSeat, #tReload, #tJump, #tWeapon, #tAds) { display: none; }   /* 거치포: 사격 · 놓기만 */
 body.riding.biking :is(#tReload, #tWeapon, #tAds) { display: none; }   /* 오토바이: 두 손이 핸들에 */
@@ -354,11 +355,7 @@ body.touchUI #objective { top: calc(150px + var(--sat)); }   /* 터치 화면: �
 #pCamp .clCard .clTxt small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pCamp .clCard .clLock { display: none; }
 #pCamp .clCard .clMed { position: absolute; right: 8px; top: 8px; width: 20px; } #pCamp .clCard .clMed svg { width: 20px; }
-#campLobby:not(.campHere) #pCamp .clList, #campLobby:not(.campHere) #pCamp .clBrief, #campLobby.campHere .clPromo { display: none; }
-.clPromo { padding: 20px 22px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 8px; max-width: 560px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.clPromo h2 { margin: 0 0 10px; font-size: clamp(22px, 2.6vw, 30px); letter-spacing: .06em; }
-.clPromo p { margin: 0 0 10px; line-height: 1.6; color: rgba(242,242,238,.86); font-size: 14px; }
-.clPromo ul { margin: 0 0 16px; padding-left: 18px; color: var(--hud-dim); font-size: 13px; line-height: 1.7; }
+#campLobby:not(.campHere) #pCamp .clList, #campLobby:not(.campHere) #pCamp .clBrief, #pCamp > [hidden] { display: none !important; }
 .opsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 640px; }
 #campLobby .opsOther { display: none; }
 .opsOther { padding: 18px 20px; background: rgba(12,14,17,.72); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
@@ -623,6 +620,19 @@ body.camp #topLeft #score { display: none; }
 #cine .cCap small { display: block; font: 800 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .3em; color: var(--accent); margin-bottom: 6px; }
 #cine .cCap span { font-size: clamp(15px, 1.8vw, 20px); font-weight: 700; }
 #cine .cFade { position: absolute; inset: 0; background: #000; opacity: 0; }
+/* 이야기 컷신 · 게임 도중의 대사 자막 (cutscene.js · story.js) */
+#cine .cSub, #storySub { position: absolute; left: 50%; translate: -50% 0; bottom: calc(9vh + 26px); width: max-content; max-width: min(860px, 82vw); text-align: center; font-size: clamp(16px, 1.75vw, 22px); line-height: 1.5; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000, 0 2px 10px rgba(0,0,0,.9); opacity: 0; transition: opacity .25s; pointer-events: none; word-break: keep-all; }
+#cine .cSub.on, #storySub.on { opacity: 1; }
+#cine .cSub b, #storySub b { display: block; font-size: .74em; letter-spacing: .06em; color: #d9c48a; margin-bottom: 2px; }
+#cine .cSub.me b, #storySub.me b { color: #8fc7ff; }
+#storySub { position: fixed; z-index: 19; bottom: calc(17vh + var(--sab)); }
+#cine .cCard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; transition: opacity .9s; color: #fff; }
+#cine .cCard.on { opacity: 1; }
+#cine .cCard small { font: 700 13px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .32em; color: var(--accent); }
+#cine .cCard b { font-size: clamp(30px, 5vw, 60px); letter-spacing: .04em; }
+#cine .cCard span { font-size: clamp(14px, 1.6vw, 19px); color: #c9cdd0; }
+#comms.near .cmWave { display: none; }
+#storyFx { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(20,14,10,.18) 0%, rgba(14,9,7,.72) 62%, rgba(4,2,2,.97) 100%); backdrop-filter: blur(3px) saturate(.45); -webkit-backdrop-filter: blur(3px) saturate(.45); }
 #nvgFx { position: fixed; inset: 0; z-index: 19; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(80,255,120,.0) 40%, rgba(0,20,0,.85) 75%); mix-blend-mode: multiply; }
 /* 컷신 중 HUD: 무전 창만 (나머지는 부팅 때 차례로) */
 #hud.cine > *:not(#comms):not(#alarmTint) { visibility: hidden !important; }
@@ -747,7 +757,7 @@ body.phone .panel { padding: 12px 14px; }
 body.phone #topLeft, body.phone #version { display: none; }
 body.phone #vitals { top: calc(6px + var(--sat)); left: calc(10px + var(--sal)); transform: scale(.7); transform-origin: top left; }
 body.phone #stealth { top: calc(78px + var(--sat)); }
-body.phone #objective { top: calc(76px + var(--sat)); transform: scale(.85); transform-origin: top left; }
+body.phone #objective { top: calc(88px + var(--sat)); transform: scale(.85); transform-origin: top left; }
 body.phone #pveBox { top: calc(82px + var(--sat)); left: calc(10px + var(--sal)); min-width: 0; max-width: 200px; padding: 4px 8px 5px; transform: scale(.7); transform-origin: top left; }
 body.phone #pvObjs { gap: 1px; margin-top: 2px; } body.phone #pvObjs li.wait, body.phone #pvObjs li.done { display: none; }   /* 좁은 화면: 지금 할 일만 (전체는 지도에서) */
 body.phone #comms { top: auto; left: 50%; bottom: calc(10px + var(--sab)); width: min(300px, calc(100vw - 420px)); margin-left: 0; translate: -50% 0; padding: 4px 9px 5px; }
@@ -982,13 +992,12 @@ body.phone .oprSide { width: 210px; } body.phone .oprCard > span { display: none
 /* 캠페인 브리핑 · 안내 카드 */
 #campLobby .clBrief.lzCard { padding: 0; top: 150px; bottom: 175px; width: 420px; display: flex; flex-direction: column; overflow: hidden; }
 #campLobby .clBrief .clScroll { padding: 14px 16px 6px; overflow-y: auto; }
-#campLobby .clBrief .clKicker, #campLobby .clPromo .clKicker { font: 600 12px/1 var(--lzF); letter-spacing: .08em; color: rgba(255,255,255,.65); margin-bottom: 6px; }
-#campLobby .clBrief .clTitle, #campLobby .clPromo h2 { margin: 0 0 6px; font: 700 23px/1.2 var(--lzF); letter-spacing: .01em; }
-#campLobby .clBrief .clText, #campLobby .clPromo p { font: 500 13.5px/1.55 var(--lzF); color: rgba(255,255,255,.88); }
+#campLobby .clBrief .clKicker { font: 600 12px/1 var(--lzF); letter-spacing: .08em; color: rgba(255,255,255,.65); margin-bottom: 6px; }
+#campLobby .clBrief .clTitle { margin: 0 0 6px; font: 700 23px/1.2 var(--lzF); letter-spacing: .01em; }
+#campLobby .clBrief .clText { font: 500 13.5px/1.55 var(--lzF); color: rgba(255,255,255,.88); }
 #campLobby .clBrief .clActs { padding: 8px 16px 12px; border-top: 1px solid rgba(255,255,255,.16); background: none; }
-#campLobby .clBrief .clActs .btn, #campLobby .clPromo .btn { border-radius: 2px; font-family: var(--lzF); font-weight: 700; }
-#campLobby .clPromo.lzCard { top: 160px; width: 420px; }
-#campLobby .clPromo ul { font: 500 13px/1.6 var(--lzF); }
+#campLobby .clBrief .clActs .btn { border-radius: 2px; font-family: var(--lzF); font-weight: 700; }
+#campLobby .opCard.soon { opacity: .55; }
 /* 장비 · 스토어: 넓은 카드 */
 /* ───── 스토어 · 패스 (v0.39): 표지 카드 → 단계별 페이지 + 상세 칸 ───── */
 #title.passOn #campLobby .clProfile, #title.passOn #campLobby .pfIcons, #title.passOn #campLobby .clDeploy, #title.passOn #campLobby .btLogo span { display: none; }

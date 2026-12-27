@@ -17,6 +17,7 @@ export function loadCampaign() { try { return JSON.parse(localStorage.getItem(SA
 function saveCampaign(d) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {} }
 
 export class Mission {
+  // ctx.story (이야기 맵): story.js — 소대 · 연출. start(def, 저장된 소대, 자리) · unit(병사, 배치값) · flags · battle.save()
   // ctx: { soldiers, player, weapons, hud, audio, camera, physics, level, stats, comms, objective, fx, onComplete(result), onFail(reason) }
   constructor(ctx) {
     this.c = ctx; this.active = false;
@@ -26,11 +27,11 @@ export class Mission {
 
   // def: 임무 정의, fromCp: 체크포인트에서 이어하기면 단계 번호 (fromAct: 막 선택으로 시작하는 단계 번호)
   start(def, fromCp = null, fromStep = null) {
-    this.def = def; this.active = true;
+    this.def = def; this.active = true; this.snap = null;
     this.t = 0; this.retries = 0;
     Object.assign(this.c.stats, { shots: 0, hits: 0, kills: 0, heads: 0 });
     const save = loadCampaign()[def.id];
-    if (fromCp != null && save?.cp != null) { this.t = save.t || 0; this.retries = save.retries || 0; Object.assign(this.c.stats, save.stats || {}); this.restart(save.cp); }
+    if (fromCp != null && save?.cp != null) { this.t = save.t || 0; this.retries = save.retries || 0; Object.assign(this.c.stats, save.stats || {}); this.snap = save.sq || null; this.restart(save.cp); }
     else {   // 새로 시작: 저장된 체크포인트는 지움 (최고 기록은 남김)
       const all = loadCampaign(); if (all[def.id]) { delete all[def.id].cp; saveCampaign(all); }
       if (fromStep) { this.restart(fromStep); this.practice = true; }
@@ -38,7 +39,7 @@ export class Mission {
     }
   }
   stop() {
-    this.active = false;
+    if (this.active) this.c.story?.stop(); this.active = false;
     const { comms, objective, fx } = this.c;
     comms?.clearRadio(); comms?.stopTimer(); comms?.setAlarm(false); objective?.reset(); fx?.env?.({});
     this.el.wp.hidden = true; this.c.hud.waveBanner(null);
@@ -54,6 +55,7 @@ export class Mission {
     player.spawn = { x: cp[0], y: cp[1], z: cp[2], yaw: cp[3] || 0 };
     player.respawn(); weapons.refill(); player.armor = player.armorMax;
     comms?.clearRadio(); comms?.stopTimer(); objective?.reset();
+    if (this.def.squad) { this.def.onRestart?.(i); this.c.story.start(this.def, this.snap || { dead: this.def.steps.slice(0, i + 1).flatMap(s => s.dead || []) }, cp); }
     // 체크포인트 상태 (경보·지하 등): 이 단계 이전에 마지막으로 정한 env
     let env = {};
     for (let j = 0; j <= i; j++) if (this.def.steps[j].env) env = this.def.steps[j].env;
@@ -79,10 +81,11 @@ export class Mission {
     const { comms, fx } = this.c;
     if (s.cp && !resumed && !this.practice) {   // 새 체크포인트: 저장 + 보급
       this.cpIndex = i;
-      const all = loadCampaign(); all[this.def.id] = { ...(all[this.def.id] || {}), cp: i, t: this.t, retries: this.retries, stats: { ...this.c.stats } }; saveCampaign(all);
+      const all = loadCampaign(); all[this.def.id] = { ...(all[this.def.id] || {}), cp: i, t: this.t, retries: this.retries, stats: { ...this.c.stats }, ...(this.def.squad ? { sq: this.snap = this.c.story.battle.save() } : {}) }; saveCampaign(all);
       this.c.weapons.refill(); this.c.player.armor = Math.max(this.c.player.armor, this.c.player.armorMax);
       this.c.hud.toast('체크포인트 · 탄약 보급', 2.2); this.c.audio.pickup?.();
-    } else if (s.cp && !resumed) this.cpIndex = i;
+    } else if (s.cp && !resumed) { this.cpIndex = i; if (this.def.squad) this.snap = this.c.story.battle.save(); }
+    if (s.front && this.c.story) this.c.story.battle.front = s.front;
     if (s.env) { fx?.env?.(s.env); comms?.setAlarm(!!s.env.alarm); }
     if (s.act) comms?.showAct(...s.act);
     this.prePlace(i);
@@ -139,7 +142,7 @@ export class Mission {
       const p = new THREE.Vector3(...u.p);
       if (u.hunt) soldiers.spawn(d, p, u.yaw ?? Math.atan2(-(camera.position.x - p.x), -(camera.position.z - p.z)), { hp: u.hp, eye: camera.position });
       else soldiers.spawnGuard(d, { p, yaw: u.yaw || 0, patrol: u.patrol || null, hp: u.hp });
-      got.push(d);
+      got.push(d); this.c.story?.unit(d, u);
     }
     this.groups.set(name, got);
   }
@@ -158,7 +161,7 @@ export class Mission {
       const p = this.pickSpot(spec.from, spec.minD), d = p && this.take();
       if (d && p) {
         const eye = this.c.camera.position;
-        this.c.soldiers.spawn(d, p, Math.atan2(-(eye.x - p.x), -(eye.z - p.z)), { hp: spec.hp, boost: spec.boost || 1, eye });
+        this.c.soldiers.spawn(d, p, Math.atan2(-(eye.x - p.x), -(eye.z - p.z)), { hp: spec.hp, boost: spec.boost || 1, eye }); this.c.story?.unit(d, {});
         h.alive.push(d); h.left--;
       }
       h.spawnT = (spec.gap || 3) * (0.7 + Math.random() * 0.6);
@@ -185,7 +188,10 @@ export class Mission {
   // ───── 무전 · 목표 ─────
   radio(who, text, dur = null, hostile = null) { this.c.comms?.triggerRadioComms(who, text, dur, hostile); }
   setObjective(text) { this.c.objective?.updateObjective(text || '', this.target()); }
-  target() { const s = this.step; return s?.marker || (s?.until?.reach ? [s.until.reach[0], 1.2, s.until.reach[1]] : null); }
+  target() { const s = this.step;
+    // 이야기 임무: 거의 다 잡았으면 남은 적을 가리킴 (벙커 · 집 안에 숨은 마지막 적을 찾느라 헤매지 않게)
+    if (this.def?.squad && s?.until?.kill && this.stepT > 4) { const l = s.until.kill.flatMap(g => this.groups.get(g) || []).filter(d => d.alive); if (l.length && l.length <= 2) { const p = this.c.player.position(), q = l.sort((a, b) => a.root.position.distanceToSquared(p) - b.root.position.distanceToSquared(p))[0].root.position; return [q.x, q.y + 1.9, q.z]; } }
+    if (typeof s?.marker === 'function') return s.marker(); return s?.marker || (s?.until?.reach ? [s.until.reach[0], 1.2, s.until.reach[1]] : null); }
 
   // 길잡이: 목표 지점을 화면에 투영 (화면 밖이면 가장자리에 붙임) + 거리
   updateMarker() {
@@ -227,6 +233,7 @@ export class Mission {
       done = left === 0 && this.stepT > 0.5;
     } else if (u.reach) done = inReach(p, u.reach);
     else if (u.delay) done = this.stepT > u.delay;
+    else if (u.flag) done = !!this.c.story?.flags[u.flag];
     else if (u.hold) {
       const h = this.hold, spec = u.hold.spawn;
       this.updateHold(dt, h, spec);
