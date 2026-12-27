@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FT, roadX } from '../world/zone/front.js';
 import { act } from './act.js';
 import { keys } from './cutscene.js';
-import { V, Cast, TRUCK, truckBed, flagPole, medal, medalCase, memorial, convoyCar, orderPaper, covered, mug, crate } from './stage.js';
+import { V, Cast, TRUCK, truckBed, flagPole, medal, medalCase, memorial, convoyCar, orderPaper, covered, mug, crate, clacker } from './stage.js';
 
 const PI = Math.PI, HP = PI / 2, ME = '레이스', H = '헤이즈 중사', W = '휘태커 하사', CO = '콜린스 이병', PK = '파커 상병', RO = '로하스 상병', OZ = '오티즈 병장', HQ = '대대 본부';
 const nrm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,6 +21,11 @@ export class Scenes1 {
     const f = this.flag = flagPole(this.lib, { h: 8.6, w: 3.3 }), x = -4.2, z = 122.5; f.position.set(x, this.G(x, z) - 0.05, z); f.rotation.y = -0.35; this.o.scene.add(f); let t = 0; (this.st.always ||= []).push((dt) => { t += dt; if (this.o.camera.position.distanceTo(f.position) < 110) f.userData.tick(t); });
     this.bed = truckBed(this.lib); this.bed.visible = false; this.o.scene.add(this.bed);
     return this;
+  }
+  // 격발기를 왼손에 얹음 (null 이면 치움)
+  clacker(s) {
+    if (!s) { if (this.det) this.det.visible = false; return; } if (!this.det) { this.det = clacker(); this.o.scene.add(this.det); (this.st.always ||= []).push(() => { const a = this.holder, d = this.det; if (!d.visible || !a) return; const h = a.b.LeftHand.getWorldPosition(V()), f = a.b.LeftFingers[1][0].getWorldPosition(V()), k = f.clone().sub(h).normalize(); d.position.copy(f).addScaledVector(k, -0.012).y += 0.016; d.rotation.set(0, Math.atan2(-k.x, -k.z) + 0.25, 0); }); }
+    this.holder = s; this.det.visible = true;
   }
   // 공통: 소대원을 배우로 (이름표 끄고 제자리), 끝나면 원래대로
   begin() { const b = this.st.battle; this.cast.make(); b.noTags = b.quiet = true; for (const f of b.foes.list) f.tgt = null; this.lum = [this.o.light.hemi.intensity, this.o.renderer.toneMappingExposure, this.o.light.sun.intensity]; this.old = b.allies.map(s => [s, s.root.position.clone(), s.root.rotation.y, s.root.visible]); }

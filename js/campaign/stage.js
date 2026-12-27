@@ -106,6 +106,12 @@ export function mug() {
   const h = put(new THREE.TorusGeometry(0.024, 0.0036, 8, 18, PI), st, H * 0.52); h.position.x = R - 0.002; h.rotation.z = -PI / 2; g.traverse(o => { o.userData.dyn = o.userData.noCull = true; if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g;
 }
 
+// 유선 격발기: 손바닥만 한 몸통 · 누르는 손잡이 · 전선
+export function clacker() {
+  const g = new THREE.Group(), ol = new THREE.MeshStandardMaterial({ color: 0x3d4230, roughness: 0.6 }), st = new THREE.MeshStandardMaterial({ color: 0x5d615f, metalness: 0.75, roughness: 0.4 }), wr = new THREE.MeshStandardMaterial({ color: 0x15140f, roughness: 0.7 }); box(g, ol, 0, 0.014, 0, 0.042, 0.03, 0.092); box(g, ol, 0, 0.017, 0.05, 0.03, 0.022, 0.012); box(g, st, 0, 0.041, -0.012, 0.03, 0.006, 0.086, 0.2); box(g, st, 0, 0.03, 0.034, 0.034, 0.012, 0.012);
+  const c = new THREE.CatmullRomCurve3([[0, 0.015, 0.055], [0.01, 0.0, 0.1], [0.04, -0.07, 0.15], [0.06, -0.2, 0.17], [0.09, -0.36, 0.2]].map(p => new THREE.Vector3(...p))), w = new THREE.Mesh(new THREE.TubeGeometry(c, 20, 0.0026, 6), wr); g.add(w); g.traverse(o => { o.userData.dyn = o.userData.noCull = true; }); return g;
+}
+
 // 탄약 나무 상자 (높이 0.4)
 export function crate(lib) {
   const g = new THREE.Group(), wd = lib.get('weathered_planks', { repeat: [0.6, 0.5], tint: 0x6f7350 }), st = lib.get('weathered_planks', { repeat: [0.2, 0.8], tint: 0x5a5d40 }), ir = new THREE.MeshStandardMaterial({ color: 0x2b2d2c, metalness: 0.6, roughness: 0.55 }); box(g, wd, 0, 0.2, 0, 0.36, 0.36, 0.62); box(g, wd, 0, 0.392, 0, 0.39, 0.02, 0.66);

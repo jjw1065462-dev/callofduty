@@ -17,6 +17,7 @@ import { makeWater } from './water.js';
 import { Puffs } from './puffs.js';
 import { BIOMES } from './biomes.js';
 import { tee } from './wild.js';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 const PI = Math.PI, HP = PI / 2;
 export const RECT = { x0: -78, x1: 78, z0: -214, z1: 176 };
@@ -70,6 +71,19 @@ export async function buildFront(scene, physics, M, kit, { seed = 5150, bio, ren
   const OL = [0.5, 0.54, 0.4], conc = MT.conc(0xb4b0a6), boards = MT.planks(0x9c8c74), many = (key, L) => { for (const [x, z, r = rand() * 6] of L) kt.prop(key, x, z, r); };
   const burn = (x, z, y = 0.8, s = 1.3, h = 16) => { puffs.fire(x, gy(x, z) + y, z, { s, n: LITE ? 3 : 5 }); puffs.smoke(x, gy(x, z) + y + 0.8, z, { h, s0: 1.4, s1: 7, n: LITE ? 6 : 10, a: 0.42 }); };
 
+  // 무너진 건물 잔해: 사진 재질의 돌무더기 + 부러진 널빤지 · 벽돌 · 콘크리트 조각 · 철근 (이야기 맵 전용, 마을과 농장의 집도 이것을 씀)
+  const rubTx = (f, c) => { const t = new THREE.TextureLoader().load(new URL(`../../../assets/bio/ground/${f}`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (c) t.colorSpace = THREE.SRGBColorSpace; return t; }, rubM = new THREE.MeshStandardMaterial({ map: rubTx('rubble.webp', true), normalMap: rubTx('rubble_n.jpg'), roughness: 0.96, color: 0xb9b0a2 }), brk = [MT.brick(0xc8b0a4), MT.brick(0x9a8074)], tim = [MT.planks(0x8c7c66), MT.planks(0x5c5246), MT.siding(0xa9aa9a)], blockM = [MT.conc(0xa9a498), MT.conc(0x8b867b)], ironM = B.flat(0x4a2e20, 0.75);
+  kt.rubble = (x, z, r, n, hMax = 1.4) => {
+    const Hm = hMax * 0.42, seg = LITE ? 14 : 22, rings = LITE ? 4 : 6, P = [], U = [], I = [], ph = rand() * 60, top = (a, d) => { const e = 1 + 0.2 * Math.sin(a * 3 + ph) + 0.1 * Math.sin(a * 7 + ph * 2), k = clamp(1 - d / e, 0, 1); return Hm * (k * k * (3 - 2 * k)) * (1 + 0.5 * noise.n((Math.cos(a) * d * r) * 0.9 + ph, (Math.sin(a) * d * r) * 0.9)) + 0.16 * k * noise.n(Math.cos(a) * d * r * 2.7, Math.sin(a) * d * r * 2.7 + ph); };
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const d = i / rings * 1.22, a = j / seg * 6.2832, px = x + Math.cos(a) * d * r, pz = z + Math.sin(a) * d * r, y = gy(px, pz) + top(a, d) + (i === rings ? -0.12 : 0.012); P.push(px, y, pz); U.push(px / 2.3, pz / 2.3); if (i < rings && j < seg) { const q = i * (seg + 1) + j, w = q + seg + 1; I.push(q, q + 1, w, q + 1, w + 1, w); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); kt.B.add(g, new THREE.Matrix4(), rubM, true); T.paint2(x, z, r * 1.5, 1, 220, 0.55);
+    const F = B.frame(x, z, 0, 0), at = (m) => { const a = rand() * 6.2832, d = Math.sqrt(rand()) * m; return [Math.cos(a) * d * r, Math.sin(a) * d * r, gy(x + Math.cos(a) * d * r, z + Math.sin(a) * d * r) + top(a, d)]; }, rr = (a, b) => a + rand() * (b - a), pk = (L) => L[Math.floor(rand() * L.length)];
+    for (let i = 0; i < n * 0.7; i++) { const [a, c, y] = at(1.05), w = rr(0.18, 0.62); put(F, a, y + w * 0.12, c, w, w * rr(0.3, 0.6), w * rr(0.5, 1.1), pk(blockM), { rx: rr(-0.6, 0.6), ry: rand() * 6, rz: rr(-0.6, 0.6) }); }
+    for (let i = 0; i < n * 1.6; i++) { const [a, c, y] = at(1.25); put(F, a, y + 0.03, c, 0.2, 0.065, 0.095, pk(brk), { rx: rr(-0.4, 0.4), ry: rand() * 6, rz: rr(-0.5, 0.5), shadow: false }); }
+    for (let i = 0; i < n * 0.5; i++) { const [a, c, y] = at(0.95), L = rr(0.7, 2.3); put(F, a, y + 0.1, c, L, 0.035, rr(0.1, 0.2), pk(tim), { rx: rr(-0.25, 0.25), ry: rand() * 6, rz: rr(-0.42, 0.42) }); }
+    for (let i = 0; i < n / 7; i++) { const [a, c, y] = at(0.7); put(F, a, y + 0.12, c, 0.14, rr(1.2, 2.6), 0.14, pk(tim), { rx: rr(0.9, 1.5), ry: rand() * 6 }); const [d, e, f] = at(0.6); put(F, d, f + 0.3, e, 0.018, rr(0.5, 1.1), 0.018, ironM, { rx: rr(-0.7, 0.7), rz: rr(-0.7, 0.7), shadow: false }); }
+  };
+
   // ═════ A. 집결지 ═════
   skin('fac/apc', -9, 150, PI + 0.06, { map: '#4d523c', tint: OL }); skin('fac/apc', 12.5, 142, PI - 0.1, { map: '#4d523c', tint: OL }); skin('cars/pickup', -10, 163, 0.04, { map: '#5c5a48', tint: OL });
   skin('fac/tent', -26, 136, HP, { map: '#5c5f45' }); skin('fac/tent', -26, 145, HP, { map: '#5c5f45' }); camo(-35, 128, 9, 7, 3.2, 0.1); skin('fac/genset', -20, 128.5, 0, { tint: OL }); skin('fac/trailer', 20, 150, HP + 0.1, { tint: OL }); many('ammoCrate', [[-7.2, 156.5, 0.2], [-7.6, 157.4, 0.1], [6.2, 156.6, 0.3], [-33.5, 127, 0], [-36, 128.6, 1]]);
@@ -103,7 +117,8 @@ export async function buildFront(scene, physics, M, kit, { seed = 5150, bio, ren
   fence([[-30, 22], [-43, 22], [-43, 17]]); fence([[30, 20], [44, 20], [44, 4]]); fence([[-29, -14], [-42, -14]]); fence([[30, -13], [43, -13]]); wallLow(-14, -44, -5 + roadX(-44), -44.6, 0.9, 0); wallLow(6 + roadX(-44), -44.4, 26, -43.4, 0.9, 0.1); wallLow(32, -41, 46, -43, 0.9, 0.1);
   B.poles([[9.6, 30, 0], [10.8, 4, 0], [9, -22, 0, true], [7.4, -44, 0]]);
   // ═════ E. 개울 · 다리 · 북쪽 둑 ═════
-  { const F = B.frame(BR.x, (BR.z0 + BR.z1) / 2, 0, Yb), L = BR.z1 - BR.z0; put(F, 0, -0.32, 0, BR.w, 0.6, L, conc, { col: true }); put(F, 0, -0.005, 0, BR.w - 1, 0.02, L, B.flat(0x55534e, 0.95), { shadow: false });
+  { const F = B.frame(BR.x, (BR.z0 + BR.z1) / 2, 0, Yb), L = BR.z1 - BR.z0; put(F, 0, -0.32, 0, BR.w, 0.6, L, conc, { col: true }); put(F, 0, -0.005, 0, BR.w - 1, 0.02, L, MT.road(0xc4bfb4), { shadow: false, col: true });
+    const seam = B.flat(0x2a2825, 0.95), dirt = MT.conc(0x7c705c), old = MT.road(0x8d8981); for (const z of [-L / 2 + 0.5, -5, 5, L / 2 - 0.5]) put(F, 0, 0.004, z, BR.w - 1, 0.006, 0.09, seam, { shadow: false }); for (const s of [-1, 1]) put(F, s * (BR.w / 2 - 0.62), 0.003, 0, 0.34, 0.01, L, dirt, { shadow: false }); for (const [x, z, w, d, a] of [[-1.2, 2.2, 1.7, 2.6, 0.04], [1.6, -7.6, 1.3, 1.9, -0.05], [0.4, 9, 2.1, 1.2, 0.02]]) put(F, x, 0.0035, z, w, 0.006, d, old, { shadow: false, ry: a });   // 아스팔트 · 이음매 · 때운 자국 · 가장자리에 쌓인 흙
     for (const s of [-1, 1]) { put(F, s * (BR.w / 2 - 0.16), 0.42, 0, 0.32, 0.86, L, conc, { col: true }); put(F, s * (BR.w / 2 - 0.16), 0.88, 0, 0.44, 0.1, L + 0.1, conc); for (const z of [-L / 2, 0, L / 2]) put(F, s * (BR.w / 2 - 0.16), 0.55, z, 0.5, 1.1, 0.6, conc); }
     for (const z of [-5, 5]) { put(F, 0, -2.2, z, BR.w - 0.8, 3.6, 0.9, conc, { col: true }); put(F, 0, -0.75, z, BR.w + 0.2, 0.3, 1.2, conc); } for (const s of [-1, 1]) for (const z of [-L / 2 + 0.6, L / 2 - 0.6]) put(F, s * (BR.w / 2 + 0.6), -1, z, 1.8, 2.2, 0.5, conc, { col: true, ry: s * (z > 0 ? -0.6 : 0.6) });
     k.footprints.push({ x: BR.x, z: (BR.z0 + BR.z1) / 2, w: BR.w, d: L, rot: 0, c: '#8a867c' }); }

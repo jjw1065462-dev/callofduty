@@ -82,19 +82,29 @@ export class Story {
     if (u.mg != null) this.nests[u.mg]?.man(d); if (u.vip) this.vip(d, u); else if (d.vtag) { d.vtag.visible = false; }
   }
   vip(d, u) { d.hp = u.hp; d.vtag ||= (() => { const T = this.battle.makeTag({ name: u.name, role: u.role || '' }); this.o.scene.add(T); return T; })(); this.boss = d; }
-  start(def, snap, at) { const b = this.battle, I = this.o.level.interactables; this.def = def; b.squad(def.squad.filter(s => !(this.o.phone && s.lite === 0) && !(this.o.lite && s.pc))); for (const s of b.allies) if (!I.includes(s.help)) I.push(s.help); b.start({ dead: snap?.dead || [], yaw: at?.[3] || 0, front: null }); this.seqs = []; this.glances = []; this.flags = {}; this.daze = 0; this.shield = 0; this.dom.hidden = true; this.quietDeath = false; this.ticks = []; this.sub.classList.remove('on'); this.o.weapons.cineDown = 0; for (const n of this.nests) n.gunner = null; if (this.boss?.vtag) this.boss.vtag.visible = false; this.boss = null; if (def.squadAt) def.squadAt(this); }
+  start(def, snap, at) { const b = this.battle, I = this.o.level.interactables; this.def = def; b.squad(def.squad.filter(s => !(this.o.phone && s.lite === 0) && !(this.o.lite && s.pc))); for (const s of b.allies) if (!I.includes(s.help)) I.push(s.help); b.start({ dead: snap?.dead || [], yaw: at?.[3] || 0, front: null }); this.seqs = []; this.glances = []; this.slide = this.hug = null; b.noTags = false; this.flags = {}; this.daze = 0; this.shield = 0; this.dom.hidden = true; this.quietDeath = false; this.ticks = []; this.sub.classList.remove('on'); this.o.weapons.cineDown = 0; for (const n of this.nests) n.gunner = null; if (this.boss?.vtag) this.boss.vtag.visible = false; this.boss = null; if (def.squadAt) def.squadAt(this); }
   stop() { if (!this.battle.set) return; this.battle.stop(); this.ticks = []; this.sub.classList.remove('on'); this.seqs = []; this.dom.hidden = true; this.daze = 0; }
   // ───── 매 프레임 ─────
   update(dt, alpha) {
     this.t += dt; this.shield = Math.max(0, (this.shield || 0) - dt); const { player, camera } = this.o; if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub.classList.remove('on');
     for (const q of [...this.seqs]) { q.t += dt; while (q.list.length && q.list[0][0] <= q.t) { const [, f] = q.list.shift(); f(); } if (!q.list.length) this.seqs = this.seqs.filter(x => x !== q); }
     this.battle.update(dt, alpha); for (const n of this.nests) n.update(dt);
+    const L = this.slide; if (L) { L.t += dt; const k = clamp(L.t / L.sec), e = k * k * (3 - 2 * k), p = player.position(), F = this.o.level.story?.floorAt || this.o.level.ground, x = L.from.x + (L.to.x - L.from.x) * e, z = L.from.z + (L.to.z - L.from.z) * e; player.teleport(x - p.x, F(x, z) - F(p.x, p.z), z - p.z); if (k >= 1) this.slide = null; }
+    const Hg = this.hug; if (Hg?.m?.alive && Hg.m.actor?.name === 'treat') { const w = Hg.p(), q = Hg.m.root.position; let dx = q.x - w.x, dz = q.z - w.z; const d = Math.hypot(dx, dz) || 1, k = Math.min(1, dt * 3); if (Hg.side) { const v = Hg.side(), l = Math.hypot(v.x, v.z) || 1; dx = v.x / l; dz = v.z / l; } else { dx /= d; dz /= d; } q.x += (w.x + dx * Hg.d - q.x) * k; q.z += (w.z + dz * Hg.d - q.z) * k; }   // 상처를 누르는 사람: 손이 닿게 바싹 붙음
     const G = this.glances[0]; if (G && !player.dead) {
       G.t -= dt; const p = typeof G.p === 'function' ? G.p() : G.p, e = camera.position, w = Math.min(1, dt * G.k); let dy = Math.atan2(-(p.x - e.x), -(p.z - e.z)) - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const pt = Math.atan2(p.y - e.y, Math.hypot(p.x - e.x, p.z - e.z)); player.yaw += dy * w; player.pitch += (pt - player.pitch) * w; if (G.t <= 0) this.glances.shift();
     }
     if (this.daze > 0) { this.daze -= dt; const k = clamp(this.daze / this.dazeMax); this.dom.style.opacity = (k * (0.86 + 0.14 * Math.sin(this.t * 7))).toFixed(3); if (this.daze <= 0) this.dom.hidden = true; }
     const b = this.boss; if (b?.vtag) { const q = b.root.position, d = q.distanceTo(camera.position); b.vtag.visible = b.alive && b.root.visible && d < 34; b.vtag.position.set(q.x, q.y + 2.15, q.z); const k = clamp(d * 0.052, 0.36, 2); b.vtag.scale.set(k * 1.6, k * 0.5, 1); }
     for (const f of this.ticks || []) f(dt); for (const f of this.always || []) f(dt);
+  }
+  // 레이스를 그 사람 곁으로 부드럽게 옮김: 누워 있으면 가슴 옆에 무릎 꿇고(의무병 반대편), 서 있으면 d 만큼 앞에 섬. 옮긴 쪽을 돌려줌(-1 · 1)
+  beside(s, o = {}) {
+    const { player, level } = this.o, b = this.battle, pp = player.position(), R = s.root, G = level.story?.floorAt || level.ground, m = o.medic?.alive && !o.medic.gone ? o.medic.root.position : null; R.updateMatrixWorld(true);
+    let to, side = 1; const free = (q) => { const j = b.nav.near(q.x, q.z, 1.2); return j >= 0 && Math.hypot(b.nav.px(j) - q.x, b.nav.pz(j) - q.z) < 0.9; };
+    if (o.lie) { const C = [-1, 1].map(k => { const q = R.localToWorld(V(k * (o.out ?? 0.78), 0, o.up ?? 1.12)); return [q.distanceTo(pp) * 0.4 - (m ? Math.min(2, Math.hypot(m.x - q.x, m.z - q.z)) * 2.2 : 0) + (free(q) ? 0 : 6), q, k]; }).sort((a, c) => a[0] - c[0])[0]; to = C[1]; side = C[2]; }
+    else { const d = V(pp.x - R.position.x, 0, pp.z - R.position.z); if (d.lengthSq() < 0.01) d.z = 1; d.normalize(); to = R.position.clone().addScaledVector(d, o.d ?? 1.3); }
+    to.y = G(to.x, to.z); this.slide = { to, from: V(pp.x, 0, pp.z), t: 0, sec: o.sec ?? 1.1 }; player.stanceQueued = o.lie ? 1 : 0; return side;
   }
   // 다가가서 있을 자리로 보내기
   send(id, p, o = {}) { const s = this.battle.by(id); if (s?.alive && !s.gone && !s.brain.downed) { s.brain.script = { p, ...o }; s.brain.path = null; } return s; }
