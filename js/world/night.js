@@ -151,8 +151,8 @@ function signTexture(text, color, H = 52) {   // H: 그림 높이 (간판 비율
 export class Night {
   // lamps: [{head:Vector3, shadow}], signs: [{x,y,z,ry,n:[nx,nz]}], extraLights(번쩍이는 경고등 등)
   // indoor(p): 카메라가 지붕 아래(실내)면 true → 비를 끔
-  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6, indoor = null }) {
-    this.indoor = indoor;
+  constructor(scene, { lamps, signs = [], quality, light, ground = () => 0, quayZ = -36, waterY = -1.6, indoor = null, roofs = null, thick = false }) {
+    this.thick = thick; this.indoor = indoor; this.roofs = roofs;   // roofs: [{x0,x1,z0,z1,h}] 지붕 밑으로는 비가 안 떨어짐 (이야기 맵)
     this.quayZ = quayZ; this.waterY = waterY;
     this.scene = scene; this.light = light; this.quality = quality; this.ground = ground;
     this.lamps = lamps; this.sources = [];
@@ -165,7 +165,7 @@ export class Night {
 
   buildLamps() {
     const { scene, quality } = this;
-    const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: LAMP_COLOR, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true });
+    const halo = new THREE.SpriteMaterial({ map: glowTexture(), color: LAMP_COLOR, blending: THREE.AdditiveBlending, depthWrite: false, fog: !!this.thick, transparent: true });   // thick: 짙은 안개 — 먼 등은 흐려짐
     const coneGeo = new THREE.ConeGeometry(3.4, 7.5, 24, 1, true); coneGeo.translate(0, -3.75, 0);
     const coneMat = new THREE.ShaderMaterial({
       uniforms: { uTime: U.uTime, uCol: { value: new THREE.Color(LAMP_COLOR) } },
@@ -204,8 +204,8 @@ export class Night {
     for (const l of this.lamps) {
       // power: 세기 배율(높은 조명탑은 멀리서 비추므로 큼), h: 바닥에서 높이, color, indoor: 실내 천장등 (원뿔·큰 번짐 없음)
       const hk = (l.h || 7.6) / 7.6, lc = l.color || LAMP_COLOR;
-      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }) : halo);
-      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(l.indoor ? 0.9 : 3.2 * Math.sqrt(hk)); scene.add(sp);
+      const sp = new THREE.Sprite(l.color ? new THREE.SpriteMaterial({ map: glowTexture(), color: lc, blending: THREE.AdditiveBlending, depthWrite: false, fog: !!this.thick, transparent: true }) : halo);
+      sp.position.copy(l.head).y -= 0.12; sp.scale.setScalar(l.indoor ? 0.9 : (this.thick ? 4.6 : 3.2) * Math.sqrt(hk)); if (!l.quiet) scene.add(sp);   // quiet: 번짐 없이 빛만
       const vis = [sp];
       if (!l.indoor) {
         const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.copy(l.head).y -= 0.1; cone.scale.set(hk * 0.8, hk, hk * 0.8); cone.renderOrder = 2; scene.add(cone);
@@ -221,9 +221,9 @@ export class Night {
     s.userData.lamp = l;
     const pw = l.power || 1, hk = (l.h || 7.6) / 7.6;
     s.color.set(l.color || LAMP_COLOR); s.intensity = 48 * pw;
-    s.distance = l.dist || (l.indoor ? 8 : 30 * hk); s.angle = l.indoor ? 1.3 : (l.angle || 1.12);   // dist: 여러 층 건물 — 아래층까지 비치지 않게 짧게
+    s.distance = l.dist || (l.indoor ? 8 : 30 * hk); s.angle = l.angle || (l.indoor ? 1.3 : 1.12);   // dist: 여러 층 건물 — 아래층까지 비치지 않게 짧게
     s.position.copy(l.head).y -= 0.1;
-    s.target.position.set(l.head.x, l.ty ?? (l.head.y < -5 ? l.head.y - (l.h || 3) : 0), l.head.z); s.target.updateMatrixWorld();   // 지하 단지 조명은 그 층 바닥을 비춤 (ty: 비출 바닥 높이)
+    if (l.aim) s.target.position.set(...l.aim); else s.target.position.set(l.head.x, l.ty ?? (l.head.y < -5 ? l.head.y - (l.h || 3) : 0), l.head.z); s.target.updateMatrixWorld();   // 지하 단지 조명은 그 층 바닥을 비춤 (ty: 비출 바닥 높이)
     if (s.castShadow) { s.shadow.camera.far = l.dist || (l.indoor ? 9 : 26 * hk); s.shadow.camera.updateProjectionMatrix(); }
   }
   // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
@@ -239,8 +239,9 @@ export class Night {
     const used = new Set(), free = [];
     for (const s of [...shadowSpots, ...plain]) { const hit = want.find(x => x.l === s.userData.lamp && !used.has(x.l)); if (hit) used.add(hit.l); else free.push(s); }
     for (const x of want) if (!used.has(x.l)) { const s = free.shift(); if (!s) break; this.assign(s, x.l); used.add(x.l); }
+    for (const s of this.spots) { const l = s.userData.lamp; if (l.id) s.intensity = ok(l) ? 48 * (l.power || 1) : 0; }   // 전기가 끊긴 등 (이야기 맵)
     // 비에 비치는 가로등 16개
-    const out = d.filter(x => !x.l.indoor).slice(0, 16);
+    const out = d.filter(x => !x.l.indoor && ok(x.l)).slice(0, 16);
     this.rainU.uLamps.value.forEach((v, i) => out[i] ? v.copy(out[i].l.head) : v.set(0, -999, 0));
   }
 
@@ -289,8 +290,8 @@ export class Night {
           float x = (vUv.x - 0.5) * 2.0, y = vUv.y;
           float a = exp(-x * x * 5.0) * pow(max(sin(3.14159 * clamp(y, 0.0, 1.0)), 0.0), 1.4);
           float wet = vWP.y < -1.0 ? 1.0 : puddleMask(vWP.xz);
-          a *= 0.25 + 0.75 * wet;
-          a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));
+          a *= ${this.thick ? '0.07 + 0.7 * wet' : '0.25 + 0.75 * wet'};
+          a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));${this.thick ? ' { float fd = distance(vWP.xz, cameraPosition.xz) * 0.034; a *= 0.6 * exp(-fd * fd); }' : ''}
           a *= 0.55 + 0.45 * vnoise(vec2(vWP.x * 4.0 + vWP.z * 1.3, vWP.z * 0.7 - uTime * 3.0));
           gl_FragColor = vec4(vCol, a);
         }`,
@@ -321,10 +322,12 @@ export class Night {
     this.rainU = {
       uTime: U.uTime, uFlash: U.uFlash, uBox: { value: new THREE.Vector3(32, 18, 32) },
       uVel: { value: new THREE.Vector3(1.2, -10.5, 0.6) }, uLamps: { value: lampArr.slice(0, 16) },
+      uRoof: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uRoofH: { value: [-1, -1, -1, -1] }, uQuay: { value: this.quayZ },
     };
+    const RF = `uniform vec4 uRoof[4]; uniform float uRoofH[4]; float open(vec3 p) { float k = 1.0; for (int i = 0; i < 4; i++) if (p.y < uRoofH[i] && p.x > uRoof[i].x && p.z > uRoof[i].y && p.x < uRoof[i].z && p.z < uRoof[i].w) k = 0.0; return k; }`;
     const mat = new THREE.ShaderMaterial({
       uniforms: this.rainU,
-      vertexShader: `attribute vec4 aSeed; uniform float uTime, uFlash; uniform vec3 uBox, uVel; uniform vec3 uLamps[16];
+      vertexShader: `attribute vec4 aSeed; uniform float uTime, uFlash; uniform vec3 uBox, uVel; uniform vec3 uLamps[16]; ${RF}
         varying float vA; varying vec3 vC;
         void main() {
           vec3 vel = uVel * (0.85 + 0.3 * aSeed.w);
@@ -340,7 +343,7 @@ export class Night {
           for (int i = 0; i < 16; i++) { vec3 d = uLamps[i] - p; float r2 = dot(d, d); float down = clamp(d.y / sqrt(r2 + 1e-3), 0.0, 1.0);
             lit += vec3(1.0, 0.72, 0.42) * 2.2 * down * down / (1.0 + r2 * 0.12); }
           vC = lit;
-          vA = (1.0 - position.y * 0.7) * smoothstep(0.5, 2.0, dist) * (1.0 - smoothstep(10.0, 16.0, dist));
+          vA = (1.0 - position.y * 0.7) * smoothstep(0.5, 2.0, dist) * (1.0 - smoothstep(10.0, 16.0, dist)) * open(p);
           gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
         }`,
       fragmentShader: `varying float vA; varying vec3 vC; void main() { gl_FragColor = vec4(vC, vA * 0.55); }`,
@@ -355,19 +358,19 @@ export class Night {
     for (let i = 0; i < M; i++) ss.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aSeed', new THREE.BufferAttribute(ss, 4));
-    this.splashU = { uTime: U.uTime, uScale: { value: 600 }, uLamps: this.rainU.uLamps };
+    this.splashU = { uTime: U.uTime, uScale: { value: 600 }, uLamps: this.rainU.uLamps, uRoof: this.rainU.uRoof, uRoofH: this.rainU.uRoofH, uQuay: this.rainU.uQuay };
     const smat = new THREE.ShaderMaterial({
       uniforms: this.splashU,
-      vertexShader: `attribute vec4 aSeed; uniform float uTime, uScale; uniform vec3 uLamps[16]; varying float vT; varying vec3 vC;
+      vertexShader: `attribute vec4 aSeed; uniform float uTime, uScale, uQuay; uniform vec3 uLamps[16]; varying float vT; varying vec3 vC; ${RF}
         ${NOISE_GLSL}
         void main() {
           float cyc = uTime * (1.6 + aSeed.w) + aSeed.z * 10.0; float n = floor(cyc); vT = fract(cyc);
           vec2 r = vec2(nh(aSeed.xy * 97.0 + n), nh(aSeed.yx * 61.0 + n * 1.7)) - 0.5;
           vec3 p = vec3(cameraPosition.x + r.x * 22.0, 0.0, cameraPosition.z + r.y * 22.0);
-          p.y = p.z < -36.0 ? -1.58 : 0.02;
+          p.y = p.z < uQuay ? -1.58 : 0.02;
           vec3 lit = vec3(0.08, 0.09, 0.1);
           for (int i = 0; i < 16; i++) { vec3 d = uLamps[i] - p; lit += vec3(1.0, 0.72, 0.42) * 1.5 / (1.0 + dot(d, d) * 0.1); }
-          vC = lit;
+          vC = lit * open(p);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           gl_PointSize = uScale * (0.012 + vT * 0.018) / -mv.z;
           gl_Position = projectionMatrix * mv;
@@ -395,6 +398,7 @@ export class Night {
     U.uTime.value += dt;
     if (this.dynamicPool && (this.poolT -= dt) <= 0) { this.poolT = 0.3; this.updatePool(camera.position, camera.getWorldDirection(this._fwd || (this._fwd = new THREE.Vector3()))); }
     if (this.indoor) { const inside = this.indoor(camera.position); this.rain.visible = this.splash.visible = !inside; }
+    if (this.roofs) this.roofs.forEach((r, i) => { this.rainU.uRoof.value[i].set(r.x0, r.z0, r.x1, r.z1); this.rainU.uRoofH.value[i] = r.h; });
     // 번개
     this.nextBolt -= dt;
     if (this.nextBolt <= 0) { this.lightning(audio); this.nextBolt = 20 + Math.random() * 30; }
@@ -445,6 +449,7 @@ export class Night {
     if (vm) {
       const dir = new THREE.Vector3(), tmp = new THREE.Vector3(); let tot = 0;
       for (const l of this.lamps) {
+        if (l.id && this.lampOk && !this.lampOk(l)) continue;
         tmp.copy(l.head).sub(cam); const d2 = tmp.lengthSq(), d = Math.sqrt(d2);
         const cosA = tmp.y / d, spot = THREE.MathUtils.smoothstep(cosA, Math.cos(1.12), Math.cos(0.25));
         const e = 55 * (l.power || 1) * spot / Math.pow(d, 1.7);

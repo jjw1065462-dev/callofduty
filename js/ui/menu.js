@@ -57,6 +57,7 @@ export class Menu {
     $('btnResRetry').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnResRetry').addEventListener('click', () => this.h.resultRetry(this.lastPointer));
     $('btnResQuit').addEventListener('click', () => this.h.quit());
+    $('btnResNext').addEventListener('click', () => this.h.resultNext?.());
     $('btnResume').addEventListener('pointerdown', e => { this.lastPointer = e.pointerType; });
     $('btnResume').addEventListener('click', () => this.h.resume(this.lastPointer));
     $('btnQuit').addEventListener('click', () => this.h.quit());

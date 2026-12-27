@@ -5,13 +5,13 @@ import { BT } from '../world/blackTide.js';
 const D = 5.4, B = D + 5.6, H = -0.6;   // 임무 2 화물선: 갑판 · 선교 · 2번 화물칸 바닥 높이 (ship.js 의 SHIP 과 같음)
 
 export const MISSIONS = [
-  // ── 프롤로그: 블랙 타이드 인트로(35초 컷신, intro.js) → 엄폐물 옆에서 조작 시작 → 제1 관제탑 앞까지 ──
+  // ── 본편 1 '항만 잠입': 블랙 타이드 인트로(35초 컷신, intro.js) → 엄폐물 옆에서 조작 시작 → 제1 관제탑 앞까지 ──
   //   캠페인 본편(3막)은 아직 시나리오 구상 단계 — 보관 브랜치 wip/black-tide-campaign 에 초안
   {
-    id: 'bt', no: 0, map: 'campaign', title: '블랙 타이드 · 프롤로그', en: 'OPERATION BLACK TIDE', sub: '포트 그레이헤이븐 상륙 · 제1 관제탑 접근',
+    id: 'bt', no: 0, map: 'campaign', chapter: '본편 1', title: '항만 잠입', en: 'OPERATION BLACK TIDE', sub: '포트 그레이헤이븐 상륙 · 제1 관제탑 접근',
     place: '포트 그레이헤이븐 · 메릴랜드주', time: '02:40 상륙', weather: '비 · 짙은 해무',
     force: '카론 PMC 경계병 약 10명', loadout: '소음기 돌격소총 · 소음 권총 · 대거 · 수류탄 2 · 섬광탄 1',
-    brief: '무장 용병 조직 카론 PMC가 미국 메릴랜드주의 산업 항구 포트 그레이헤이븐을 점거했다. 놈들의 재밍 때문에 위성 시야가 막혀 있다. 태스크포스 09의 WRAITH는 고무보트로 서쪽 외곽 부두에 상륙해, 보초를 피해 컨테이너 사이로 제1 관제탑까지 접근한다. (작전 시작 시 35초 인트로 — Space / Esc 길게 눌러 건너뛰기)',
+    brief: '무장 용병 조직 카론 PMC가 미국 메릴랜드주의 산업 항구 포트 그레이헤이븐을 점거했다. 놈들의 재밍 때문에 위성 시야가 막혀 있다. 태스크포스 09의 레이스 대위는 고무보트로 서쪽 외곽 부두에 상륙해, 보초를 피해 컨테이너 사이로 제1 관제탑까지 접근한다. (작전 시작 시 35초 인트로 — Space / Esc 길게 눌러 건너뛰기)',
     start: [BT.cover.x, 0, BT.cover.z, BT.cover.yaw],
     groups: {
       sentries: [   // 인트로에서 보이는 정면 보초 2명

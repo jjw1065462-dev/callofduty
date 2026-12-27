@@ -139,5 +139,6 @@ CC0 라 표시 의무는 없지만 만든 분들을 적어 둡니다.
 
 - `door/`: 문 · 수갑 → `door/LICENSE.md`
 - `voice/`: 대원 목소리
+- `echo/`: 프롤로그 '잔향의 항로'의 영어 음성 · 이명 · 빗소리. [ElevenLabs](https://elevenlabs.io) (무료 요금제, 비상업 · 출처 표기 조건)로 이 프로젝트 주인의 계정에서 만들어 길이와 음량을 맞춘 것. 다른 곳에 쓰려면 ElevenLabs 이용 약관을 따라야 함
 - `step_walk.mp3` `step_run.mp3`: 사용자가 제공한 발소리
 - `gunshot.mp3` `rifle_reload.mp3` `pistol_reload.mp3`: v0.33 까지 쓰던 소리 (지금은 안 씀, 보관)

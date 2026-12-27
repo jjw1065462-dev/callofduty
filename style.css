@@ -626,6 +626,12 @@ body.camp #topLeft #score { display: none; }
 #cine .cSub b, #storySub b { display: block; font-size: .74em; letter-spacing: .06em; color: #d9c48a; margin-bottom: 2px; }
 #cine .cSub.me b, #storySub.me b { color: #8fc7ff; }
 #storySub { position: fixed; z-index: 19; bottom: calc(17vh + var(--sab)); }
+/* 이야기: 훈련 안내 (자판 + 할 일) */
+#storyTip { position: fixed; z-index: 19; left: 50%; top: calc(24vh + var(--sat, 0px)); translate: -50% -8px; display: flex; align-items: center; gap: 10px; padding: 9px 15px 9px 10px; background: rgba(10,13,15,.66); border-left: 3px solid var(--accent); font-size: clamp(14px, 1.35vw, 17px); font-weight: 700; color: #f1f3f4; opacity: 0; transition: opacity .25s, translate .25s; pointer-events: none; white-space: nowrap; }
+#storyTip.on { opacity: 1; translate: -50% 0; }
+#storyTip kbd { font: 800 .86em/1 ui-sans-serif, system-ui, sans-serif; padding: 6px 9px; border: 1px solid rgba(255,255,255,.55); border-radius: 5px; background: rgba(255,255,255,.1); }
+#storyTip.ok { border-left-color: #7ed88f; color: #bdf0c6; } #storyTip.ok kbd { border-color: #7ed88f; }
+body:not(.story) #storyTip, #hud.cine ~ #storyTip { display: none; }
 #cine .cCard { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; opacity: 0; transition: opacity .9s; color: #fff; }
 #cine .cCard.on { opacity: 1; }
 #cine .cCard small { font: 700 13px/1.2 ui-monospace, Menlo, monospace; letter-spacing: .32em; color: var(--accent); }

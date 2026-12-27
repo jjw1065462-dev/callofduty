@@ -87,6 +87,22 @@ export function gloveMaterials() {
   const cl = clothMaterial(), green = new THREE.MeshPhysicalMaterial({ map: cl.map, ...base, sheen: 0.55, sheenRoughness: 0.85, sheenColor: cl.sheenColor });   // 레이스: 레인저 그린 긴 소매 (주름은 모델 그대로)
   return GMAT = { glove, camo, green };
 }
+// 피 묻은 장갑 · 소매 (이야기에서만): gloveBlood.value 0 → 1. bloodyGloves() 는 그 맵을 준비할 때 한 번
+export const gloveBlood = { value: 0 };
+export function bloodyGloves() {
+  const M = gloveMaterials(); if (M.bloody) return; M.bloody = true;
+  for (const m of [M.glove, M.green]) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uGB = gloveBlood; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uGB; varying vec3 vGP; float gH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(gH(i), gH(i + vec3(1,0,0)), f.x), mix(gH(i + vec3(0,1,0)), gH(i + vec3(1,1,0)), f.x), f.y), mix(mix(gH(i + vec3(0,0,1)), gH(i + vec3(1,0,1)), f.x), mix(gH(i + vec3(0,1,1)), gH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <alphahash_fragment>', `#include <alphahash_fragment>
+float gb = 0.; if (uGB > 0.) { float n = gN(vGP * 70.) * .6 + gN(vGP * 190.) * .4; gb = uGB * smoothstep(.62, .3, n + smoothstep(-.02, .2, vGP.z) * .75 - .12); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.25, .05, .045) + mix(vec3(.05, .003, .0028), vec3(.016, .001, .001), gN(vGP * 120.)), gb * .92); }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, gb * .8);');
+    }; m.customProgramCacheKey = () => 'gloveBlood'; m.needsUpdate = true;
+  }
+}
 
 // 전투복 원단 (립스탑): 실 올이 보이는 바탕 + 5mm 격자로 굵은 실을 박은 짜임 + 색 얼룩 · 바랜 자국
 // 텍스처 한 장 = 약 4cm (팔 UV 가 m 단위라 repeat 24)
