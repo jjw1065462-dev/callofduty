@@ -113,7 +113,7 @@ export class EchoScenes {
   }
   // 고인 피 · 튄 피
   bleedOut(h, W) {
-    const B = this.st.blood, at = (s, b) => s.b[b].getWorldPosition(V()); B.clear(); const hb = at(h, 'Hips'); B.pool(hb.clone().add(V(0.1, 0, 0.12)), 0.62, 9, 0.6); B.pool(h.nodes.LeftLeg.getWorldPosition(V()).add(V(0.12, 0, 0.1)), 0.34, 11, 2);
+    const B = this.st.blood, at = (s, b) => s.b[b].getWorldPosition(V()); B.clear(); const hb = at(h, 'Hips'); B.pool(hb.clone().add(V(0.1, 0, 0.12)), 0.86, 12, 0.6); B.pool(at(h, 'Spine').add(V(-0.1, 0, 0.2)), 0.5, 16, 3.1); B.pool(h.nodes.LeftLeg.getWorldPosition(V()).add(V(0.12, 0, 0.1)), 0.34, 11, 2);
     for (const [id, bone, r, limb, lr] of [['dead1', 'Spine', 0.78, 'LeftLeg', 0.55], ['dead2', 'Spine', 0.72, 'RightForeArm', 0.42], ['dead3', 'Spine', 0.7, 'RightLeg', 0.5]]) { const s = this.cast.by(id); if (!s?.root.visible) continue; B.pool(at(s, bone), r, 0, r * 9); B.pool(s.nodes[limb].getWorldPosition(V()), lr, 0, lr * 7); }
     B.spray(W(4.29, 1.02, -2.1), V(-1, 0, 0), 1.5); B.spray(W(2.55, 0.95, -3.29), V(0, 0, 1), 1.5, 0.3); for (let i = 0; i < 6; i++) B.smear(W(0.5 - i * 0.17, 0, 1.4 + i * 0.12), -1.0, 0.5, 0.34);
   }
@@ -140,11 +140,11 @@ export class EchoScenes {
     // ── 병실 ──
     { const [rx, ry, rz] = OP.room, P = (x, y, z) => V(rx + x, ry + y, rz + z), T = 37; let h = null, nb = 0, take = 0; const E = P(-0.92, 1.2, -0.78), B = R.bed, tbl = P(-0.56, 0.683, -2.13), RG = S.rg ||= S.add(ring(true)), CH = S.ch ||= S.add(chart());
       seg.push({ T, fadeIn: 2.4,
-        start: () => { nb = 0; take = 0; h = S.pose('ward', V(B.x, B.y, B.z), PI, 'bed', { tilt: B.tilt, bow: 0.3, turn: -0.12, cover: 1, sob: 0.5 }); RG.visible = CH.visible = true; RG.position.copy(tbl); RG.rotation.set(0, 0.7, 0); CH.position.copy(P(-0.72, 0.683, -2.3)); CH.rotation.set(0, 0.35, 0); R.room.show(true); },
-        events: [[0.8, (cs) => S.cap(cs, '11일 뒤', '육군 후송병원 · 병실', 4.6)], [6.0, () => st.cut.line('진단서', '척수 완전 손상. 하반신 마비. 회복을 기대하기 어려움.', 3.6)], [14.4, () => st.speak('echo/w_wait', ME, '그런 말 하지 마. 기다린다고 했잖아.', { dur: 3.6 })], [19.4, () => st.speak('echo/h_stop', HZ, '기다린다고 내가 예전으로 돌아가진 않아. …미안해. 우리, 여기까지만 하자.', { dur: 6.2 })], [27.4, () => { au.one?.(['act/swap1'], 0.12); }]],
+        start: () => { nb = 0; take = 0; h = S.pose('ward', V(B.x, B.y, B.z), PI, 'bed', { tilt: B.tilt, bow: 0.12, away: 1, cover: 0, sob: 0.5, lap: { Left: [-0.17, 0.225, -0.17], Right: [0.02, 0.235, -0.1] } }); for (const f of ['LeftFoot', 'RightFoot']) h.nodes[f].scale.setScalar(0.02); RG.visible = CH.visible = true; RG.position.copy(tbl); RG.rotation.set(0, 0.7, 0); CH.position.copy(P(-0.72, 0.683, -2.3)); CH.rotation.set(0, 0.35, 0); R.room.show(true); },
+        events: [[0.8, (cs) => S.cap(cs, '11일 뒤', '육군 후송병원 · 병실', 4.6)], [6.0, () => st.cut.line('진단서', '척수 완전 손상, 하반신 마비. 골반 · 복부 장기의 영구 손상. 회복을 기대하기 어려움.', 4.4)], [14.4, () => st.speak('echo/w_wait', ME, '그런 말 하지 마. 기다린다고 했잖아.', { dur: 3.6 })], [19.4, () => st.speak('echo/h_stop', HZ, '기다린다고 내가 예전으로 돌아가진 않아. …미안해. 우리, 여기까지만 하자.', { dur: 6.2 })], [27.4, () => { au.one?.(['act/swap1'], 0.12); }]],
         tick: (dt, t, cs) => {
           if (t > nb * 1.08) { nb++; S.beep2 = (S.beep2 || 0) + 1; au.tone({ f0: 988, f1: 988, dec: 0.1, peak: t > 26 ? 0.022 : 0.04, type: 'sine' }); }
-          h.actor.o.sob = keys(t, [[0, 0.35], [17, 0.35], [21, 0.9], [27, 0.6], [T, 0.4]]); h.actor.o.bow = keys(t, [[0, 0.3], [18, 0.3], [20.5, 0.42], [T, 0.45]]);
+          h.actor.o.sob = keys(t, [[0, 0.35], [17, 0.35], [21, 0.9], [27, 0.6], [T, 0.4]]); h.actor.o.bow = keys(t, [[0, 0.1], [18, 0.1], [21, 0.3], [T, 0.34]]);
           // 레이스: 아무 말 없이 협탁의 반지를 집어 손에 쥠
           if (t > 26.4) { const go = sm(span(t, 26.4, 28.2)), back = sm(span(t, 28.9, 31.2)), e = o.camera.position, rest = P(-0.72, 0.52, -1.18), hold = P(-0.74, 0.72, -1.22), p = rest.clone().lerp(tbl.clone().add(V(-0.012, 0.045, 0.045)), go).lerp(hold, back); hands.set(-1, { at: p, k: V(0.12 - 0.05 * back, -0.35 + 0.35 * back, -1), n: V(0.1, back > 0.4 ? 1 : -1, back > 0.4 ? 0.35 : -0.2), pose: t > 32.6 ? F : t > 28.4 && t < 30.4 ? G : t >= 30.4 ? RX : RX, rate: 9, out: 0.8, down: -0.7 }); void e; if (t > 28.6) { take = 1; RG.position.copy(p).add(back > 0.4 ? V(0.0, 0.017, -0.012) : V(0.01, -0.02, -0.03)); RG.rotation.x = -0.6 * back; } if (t > 33) RG.visible = false; } else hands.hide();
           cs.black = Math.max(1 - sm(span(t, 0, 2.4)), sm(span(t, T - 2.4, T - 0.4))); void take; },

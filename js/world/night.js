@@ -290,7 +290,7 @@ export class Night {
           float x = (vUv.x - 0.5) * 2.0, y = vUv.y;
           float a = exp(-x * x * 5.0) * pow(max(sin(3.14159 * clamp(y, 0.0, 1.0)), 0.0), 1.4);
           float wet = vWP.y < -1.0 ? 1.0 : puddleMask(vWP.xz);
-          a *= 0.25 + 0.75 * wet;
+          a *= ${this.thick ? '0.07 + 0.7 * wet' : '0.25 + 0.75 * wet'};
           a *= smoothstep(1.5, 6.0, distance(vWP.xz, cameraPosition.xz));${this.thick ? ' { float fd = distance(vWP.xz, cameraPosition.xz) * 0.034; a *= 0.6 * exp(-fd * fd); }' : ''}
           a *= 0.55 + 0.45 * vnoise(vec2(vWP.x * 4.0 + vWP.z * 1.3, vWP.z * 0.7 - uTime * 3.0));
           gl_FragColor = vec4(vCol, a);

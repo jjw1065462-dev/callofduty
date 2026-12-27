@@ -20,7 +20,7 @@ export const SOUNDS = ['w_cover', 'w_hold', 'w_breathe', 'w_clear', 'w_west', 'w
 const POST = { whitaker: [-26.6, 6.4, [-46, 8]], parker: [-26.4, -3.4, [-46, -4]], collins: [21.4, 18.4, [10, 24]], ortiz: [25.4, -11.6, [10, -14]], doyle: [...OP.guard, [-60, 5]], rojas: [4.4, 26.4, [20, 30]], bennett: [11.4, -36.2, [8, -39]], mckay: [9.4, 45, [6, 60]] };
 
 export function prologue1({ level, lite, phone, story }) {
-  const L = level.story, y = L.floorAt, P = (x, z) => [x, y(x, z), z], M = (x, z, up = 1.4) => [x, y(x, z) + up, z], [lx, lz] = OP.line, [bx, bz] = OP.breach, WIN = [-16.7, -25.2];
+  const L = level.story, y = L.floorAt, P = (x, z) => [x, y(x, z), z], M = (x, z, up = 1.4) => [x, y(x, z) + up, z], [lx, lz] = OP.line, [bx, bz] = OP.breach, WIN = [-16.2, -26.2];
   const pick = (list) => list.filter(u => !(u.x && lite) && !(u.xx && phone)), soft = { dmg: 5, burst: [2, 4], gap: 0.12, rest: [1.2, 2.3] }, hunt = (x, z, o = {}) => ({ p: P(x, z), hunt: true, hp: 80, gun: soft, ...o });
   const OUT = [[-51.6, -15], [-51.8, -21], [-51.8, 17], [-51.8, 23], [-57, -20], [-57, 27], [-60, 21]].map(([x, z]) => P(x, z));   // 방벽 뒤 (안 보이는 곳)
   const groups = {
@@ -37,7 +37,7 @@ export function prologue1({ level, lite, phone, story }) {
     start: [...P(...OP.start), HP], groups, squad: SQUAD, live: story,
     steps: [
       { cp: [...P(...OP.start), HP], act: [1, '잔향의 항로', 'ECHO ROUTE'], obj: '야간 순찰 — 정문 서쪽 초소 확인', marker: M(...OP.wp1), fx: ['walk1'], until: { reach: [...OP.wp1, 3.4] } },
-      { obj: '통신동 쪽으로 순찰 계속', marker: M(...WIN), fx: ['walk2'], until: { reach: [...WIN, 2.6] } },
+      { obj: '통신동 쪽으로 순찰 계속', marker: M(...WIN), fx: ['walk2'], until: { reach: [...WIN, 1.8] } },
       { obj: '', fx: ['alarm'], until: { flag: 'alarm' } },
       { obj: '서쪽 방어선으로 이동', marker: M(lx + 1.4, lz), fx: ['line'], until: { flag: 'line' } },
       { cp: [...P(lx + 1.6, lz - 0.4), HP], obj: '서쪽 방벽으로 들어오는 적 저지', marker: M(bx, bz), front: OP.breach, env: { alarm: true }, fx: ['fight'], spawn: ['w1'], until: { kill: ['w1'] }, done: [[W, '첫 무리는 막았습니다! 더 옵니다, 소대장님!', 2.6]] },
@@ -59,7 +59,7 @@ export function prologue1({ level, lite, phone, story }) {
   def.squadAt = (s) => {
     const b = s.battle; b.locked = true; const oz = b.by('ortiz');
     if (at < 4) { for (const [id, [x, z, look]] of Object.entries(POST)) { const a = b.by(id); if (!a || a.gone) continue; b.drop(a, V(x, 0, z), Math.atan2(-(look[0] - x), -(look[1] - z))); a.brain.script = { look }; } }
-    else { if (at < 7) hold(lx, lz, OP.breach); else hold(-26, -7, [-24, -20]); for (const a of b.allies) if (a !== oz && !a.gone) b.drop(a, a.brain.goal); if (at > 8) hold(-28, 0, OP.breach); }
+    else { if (at < 7) hold(lx + 2.4, lz, OP.breach); else hold(-26, -7, [-24, -20]); for (const a of b.allies) if (a !== oz && !a.gone) b.drop(a, a.brain.goal); if (at > 8) hold(-28, 0, OP.breach); }
     if (oz) { oz.safe = true; if (at > 3) { b.drop(oz, V(26.4, 0, -13), HP); oz.brain.script = { look: [0, -16] }; } }
     if (at < 7) window_(s);
   };
@@ -73,14 +73,14 @@ export function prologue1({ level, lite, phone, story }) {
   // ───── 연출 ─────
   def.fx = {
     env: () => {},
-    walk1: () => { const s = st(); s.seq([
+    walk1: () => { const s = st(); window_(s); s.seq([
       [1.6, () => s.speak('echo/h_patrol', HZ, '투원, 순찰 나갔어?', { radio: true })],
       [5.4, () => s.say(ME, '방금 나왔어. 정문부터 서쪽으로 한 바퀴 돌게.', 2.8)],
       [9.4, () => s.say(HZ, '앞만 보지 말고 주변도 좀 봐. 너 피곤하면 시야 좁아지잖아.', 3.4)],
       [13.8, () => s.say(ME, '메모 봤어. 알았다니까.', 2)],
     ], 'talk'); s.tips([{ k: 'Shift', t: '스틱 끝까지', d: '달리기', ok: () => s.o.player.sprinting, max: 7 }]);
       s.ticks = [() => { const c = B().by('collins'); if (!near && c && c.root.position.distanceTo(s.o.player.position()) < 4.2) { near = true; c.brain.script = { look: [s.o.player.position().x, s.o.player.position().z] }; s.line(CO, '소대장님, 이 비가 그치기는 합니까?', 2.4); s.seq([[2.8, () => s.line(ME, '그치면 알려 줄게. 우비 여며.', 2.2)]], 'side'); } }]; },
-    walk2: () => { const s = st(); s.seq([
+    walk2: () => { const s = st(); if (!s.cast?.by('hayes')?.root.visible) window_(s); s.seq([
       [0.6, () => s.say(ME, '정문 이상 없음. 통신동 쪽으로 내려간다.', 2.4)],
       [4.2, () => s.speak('echo/h_coffee', HZ, '무사히 돌아와, 알았지? 믹스커피 하나 타 놓을게.', { radio: true })],
       [9.2, () => s.say(ME, '두 잔 타 놔. 금방 갈게.', 2)],
@@ -102,7 +102,7 @@ export function prologue1({ level, lite, phone, story }) {
           [0.2, () => s.say(DY, '접촉! 서쪽 철조망! 적…', 1.4, true)], [1.1, () => shotDown('doyle', [-1, 0.1])],
           [2.0, () => s.say(PK, '도일이 맞았습니다! 서쪽 방벽!', 2)],
           [2.7, () => { s.boom([bx, 1.1, bz], 1.7); s.boom([bx - 0.6, 0.6, bz - 4], 1.1); L.breach(true); b.nav.forget(bx, bz, 11); b.hot = true; }],
-          [3.4, () => { s.o.audio.siren?.(true); s.o.comms.setAlarm(true); for (const id of ['whitaker', 'parker', 'collins', 'rojas', 'bennett', 'mckay']) { const a = b.by(id); if (a && a.brain.script) a.brain.script = null; } hold(lx, lz, OP.breach); for (const a of b.up) a.brain.rush = 5; const oz = b.by('ortiz'); if (oz) oz.brain.script = { p: [26.4, -13], run: true, look: [0, -16] }; }],
+          [3.4, () => { s.o.audio.siren?.(true); s.o.comms.setAlarm(true); for (const id of ['whitaker', 'parker', 'collins', 'rojas', 'bennett', 'mckay']) { const a = b.by(id); if (a && a.brain.script) a.brain.script = null; } hold(lx + 2.4, lz, OP.breach); for (const a of b.up) a.brain.rush = 5; const oz = b.by('ortiz'); if (oz) oz.brain.script = { p: [26.4, -13], run: true, look: [0, -16] }; }],
           [4.2, () => s.speak('echo/w_breach', ME, '전 병력, 여기는 투원. 서쪽 철조망이 뚫렸다. 훈련이 아니다.')],
           [8.6, () => s.say(W, '전원 위치로! 모래주머니에 붙어!', 2)], [9.0, () => { done = true; s.quietDeath = false; }],
         ], 'talk'); }
@@ -143,7 +143,7 @@ export function prologue1({ level, lite, phone, story }) {
   const debris = (c) => { const E = st().o.effects, R = () => Math.random() - 0.5; for (let i = 0; i < (lite ? 24 : 60); i++) E.emit(c.clone().add(V(R() * 5, R() * 2, R() * 4)), { vel: [R() * 16, 4 + Math.random() * 11, R() * 16], life: 1.4 + Math.random() * 1.4, size: i % 3 ? [0.12, 0.1] : [0.05, 0.01], color: i % 3 ? 0x6c675c : 0xffa850, tex: i % 3 ? 'smoke' : 'spark', additive: !(i % 3), opacity: 1, gravity: 9.8, drag: 0.3 }); };
   // ───── 준비 ─────
   def.load = async (s) => {
-    await dressCast(s); const o = s.o, C = s.cast = new Cast(s, Object.values(CAST)); await C.load(); C.make(); sootFace(C.by('wound')); dressWounds(C.by('wound')); for (const id of ['dead1', 'dead2', 'dead3']) if (C.by(id)?.def.look) killed(C.by(id)); bloodyGloves(); s.blood = new Blood(o.scene, y, lite); s.flare = (n) => { flareT = Math.max(flareT, n); }; s.hands = new PovHands(o.kit.lib, o.scene); sc = s.sc = new EchoScenes(s); await sc.loadOps(); sc.makeOps(); sc.desk0(); o.audio.loadSet('echo', SOUNDS);
+    { const n = s.battle.nav; n.rise = 0.4; n.ground = y; n.st.fill(0); n.ed.fill(0); n.at = 0; } await dressCast(s); const o = s.o, C = s.cast = new Cast(s, Object.values(CAST)); await C.load(); C.make(); sootFace(C.by('wound')); dressWounds(C.by('wound')); for (const id of ['dead1', 'dead2', 'dead3']) if (C.by(id)?.def.look) killed(C.by(id)); bloodyGloves(); s.blood = new Blood(o.scene, y, lite); s.flare = (n) => { flareT = Math.max(flareT, n); }; s.hands = new PovHands(o.kit.lib, o.scene); sc = s.sc = new EchoScenes(s); await sc.loadOps(); sc.makeOps(); sc.desk0(); o.audio.loadSet('echo', SOUNDS);
     carry = s.carry = new Carry(s, { hayes: C.by('wound'), hands: s.hands, mission: null, aid: OP.aidIn, phone }); C.hide();
     try { tank = convoyCar('tank'); if (tank) { const [x, z] = OP.ridge; tank.position.set(x, level.terrain.ground(x, z), z); tank.rotation.y = -HP; tank.visible = false; o.scene.add(tank); } } catch (e) { console.warn('전차', e); }
     // 능선의 포구 화염

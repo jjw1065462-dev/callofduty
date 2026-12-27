@@ -6,7 +6,7 @@ const DOWN = { x: 0, y: -1, z: 0 };
 export class Nav {
   // ground(x, z): 그 자리 바닥 높이 (다리 위는 다리 바닥)
   constructor({ physics, ground, rect, cell = 2, skip = null }) {
-    this.ph = physics; this.ground = ground; this.r = rect; this.c = cell; this.skip = skip;   // skip: 계산에서 뺄 충돌체 (플레이어)
+    this.ph = physics; this.ground = ground; this.r = rect; this.c = cell; this.skip = skip; this.rise = 0.9;   // rise: 땅보다 이만큼 넘게 높은 윗면(모래주머니 · 상자)은 자리로 치지 않음 · skip: 계산에서 뺄 충돌체 (플레이어)
     this.w = Math.ceil((rect.x1 - rect.x0) / cell); this.h = Math.ceil((rect.z1 - rect.z0) / cell); const n = this.w * this.h;
     this.st = new Uint8Array(n); this.y = new Float32Array(n);      // 0 모름 · 1 설 수 있음 · 2 막힘
     this.ed = new Uint8Array(n);                                    // 오른쪽(1 앎 · 2 열림) · 아래쪽(4 앎 · 8 열림)
@@ -18,7 +18,7 @@ export class Nav {
   ok(k) {
     if (k < 0) return false; if (this.st[k]) return this.st[k] === 1;
     const x = this.px(k), z = this.pz(k), g = this.ground(x, z), h = this.ph.ray({ x: x + 0.031, y: g + 1.9, z: z + 0.047 }, DOWN, 2.8, this.skip, PLAYER_QUERY);   // 땅 격자의 이음매를 정확히 지나는 광선은 빠져나감 → 조금 비켜서
-    const good = h && h.normal.y > 0.7 && Math.abs(h.point.y - g) < 0.9 && this.ph.standClear(x, h.point.y, z);
+    const good = h && h.normal.y > 0.7 && Math.abs(h.point.y - g) < this.rise && this.ph.standClear(x, h.point.y, z);
     this.st[k] = good ? 1 : 2; this.y[k] = good ? h.point.y : g; return !!good;
   }
   // 이웃 칸(오른쪽 d=0 · 아래 d=1)으로 걸어갈 수 있는지

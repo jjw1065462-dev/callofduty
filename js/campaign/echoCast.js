@@ -1,6 +1,6 @@
 // 프롤로그 '잔향의 항로'에 나오는 사람들: 소대원 · 헤이즈(평소 · 부상 · 병실) · 의무병 · 6년 뒤의 세 사람
 import * as THREE from 'three';
-import { stain, pin, tatter, tourniquet, amputate } from './echoGore.js';
+import { stain, pin, fragment, crater, tatter, tourniquet, amputate } from './echoGore.js';
 
 // 헤이즈의 뼈대: 캐릭터 시트에서 잰 관절 자리 (키 1.70m, T포즈, 왼쪽만)
 const HAYES = { hk: 0.94, hand: 0.94, pocket: [-0.075, 0, -0.125], J: {
@@ -31,18 +31,18 @@ export const SQUAD = [
 
 // ───── 재질: 원래 자세(T포즈)의 좌표로 자리를 정해 물들임 (상처의 층은 echoGore.js) ─────
 // 배와 골반 · 허벅지에 스민 피, 아래로 흘러내린 자국, 그을음
-const SOAK = `float n = fN(q * 15.), n2 = fN(q * 41. + 4.), n3 = vN(vec3(q.x * 46., q.y * 5., q.z * 46.)); float b = length((q - vec3(.035, 1.0, -.06)) / vec3(.2, .17, .24)); float th = smoothstep(.16, .7, q.y) * (1. - smoothstep(.98, 1.1, q.y)) * (q.x > 0. ? 1. : .72);
+const SOAK = `float n = fN(q * 15.), n2 = fN(q * 41. + 4.), n3 = vN(vec3(q.x * 46., q.y * 5., q.z * 46.)); float b = length((q - vec3(.02, 1.0, -.06)) / vec3(.24, .21, .26)); float th = smoothstep(.16, .7, q.y) * (1. - smoothstep(.98, 1.1, q.y)) * (q.x > 0. ? 1. : .72);
 sk = max(smoothstep(1.35, .6, b + (n - .5) * 1.0), smoothstep(.36, .66, th * .52 + (n - .5) * .85 + (n3 - .5) * .35)); sk = max(sk, step(q.y, .62) * smoothstep(.62, .8, n3 * .8 + n * .35) * .8);`;
 const SOAKC = `vec3 cl = diffuseColor.rgb; float so = smoothstep(.42, .75, fN(q * 6. + 9.)) * .62; cl *= 1. - so; vec3 bl = cl * vec3(.3, .085, .075) + mix(vec3(.034, .0022, .002), vec3(.009, .0008, .0008), smoothstep(.35, .7, n2)); diffuseColor.rgb = mix(cl, bl, min(1., sk * 1.15)); sk *= .35 + .65 * smoothstep(.55, .8, n2) * smoothstep(1.1, .4, b);`;
 const FACE = `float n = fN(q * 26.), n2 = vN(vec3(q.x * 90., q.y * 9., q.z * 60.)); sk = smoothstep(.052, .018, length((q - vec3(-.045, 1.655, -.09)) * vec3(1., .7, .6)) + (n - .5) * .03); sk = max(sk, smoothstep(.022, .008, abs(q.x + .052 + (n - .5) * .02)) * step(1.55, q.y) * step(q.y, 1.66) * step(q.z, -.06) * smoothstep(.3, .6, n2)); sk = max(sk, smoothstep(.012, .004, length(q.xy - vec2(.006, 1.565)) - .006 * n) * step(q.z, -.1) * .8);`;
 const FACEC = `float so = smoothstep(.42, .72, fN(q * 17. + 2.)) * .5; diffuseColor.rgb *= vec3(1. - so, 1. - so * 1.05, 1. - so * 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .008, .008), sk * .85); sk *= .8;`;
-// 헤이즈: 왼쪽 아랫배의 찢긴 상처, 허벅지의 파편상 넷, 무릎 아래가 넓게 찢긴 왼 정강이
-const HW = [{ c: [-0.062, 1.022], z: -0.03, r: [0.062, 0.026], a: 0.42, t: 1.75, d: 0.018 }, { c: [0.058, 0.972], z: -0.03, r: [0.015, 0.02], t: 2.3, d: 0.01 }, { c: [-0.118, 0.69], z: -0.02, r: [0.021, 0.062], a: -0.16, t: 1.9, d: 0.016 }, { c: [-0.07, 0.585], z: -0.02, r: [0.012, 0.016], t: 2.2, d: 0.008 }, { c: [0.112, 0.63], z: -0.02, r: [0.017, 0.038], a: 0.3, t: 2, d: 0.012 },
+// 헤이즈: 아랫배에서 골반까지 가로질러 깊게 벌어진 상처(큰 파편이 박힘)와 옆구리의 찢김, 허벅지의 파편상 넷, 무릎 아래가 넓게 찢긴 왼 정강이
+const HW = [{ c: [-0.012, 0.995], z: -0.02, r: [0.128, 0.068], a: 0.22, t: 1.3, d: 0.085, flat: true }, { c: [0.084, 1.105], z: -0.03, r: [0.04, 0.026], a: 0.5, t: 1.7, d: 0.022 }, { c: [-0.132, 1.09], z: 0.0, r: [0.028, 0.05], a: -0.5, t: 1.6, d: 0.024 }, { c: [-0.118, 0.69], z: -0.02, r: [0.021, 0.062], a: -0.16, t: 1.9, d: 0.016 }, { c: [-0.07, 0.585], z: -0.02, r: [0.012, 0.016], t: 2.2, d: 0.008 }, { c: [0.112, 0.63], z: -0.02, r: [0.017, 0.038], a: 0.3, t: 2, d: 0.012 },
   { c: [-0.108, 0.335], z: 0.0, r: [0.036, 0.094], a: 0.1, t: 1.55, d: 0.022 }, { c: [0.116, 0.3], z: 0.0, r: [0.014, 0.03], a: -0.3, t: 2.1, d: 0.009 }];
 const HANDS = ` { float hx = abs(q.x); if (hx > .5) { float hb = smoothstep(.56, .66, hx + (fN(q * 38.) - .5) * .16) * (.35 + .65 * smoothstep(.3, .55, fN(q * 60. + 2.))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .007, .006), hb * .86); sk = max(sk, hb * .8); } }`;
 const wounded = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-w', mats: L.person.mats.map(m => /head|opacity/.test(m.name) ? m : stain(m, 'hzB', SOAK, SOAKC + HANDS, HW, 'vec3(.56, .35, .26)')) } });
 export function dressWounds(s) {
-  if (s.dressed) return; s.dressed = true; pin(s, 'Spine', tatter([-0.062, 1.022, -0.118], [-0.25, 0.1, -1], [0.082, 0.038], { k: 8, seed: 2 })); pin(s, 'LeftUpLeg', tatter([-0.118, 0.69, -0.088], [-0.3, 0, -1], [0.032, 0.09], { k: 7, seed: 5 })); pin(s, 'RightUpLeg', tatter([0.112, 0.63, -0.082], [0.2, 0, -1], [0.028, 0.058], { k: 6, seed: 7 })); pin(s, 'LeftLeg', tatter([-0.108, 0.335, -0.06], [-0.1, 0, -1], [0.048, 0.125], { k: 10, seed: 9, shard: 2 }));
+  if (s.dressed) return; s.dressed = true; pin(s, 'Spine', crater(s, [-0.012, 0.995], [0.125, 0.066], 0.22, 0.042)); pin(s, 'Spine', tatter([-0.012, 0.995, -0.122], [-0.05, 0.02, -1], [0.152, 0.084], { k: 16, seed: 2, shard: 0 })); pin(s, 'Spine', fragment([0.05, 1.0, -0.1], [0.5, 0.25, 0.5], 1.25)); pin(s, 'LeftUpLeg', tatter([-0.118, 0.69, -0.088], [-0.3, 0, -1], [0.032, 0.09], { k: 7, seed: 5 })); pin(s, 'RightUpLeg', tatter([0.112, 0.63, -0.082], [0.2, 0, -1], [0.028, 0.058], { k: 6, seed: 7 })); pin(s, 'LeftLeg', tatter([-0.108, 0.335, -0.06], [-0.1, 0, -1], [0.048, 0.125], { k: 10, seed: 9, shard: 2 }));
   s.tq = pin(s, 'LeftUpLeg', tourniquet([-0.1, 0.775, -0.012], [0.088, 0.094], 0.06)); if (s.tq) s.tq.visible = false;
 }
 // 숨진 병사들: 옷이 타고 몸이 크게 찢김. c: 그을린 넓이의 가운데, 위아래
@@ -68,7 +68,8 @@ export function killed(s) {
   if (id === 'dead3') { amputate(s, 'RightLeg', 0.064, 8); pin(s, 'Spine', tatter([-0.05, 1.08, -0.15], [-0.1, 0, -1], [0.125, 0.1], { k: 10, seed: 17, shard: 2 })); }
 }
 // 병실: 수수한 긴 옷 (군복 무늬를 지우고 옅은 천 색만)
-const gown = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-h', mats: L.person.mats.map(m => { if (/head|opacity/.test(m.name)) return m; const n = m.clone(); n.name = m.name; n.map = null; n.color = new THREE.Color(0xb9c6cc); n.roughness = 0.94; n.roughnessMap = n.metalnessMap = null; n.metalness = 0; n.normalScale = new THREE.Vector2(0.55, 0.55); return n; }) } });
+const gown = (L) => ({ ...L, person: { ...L.person, id: L.person.id + '-h', mats: L.person.mats.map(m => { if (/head|opacity/.test(m.name)) return m; const n = m.clone(); n.name = m.name; n.roughnessMap = n.metalnessMap = null; n.metalness = 0; n.roughness = 0.94; n.normalScale = new THREE.Vector2(0.4, 0.4);
+  return stain(n, 'hzG', `float skn = abs(q.x) > .3 ? smoothstep(1.4, 1.56, diffuseColor.r / max(diffuseColor.g, .001)) : 0.; diffuseColor.rgb = mix(vec3(.47, .56, .6) * (.93 + .07 * vN(q * 260.)), diffuseColor.rgb * vec3(.98, .95, .97), skn); sk = skn; sr = .5;`, ''); }) } });   // 맨팔은 살갗 그대로
 
 // 컷신 · 후송용 배우. 헤이즈 셋은 같은 사람의 옷만 다름
 export const CAST = { hayes: hayes('hayes'), wound: hayes('wound'), ward: hayes('ward'), medic: { id: 'medic2', name: '의무병', full: '의무병', face: 's03+m11', bare: true, h: 0.99, sh: 0.98, girth: { w: 0.96, d: 0.98, arm: 0.95, leg: 0.96 } }, dead1: { id: 'dead1', face: 's01+m11', h: 1, sh: 0.97 }, dead2: { id: 'dead2', face: 's04+m08', bare: true, h: 1.02, sh: 1 }, dead3: { id: 'dead3', face: 's03', h: 0.98, sh: 1 },

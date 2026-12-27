@@ -4,12 +4,14 @@ import { flagMat } from '../raidProps.js';
 const PI = Math.PI, HP = PI / 2;
 
 // 이불: 다리와 몸 위에 덮인 천 (머리 = -z). rise: 상체를 세운 만큼 가슴 쪽이 올라감
-function blanket(mat, w = 1.06, d = 1.42) {
-  const g = new THREE.PlaneGeometry(w, d, 40, 56); g.rotateX(-HP); const P = g.attributes.position, S = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function blanket(mat, tilt = 0.82, w = 1.06, d = 1.42, up = 0.36) {
+  const g = new THREE.PlaneGeometry(w, d + up, 40, 70); g.rotateX(-HP); const P = g.attributes.position, S = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, zh = -0.62;   // zh: 골반 (등받이가 꺾이는 곳)
+  const path = [[0, 0, 0]]; for (let i = 1; i <= 60; i++) { const s = i / 60 * 0.6, a = tilt * S(-0.02, 0.1, s), q = path[i - 1]; path.push([q[0] - Math.cos(a) * 0.01, q[1] + Math.sin(a) * 0.01, a]); }
   for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), z = P.getZ(i), v = z / d + 0.5, leg = (cx, r) => Math.sqrt(Math.max(0, 1 - ((x - cx) / r) ** 2)), a = 0.04 * v; let h = Math.max(leg(-0.095 - a, 0.1), leg(0.095 + a, 0.1)) * (0.125 - 0.04 * v) + 0.03; h = Math.max(h, leg(0, 0.24) * 0.17 * (1 - S(0.0, 0.42, v)));   // 다리 두 줄 · 골반
-    h = Math.max(h, 0.2 * Math.max(leg(-0.11, 0.075), leg(0.11, 0.075)) * Math.exp(-(((v - 0.88) / 0.05) ** 2)));   // 발끝
-    h += 0.007 * Math.sin(x * 17 + z * 7) * Math.sin(z * 13 - x * 5) + 0.005 * Math.sin(x * 41 + z * 23) * (1 - Math.abs(x) * 1.2); const e = Math.max(0, Math.abs(x) - 0.4); P.setY(i, h - e * e * 26 - (v > 0.965 ? (v - 0.965) * 2.6 : 0)); P.setX(i, Math.sign(x) * Math.min(Math.abs(x), 0.4 + e * 0.42));
+    const x = P.getX(i), z = P.getZ(i) - up / 2, v = z / d + 0.5, leg = (cx, r) => Math.sqrt(Math.max(0, 1 - ((x - cx) / r) ** 2)), a = 0.04 * v; const foot = 1 - S(0.67, 0.78, v); let h = Math.max(leg(-0.095 - a, 0.125), leg(0.095 + a, 0.125)) ** 0.8 * (0.225 - 0.13 * S(0, 0.6, v)) * foot + 0.03; h = Math.max(h, leg(0, 0.27) ** 0.8 * 0.24 * (1 - S(0.02, 0.4, v)));   // 다리 두 줄 · 골반
+    h = Math.max(h, 0.03 + 0.17 * Math.max(Math.exp(-(((x + 0.115) / 0.085) ** 2)), Math.exp(-(((x - 0.115) / 0.085) ** 2))) * Math.exp(-(((v - 0.66) / (v < 0.66 ? 0.09 : 0.055)) ** 2)));   // 발끝
+    const s = Math.max(0, zh - z), top = S(0.0, 0.14, s); h += (Math.max(0.03, leg(0, 0.235) ** 0.7 * 0.255) - h) * top; h += 0.007 * Math.sin(x * 17 + z * 7) * Math.sin(z * 13 - x * 5) + 0.005 * Math.sin(x * 41 + z * 23) * (1 - Math.abs(x) * 1.2) + top * 0.006 * Math.sin(z * 46 + Math.sin(x * 9) * 1.4) * leg(0, 0.3) + 0.022 * S(0.44, 0.47, s) * (1 - S(0.475, 0.49, s));
+    const e = Math.max(0, Math.abs(x) - 0.4), hh = h - e * e * 26 * (1 - 0.75 * top) - (v > 0.965 ? (v - 0.965) * 2.6 : 0) - 0.05 * S(0.475, 0.5, s); const q = path[Math.min(60, Math.round(s * 100))]; P.setY(i, q[1] + hh * Math.cos(q[2])); P.setZ(i, (s > 0 ? zh + q[0] : z) + hh * Math.sin(q[2])); P.setX(i, Math.sign(x) * Math.min(Math.abs(x), 0.4 + e * 0.42));
   }
   g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
 }

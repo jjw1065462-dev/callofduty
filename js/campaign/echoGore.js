@@ -11,29 +11,30 @@ const F = (x) => (Math.round(x * 1e4) / 1e4).toFixed(4);
 // 상처 하나: { c: [x, y], z: 이보다 앞(back 이면 뒤)만, r: [반폭, 반높이], a: 기울기, t: 옷이 찢긴 넓이(상처의 몇 배), d: 깊이(m), back }
 const woundCode = (L) => L.map((w, i) => { const t = w.t ?? 1.9, m = Math.max(...w.r) * t * 1.7 + 0.02, ca = Math.cos(w.a || 0), sa = Math.sin(w.a || 0);
   return `if (q.z ${w.back ? '>' : '<'} ${F(w.z ?? 0)} && abs(q.x - ${F(w.c[0])}) < ${F(m)} && abs(q.y - ${F(w.c[1])}) < ${F(m)}) { vec2 p = mat2(${F(ca)}, ${F(-sa)}, ${F(sa)}, ${F(ca)}) * (q.xy - vec2(${F(w.c[0])}, ${F(w.c[1])})); float na = fN(vec3(p * 34., ${F(i * 3.7 + 1)})) - .5, nb = fN(vec3(p * 21., ${F(i * 5.3 + 9)})) - .5;
-    float d = 1. - length(p / vec2(${F(w.r[0])}, ${F(w.r[1])})) + na * 1.0, u = 1. - length(p / vec2(${F(w.r[0] * t + 0.006)}, ${F(w.r[1] * t + 0.006)})) + nb * .95 + (vN(vec3(p.x * 420., p.y * 40., 2.)) - .5) * .16; if (d > wv) { wv = d; wp = p; wdp = ${F(w.d ?? 0.012)}; } ct = max(ct, u); }`; }).join('\n');
+    float d = 1. - length(p / vec2(${F(w.r[0])}, ${F(w.r[1])})) + na * 1.0, u = 1. - length(p / vec2(${F(w.r[0] * t + 0.006)}, ${F(w.r[1] * t + 0.006)})) + nb * .95 + (vN(vec3(p.x * 420., p.y * 40., 2.)) - .5) * .16; if (d > wv) { wv = d; wp = p; wdp = ${F(w.flat ? 0 : w.d ?? 0.012)}; wf = ${w.flat ? '0.' : '1.'}; } ct = max(ct, u); }`; }).join('\n');
 // 옷 → 살 → 근육. skin: 살갗 색(선형)
 const FLESH = (skin) => `float cloth = 1. - smoothstep(-.015, .035, ct), fray = smoothstep(-.42, -.02, ct) * cloth; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.016, .009, .0065), fray * .82);
   if (cloth < 1.) { float bn = fN(q * 52. + 5.), b2 = vN(vec3(wp.x * 95., wp.y * 24., 4.)), fib = .5 + .5 * sin(wp.x * 1500. + vN(vec3(wp * 55., 1.)) * 11.); vec3 sn = mix(${skin} * .56, vec3(.105, .0075, .006), smoothstep(.2, .55, bn * .55 + b2 * .55)); sn = mix(sn, vec3(.06, .008, .008), smoothstep(-.75, -.08, wv) * .8);
     vec3 fat = mix(vec3(.27, .125, .045), vec3(.13, .009, .007), smoothstep(.34, .58, bn)), mus = mix(vec3(.036, .0022, .002), vec3(.155, .0125, .0105), fib * .4 + bn * .5), dp = vec3(.014, .0009, .0008);
     vec3 w = mix(sn, vec3(.13, .0095, .0075), smoothstep(-.12, .03, wv)); w = mix(w, fat, smoothstep(.03, .1, wv) * (1. - smoothstep(.17, .27, wv)) * .85); w = mix(w, mus, smoothstep(.17, .3, wv)); w = mix(w, dp, smoothstep(.5, .86, wv + (bn - .5) * .5));
-    diffuseColor.rgb = mix(w, diffuseColor.rgb, cloth); float wet = max(smoothstep(-.05, .2, wv), smoothstep(.5, .7, bn) * .6); sk = mix(max(wet, .35), sk, cloth); sr = mix(sr, .13, (1. - cloth) * smoothstep(-.1, .3, wv));
-    wh = -.0022 * (1. - cloth) - wdp * smoothstep(.0, .75, wv) + smoothstep(.17, .3, wv) * (fib * .0009 + bn * .0045) + (1. - cloth) * bn * .0008; }`;
+    diffuseColor.rgb = mix(w, diffuseColor.rgb, cloth); float wet = max(smoothstep(-.05, .2, wv), smoothstep(.5, .7, bn) * .6); sk = mix(max(wet, .35), sk, cloth); sr = mix(sr, mix(.24, .62, smoothstep(.3, .6, wv)), (1. - cloth) * smoothstep(-.1, .3, wv)); sr = min(1., sr + .5 * smoothstep(.0015, .006, fwidth(ct) * .02 + fwidth(wv) * .02));
+    wh = -.0022 * (1. - cloth) - wdp * smoothstep(.0, .75, wv) + smoothstep(.17, .3, wv) * (fib * .0009 + bn * .0045) + (1. - cloth) * bn * .0008; wh *= wf * (1. - smoothstep(.0007, .0026, length(fwidth(q)))); }`;
 // 재질에 덧입힘. mask: sk(젖은 정도)를 정하는 코드 · col: 색 · list: 상처 · skin
 export function stain(src, key, mask, col, list = [], skin = 'vec3(.5, .27, .19)') {
   const m = src.clone(), old = src.onBeforeCompile, ok = src.customProgramCacheKey?.() || '', W = list.length > 0; m.name = src.name;
   m.onBeforeCompile = function (sh, r) {
     old?.call(this, sh, r); const push = W ? list.map(w => `if (position.z ${w.back ? '>' : '<'} ${F(w.z ?? 0)}) { vec2 e = (position.xy - vec2(${F(w.c[0])}, ${F(w.c[1])})) / ${F(Math.max(...w.r) * 0.95)}; transformed -= normal * ${F((w.d ?? 0.012) * 0.8)} * exp(-dot(e, e) * 1.6); }`).join('\n') : '';
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBP;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvBP = position;\n${push}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <alphahash_fragment>', `#include <alphahash_fragment>\nfloat sk = 0., sr = .3, wh = 0.; { vec3 q = vBP; ${mask} ${col} ${W ? `float ct = -9., wv = -9., wdp = .01; vec2 wp = q.xy;\n${woundCode(list)}\n${FLESH(skin)}` : ''} }`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <alphahash_fragment>', `#include <alphahash_fragment>\nfloat sk = 0., sr = .3, wh = 0.; { vec3 q = vBP; ${mask} ${col} ${W ? `float ct = -9., wv = -9., wdp = .01, wf = 1.; vec2 wp = q.xy;\n${woundCode(list)}\n${FLESH(skin)}` : ''} }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, sr, sk);');
-    if (W) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 gx = dFdx(-vViewPosition), gy = dFdy(-vViewPosition), r1 = cross(gy, normal), r2 = cross(normal, gx); float dt = dot(gx, r1) * faceDirection; vec3 gr = sign(dt) * (dFdx(wh) * r1 + dFdy(wh) * r2); normal = normalize(abs(dt) * normal - gr * 1.4); }`);
+    if (W) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n{ vec3 gx = dFdx(-vViewPosition), gy = dFdy(-vViewPosition), r1 = cross(gy, normal), r2 = cross(normal, gx); float dt = dot(gx, r1) * faceDirection; vec3 gr = sign(dt) * (dFdx(wh) * r1 + dFdy(wh) * r2) * 1.4; float gl = length(gr), gm = abs(dt) * .55; if (gl > gm) gr *= gm / gl; normal = normalize(abs(dt) * normal - gr); }`);
   }; m.customProgramCacheKey = () => ok + key; return m;
 }
 
 // ───── 뼈에 붙는 조각 ───── g 는 원래 자세의 좌표로 만든 것
 const boneOf = (s, n) => { const sk = s.skins[0].skeleton, i = sk.bones.findIndex(b => b.name === 'mixamorig' + n); return i < 0 ? null : { b: sk.bones[i], inv: sk.boneInverses[i], bind: s.skins[0].bindMatrix }; };
 export function pin(s, name, m) { const B = boneOf(s, name); if (!B) return null; m.updateMatrix(); m.matrix.premultiply(B.bind).premultiply(B.inv); m.matrix.decompose(m.position, m.quaternion, m.scale); B.b.add(m); m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } o.userData.layer = o.userData.dyn = true; }); return m; }
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 let M = null;
 const mats = () => M ||= { flesh: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0 }), cloth: new THREE.MeshStandardMaterial({ color: 0x2a2519, roughness: 0.96, side: THREE.DoubleSide, vertexColors: true }), metal: new THREE.MeshStandardMaterial({ color: 0x3a3734, roughness: 0.42, metalness: 0.85, flatShading: true }), strap: new THREE.MeshStandardMaterial({ color: 0x17160f, roughness: 0.9 }) };
@@ -50,6 +51,37 @@ export function tatter(at, n, r, { k = 7, seed = 3, shard = 1 } = {}) {
   g.add(new THREE.Mesh(geo(P, C, I), mats().cloth));
   for (let i = 0; i < shard; i++) { const q = new THREE.Mesh(new THREE.TetrahedronGeometry(0.011 + R() * 0.007, 0), mats().metal); q.scale.set(0.55, 1.7, 0.35); q.position.copy(c).addScaledVector(X, (R() - 0.5) * r[0]).addScaledVector(Y, (R() - 0.5) * r[1]).addScaledVector(N, 0.003); q.rotation.set(R() * 3, R() * 3, R() * 3); g.add(q); }
   return g;
+}
+// 깊게 파인 상처: 몸 앞면(원래 자세)에 맞춰 만든 우묵한 그릇. 부은 가장자리 → 지방 → 찢긴 근육 → 고인 피. 옷 속 살이 드러난 자리
+//   c: [x, y] · r: [반폭, 반높이] · a: 기울기 · d: 깊이
+export function crater(s, c, r, a, d, seed = 5) {
+  const R = rng(seed * 311 + 7), ca = Math.cos(a), sa = Math.sin(a), NR = 24, NT = 96, F2 = [], tri = [];
+  // 앞면 높이를 매끈한 곡면(z = k0 + k1 x² + k2 y + k3 x)으로 맞춤
+  for (const m of s.skins) { const P = m.geometry.attributes.position, I = m.geometry.index; for (let i = 0; i < I.count; i += 3) { const v = [0, 1, 2].map(k => I.getX(i + k)); if (v.every(k => P.getZ(k) < 0 && Math.abs(P.getY(k) - c[1]) < r[0] + 0.05 && Math.abs(P.getX(k)) < 0.24)) tri.push(v.map(k => [P.getX(k), P.getY(k), P.getZ(k)])); } }
+  const front = (x, y) => { let z = 1; for (const [A, B, C] of tri) { const q = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(q) < 1e-9) continue; const u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / q, w = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / q; if (u < 0 || w < 0 || u + w > 1) continue; z = Math.min(z, u * A[2] + w * B[2] + (1 - u - w) * C[2]); } return z; };
+  const at = (t, k) => { const x = Math.cos(t) * r[0] * k, y = Math.sin(t) * r[1] * k; return [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]; };
+  for (const k of [0, 0.45, 0.8, 1.05]) for (let i = 0; i < 14; i++) { const [x, y] = at(i / 14 * PI * 2, k), z = front(x, y); if (z < 0) F2.push([x, y, z]); }
+  const N = 4, M4 = Array.from({ length: N }, () => new Float64Array(N + 1)); for (const [x, y, z] of F2) { const f = [1, x * x, y - c[1], x]; for (let i = 0; i < N; i++) { for (let j = 0; j < N; j++) M4[i][j] += f[i] * f[j]; M4[i][N] += f[i] * z; } }
+  for (let i = 0; i < N; i++) { M4[i][i] += 1e-7; for (let j = 0; j < N; j++) if (j !== i) { const q = M4[j][i] / M4[i][i]; for (let k = i; k <= N; k++) M4[j][k] -= q * M4[i][k]; } } const K = M4.map((w, i) => w[N] / w[i]), surf = (x, y) => K[0] + K[1] * x * x + K[2] * (y - c[1]) + K[3] * x;
+  const ph = Array.from({ length: 9 }, () => R() * 6.28), edge = (t) => 1 + 0.1 * Math.sin(t * 3 + ph[0]) + 0.07 * Math.sin(t * 5 + ph[1]) + 0.05 * Math.sin(t * 9 + ph[2]) + 0.035 * Math.sin(t * 17 + ph[3]), ns = (x, y) => (Math.sin(x * 210 + ph[4] + 2.2 * Math.sin(y * 130 + ph[5])) + Math.sin(y * 260 + ph[6] + 1.8 * Math.sin(x * 170 + ph[7])) + 0.7 * Math.sin((x + y) * 420 + ph[8])) / 2.7;
+  const P = [], C = [], I = [], sm = (a, b, x) => { x = clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  for (let i = 0; i <= NR; i++) for (let j = 0; j <= NT; j++) {
+    const t = (j % NT) / NT * PI * 2, k = 1.16 * (i / NR) ** 0.9, [x, y] = at(t, k * edge(t) * 0.98), n = ns(x, y), nx = 2 * K[1] * x + K[3], nl = Math.hypot(nx, 1), z0 = surf(x, y);
+    const deep = Math.pow(clamp01(1 - (k / 0.93) ** 2), 0.62), rim = Math.exp(-(((k - 0.97) / 0.075) ** 2)), out = sm(1.02, 1.16, k), h = 0.004 + rim * (0.007 + 0.003 * n) - d * deep * (1 + 0.22 * n) + sm(0.2, 0.5, k) * (1 - sm(0.8, 0.95, k)) * 0.006 * Math.sin(t * 23 + k * 9 + ph[2]) - out * 0.012;
+    P.push(x + nx / nl * h, y, z0 - h / nl);
+    let q = mix([0.012, 0.0008, 0.0008], [0.1, 0.0075, 0.0065], sm(0.12, 0.5, k + n * 0.09)); q = mix(q, [0.2, 0.021, 0.016], sm(0.42, 0.68, k + n * 0.1) * (0.55 + 0.45 * n)); q = mix(q, [0.3, 0.15, 0.06], sm(0.74, 0.82, k + n * 0.05) * (1 - sm(0.88, 0.93, k + n * 0.03)) * (0.5 + 0.4 * n)); q = mix(q, [0.13, 0.012, 0.01], sm(0.88, 0.96, k)); q = mix(q, [0.05, 0.004, 0.0035], sm(1.0, 1.12, k + n * 0.04)); C.push(...q);
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NT; j++) { const a0 = i * (NT + 1) + j, b0 = a0 + NT + 1; I.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
+  const g = geo(P, C, I); { const Q = g.attributes.normal; let z = 0; for (let i = 0; i < Q.count; i++) z += Q.getZ(i); if (z > 0) { g.setIndex(I.reverse()); g.computeVertexNormals(); } for (let i = 0; i <= NR; i++) { const a0 = i * (NT + 1), b0 = a0 + NT; Q.setXYZ(b0, Q.getX(a0), Q.getY(a0), Q.getZ(a0)); } for (let i = 0; i < 2 * (NT + 1); i++) Q.setXYZ(i, 0, 0, -1); }
+  const G = new THREE.Group(); G.add(new THREE.Mesh(g, mats().flesh));
+  // 가장자리에서 안으로 늘어진 찢긴 살점 · 근육 가닥
+  const p2 = [], c2 = [], i2 = []; for (let i = 0; i < 15; i++) { const t = (i + R() * 0.8) / 15 * PI * 2, [x, y] = at(t, 0.9 * edge(t)), [x1, y1] = at(t + (R() - 0.5) * 0.5, 0.3), o = V(x1 - x, y1 - y, 0.004 + R() * 0.012).normalize(), sd = V(-Math.sin(t), Math.cos(t), 0); strip(p2, c2, i2, V(x, y, surf(x, y) - 0.004), o, sd, 0.006 + R() * 0.01, 0.018 + R() * 0.03, (R() - 0.35) * 0.35, R); }
+  for (let i = 0; i < c2.length; i += 3) { const v = c2[i]; c2[i] = 0.05 + v * 0.13; c2[i + 1] = 0.004 + v * 0.012; c2[i + 2] = 0.004 + v * 0.01; } const fm = mats().flesh.clone(); fm.side = THREE.DoubleSide; G.add(new THREE.Mesh(geo(p2, c2, i2), fm)); G.userData.surf = surf; return G;
+}
+// 몸에 박힌 큰 쇳조각: 모서리가 뜯긴 얇은 판. r: 기울기
+export function fragment(at, r = [0.4, 0, 0.4], k = 1) {
+  const p = [[-0.017, -0.05], [0.012, -0.046], [0.021, -0.012], [0.014, 0.008], [0.026, 0.034], [0.009, 0.041], [0.004, 0.062], [-0.011, 0.043], [-0.008, 0.02], [-0.023, 0.004]], s = new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x * k, y * k))), g = new THREE.ExtrudeGeometry(s, { depth: 0.004 * k, bevelEnabled: true, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 1 }), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + 0.012 * Math.sin(P.getY(i) * 34) * k + P.getX(i) * 0.25); g.computeVertexNormals();
+  const G = new THREE.Group(), m = new THREE.Mesh(g, mats().metal); m.rotation.set(-Math.PI / 2 + r[0], r[1], r[2]); m.position.set(0, 0, -0.022 * k); G.add(m); G.position.set(...at); return G;
 }
 // 지혈대: 허벅지를 조이는 띠 + 조임 막대
 export function tourniquet(c, r, tilt = 0) { const g = new THREE.Group(), T = mats(), a = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.036, 30, 1, true), T.strap); a.material.side = THREE.DoubleSide; a.scale.set(r[0], 1, r[1]); g.add(a); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.105, 10), T.metal); w.rotation.set(0, 0.2, PI / 2 - 0.35); w.position.set(0, 0.002, -r[1] - 0.008); g.add(w); const b = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.03, 0.01), T.strap); b.position.set(0, 0, -r[1] - 0.002); g.add(b); g.position.set(...c); g.rotation.z = tilt; return g; }
