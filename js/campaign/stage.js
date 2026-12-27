@@ -6,7 +6,8 @@ import { SKIN, apcSkin, lightTankSkin, jeepSkin } from '../assets/vehicleSkins.j
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 
 // 1인칭용 몸: 목 위(머리 · 헬멧 · 헤드셋)를 잘라 냄
-function below(geo, mats, y) { const o = geo.clone(), ix = geo.index.array, P = geo.attributes.position, idx = [], G = []; for (const g of geo.groups) { const st = idx.length, lim = mats[g.materialIndex]?.name === 'body' ? y + 0.07 : y; for (let i = g.start; i < g.start + g.count; i += 3) if (Math.max(P.getY(ix[i]), P.getY(ix[i + 1]), P.getY(ix[i + 2])) < lim) idx.push(ix[i], ix[i + 1], ix[i + 2]); G.push([st, idx.length - st, g.materialIndex]); } o.setIndex(idx); o.clearGroups(); for (const g of G) o.addGroup(...g); return o; }
+function below(geo, mats, y) { const o = geo.clone(), ix = geo.index.array, P = geo.attributes.position, idx = [], G = [], arm = (k) => Math.abs(P.getX(k)) > 0.23 && P.getY(k) > 1.12;   // 두 팔도 뺌 (1인칭 손과 겹침)
+  for (const g of geo.groups) { const st = idx.length, lim = mats[g.materialIndex]?.name === 'body' ? y + 0.07 : y; for (let i = g.start; i < g.start + g.count; i += 3) if (Math.max(P.getY(ix[i]), P.getY(ix[i + 1]), P.getY(ix[i + 2])) < lim && !arm(ix[i]) && !arm(ix[i + 1]) && !arm(ix[i + 2])) idx.push(ix[i], ix[i + 1], ix[i + 2]); G.push([st, idx.length - st, g.materialIndex]); } o.setIndex(idx); o.clearGroups(); for (const g of G) o.addGroup(...g); return o; }
 // ───── 배우 ───── 싸움과 상관없는 사람들: 자리 · 방향 · 자세(act.js)를 컷신이 정함
 class Idle { constructor() { this.on = true; this.speed = 0; this.run = false; this.crouch = 0; this.faceYaw = null; this.aim = 0; this.back = false; } update() {} reset() {} shotBy() {} }
 export class Cast {
