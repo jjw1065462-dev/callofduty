@@ -16,7 +16,7 @@ const KIND = [
   { p: 's01', tint: [0.8, 0.77, 0.7], h: 0.96, sh: 0.97, pc: true, girth: { w: 0.93, d: 0.92, arm: 0.92, leg: 0.94 } },
 ];
 const cloth = (m, id, [r, g, b]) => { const P = PATCH[id], M = m.name === 'body' && P; return stain(m, 'foe' + id + m.name + F(r), '', `${M ? `if (vMapUv.x > ${F(P[0])} && vMapUv.x < ${F(P[1])} && vMapUv.y > ${F(P[2])} && vMapUv.y < ${F(P[3])}) diffuseColor.rgb = texture2D(map, vMapUv - vec2(0., ${F(P[3] - P[2])})).rgb;` : ''}
-  float lu = dot(diffuseColor.rgb, vec3(.3, .55, .15)), kp = ${m.name === 'body' && id === 's03' ? 'step(.3, abs(q.x)) * smoothstep(1.4, 1.6, diffuseColor.r / max(diffuseColor.g, .001))' : '0.'}; diffuseColor.rgb = mix(pow(lu, 1.12) * vec3(${F(r)}, ${F(g)}, ${F(b)}) * .82, diffuseColor.rgb, kp);`); };
+  float lu = dot(diffuseColor.rgb, vec3(.3, .55, .15)), kp = ${m.name === 'body' && id === 's03' ? 'step(.3, abs(q.x)) * smoothstep(1.4, 1.6, diffuseColor.r / max(diffuseColor.g, .001))' : '0.'}; diffuseColor.rgb = mix(pow(lu, 1.12) * vec3(${F(r)}, ${F(g)}, ${F(b)}) * .82, diffuseColor.rgb, kp); diffuseColor.rgb *= mix(vec3(.2, .19, .18), vec3(1.), smoothstep(.17, .2, q.y));`); };   // 끝: 밝은 사막 군화 → 어두운 군화
 // 복면: 눈 자리만 남기고 검은 뜨개 천
 const mask = (m, e, id) => stain(m, 'bala' + id, '', `float e = max(abs(q.x - ${F(e.x)}) / .056, abs(q.y - ${F(e.y + 0.003)}) / .0215), kn = vN(q * 430.) * .5 + vN(vec3(q.x * 160., q.y * 700., q.z * 160.)) * .5; float cv = max(smoothstep(.88, 1., e), smoothstep(${F(e.z + 0.055)}, ${F(e.z + 0.065)}, q.z)); diffuseColor.rgb = mix(diffuseColor.rgb * .82, vec3(.0125, .0125, .0135) * (.55 + kn), cv); sk = cv; sr = .96;`);
 
