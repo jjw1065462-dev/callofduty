@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ZOMBIES } from './enemies/zombieModel.js';
 import { zombieObject, loadZombie } from './enemies/zombieMesh.js';
+import { RiggedZombie, loadRigged } from './enemies/zombieRig.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view'), canvas = $('#gl'), labels = $('#labels');
@@ -40,8 +41,8 @@ function setLight(n) {
   night = n; $('#tNight').classList.toggle('on', n);
   scene.environment = n ? env.night : env.day;
   scene.background = new THREE.Color(n ? 0x0a0d10 : 0x1b2024);
-  scene.fog = n ? new THREE.FogExp2(0x0b0e12, 0.012) : null;
-  hemi.intensity = n ? 0.12 : 0.5; sun.intensity = n ? 0 : 2.4; rim.intensity = n ? 0.25 : 0.8; moon.intensity = n ? 0.4 : 0; spot.intensity = n ? 1 : 0;
+  scene.fog = n ? new THREE.FogExp2(0x0b0e12, 0.012) : null;   // 멀리서 볼 때는 placeCamera 가 옅게 함
+  hemi.intensity = n ? 0.12 : 0.5; sun.intensity = n ? 0 : 2.4; rim.intensity = n ? 0.25 : 0.8; moon.intensity = n ? 0.4 : 0;
   floor.material.color.set(n ? 0x1a1b1d : 0x34373a); floor.material.roughness = n ? 0.4 : 0.92;
   fitLights();
 }
@@ -58,10 +59,18 @@ function buildRuler(x0, x1, z, top) {
 }
 
 // ───── 모델 ─────
-const ORDER = ['human', 'walker', 'hunter', 'high', 'bruiser', 'charger', 'giga'];
-const LINE_X = { human: 0, walker: 1.3, hunter: 2.8, high: 4.4, bruiser: 6.2, charger: 12.2, giga: 23.5 };
+const ORDER = ['human', 'walker', 'armor', 'hunter', 'dash', 'high', 'warrior', 'bruiser', 'charger', 'giga', 'citadel'];
+const LINE_X = { human: 0, walker: 1.4, armor: 2.8, hunter: 4.3, dash: 6.1, high: 7.9, warrior: 9.7, bruiser: 12.1, charger: 18.6, giga: 30, citadel: 47 };
+const SMALL = ORDER.slice(0, 8);                              // 사람 ~ 브루저: 전체 비교에서는 너무 작아서 따로 크게 봄
+const RIG_ONLY = { armor: 1, warrior: 1, dash: 1, citadel: 1 };   // 전시용 조형 없이 게임용(뼈대) 모델만 있는 종류 → 게임에서 서 있는 자세로 세움
+// 줄 세워 보기: [보일 것, 왼쪽 끝, 오른쪽 끝, 눈금 높이]
+const LINES = { lineup: [ORDER, -1.4, 58, 21], small: [SMALL, -1, 13.8, 4] };
+const CITADEL = { id: 'citadel', name: '시타델 워커', en: 'CITADEL WALKER', height: '약 20m (등 가시 끝)', role: '보스 (난이도 8 이상)',
+  look: '온몸을 뼈 장갑 12조각으로 두른 거대한 보스. 머리 · 가슴 · 등 · 팔다리의 장갑이 따로 붙어 있고, 맞을수록 금이 가며 속에서 주황 빛이 새다가 깨져 떨어짐',
+  play: '장갑은 관통 중 이상 무기로만 깨짐. 깨진 가슴과 등의 약점은 일반 총도 통하고, 다리 장갑을 깨면 무릎을 꿇음. 건물을 부수며 돌진하고 내려치기 충격파로 주변을 날림' };
+const LIST = ORDER.map(id => id === 'citadel' ? CITADEL : ZOMBIES.find(z => z.id === id)).filter(Boolean);
 const objs = {}, boxes = {};
-const LABEL = { human: ['사람', '1.8m 기준'], ...Object.fromEntries(ZOMBIES.map(z => [z.id, [z.name, z.height]])) };
+const LABEL = { human: ['사람', '1.8m 기준'], ...Object.fromEntries(LIST.map(z => [z.id, [z.name, z.height]])) };
 async function getZombie(id) {
   if (!LIVE) { try { return await loadZombie(id); } catch (e) { console.warn('구운 파일 없음 → 그 자리에서 조형', id, e.message); } }
   const { sculptZombie } = await import('./enemies/zombieModel.js');
@@ -72,7 +81,9 @@ async function loadAll() {
   for (const id of ORDER) {
     $('#loading').textContent = `조형 불러오는 중… ${n}/${ORDER.length} (${LABEL[id][0]})`;
     await new Promise(r => setTimeout(r, 30));
-    const z = await getZombie(id), o = zombieObject(z);
+    let o;
+    if (RIG_ONLY[id]) { const m = new RiggedZombie(await loadRigged(id)); m.t = m.seed = m.phase = 0; m.update(1 / 60, 0); o = m.root; o.updateMatrixWorld(true); }
+    else o = zombieObject(await getZombie(id));
     scene.add(o); objs[id] = o;
     boxes[id] = new THREE.Box3().setFromObject(o);
     n++; layout(); draw();
@@ -85,30 +96,35 @@ async function loadAll() {
 let mode = 'lineup';
 const orbit = { yaw: 0.0, pitch: 0.1, dist: 10, target: new THREE.Vector3(), spin: true };
 function layout() {
-  const lineup = mode === 'lineup';
+  const line = LINES[mode];
   for (const id of ORDER) {
     const o = objs[id]; if (!o) continue;
-    o.visible = lineup || id === mode || id === 'human';
-    if (lineup) { o.position.set(LINE_X[id], 0, 0); o.rotation.y = 0; }
+    o.visible = line ? line[0].includes(id) : id === mode || id === 'human';
+    if (line) { o.position.set(LINE_X[id], 0, 0); o.rotation.y = 0; }
     else if (id === mode) { o.position.set(0, 0, 0); }
     else if (id === 'human') { const b = boxes[mode]; o.position.set(b ? (b.max.x + 0.8) : 1.2, 0, 0); o.rotation.y = -0.4; }
   }
   ruler.visible = true;
-  if (lineup) buildRuler(-1.2, 31, -4, 13);
+  if (line) buildRuler(line[1], line[2], mode === 'small' ? -1.6 : -7.5, line[3]);
   else { const b = boxes[mode]; if (b) buildRuler(b.min.x - 1, b.max.x + 3, b.min.z - 0.6, Math.ceil(b.max.y)); }
   fitLights();
 }
 function frameView() {
-  if (mode === 'lineup') { orbit.target.set(13, 5.4, 0); orbit.dist = 47; orbit.yaw = 0.0; orbit.pitch = 0.12; }
+  const line = LINES[mode];
+  if (line) {   // 화면 비율에 맞춰 다 들어오게 (왼쪽은 눈금 숫자, 아래는 이름표 자리를 비움)
+    const [, x0, x1, top] = line, w = view.clientWidth, H = Math.max(top / 0.68, (x1 - x0) * 1.04 / (1 - 36 / w) / camera.aspect);
+    const foot = Math.min(0.46, Math.max(0.28, (1 - top / H) / 2 + 0.06));   // 발 높이 (화면 아래에서)
+    orbit.target.set((x0 + x1) / 2 - 18 * H * camera.aspect / w, H * (0.5 - foot), 0); orbit.dist = H / 2 / Math.tan(camera.fov * Math.PI / 360); orbit.yaw = 0.0; orbit.pitch = 0.1;
+  }
   else {
     const b = boxes[mode]; if (!b) return;
     const s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
     orbit.target.copy(c); orbit.target.x += 0.3 * s.y * 0.1;
-    orbit.dist = Math.max(s.y, s.x * 0.9, s.z * 0.9) * 2.35 + 0.6; orbit.yaw = 0.55; orbit.pitch = 0.12;
+    orbit.dist = Math.max(Math.max(s.y, s.x * 0.9, s.z * 0.9) * 2.35 + 0.6, (Math.max(s.x, s.z) + 2.4) * 2 / camera.aspect); orbit.yaw = 0.55; orbit.pitch = 0.12;
   }
 }
 function fitLights() {
-  const lineup = mode === 'lineup', b = lineup ? new THREE.Box3(new THREE.Vector3(-1, 0, -4), new THREE.Vector3(30, 13, 4)) : boxes[mode];
+  const line = LINES[mode], b = line ? new THREE.Box3(new THREE.Vector3(line[1], 0, -4), new THREE.Vector3(line[2], line[3], 4)) : boxes[mode];
   if (!b) return;
   const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), R = Math.max(s.x, s.y, s.z) * 0.75 + 1;
   sun.position.copy(c).add(new THREE.Vector3(-0.5, 0.9, 0.7).multiplyScalar(R * 2.2)); sun.target.position.copy(c);
@@ -116,6 +132,7 @@ function fitLights() {
   rim.position.copy(c).add(new THREE.Vector3(0.6, 0.5, -0.8).multiplyScalar(R * 2));
   moon.position.copy(c).add(new THREE.Vector3(-0.4, 0.8, 0.5).multiplyScalar(R * 2));
   spot.position.copy(c).add(new THREE.Vector3(0.45, 0.9, 0.75).multiplyScalar(R * 1.6)); spot.target.position.copy(c).setY(c.y * 0.6);
+  spot.intensity = night ? 3.2 * Math.pow(R * 2, 1.4) : 0;   // 거리가 멀수록 세게 → 큰 놈도 같은 밝기
   spot.distance = R * 6; spot.angle = Math.min(1.1, Math.atan(R / (R * 1.6)) * 1.25);
   spot.shadow.camera.far = R * 6;
 }
@@ -125,15 +142,15 @@ function setMode(m) {
   layout(); frameView(); card(); draw();
 }
 function card() {
-  const z = ZOMBIES.find(x => x.id === mode);
+  const z = LIST.find(x => x.id === mode);
   $('#card').innerHTML = z
-    ? `<div class="en">${z.en}</div><h2>${z.name}</h2><div class="meta"><span>키 ${z.height}</span><span>${z.role}</span></div><h3>모습</h3><p>${z.look}</p><h3>전투 (구상)</h3><p>${z.play}</p>`
-    : `<div class="en">LINEUP</div><h2>크기 비교</h2><p>왼쪽부터 사람(1.8m) · 워커 · 헌터 워커 · 브루저 워커 · 차저 워커 · 기가 워커. 뒤 벽의 가로줄은 1m 간격. 위 탭에서 한 마리씩 골라 돌려 볼 수 있습니다.</p>`
-      + ZOMBIES.map(z => `<h3>${z.name} · ${z.height}</h3><p>${z.role} — ${z.play}</p>`).join('');
+    ? `<div class="en">${z.en}</div><h2>${z.name}</h2><div class="meta"><span>키 ${z.height}</span><span>${z.role}</span></div><h3>모습</h3><p>${z.look}</p><h3>전투</h3><p>${z.play}</p>`
+    : `<div class="en">LINEUP</div><h2>${mode === 'small' ? '작은 워커 비교' : '크기 비교'}</h2><p>왼쪽부터 ${LINES[mode][0].map(id => id === 'human' ? '사람(1.8m)' : LABEL[id][0].replace(' 워커', '')).join(' · ')}. 뒤 벽의 가로줄은 1m 간격입니다. 위 버튼에서 한 마리씩 골라 돌려 볼 수 있습니다.</p>`
+      + LIST.filter(z => LINES[mode][0].includes(z.id)).map(z => `<h3>${z.name} · ${z.height}</h3><p>${z.role} — ${z.play}</p>`).join('');
 }
 
 // ───── 화면 맞춤 · 조작 ─────
-function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); draw(); }
+function resize() { const w = view.clientWidth, h = view.clientHeight, a = camera.aspect; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (Math.abs(a - camera.aspect) > 0.05) frameView(); draw(); }
 addEventListener('resize', resize);
 const ptr = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); orbit.spin = false; $('#tSpin').classList.remove('on'); });
@@ -153,31 +170,34 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist *= Math.exp(e.deltaY * 0.0012); draw(); }, { passive: false });
 void pinch;
 for (const b of document.querySelectorAll('#tabs [data-v]')) b.onclick = () => setMode(b.dataset.v);
+labels.onclick = (e) => { if (e.target.closest('.go')) setMode('small'); };
 $('#tNight').onclick = () => { setLight(!night); draw(); };
 $('#tSpin').onclick = () => { orbit.spin = !orbit.spin; $('#tSpin').classList.toggle('on', orbit.spin); };
 
 // ───── 그리기 ─────
 const tmp = new THREE.Vector3();
 function placeCamera() {
-  const t = orbit.target, d = orbit.dist;
+  const t = orbit.target, d = orbit.dist; if (scene.fog) scene.fog.density = 0.012 * Math.min(1, 45 / d);
   camera.position.set(t.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * d, t.y + Math.sin(orbit.pitch) * d, t.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * d);
   camera.lookAt(t);
 }
 function drawLabels() {
   const w = view.clientWidth, h = view.clientHeight, out = [];
   const P = (x, y, z) => { tmp.set(x, y, z).project(camera); return [(tmp.x * 0.5 + 0.5) * w, (-tmp.y * 0.5 + 0.5) * h, tmp.z]; };
-  if (mode === 'lineup') {
+  if (LINES[mode]) {
     // greedy rows: a label drops to the next row while it would overlap one already placed
     const placed = [], W = 118;
-    ORDER.filter(id => objs[id]).map(id => {
-      const b = boxes[id];
-      const [x, y] = P(LINE_X[id] + (b.min.x + b.max.x) / 2, 0, b.max.z);
-      return { id, x, y };
-    }).sort((a, b) => a.x - b.x).forEach(l => {
+    const all = mode === 'lineup', at = (id) => { const b = boxes[id], [x, y] = P(LINE_X[id] + (b.min.x + b.max.x) / 2, 0, b.max.z); return { id, x, y }; };
+    const items = LINES[mode][0].filter(id => objs[id] && !(all && SMALL.includes(id))).map(at);
+    if (all && objs.human) {   // 사람 ~ 브루저는 이름표 하나로 묶음 (누르면 크게 보기)
+      const [x, y] = P(6, 0, 0.6); items.push({ id: 'group', x: Math.max(66, x), y });
+    }
+    items.sort((a, b) => a.x - b.x).forEach(l => {
       let row = 0;
       while (placed.some(p => p.row === row && Math.abs(p.x - l.x) < W)) row++;
       placed.push({ x: l.x, row });
-      out.push(`<div class="lb" style="left:${l.x}px;top:${l.y + 8 + row * 34}px"><b>${LABEL[l.id][0]}</b><i>${LABEL[l.id][1]}</i></div>`);
+      const [a, b] = l.id === 'group' ? ['사람 ~ 브루저', '1.8 ~ 3.4m · 크게 보기'] : LABEL[l.id];
+      out.push(`<div class="lb${l.id === 'group' ? ' go' : ''}" style="left:${l.x}px;top:${l.y + 8 + row * 37}px"><b>${a}</b><i>${b}</i></div>`);
     });
   }
   const R = ruler.userData;
@@ -192,7 +212,7 @@ function draw() { dirty = true; }
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (orbit.spin && mode !== 'lineup') { orbit.yaw += dt * 0.35; dirty = true; }
+  if (orbit.spin && !LINES[mode]) { orbit.yaw += dt * 0.35; dirty = true; }
   if (dirty) { dirty = false; placeCamera(); renderer.render(scene, camera); drawLabels(); }
   requestAnimationFrame(loop);
 }
