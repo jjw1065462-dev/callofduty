@@ -18,7 +18,7 @@ export class Mist {
           vA = aB.z * smoothstep(3.0, 11.0, l) * smoothstep(${(BOX * 0.5).toFixed(1)}, ${(BOX * 0.36).toFixed(1)}, l); for (int i = 0; i < 4; i++) { vec4 r = uR[i]; if (p.x > r.x - 5.0 && p.z > r.y - 5.0 && p.x < r.z + 5.0 && p.z < r.w + 5.0) vA = 0.0; }
           gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
       fragmentShader: `uniform sampler2D map; uniform vec3 uCol; uniform float uA, uG, uFlash; varying vec2 vUv; varying float vA, vY;
-        void main() { float a = texture2D(map, vUv).a * vA * uA * uG * smoothstep(-0.05, 1.1, vY); if (a < 0.002) discard; gl_FragColor = vec4(uCol * 1.55 + vec3(0.05, 0.06, 0.075) * uFlash, a); }`,
+        void main() { float a = texture2D(map, vUv).a * vA * uA * uG * smoothstep(-0.05, 1.1, vY); if (a < 0.002) discard; gl_FragColor = linearToOutputTexel(vec4(uCol * 1.55 + vec3(0.05, 0.06, 0.075) * uFlash, a)); }`,
     })); m.frustumCulled = false; m.renderOrder = 3; m.userData.dyn = m.userData.noCull = true; m.name = 'mist'; scene.add(m);
   }
 }

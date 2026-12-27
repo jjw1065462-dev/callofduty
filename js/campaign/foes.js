@@ -11,7 +11,7 @@ const F = (x) => Number(x).toFixed(4);
 const KIND = [
   { p: 's04', tint: [0.95, 0.88, 0.76], h: 1.0, sh: 1.0 },
   { p: 's01', tint: [1.12, 0.96, 0.72], h: 1.03, sh: 1.05, girth: { w: 1.07, d: 1.06, arm: 1.1, leg: 1.05, neck: 1.05 } },
-  { p: 's03', tint: [0.84, 0.8, 0.7], h: 0.97, sh: 0.96, bare: true, girth: { w: 0.94, d: 0.95, arm: 0.93, leg: 0.95 } },
+  { p: 's01', tint: [0.84, 0.8, 0.7], h: 0.97, sh: 0.96, bare: true, girth: { w: 0.94, d: 0.95, arm: 0.93, leg: 0.95 } },
   { p: 's04', tint: [1.05, 0.92, 0.7], h: 0.985, sh: 1.04, bare: true, pc: true, girth: { w: 1.04, d: 1.1, arm: 1.04, leg: 1.02 } },
   { p: 's01', tint: [0.8, 0.77, 0.7], h: 0.96, sh: 0.97, pc: true, girth: { w: 0.93, d: 0.92, arm: 0.92, leg: 0.94 } },
 ];
@@ -23,7 +23,7 @@ const mask = (m, e, id) => stain(m, 'bala' + id, '', `float e = max(abs(q.x - ${
 export async function foeSet(tpl, lite) {
   const looks = await Promise.all(KIND.filter(k => !(lite && k.pc)).map(async (k) => {
     let p = fitPerson(await loadPerson(k.p), tpl, k.girth || null); const hi = p.mats.findIndex(m => m.name === 'head'), e = eyeAttrs(p.geo, hi); if (k.bare) p = bareHead(p);
-    return { person: { ...p, id: p.id + 'foe', mats: p.mats.map(m => m.name === 'head' ? m : cloth(m, k.p, k.tint)) }, h: k.h, sh: k.sh, build: 'sq', dye: null, eye: e?.at || null, key: k.p + (k.girth ? 'g' : '') + (k.bare ? 'b' : '') };
+    return { person: { ...p, id: p.id + 'foe', mats: p.mats.map(m => /head|opacity/.test(m.name) ? m : cloth(m, k.p, k.tint)) }, h: k.h, sh: k.sh, build: 'sq', dye: null, eye: e?.at || null, key: k.p + (k.girth ? 'g' : '') + (k.bare ? 'b' : '') };
   }));
   return { byBuild: { sq: { ...tpl, rifle: darkGun(tpl.rifle) } }, looks, rifle: tpl.rifle, goreReady: null };
 }

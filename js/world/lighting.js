@@ -96,7 +96,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogC + vec3(0.03, 0.036, 0.046) * uFlash, uFogK * (0.16 + 0.84 * exp(-h * h * 9.0)));   // 짙은 안개: 지평선이 안개에 묻힘
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(uFogC + vec3(0.03, 0.036, 0.046) * uFlash, 1.0)).rgb, uFogK * (0.16 + 0.84 * exp(-h * h * 9.0)));   // 짙은 안개: 지평선이 안개에 묻힘 (화면에 바로 그리는 낮은 화질에서는 물체의 안개처럼 출력 색으로 바꿈)
       }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
   }));
