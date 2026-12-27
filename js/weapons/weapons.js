@@ -177,7 +177,7 @@ export class Weapons {
     if (this.banned.has(key)) { if (this.gear.shield && key === SLOT_ORDER[0]) this.ctx.hud.toast('방패를 들면 보조무기만 쓸 수 있습니다', 1.4); return; }
     if (this.gear.busy) return;
     const w = WEAPONS[key];
-    if (w.kind === 'none') { this.ctx.hud.toast('지원 무기 없음 · 강습 작전에서 스트라타젬으로 요청'); return; }
+    if (w.kind === 'none') { this.ctx.hud.toast('지원 무기 없음 · 세계 수호에서 스트라타젬으로 요청'); return; }
     if (w.kind === 'throw' && this.state[key].count <= 0) { this.ctx.hud.toast(`${w.short} 없음`); return; }
     if (this.cookT >= 0) return; // 쿠킹 중에는 교체 불가
     if (this.reloadT > 0) this.ctx.audio.stopReload?.();

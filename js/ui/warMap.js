@@ -1,4 +1,4 @@
-// 작전 지도 (좀비 강습): 미국 지도에서 주를 고르고 → 난이도 1~10 → 작전 지역(도시) → 임무
+// 작전 지도 (세계 수호): 미국 지도에서 주를 고르고 → 난이도 1~10 → 작전 지역(도시) → 임무
 //   해방 전쟁(meta/war.js)이 켜져 있으면: 해방 · 전선 · 방어전 · 보급선이 끊긴 곳을 색으로 나누고, 전선에만 출격할 수 있음
 //   주를 누르면 그 주로 확대되고 도시 3곳이 보임. 진행도(깬 임무)는 계정에 저장 (economy.js opState)
 import { STATES, REGIONS, ENVS, MIS_NAME, MIS_DESC, operation, lastPick } from '../meta/operations.js';
@@ -85,7 +85,7 @@ export function setupWarMap({ eco, audio, onGo, war, onHelp, onBack }) {
   const topBar = (L) => { const S = STATES[st]; return `<div class="wmTop"><button data-step="-1" aria-label="앞 주">${CHEV(-1)}</button><div><b>${S.n}</b><small>${REGIONS[S.r]} · ${ENVS[S.e]} · 마친 작전 ${eco.opsDone(st)}</small></div><button data-step="1" aria-label="다음 주">${CHEV(1)}</button></div>`; };
   function drawSide() {
     const L = on() ? war.look(st) : null, S = STATES[st], D = DIFFS[diff], q = eco.opState(st, diff, ar), O = operation(st, diff, ar, q.gen), k = [0, 1, 2].filter(i => q.mask >> i & 1).length;
-    root.querySelector('#wmSub').textContent = mp ? '함께 할 임무를 고르면 그 지역에서 방이 열립니다' : '좀비 강습';
+    root.querySelector('#wmSub').textContent = mp ? '함께 할 임무를 고르면 그 지역에서 방이 열립니다' : '세계 수호';
     root.querySelector('#wmWallet').innerHTML = curChip('tokens', eco.e.tokens) + curChip('coins', eco.e.coins);
     if (L && !L.open) return drawShut(L);
     const whole = L ? O.missions.reduce((s, m) => s + (q.mask >> m.i & 1 ? 0 : 1), 0) : 0; let gain = 0; for (let i = 1; i <= whole; i++) gain += war.estimate(st, diff, q.n - whole + i, q.n);

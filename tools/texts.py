@@ -26,7 +26,7 @@ FILES = {   # 파일 → 어디에 쓰이는지
   'js/campaign/mission.js': '캠페인 진행 문구',
   'js/campaign/comms.js': '무전·목표 표시',
   'js/campaign/intro.js': '인트로 영상 자막',
-  'js/modes/strike.js': '강습 작전 (목표 이름·무전·배너·알림)',
+  'js/modes/strike.js': '세계 수호 (목표 이름·무전·배너·알림)',
   'js/modes/insertion.js': '낙하산 투입 안내',
   'js/modes/difficulty.js': '난이도 이름·설명',
   'js/modes/stratagems.js': '지원 요청(스트라타젬) 이름·설명',

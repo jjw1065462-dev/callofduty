@@ -19,7 +19,7 @@ export const RAID_MAPS = [
     story: '달아나던 무장 강도단이 영업 중이던 플라자 건물로 숨어들었습니다. 옷차림만으로는 손님과 구별되지 않습니다.', load: () => import('./raid/plaza.js') },
 ];
 // 급습 튜토리얼 건물: 고르는 목록에는 안 넣음 (?map=raid&rm=train&op=rtut)
-const TRAIN = { id: 'train', name: '급습 훈련장', loc: '미국', sub: 'TF-09 훈련 건물', size: '본관 + 킬하우스', feel: '', level: '', story: '', load: () => import('./raid/train.js') };
+const TRAIN = { id: 'train', name: '진압 훈련장', loc: '미국', sub: 'TF-09 훈련 건물', size: '본관 + 킬하우스', feel: '', level: '', story: '', load: () => import('./raid/train.js') };
 export const raidMapById = (id) => id === 'train' ? TRAIN : RAID_MAPS.find(m => m.id === id) || RAID_MAPS[0];
 const KEY = 'cf.raidMap';
 export const getRaidMap = () => { try { return raidMapById(localStorage.getItem(KEY)).id; } catch (e) { return RAID_MAPS[0].id; } };

@@ -398,7 +398,7 @@ export class StrikeOps {
   buildUi() {
     const hud = $('hud');
     const box = document.createElement('div'); box.id = 'pveBox'; box.hidden = true;
-    box.innerHTML = '<div class="pvHead"><b>강습 작전</b><span id="pvLives"></span></div><ol id="pvObjs"></ol>';
+    box.innerHTML = '<div class="pvHead"><b>세계 수호</b><span id="pvLives"></span></div><ol id="pvObjs"></ol>';
     const calls = document.createElement('div'); calls.id = 'pvCalls'; calls.hidden = true;
     const marks = document.createElement('div'); marks.id = 'pvMarks';
     const arm = document.createElement('div'); arm.id = 'pvArm'; arm.hidden = true;
