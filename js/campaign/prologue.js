@@ -11,7 +11,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // 2소대 1분대 (key: 이야기 끝까지 살아 있어야 하는 사람)
 //   체격: h 키 · sh 어깨 너비 · girth 몸통 너비/두께 · 팔 · 다리 · 목 굵기, habit: 서 있는 버릇과 총 드는 법 (soldier.js habitPose)
 export const SQUAD = [
-  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's07+s20', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 0.945, sh: 0.86, girth: { w: 0.94, d: 0.97, waist: [0.94, 0.94], hip: [1, 1.02], arm: 0.9, fore: 0.9, hand: 0.88, foot: 0.95, leg: 1, shin: 0.96, neck: 0.8, head: 0.99 },   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
+  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's07+s21', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 0.945, sh: 0.86, girth: { w: 0.93, d: 1.02, waist: [0.9, 0.87], hip: [1.03, 1.07], arm: 0.88, fore: 0.9, hand: 0.88, foot: 0.95, leg: 1.04, shin: 0.95, neck: 0.8, head: 0.99 },   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
     habit: { lean: -0.02, turn: 0.08, head: [0, 0.05, 0], look: 0.75, hip: [-0.02, 0.015], feet: [-0.05, -0.08, 0.04, 0.05], carry: { down: 0.68, yaw: 0.7, roll: 0.3, at: [0, -0.1, 0] } } },
   { id: 'whitaker', name: '휘태커', full: '휘태커 하사', role: '분대장', face: 's01', key: true, hp: 130, dmg: 1.15, h: 0.995, sh: 1.06, girth: { w: 1.09, d: 1.13, arm: 1.12, leg: 1.07, neck: 1.08 },   // 다부진 고참: 발을 넓게, 총구를 낮게
     habit: { lean: -0.03, head: [0.02, 0, 0], look: 0.35, hip: [0, 0.03], feet: [-0.07, -0.02, 0.07, 0.03], carry: { down: 0.82, yaw: 0.42, roll: 0.2 } } },

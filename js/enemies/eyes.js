@@ -39,7 +39,12 @@ export function eyeAttrs(geo, head) {
 // 묶은 머리채: 끈 자리를 축으로 휘어짐 (끝으로 갈수록 많이)
 const BEND = `attribute float aHair; uniform vec3 uTie; uniform vec4 uBend;
 vec3 hairRot(vec3 p) { float t = uBend.w * min(1., .3 + aHair * 1.2), c = cos(t); return p * c + cross(uBend.xyz, p) * sin(t) + uBend.xyz * dot(uBend.xyz, p) * (1. - c); }`;
+// 긴 머리: 어깨 아래는 몸(가슴 뼈)을 따라가고, 끝으로 갈수록 흔들림 · 처짐만 더함. 등 뒤 머리는 등 안쪽으로 밀려 들어가지 않고, 누우면 머리 밑에서 납작하게 퍼짐
+const LONG = `attribute float aHair, aFront; uniform vec4 uSway; uniform float uFlat;
+vec3 hairMove(vec3 p) { float a = aHair * (.35 + .65 * aHair); vec3 d = uSway.xyz * a; float into = step(0., d.z * uSway.w); d.z *= mix(1., aFront, into); p += d;
+  float b = -p.z * uSway.w, k = uFlat * smoothstep(-.02, .06, b); p.z = -uSway.w * mix(b, min(b, .088 + .028 * aHair) + .1 * max(0., b - .13), k); p.x *= 1. + .55 * uFlat * a; return p; }`;
 function bend(sh, H) {
+  if (H.uSway) { Object.assign(sh.uniforms, H); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LONG).replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aHair > 0.) transformed = hairMove(transformed);'); return; }
   Object.assign(sh.uniforms, H);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BEND).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aHair > 0.) objectNormal = hairRot(objectNormal);')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aHair > 0.) transformed = uTie + hairRot(transformed - uTie);');
@@ -73,7 +78,7 @@ function hook(m, U, H = null) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (isEye) roughnessFactor = .16; else roughnessFactor = mix(.92, roughnessFactor, smoothstep(.04, .16, dot(diffuseColor.rgb, vec3(.3, .6, .1))));')
       .replace('#include <normal_fragment_maps>', 'vec3 nEye0 = normal;\n#include <normal_fragment_maps>\nif (isEye) normal = nEye0;');
   };
-  m.customProgramCacheKey = () => 'eyes2' + (H ? 'h' : ''); return m;
+  m.customProgramCacheKey = () => 'eyes2' + (H ? H.uSway ? 'l' : 'h' : ''); return m;
 }
 
 const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(),  _d = V(), _e = V(), _t = V(), _g = V(), _a = V();
@@ -89,6 +94,17 @@ class Hair {
     const a = Math.hypot(this.x, this.z); this.U.uBend.value.set(a > 1e-4 ? this.x * f / a : 1, 0, a > 1e-4 ? this.z / a : 0, a);
   }
 }
+// 긴 머리의 흔들림: 가슴 뼈 틀에서 중력 쪽으로 처지고 움직임을 뒤따라 옴 (m)
+class LongHair {
+  constructor(mesh, u, front) { this.long = true; this.f = front; this.U = { uSway: { value: new THREE.Vector4(0, 0, 0, front) }, uFlat: { value: 0 } }; this.bone = mesh.skeleton.bones.findIndex(b => /Spine2$/.test(b.name)); this.T = V(...u.tie); this.x = this.z = this.vx = this.vz = this.fl = 0; this.p = V(); this.v = V(); this.on = false; this.mw = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.m3 = new THREE.Matrix3(); }
+  tick(dt, sk, bind) {
+    const i = this.bone; if (i < 0) return; dt = Math.min(dt, 0.05); const mw = this.mw.copy(sk.bones[i].matrixWorld).multiply(sk.boneInverses[i]).multiply(bind), inv = this.inv.copy(mw).invert(), f = this.f; _g.set(0, -1, 0).transformDirection(inv); _t.copy(this.T).applyMatrix4(mw); if (!this.on) { this.on = true; this.p.copy(_t); this.v.set(0, 0, 0); }
+    _a.copy(_t).sub(this.p).divideScalar(dt || 1); this.p.copy(_t); if (_a.lengthSq() > 200) _a.set(0, 0, 0); _d.copy(_a).sub(this.v).divideScalar(dt || 1).clampLength(0, 14).applyMatrix3(this.m3.setFromMatrix4(inv)); const s = mw.getMaxScaleOnAxis(); _d.multiplyScalar(s); this.v.lerp(_a, 0.5);
+    const back = -_g.z * f, down = -_g.y, lie = ss(0.6, 0.88, back), tz = clamp(_g.z * f, -0.12, 0.75) * 0.26 * (1 - lie), tx = clamp(_g.x, -0.8, 0.8) * 0.2 * (1 - lie);
+    const W = 80, D = 6.5; this.vx += ((tx - this.x) * W - this.vx * D - _d.x * 0.55) * dt; this.vz += ((tz - this.z) * W - this.vz * D - _d.z * f * 0.55) * dt; this.x = clamp(this.x + this.vx * dt, -0.14, 0.14); this.z = clamp(this.z + this.vz * dt, -0.06, 0.2);
+    this.fl += (lie - this.fl) * Math.min(1, dt * 8); this.U.uSway.value.set(this.x, 0, this.z * f, f); this.U.uFlat.value = this.fl;
+  }
+}
 export class Eyes {
   // mesh: 사람 그물(스킨). 되는 모델이면 mesh.material 의 머리 재질을 이 사람 것으로 바꿈
   static on(mesh) {
@@ -98,14 +114,14 @@ export class Eyes {
     // 꼭짓점은 함께 쓰고 눈 표시만 더한 그물 (같은 그물을 쓰는 사람끼리는 한 번만)
     const G = mesh.geometry; let g = G.userData.eyeGeo; if (!g) { g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(G.attributes)) g.setAttribute(k, a); g.setAttribute('color', A.color); g.setAttribute('aEye', A.aEye); g.setAttribute('aLid', A.aLid); g.setIndex(G.index); for (const q of G.groups) g.addGroup(q.start, q.count, q.materialIndex); g.boundingSphere = G.boundingSphere; g.boundingBox = G.boundingBox; g.userData = { ...G.userData, plain: G }; Object.defineProperty(G.userData, 'eyeGeo', { value: g, enumerable: false }); }
     this.U = { uGaze: { value: new THREE.Vector2() }, uBlink: { value: 0.1 }, uOpen: { value: new THREE.Vector4(A.up, A.hw, ...IRIS) } };
-    const m = mats[hi].clone(); m.vertexColors = true; m.name = 'head'; const hair = G.attributes.aHair ? this.hair = new Hair(mesh, G.userData, A.front) : null; hook(m, this.U, hair?.U); const M = mats.slice(); M[hi] = m; if (hair) { M.forEach((q0, oi) => { if (q0.name !== 'opacity') return; const q = M[oi] = q0.clone(); q.name = 'opacity'; q.alphaTest = 0.34; q.onBeforeCompile = (sh) => { bend(sh, hair.U); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec2 hT = vMapUv * vec2(textureSize(map, 0)); diffuseColor.a *= 1. + .45 * max(0., .5 * log2(max(dot(dFdx(hT), dFdx(hT)), dot(dFdy(hT), dFdy(hT)))));'); }; q.customProgramCacheKey = () => 'hair2'; }); } mesh.geometry = g; mesh.material = M; mesh.userData.eyes = this;
+    const m = mats[hi].clone(); m.vertexColors = true; m.name = 'head'; const hair = G.attributes.aHair ? this.hair = new (G.userData.long ? LongHair : Hair)(mesh, G.userData, A.front) : null; hook(m, this.U, hair?.U); const M = mats.slice(); M[hi] = m; if (hair) { M.forEach((q0, oi) => { if (q0.name !== 'opacity') return; const q = M[oi] = q0.clone(); q.name = 'opacity'; q.alphaTest = 0.34; q.onBeforeCompile = (sh) => { bend(sh, hair.U); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec2 hT = vMapUv * vec2(textureSize(map, 0)); diffuseColor.a *= 1. + .45 * max(0., .5 * log2(max(dot(dFdx(hT), dFdx(hT)), dot(dFdy(hT), dFdy(hT)))));'); }; q.customProgramCacheKey = () => hair.long ? 'hair2l' : 'hair2'; }); } mesh.geometry = g; mesh.material = M; mesh.userData.eyes = this;
     this.mesh = mesh; this.A = A; this.gx = this.gy = 0; this.sx = this.sy = 0; this.sac = Math.random() * 2; this.next = 1 + Math.random() * 4; this.b = 1; this.open = 0.1; this.side = 0; this.meet = Math.random() * 3; this.mt = false;
   }
   // head: 머리 뼈, bone: 스킨 뼈 번호로 찾은 되돌림 행렬. at: 보는 곳(없으면 앞), view: 카메라 자리, lids: 기본으로 감긴 정도
   tick(dt, head, at, view, lids = 0.1) {
     const sk = this.mesh.skeleton, i = this.bi ??= sk.bones.indexOf(head); if (i < 0) return; const f = this.A.front;
     _w.copy(head.matrixWorld).multiply(sk.boneInverses[i]).multiply(this.mesh.bindMatrix); _m.copy(_w).invert();   // 월드 → 그물 자리
-    this.hair?.tick(dt, _m, _w); if (this.dead) return;
+    if (this.hair?.long) this.hair.tick(dt, sk, this.mesh.bindMatrix); else this.hair?.tick(dt, _m, _w); if (this.dead) return;
     let yaw = 0, pit = -0.03, see = false; const aim = (p) => { _d.copy(_t.copy(p).applyMatrix4(_m)).sub(_e.copy(this.A.at)); return [Math.atan2(_d.x * f, _d.z * f), Math.atan2(_d.y, Math.hypot(_d.x, _d.z)), _d.length()]; };
     if (at) { const [y, p] = aim(at); if (Math.abs(y) < 1.3) { yaw = y; pit = p; see = true; } }
     else if (view) {   // 가까이 온 사람과는 가끔 눈이 마주침
