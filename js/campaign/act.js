@@ -41,7 +41,7 @@ export class Actor {
       if (o.eye && live > 0.5) { const h = B.worldToLocal(o.eye.clone()), q = B.worldToLocal(s.b.Head.getWorldPosition(V())); o.turn = near(o.turn ?? 0.25, clamp(Math.atan2(-(h.x - q.x), -(h.z - q.z)) * 0.75, -0.95, 0.95), 2.4, dt); o.turnDead = Math.sign(o.turn) * 0.6; }   // 곁에 온 사람 쪽으로 고개를 돌림
       s.b.Neck.rotateX(0.22 * e * live); s.b.Head.rotateX((0.16 * live - 0.1 * K.limp) * e); s.b.Head.rotateY(((o.turn ?? 0.25) * live + (o.turnDead ?? 0.75) * K.limp) * e);
     } else if (K.sit < 0.01 && K.treat < 0.01 && K.seat < 0.01) { B.rotation.x = 0; }
-    if (K.sit > 0.01) { s.downSide ||= 'Left'; s.sitPose(K.sit); s.b.Spine.rotateX(0.16 * K.sit); s.b.Head.rotateX(-0.28 * K.sit * live + cg); }
+    if (K.sit > 0.01) { s.downSide ||= 'Left'; s.sitPose(K.sit); s.b.Spine.rotateX((o.chest ? -0.3 : 0.16) * K.sit); if (o.chest) s.b.Spine1.rotateX(-0.1 * K.sit); s.b.Head.rotateX(-0.28 * K.sit * live + cg); }
     if (K.hurt > 0.01) { s.b.Spine.rotateX(0.15 * K.hurt); s.b.Spine1.rotateZ(-0.06 * K.hurt); s.b.Spine1.rotateX(0.08 * K.hurt); s.b.Neck.rotateX(-0.06 * K.hurt); s.b.Head.rotateX(-0.08 * K.hurt + cg * 0.6); }   // 가슴을 다친 채 걷고 뜀: 앞으로 굽은 몸
     if (K.treat > 0.01) { s.crouchPose(K.treat); s.b.Spine.rotateX(0.3 * K.treat); s.b.Spine1.rotateX(0.26 * K.treat); s.b.Spine2.rotateX(0.12 * K.treat); s.b.Neck.rotateX(0.14 * K.treat); s.b.Head.rotateX(0.2 * K.treat); }
     if (K.seat > 0.01) {   // 의자: 엉덩이를 seatY 로, 무릎은 앞으로
@@ -52,7 +52,7 @@ export class Actor {
     if (K.stand > 0.01) { s.b.Spine2.rotateX(-0.03 * K.stand); if (o.bow) { s.b.Neck.rotateX(o.bow * 0.5 * K.stand); s.b.Head.rotateX(o.bow * K.stand); } }
     if (K.look > 0.01 && o.look) {   // 고개로 바라보기
       s.root.updateMatrixWorld(true); const h = s.b.Head.getWorldPosition(V()), d = V().subVectors(o.look, h), y = s.root.rotation.y; let a = Math.atan2(-d.x, -d.z) - y; a = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.05, 1.05); const p = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.6, 0.6);
-      if (K.lie < 0.5) { s.b.Neck.rotateY(a * 0.4 * K.look); s.b.Head.rotateY(a * 0.6 * K.look); s.b.Head.rotateX(p * 0.8 * K.look); }
+      if (K.lie < 0.5) { s.b.Neck.rotateY(a * 0.4 * K.look); s.b.Head.rotateY(a * 0.6 * K.look); s.b.Head.rotateX(-p * 0.8 * K.look); }
     }
   }
   // 팔: 손 자리를 몸 기준(발바닥 원점, 앞 = -z)으로 정해 IK

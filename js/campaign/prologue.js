@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FT, roadX } from '../world/zone/front.js';
 import { act } from './act.js';
 import { Scenes1 } from './scenes1.js';
+import { PLAYER_QUERY } from '../physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // 2소대 1분대 (key: 이야기 끝까지 살아 있어야 하는 사람)
@@ -130,7 +131,12 @@ export function prologue1({ level, lite, phone, story }) {
       const away = [['whitaker', -5.6, 2.6], ['rojas', 6, 2.6], ['grant', -6.4, -3.4], ['bennett', 6.2, 5.6], ['mckay', -3.6, 7.4], ['webb', 4.6, 8.4], ['reed', -5.4, 6.2]], keep = () => { for (const [id, sx, fw] of away) { const p = pp.clone().addScaledVector(r, sx).addScaledVector(f, fw), j = b.nav.near(p.x, p.z, 5); if (j >= 0) s.send(id, [b.nav.px(j), b.nav.pz(j)], { run: true, sp: 4.6, crouch: true, aim: 0.9, look: [pp.x + f.x * 30 + r.x * sx * 2, pp.z + f.z * 30 + r.z * sx * 2] }); } };
       // 안 보이는 쪽에서 곧 달려올 수 있게 당겨 놓음
       const pull = (a, to, side0) => { if (!a?.alive || Math.hypot(a.root.position.x - to[0], a.root.position.z - to[1]) <= 9) return; for (const d of [5, 7, 9]) { const p = pp.clone().addScaledVector(r, side0 * 4).addScaledVector(f, -d), j = b.nav.near(p.x, p.z, 4); if (j >= 0) { b.drop(a, V(b.nav.px(j), 0, b.nav.pz(j))); return; } } };
-      pull(cl, spot, 1); const hs = [[1.35, -0.75], [1.5, 0.1], [1.35, 0.85], [1.9, -0.4], [2.1, 0.6], [0.3, -1.5], [0.3, 1.5]].map(([fw, sx]) => { const q = pp.clone().addScaledVector(f, fw).addScaledVector(r, sx), j = b.nav.near(q.x, q.z, 2); if (j < 0) return [99, [q.x, q.z]]; const x = b.nav.px(j), z = b.nav.pz(j); return [Math.hypot(x - q.x, z - q.z) * 2 + Math.abs(fw - 1.35) + (Math.hypot(x - spot[0], z - spot[1]) < 1.1 ? 3 : 0) + (Math.hypot(x - pp.x, z - pp.z) < 1 ? 2 : 0), [x, z]]; }).sort((a, c) => a[0] - c[0])[0][1]; pull(hy, hs, -1); if (hy) { hy.plot = hy.safe = true; }
+      pull(cl, spot, 1);
+      // 헤이즈가 달려와 앉을 자리: 레이스에게서 가로막힌 것 없이 보이는 곳 (부서진 차 뒤 등은 뺌), 달려올 길도 트인 쪽
+      const phys = s.o.physics, seen = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0) || 1, d = { x: (x1 - x0) / L, y: 0, z: (z1 - z0) / L }; return [0.45, 1].every(u => !phys.ray({ x: x0, y: y(x0, z0) + u, z: z0 }, d, L, player.collider, PLAYER_QUERY)); };
+      const hs = [[1.35, -0.75], [1.5, 0.1], [1.35, 0.85], [1.9, -0.4], [2.1, 0.6], [0.3, -1.5], [0.3, 1.5]].map(([fw, sx]) => { const q = pp.clone().addScaledVector(f, fw).addScaledVector(r, sx), j = b.nav.near(q.x, q.z, 2); if (j < 0) return [99, [q.x, q.z]]; const x = b.nav.px(j), z = b.nav.pz(j); return [Math.hypot(x - q.x, z - q.z) * 2 + Math.abs(fw - 1.35) + (Math.hypot(x - spot[0], z - spot[1]) < 1.1 ? 3 : 0) + (Math.hypot(x - pp.x, z - pp.z) < 1 ? 2 : 0) + (seen(pp.x, pp.z, x, z) ? 0 : 6), [x, z]]; }).sort((a, c) => a[0] - c[0])[0][1];
+      if (hy?.alive && !seen(hy.root.position.x, hy.root.position.z, hs[0], hs[1])) for (const [d, sx] of [[4.5, -1.5], [4.5, 1.5], [3.5, 0], [6, -2.5], [6, 2.5], [3, -2]]) { const p = pp.clone().addScaledVector(r, sx).addScaledVector(f, -d), j = b.nav.near(p.x, p.z, 1.5); if (j >= 0 && seen(b.nav.px(j), b.nav.pz(j), hs[0], hs[1])) { b.drop(hy, V(b.nav.px(j), 0, b.nav.pz(j))); break; } }
+      pull(hy, hs, -1); if (hy) { hy.plot = hy.safe = true; }
       const E = [r.x, r.z], WW = [-r.x, -r.z];   // 오른쪽 · 왼쪽 건물에서 날아오는 총알
       s.seq([
         [0.5, keep], [11, () => s.free(...away.map(a => a[0]))],
@@ -152,12 +158,12 @@ export function prologue1({ level, lite, phone, story }) {
         [9.2, () => { s.line(H, '…스친 겁니다. 움직이십시오, 소위님. 어서!', 2.6); }],
         [9.8, () => { player.locked = 0; weapons.cineDown = 0; if (!hy?.alive) return; const p = near(-0.6, -4.4, 0.5); s.send('hayes', p, { sp: 2.6, crouch: true, aim: 0.5, look: [pp.x + f.x * 30, pp.z + f.z * 30] }); }],
         [8.0, () => { const h = cl.b.Spine2.getWorldPosition(V()); oz && s.send('ortiz', [h.x + f.x * 0.75, h.z + f.z * 0.75], { run: true, sp: 5, look: [h.x, h.z], stop: 0.3 }); }],
-        [11.4, () => { if (!oz) return; oz.brain.script = {}; act(oz).to('treat', { at: cl.b.Spine2.getWorldPosition(V()).add(V(0, 0.12, 0)) }, 3.4); s.lay(oz); s.hug = { m: oz, p: () => cl.b.Spine2.getWorldPosition(V()), d: 0.52 }; s.say(OZ, '콜린스! 나 봐, 눈 감지 마! 지혈하고 있어, 괜찮아!'); }],
+        [11.4, () => { if (!oz) return; oz.brain.script = {}; act(oz).to('treat', { at: cl.b.Spine2.getWorldPosition(V()).add(V(0, 0.12, 0)) }, 3.4); s.lay(oz); s.hug = { m: oz, p: () => cl.b.Spine2.getWorldPosition(V()).add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ, '콜린스! 나 봐, 눈 감지 마! 지혈하고 있어, 괜찮아!'); }],
         [13.5, () => effects.bloodPool(cl.b.Hips.getWorldPosition(V()))],
         [16, () => s.say(GR, '맥케이! 베넷! …대답이 없습니다! 2분대도 안 보입니다!')],
         [22, () => s.say(CO, '숨이… 숨이 안 쉬어져요…')],
       ], 'amb');
-      let bl = 0; s.ticks = [(dt) => { if (cl.gone || !cl.actor) return; bl += dt; if (bl > 0.95) { bl = 0; if (cl.root.position.distanceTo(camera.position) < 25) b.ooze(cl.b.Spine2.getWorldPosition(V()).add(V(0, 0.13, 0)), 0.8); } }, () => { if (oz?.actor?.name === 'treat') { oz.actor.o.at.copy(cl.b.Spine2.getWorldPosition(V())).y += 0.12; const h = cl.b.Spine2.getWorldPosition(V()); oz.brain.script && (oz.brain.script.look = [h.x, h.z]); s.lay(oz); } }];
+      let bl = 0; s.ticks = [(dt) => { if (cl.gone || !cl.actor) return; bl += dt; if (bl > 0.95) { bl = 0; if (cl.root.position.distanceTo(camera.position) < 25) b.ooze(cl.b.Spine2.getWorldPosition(V()).add(V(0, 0.13, 0)), 0.8); } }];
     },
     // 콜린스의 마지막 (레이스가 곁에 오면) → 오티즈가 헤이즈의 상처를 봄
     calm: () => {
@@ -173,7 +179,7 @@ export function prologue1({ level, lite, phone, story }) {
           [10.4, () => { cl.actor.to('lie', { ...cl.actor.o, limp: true, reach: null }, 2); effects.bloodPool(cl.b.Spine2.getWorldPosition(V())); }],
           [11.8, () => { s.hug = null; oz?.actor?.to(null, {}, 2.4); if (oz) oz.brain.script = { crouch: true, aim: 0, look: [face().x, face().z] }; s.line(OZ, '…맥이 없습니다. 전사했습니다.', 2.8); }],
           [14.8, () => { b.kill('collins', { quiet: true }); const L = b.allies.filter(a => b.lost.includes(a.def.id)), n = L.filter(a => a.def.role === '2분대').length; s.o.hud.toast('전사 · ' + L.filter(a => a.def.role !== '2분대').map(a => a.def.name).join(' · ') + (n ? ` 외 2분대 ${n}명` : ''), 6); }],
-          [15.6, () => { if (!hy?.alive || !oz) return; s.glance(hf, 15, 2.4); player.locked = 15; player.stanceQueued = 0; const h = hy.root.position, o = oz.root.position, d = V(o.x - h.x, 0, o.z - h.z).normalize(); void d; hy.brain.script = { aim: 0, look: [player.position().x, player.position().z] }; act(hy).to('sit', { chest: true, look: camera.position }, 2.2); hy.rifle.visible = false; s.beside(hy, { d: 1.05, sec: 1.8 }); player.stanceQueued = 1; { const v = V(player.position().x - h.x, 0, player.position().z - h.z).normalize(), sd = Math.sign(v.z * (o.x - h.x) - v.x * (o.z - h.z)) || 1; oz.at = V(v.z * sd, 0, -v.x * sd).addScaledVector(v, 0.12); const q = [h.x + oz.at.x * 0.8, h.z + oz.at.z * 0.8]; s.send('ortiz', q, { sp: 2.4, look: [h.x, h.z], stop: 0.3 }); } s.line(OZ, '중사님… 가슴이 피투성이입니다. 보여 주십시오.', 2.8); }],
+          [15.6, () => { if (!hy?.alive || !oz) return; s.glance(hf, 15, 2.4); player.locked = 15; player.stanceQueued = 0; const h = hy.root.position, o = oz.root.position, d = V(o.x - h.x, 0, o.z - h.z).normalize(); void d; hy.brain.script = { aim: 0, look: [player.position().x, player.position().z] }; act(hy).to('sit', { chest: true, look: camera.position }, 2.2); hy.rifle.visible = false; s.beside(hy, { d: 1.05, sec: 1.8 }); player.stanceQueued = 1; { const v = V(player.position().x - h.x, 0, player.position().z - h.z).normalize(), sd = Math.sign(v.z * (o.x - h.x) - v.x * (o.z - h.z)) || 1; oz.at = V(v.z * sd, 0, -v.x * sd).addScaledVector(v, -0.42).normalize(); const q = [h.x + oz.at.x * 0.8, h.z + oz.at.z * 0.8]; s.send('ortiz', q, { sp: 2.4, look: [h.x, h.z], stop: 0.3 }); } s.line(OZ, '중사님… 가슴이 피투성이입니다. 보여 주십시오.', 2.8); }],
           [17.6, () => { if (!hy?.alive || !oz) return; oz.brain.script = { look: [hy.root.position.x, hy.root.position.z], aim: 0 }; act(oz).to('treat', { at: hy.b.Spine2.getWorldPosition(V()) }, 3); s.lay(oz); s.hug = { m: oz, p: () => hy.b.Spine2.getWorldPosition(V()).add(V(-Math.sin(hy.root.rotation.y), 0, -Math.cos(hy.root.rotation.y)).multiplyScalar(0.15)), d: 0.56, side: () => oz.at }; }],
           [18.8, () => { if (hy?.actor) hy.actor.cough = 0.1; s.line(H, '스친 거라니까. 콜린스나 덮어 줘, 오티즈.', 2.8); }],
           [22, () => s.line(OZ, '소위님… 폐를 뚫었습니다. 지금 후송하지 못하면… 한 시간도 어렵습니다.', 4)],
@@ -214,10 +220,10 @@ export function prologue1({ level, lite, phone, story }) {
         [4.4, () => { s.line(ME, '헤이즈!!', 1.6); player.stanceQueued = 1; }],
         [5.2, () => { const h = belly(); oz && s.send('ortiz', [h.x + 0.85, h.z], { run: true, sp: 5.2, look: [h.x, h.z], stop: 0.3 }); if (oz) oz.safe = true; effects.bloodPool(h); }],
         [5.9, () => { player.locked = 0; weapons.cineDown = 0; s.say(W, '양쪽 둑이다! 개울 밑에서 올라온다! 소위님, 응사하십시오!'); }],
-        [8.4, () => { if (!oz || !hy?.alive) return; oz.brain.script = {}; act(oz).to('treat', { at: belly().add(V(0, 0.12, 0)) }, 3.4); s.lay(oz); s.hug = { m: oz, p: belly, d: 0.52 }; s.say(OZ, '중사님! 제가 누르고 있습니다! 소위님, 놈들을 막아 주십시오!'); }],
+        [8.4, () => { if (!oz || !hy?.alive) return; oz.brain.script = {}; act(oz).to('treat', { at: belly().add(V(0, 0.12, 0)) }, 3.4); s.lay(oz); s.hug = { m: oz, p: () => belly().add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ, '중사님! 제가 누르고 있습니다! 소위님, 놈들을 막아 주십시오!'); }],
         [12, () => hy?.alive && effects.bloodPool(hy.b.Hips.getWorldPosition(V()))],
       ], 'amb2');
-      let drip = 0; s.ticks = [(dt) => { if (!hy?.actor || hy.gone || !hy.brain.downed) return; drip += dt; if (drip > 0.9) { drip = 0; if (hy.root.position.distanceTo(camera.position) < 25) b.ooze(belly().add(V(0, 0.13, 0)), 0.8); } if (oz?.actor?.name === 'treat') { oz.actor.o.at.copy(belly()).y += 0.12; const h = belly(); oz.brain.script && (oz.brain.script.look = [h.x, h.z]); s.lay(oz); } }];
+      let drip = 0; s.ticks = [(dt) => { if (!hy?.actor || hy.gone || !hy.brain.downed) return; drip += dt; if (drip > 0.9) { drip = 0; if (hy.root.position.distanceTo(camera.position) < 25) b.ooze(belly().add(V(0, 0.13, 0)), 0.8); } }];
     },
     // 헤이즈의 마지막: 격발기를 넘겨줌
     last: () => {
