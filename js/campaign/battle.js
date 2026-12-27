@@ -265,7 +265,7 @@ export class Battle {
     if (F.length) this.unjam(F[this.jamI = ((this.jamI || 0) + 1) % F.length], pp);
     for (const f of F) if (f.tgt && (!f.tgt.alive || f.tgt.brain.downed)) f.tgt = null;
     // 부축
-    if (this.aiding) { const A = this.aiding; A.t += dt; if (!A.s.brain.downed || o.player.dead) this.aiding = null; else if (A.t > 1.4) { this.raise(A.s); this.aiding = null; o.radio?.(A.s, '고맙습니다, 소위님.', 'thanks', A.s); } }
+    if (this.aiding) { const A = this.aiding; A.t += dt; if (!A.s.brain.downed || o.player.dead) this.aiding = null; else if (A.t > 1.4) { this.raise(A.s); this.aiding = null; o.radio?.(A.s, '고맙습니다, 소대장님.', 'thanks', A.s); } }
     for (const s of this.allies) {
       if (s.gone || !s.alive) continue; const B = s.brain, q = s.root.position; s.hurtT += dt; if (!B.downed && s.hurtT > 5) s.hp = Math.min(s.def.hp || 100, s.hp + dt * 7);
       if (B.downed) { if (!(this.aiding?.s === s) && !B.careT) B.downT += dt; else B.careT = B.careT > 0 && !this.allies.some(a => a.brain.task === s) ? 0 : B.careT; B.dripT -= dt; if (B.dripT <= 0) { B.dripT = 1.1; if (s.root.position.distanceTo(eye) < 30) { this.ooze(s.b.Spine.getWorldPosition(V()), 0.6); if (B.downT > 2 && !B.pool) { B.pool = true; o.effects.bloodPool(s.b.Hips.getWorldPosition(V())); } } } if (B.downT > BLEED) this.kill(s); continue; }

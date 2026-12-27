@@ -5,11 +5,11 @@ import { act } from './act.js';
 import { keys, span, sm } from './cutscene.js';
 import { HAND_POSES } from './povHands.js';
 import { Cast } from './stage.js';
-import { sootFace } from './echoCast.js';
-import { deskSet, deskLamp, memo, pouch, ring, chart, foldedMemo } from './echoProps.js';
+import { deskSet, deskLamp, pouch, ring, chart, foldedMemo } from './echoProps.js';
 import { OP } from '../world/zone/outpost.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, HP = PI / 2, ME = '레이스', HZ = '헤이즈', UP = V(0, 1, 0);
+const DESK = 0.672;   // 책상 윗면 높이
 const G = HAND_POSES.grab, F = HAND_POSES.fist, RX = HAND_POSES.relaxed;
 // 종이를 p 에 두고 앞면(+y)을 eye 로, 윗변(-z)을 위로
 function facePaper(m, p, eye, up = UP, roll = 0) { const y = eye.clone().sub(p).normalize(), z = up.clone().addScaledVector(y, -up.dot(y)).normalize().negate(), x = V().crossVectors(y, z); m.position.copy(p); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); if (roll) m.rotateY(roll); return { x, y, z }; }
@@ -26,9 +26,15 @@ export class EchoScenes {
   beep() { this.o.audio.tone({ f0: 988, f1: 988, dec: 0.13, peak: 0.085, type: 'sine' }); }
   add(m) { this.o.scene.add(m); return m; }
 
+  // 책상: 레이스의 막사 동쪽 벽 (앉은 사람은 서쪽 = 책상의 +z)
+  desk0() {
+    if (this.dk) return this.dk; const D = this.dk = deskSet(this.lib), [x, z] = OP.desk, m = deskLamp(); D.g.position.set(x, this.L.hut.y + DESK, z); D.g.rotation.y = -HP; m.position.set(-0.52, 0, -0.16); m.rotation.y = -0.5; D.g.add(m); this.add(D.g); D.g.updateMatrixWorld(true);
+    const k = (o) => ({ p: o.position.clone(), q: o.quaternion.clone(), w: o.getWorldPosition(V()) }); D.m0 = k(D.memo); D.p0 = k(D.pouch); return D;
+  }
+
   // ═════ 1. 책상 위 네 가지 → 막사 안의 1인칭 ═════
   desk() {
-    const S = this, o = this.o, st = this.st, H = this.L.hut, D = this.set ||= this.add(deskSet(this.lib).g) && this.lastDesk, g = D.g, W = (x, y, z) => g.localToWorld(V(x, y, z)), T = 25.4, P0 = OP.start; let held = null, cam = null, pocket = 0;
+    const S = this, o = this.o, st = this.st, H = this.L.hut, D = this.desk0(), g = D.g, W = (x, y, z) => g.localToWorld(V(x, y, z)), T = 25.4, P0 = OP.start; let held = null, cam = null, pocket = 0;
     const eyeEnd = () => V(P0[0], this.L.floorAt(P0[0], P0[1]) + 1.62, P0[1]);
     return {
       T, fadeIn: 2.6, open: 1.6, cap: [1.0, 6.2, '6년 전 · 해외 파병지 · 22:40', '중대 전초기지 에코'], fp: false,
@@ -164,4 +170,3 @@ export class EchoScenes {
   async loadOps() { const o = this.o; try { const [a, b] = await Promise.all([o.loadOp('heavy'), o.loadOp('colossal')]); this.opT = [a, b]; } catch (e) { console.warn('요원 모델', e); } }
   makeOps() { if (this.ops || !this.opT) return; this.ops = new Cast(this.st, [{ id: 'bear', tpl: this.opT[0] }, { id: 'bulwark', tpl: this.opT[1] }]).make(); }
 }
-export { sootFace, deskLamp, memo };

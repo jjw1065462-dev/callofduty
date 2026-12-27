@@ -48,6 +48,7 @@ export class Story {
     this.nests = (o.level.story?.nests || []).map(n => new MgNest(this, n));
     this.dom = document.createElement('div'); this.dom.id = 'storyFx'; this.dom.hidden = true; document.body.append(this.dom); this.daze = 0;
     this.sub = document.createElement('div'); this.sub.id = 'storySub'; this.sub.innerHTML = '<b></b><span></span>'; document.body.append(this.sub); this.subT = 0;
+    this.tipEl = document.createElement('div'); this.tipEl.id = 'storyTip'; document.body.append(this.tipEl);
     this.cut = new Cutscene({ ...o, story: this });
   }
   // 소대원 얼굴 · 몸 (실사 군인 모델): def.face = '몸' | '몸+머리' (people.js swapHead). 못 받으면 기본 병사 몸으로
@@ -70,6 +71,12 @@ export class Story {
     if (radio) { this.o.comms.triggerRadioComms(who, text, d, null, say); return d; }
     say(); if (text) this.cut.on ? this.cut.line(who, text, d) : this.line(who, text, d || 3); return d;
   }
+  // 훈련 안내: 하나씩 띄우고, 해내면 다음으로. [{ k: 자판, t: 터치 버튼, d: 할 일, ok: () => 해냈는지, max: 최대 초 }]
+  tips(list) { this.tipL = [...list]; this.tip = null; this.tipT = 0; this.tipEl.classList.remove('on', 'ok'); }
+  tipStep(dt) {
+    const E = this.tipEl; if (!this.tip) { if (!this.tipL?.length || this.cut.on || (this.tipT -= dt) > 0) return; this.tip = this.tipL.shift(); this.tipT = 0; const c = document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches; E.innerHTML = `<kbd></kbd><span></span>`; E.querySelector('kbd').textContent = c ? this.tip.t || this.tip.k : this.tip.k; E.querySelector('span').textContent = this.tip.d; E.classList.remove('ok'); E.classList.add('on'); this.tip.go?.(); return; }
+    this.tipT += dt; if (this.tip.won) { if (this.tipT > 0.75) { this.tip = null; this.tipT = 0.35; E.classList.remove('on'); } return; } if (this.tipT > 0.5 && this.tip.ok()) { this.tip.won = true; this.tipT = 0; E.classList.add('ok'); this.o.audio.hudBlip?.(2); } else if (this.tipT > (this.tip.max || 14)) { this.tip.won = true; this.tipT = 0.7; }
+  }
   // 시선 이끌기: k 만큼 부드럽게 (플레이어가 마우스를 움직이면 그만큼 자유롭게)
   glance(p, sec, k = 3) { this.glances = [{ p, t: sec, k }]; }
   // 대원의 짧은 말 (너무 자주 나오지 않게)
@@ -77,7 +84,7 @@ export class Story {
     const n = this.t; if (n - (this.said[kind] ?? -99) < (kind === 'down' ? 7 : 12) || this.o.comms.busy()) return; this.said[kind] = n;
     if (kind === 'down') { const m = this.battle.up.find(a => a.def.key && a !== s) || this.battle.up[0]; if (m) this.say(m.def.full, [`${s.def.name}, 맞았습니다! 누가 좀 가 봐!`, `${s.def.name} 쓰러졌습니다! 의무병!`, `${s.def.name}이 피를 흘립니다. 엄호해!`][Math.floor(Math.random() * 3)]); } else if (who) this.say(who.def.full, text);
   }
-  onDeath(s) { const m = this.battle.up.find(a => a.def.key) || this.battle.up[0]; if (this.quietDeath) return; if (m) setTimeout(() => this.say(m.def.full, [`${s.def.name}… 숨이 멎었습니다.`, `${s.def.name}을 잃었습니다, 소위님.`, `${s.def.name}… 젠장. 계속 갑시다.`][Math.floor(Math.random() * 3)]), 900); this.o.hud.toast(`전사 · ${s.def.full || s.def.name}`, 3.2); }
+  onDeath(s) { const m = this.battle.up.find(a => a.def.key) || this.battle.up[0]; if (this.quietDeath) return; if (m) setTimeout(() => this.say(m.def.full, [`${s.def.name}… 숨이 멎었습니다.`, `${s.def.name}을 잃었습니다, 소대장님.`, `${s.def.name}… 젠장. 계속 갑시다.`][Math.floor(Math.random() * 3)]), 900); this.o.hud.toast(`전사 · ${s.def.full || s.def.name}`, 3.2); }
   // ───── 폭발에 휘말림 (화면 · 귀 · 자세) ─────
   stun(sec = 3, k = 1) { const { player, audio, effects } = this.o; this.daze = Math.max(this.daze, sec); this.dazeMax = this.daze; this.dom.hidden = false; audio.muffle?.(sec * 1.3, 0.3 * k); effects.shake = Math.max(effects.shake, 2.2 * k); player.locked = Math.max(player.locked, sec * 0.8); player.stanceQueued = 2; }
   boom(p, size = 1, hurt = 0) {
@@ -89,11 +96,11 @@ export class Story {
     if (u.mg != null) this.nests[u.mg]?.man(d); if (u.vip) this.vip(d, u); else if (d.vtag) { d.vtag.visible = false; }
   }
   vip(d, u) { d.hp = u.hp; d.vtag ||= (() => { const T = this.battle.makeTag({ name: u.name, role: u.role || '' }); this.o.scene.add(T); return T; })(); this.boss = d; }
-  start(def, snap, at) { const b = this.battle, I = this.o.level.interactables; this.def = def; b.squad(def.squad.filter(s => !(this.o.phone && s.lite === 0) && !(this.o.lite && s.pc))); for (const s of b.allies) if (!I.includes(s.help)) I.push(s.help); b.start({ dead: snap?.dead || [], yaw: at?.[3] || 0, front: null }); this.seqs = []; this.glances = []; this.slide = this.hug = null; b.noTags = false; this.flags = {}; this.daze = 0; this.shield = 0; this.dom.hidden = true; this.quietDeath = false; this.ticks = []; this.sub.classList.remove('on'); this.o.weapons.cineDown = 0; for (const n of this.nests) n.gunner = null; if (this.boss?.vtag) this.boss.vtag.visible = false; this.boss = null; if (def.squadAt) def.squadAt(this); }
-  stop() { if (!this.battle.set) return; this.battle.stop(); this.ticks = []; this.sub.classList.remove('on'); this.seqs = []; this.dom.hidden = true; this.daze = 0; }
+  start(def, snap, at) { const b = this.battle, I = this.o.level.interactables; this.def = def; b.squad(def.squad.filter(s => !(this.o.phone && s.lite === 0) && !(this.o.lite && s.pc))); for (const s of b.allies) if (!I.includes(s.help)) I.push(s.help); b.start({ dead: snap?.dead || [], yaw: at?.[3] || 0, front: null }); this.seqs = []; this.glances = []; this.slide = this.hug = null; b.noTags = false; this.flags = {}; this.daze = 0; this.shield = 0; this.dom.hidden = true; this.quietDeath = false; this.ticks = []; this.tips([]); this.sub.classList.remove('on'); this.o.weapons.cineDown = 0; for (const n of this.nests) n.gunner = null; if (this.boss?.vtag) this.boss.vtag.visible = false; this.boss = null; if (def.squadAt) def.squadAt(this); }
+  stop() { this.tips([]); if (!this.battle.set) return; this.battle.stop(); this.ticks = []; this.sub.classList.remove('on'); this.seqs = []; this.dom.hidden = true; this.daze = 0; }
   // ───── 매 프레임 ─────
   update(dt, alpha) {
-    this.t += dt; this.shield = Math.max(0, (this.shield || 0) - dt); const { player, camera } = this.o; if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub.classList.remove('on');
+    this.t += dt; this.tipStep(dt); this.shield = Math.max(0, (this.shield || 0) - dt); const { player, camera } = this.o; if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub.classList.remove('on');
     for (const q of [...this.seqs]) { q.t += dt; while (q.list.length && q.list[0][0] <= q.t) { const [, f] = q.list.shift(); f(); } if (!q.list.length) this.seqs = this.seqs.filter(x => x !== q); }
     this.battle.update(dt, alpha); for (const n of this.nests) n.update(dt);
     const L = this.slide; if (L) { L.t += dt; const k = clamp(L.t / L.sec), e = k * k * (3 - 2 * k), p = player.position(), F = this.o.level.story?.floorAt || this.o.level.ground, x = L.from.x + (L.to.x - L.from.x) * e, z = L.from.z + (L.to.z - L.from.z) * e; player.teleport(x - p.x, F(x, z) - F(p.x, p.z), z - p.z); if (k >= 1) this.slide = null; }

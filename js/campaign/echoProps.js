@@ -51,6 +51,17 @@ export function deskSet(lib) {
   const pc = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.15, 6), std(0xa8742c, 0.6)); pc.rotation.set(0, 0.4, PI / 2); pc.position.set(-0.24, 0.0065, 0.12); g.add(pc); const tp = new THREE.Mesh(new THREE.ConeGeometry(0.0036, 0.014, 6), std(0xcdb48a, 0.8)); tp.rotation.set(0, 0.4, PI / 2); tp.position.set(-0.24 - 0.0755, 0.0065, 0.12 + 0.032); g.add(tp);
   dyn(g); D.castShadow = false; return { g, map, light: li, pouch: po, memo: me };
 }
+// 6년 뒤의 메모: 접었다 편 자국 · 바랜 색
+export const foldedMemo = () => memo(true);
+// 병실의 진단서: 클립보드에 끼운 종이 (앞면 +y, 위쪽 -z)
+export function chart() {
+  const g = new THREE.Group(), c = document.createElement('canvas'), W = c.width = 512, H = c.height = 700, x = c.getContext('2d'); x.fillStyle = '#eceae2'; x.fillRect(0, 0, W, H); x.fillStyle = '#23303a'; x.font = '700 25px Arial'; x.fillText('ARMY EVACUATION HOSPITAL', 34, 52); x.font = '16px Arial'; x.fillText('NEUROSURGERY  -  CLINICAL SUMMARY', 34, 78); x.fillRect(34, 92, W - 68, 2);
+  const row = (y, a, b, f = '19px Arial') => { x.font = '700 14px Arial'; x.fillStyle = '#5a666e'; x.fillText(a, 34, y); x.font = f; x.fillStyle = '#1c2328'; x.fillText(b, 34, y + 25); }; row(122, 'PATIENT', 'SGT HAYES'); row(182, 'UNIT', '2ND PLT, SIGNAL'); x.fillRect(34, 226, W - 68, 1);
+  row(256, 'DIAGNOSIS', 'Spinal cord injury, thoracic.', '700 23px Arial'); x.font = '700 23px Arial'; x.fillText('COMPLETE. Lower limb paralysis.', 34, 310); row(350, 'PROGNOSIS', 'Recovery not expected.', '700 23px Arial'); x.fillStyle = '#a4aaa8'; for (let i = 0; i < 6; i++) x.fillRect(34, 420 + i * 30, (W - 68) * [1, 0.94, 0.98, 0.9, 0.96, 0.5][i], 3);
+  x.strokeStyle = '#2a3a78'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(300, 640); x.bezierCurveTo(330, 590, 340, 670, 368, 632); x.bezierCurveTo(384, 610, 392, 664, 420, 630); x.lineTo(470, 636); x.stroke(); x.fillStyle = '#5a666e'; x.fillRect(290, 656, 190, 1.5); x.font = '13px Arial'; x.fillText('ATTENDING PHYSICIAN', 290, 674);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const bd = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.004, 0.315), std(0x6b4a2e, 0.7)); bd.position.y = 0.002; g.add(bd); const pp = sheet(0.205, 0.28, std(0xffffff, 0.9, 0, { map: t, side: THREE.DoubleSide }), (u, v) => 0.0048 + 0.004 * Math.max(0, v - 0.6) * (0.5 + 0.5 * u), 12); pp.position.z = 0.008; g.add(pp);
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.008, 0.022), std(0xb9bcbc, 0.3, 0.9)); cl.position.set(0, 0.008, -0.143); g.add(cl); return dyn(g);
+}
 // 접이식 책상 등
 export function deskLamp() {
   const g = new THREE.Group(), m = std(0x2c2f2a, 0.5, 0.5), c = (r, h, x, y, z, rx = 0, rz = 0, r2 = r) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 16), m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); return q; }; c(0.062, 0.018, 0, 0.009, 0); c(0.0055, 0.3, 0.035, 0.16, 0, 0, -0.24); c(0.0055, 0.26, -0.02, 0.36, 0, 0, 1.0); const h = c(0.062, 0.075, -0.15, 0.415, 0, 0, -0.42, 0.024); void h;
