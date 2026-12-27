@@ -84,7 +84,7 @@ export async function buildWild(scene, physics, M, kit, { seed, ruin: RUIN = 0.5
   if (!city) border(ctx);
   for (const s of [-1, 1]) physics.addStaticBox(s * (HALF + 2), 30, 0, 1, 60, HALF + 40); physics.addStaticBox(0, 30, HALF + 2, HALF + 40, 60, 1); physics.addStaticBox(0, 30, ZMIN - 0.5, HALF + 40, 60, 0.5);
   // 탄약 상자
-  for (const [x0, z0] of [[14, 40], ...places.filter(p => p.major).slice(0, 4).map(p => (city ? [p.x, p.b.z1 + 1.8] : [p.x + 6, p.z + 6])), [exfil[0][0] + 6, exfil[0][1] + 4]]) { let x = x0, z = z0; for (let i = 0; i < 20 && !freeP(x, z, 1); i++) { x = x0 + (rand() - 0.5) * 16; z = z0 + (rand() - 0.5) * 16; } const s = kt.place('ammo', kt.P.ammoCrate, x, z, rand() * 6); kt.boxCol(s, 0, 0.3, 0, 0.5, 0.3, 0.3); k.footprints.push({ x, z, w: 1, d: 0.6, rot: 0, c: '#e0b021' }); ctx.interactables.push({ type: 'ammo', pos: new THREE.Vector3(x, s.p.y + 0.5, z) }); }
+  for (const [x0, z0] of [[14, 40], ...places.filter(p => p.major).slice(0, 4).map(p => (city ? [p.x, p.b.z1 + 1.8] : [p.x + 6, p.z + 6])), [exfil[0][0] + 6, exfil[0][1] + 4]]) { let x = x0, z = z0; for (let i = 0; i < 20 && !freeP(x, z, 1); i++) { x = x0 + (rand() - 0.5) * 16; z = z0 + (rand() - 0.5) * 16; } const s = kt.place('ammo', kt.P.ammoCrate, x, z, rand() * 6); kt.boxCol(s, 0, 0.3, 0, 0.5, 0.3, 0.3); k.footprints.push({ x, z, w: 1, d: 0.6, rot: 0, c: '#e0b021' , keep: true }); ctx.interactables.push({ type: 'ammo', pos: new THREE.Vector3(x, s.p.y + 0.5, z) }); }
   kt.finish(); ctx.bd.finish?.(); coverTops(scene, bio, new Set([...ctx.bd.floors, ...kt.B.floors]));
 
   // ───── 작전 설정 ─────
@@ -98,6 +98,7 @@ export async function buildWild(scene, physics, M, kit, { seed, ruin: RUIN = 0.5
   const cfg = { sites: ctx.sites, drops: near, exfil, spots, inPlay, grid: cellsX.flatMap(([ax, bx], ci) => cellsZ.map(([az, bz], ri) => ({ ax, bx, az, bz, label: 'ABCDEF'[ci] + '-' + (6 - ri) }))), feat: kt.occ, label: gridLabel };
   const y0 = T.ground(0, 24), hide = T.ground(-292, 292);
   return {
+    wreckKit: { chunkGeo: kt.chunkGeo, slabGeo: kt.slabGeo, chunkMat: kt.chunkMat },
     spawn: { x: 0, y: y0, z: 24, yaw: 0 }, footprints: k.footprints, roads: [], roadLines: roads.lines, mapImage: T.mapImage(LITE_DEV ? 512 : 1024), mapMarks: ctx.marks, interactables: ctx.interactables, dynamic: [], bound: HALF, lamps: ctx.lamps, signs: [], ground: gy, zone: cfg, bio, terrain: T, flora,
     tick: (dt, cam) => { T.update(cam); flora.update(cam); for (const f of ctx.anim) f(dt, cam); },
     dummySpots: Array.from({ length: LITE ? 8 : 12 }, (_, i) => ({ p: [-292 + (i % 6) * 1.2, hide, 293 - Math.floor(i / 6) * 1.2], yaw: 0 })),

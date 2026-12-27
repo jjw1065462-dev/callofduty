@@ -13,6 +13,7 @@ export const POISE = {
   bruiser: { poise: 3, heavy: 4 },                 // 브루저 워커(사람 2배): 일반 총엔 꿈쩍 않음 — 기관총부터 움찔, 저격·유탄·로켓은 휘청
   charger: { poise: 3, heavy: 5, armor: ['plate'] },   // 차저 워커(4.5배): 장갑판에 맞으면 반응 없음, 맨살에 기관총부터 움찔
   giga: { poise: 4, heavy: 6 },                    // 기가 워커(7배): 저격·유탄·로켓에만 움찔, 휘청은 가까운 큰 폭발뿐
+  citadel: { poise: 5, heavy: 9, armor: ['plate'] },   // 시타델 워커(보스): 휘청은 장갑이 깨질 때만 (boss.js)
 };
 
 // 반응 단계: 0 없음 · 1 움찔 · 2 휘청

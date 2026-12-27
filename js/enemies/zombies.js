@@ -10,6 +10,7 @@ import { Ragdoll, RagBind } from './ragdoll.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
 import { PLATE_MUL } from '../weapons/config.js';
+import { plateProxies, bossSpawn, bossHit, bossHitFx, bossUpdate, bossPuppet, bossTick, bossClear, partOf, BRACE, PART_IDS } from './boss.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -30,6 +31,8 @@ export const ZDEF = {
   armor: { name: '아머 워커', hp: 95, speed: [0.8, 1.45], r: 0.38, reach: 1.25, dmg: 18, hitAt: 0.62, atkT: 1.45, cd: 1.2, helmet: 0.7, corpse: 9, groan: [140, 65], turn: 3 },
   warrior: { name: '워리어 워커', hp: 400, speed: [2.2, 2.7], r: 0.62, reach: 2.4, dmg: 28, hitAt: 0.6, atkT: 1.3, cd: 1.3, blastMul: 1.2, corpse: 12, groan: [100, 48], turn: 3 },
   dash: { name: '대시 워커', hp: 130, speed: [1.6, 2.0], r: 0.5, reach: 2.0, dmg: 16, hitAt: 0.5, atkT: 1.15, cd: 1.3, charge: 7.2, chargeDmg: 24, chargeD: [5, 17], chargeT: 2.4, slime: [16, 30], corpse: 11, groan: [130, 60], turn: 3.4 },
+  // (v0.63) 보스: 체력은 기가의 3배 · 부위마다 뼈 장갑이 따로 (boss.js)
+  citadel: { name: '시타델 워커', boss: true, hp: 21600, speed: [2.5, 2.7], r: 4.2, reach: 13, dmg: 70, chargeDmg: 95, hitAt: 1.2, atkT: 2.6, cd: 2.2, corpse: 70, groan: [34, 17], turn: 0.85, shake: 1.5, noWalls: true },
 };
 export const KINDS = Object.keys(ZDEF);
 // 개체마다 피부 톤 (꼭짓점 색에 곱함)
@@ -37,7 +40,7 @@ export const KINDS = Object.keys(ZDEF);
 const VAR_P = 0.07;
 // 멀티(M2): 좀비 상태를 주고받을 때 쓰는 번호
 export const NET_MODE = ['chase', 'attack', 'charge', 'guard', 'stun', 'dormant', 'wind', 'dead'];
-export const NET_ALT = ['', 'stomp', 'throwL', 'throwR'];
+export const NET_ALT = ['', 'stomp', 'throwL', 'throwR', 'slam', 'sweep', 'roar', 'rise', 'kneel'];
 export const VAR_OF = { armor: ['pale', 'charred', 'toxic', 'blood'], warrior: ['pale', 'charred', 'toxic', 'blood'], dash: ['charred', 'blood', 'pale'], walker: ['pale', 'charred', 'toxic', 'blood', 'drowned'], hunter: ['pale', 'charred', 'toxic', 'blood'], high: ['pale', 'charred', 'toxic', 'blood'], bruiser: ['charred', 'toxic', 'blood', 'pale'], charger: ['charred', 'toxic', 'pale'], giga: ['charred', 'toxic'] };
 const TINTS = [[1, 1, 1], [0.9, 0.95, 1.05], [1.08, 1.0, 0.88], [0.82, 0.85, 0.85], [1.02, 0.9, 0.9], [0.95, 1.02, 0.92]];
 const HITMAT = new THREE.MeshBasicMaterial({ visible: false }), _sq = new THREE.Quaternion();
@@ -66,6 +69,7 @@ const SPECIAL = {   // 사람 단위 (× 크기). bone 생략 = 가장 가까운
   dash: [{ zone: 'weak', p: [0, 1.24, -0.1], r: 0.15 }],   // 등의 점액 주머니
   charger: [{ zone: 'weak', p: [0, 1.34, -0.47], r: 0.3 }, { zone: 'plate', p: [0, 1.2, 0.7], r: 0.36 }, { zone: 'plate', p: [0.34, 1.33, 0.52], r: 0.26 }, { zone: 'plate', p: [-0.34, 1.33, 0.52], r: 0.26 }, { zone: 'plate', p: [0, 1.47, 0.45], r: 0.3 }],
   giga: [{ zone: 'weak', p: [0, 1.31, 0.25], r: 0.12, bone: 'chest' }],
+  citadel: [{ zone: 'weak', p: [0, 1.13, 0.27], r: 0.15, bone: 'chest', part: 'chest' }, { zone: 'weak', p: [0.05, 1.37, -0.32], r: 0.17, bone: 'chest', part: 'back' }, { zone: 'weak', p: [-0.08, 1.24, -0.34], r: 0.14, bone: 'chest', part: 'back' }],   // 가슴 핵 · 등 종양
 };
 function segInfo(a, b, p) {
   const ab = _w.copy(b).sub(a), l2 = ab.lengthSq() || 1, t = clamp(_c.copy(p).sub(a).dot(ab) / l2, 0, 1);
@@ -94,8 +98,9 @@ function proxySpec(Z, geo) {
   }
   for (const S of SPECIAL[Z.id] || []) {
     const P = V(...S.p).multiplyScalar(s), bn = S.bone || nearest(bones, bf, P);
-    out.push({ bone: bn, zone: S.zone, geo: new THREE.SphereGeometry(S.r * s, 8, 6), local: P.sub(bf[bn].from), q: new THREE.Quaternion(), first: true });
+    out.push({ bone: bn, zone: S.zone, geo: new THREE.SphereGeometry(S.r * s, 8, 6), local: P.sub(bf[bn].from), q: new THREE.Quaternion(), first: true, part: S.part });
   }
+  if (Z.armor) out.push(...plateProxies(Z.armor, bf));
   return out;
 }
 function nearest(bones, bf, p) {
@@ -114,7 +119,7 @@ export class Zombie {
     this.hitMeshes = [];
     for (const P of spec) {
       const m = new THREE.Mesh(P.geo, HITMAT); m.position.copy(P.local); m.quaternion.copy(P.q);
-      m.userData.dummy = this; m.userData.zone = P.zone; m.userData.bone = P.bone; m.name = 'hit'; m.layers.set(31);
+      m.userData.dummy = this; m.userData.zone = P.zone; m.userData.bone = P.bone; m.userData.part = P.part; m.name = 'hit'; m.layers.set(31);
       const ab = /^(uarm|farm|hand)([LR])$/.exec(P.bone); if (ab) m.userData.arm = ab[2] === 'L' ? 1 : -1;
       this.rig.bone[P.bone].add(m); this.hitMeshes.push(m);
     }
@@ -149,6 +154,7 @@ export class Zombie {
     this.armHp = { 1: (D.armHp || 0) * hm, [-1]: (D.armHp || 0) * hm }; this.lost = { 1: false, [-1]: false }; this.stumpT = { 1: 0, [-1]: 0 };
     this.dmgRate = 0; this.coreRate = 0; this.guardCd = rnd(2, 4); this.throwCd = rnd(7, 11); this.rock = null; this.thrown = false;
     for (const h of this.hitMeshes) h.layers.set(0);
+    if (D.boss) bossSpawn(this, opt);
     this.root.updateMatrixWorld(true);
   }
   release() { this.dropRag(); this.alive = false; this.root.visible = false; for (const h of this.hitMeshes) h.layers.set(31); this.M.burnOff?.(this); }
@@ -168,6 +174,7 @@ export class Zombie {
   hit(dmg, info = {}) {
     if (!this.alive) return false;
     if (this.puppet) return this.puppetHit(dmg, info);
+    if (this.D.boss) return bossHit(this, dmg, info);
     if (this.still !== 1) this.still = this.dormant = false;   // still (훈련소): 1 우리에 갇힘 · 2 맞을 때까지 가만히
     const D = this.D, zone = info.zone || info.proxy?.userData.zone || 'body';
     let mul = zone === 'weak' ? 2.5 : zone === 'plate' ? PLATE_MUL[info.blast || info.burn ? 0 : info.gun ?? 0] : 1;   // 뼈 방패: 관통이 높은 무기일수록 덜 막힘
@@ -201,6 +208,7 @@ export class Zombie {
   }
   // 멀티 참가자: 방장 기기가 계산하는 좀비 — 맞은 모습(피 · 움찔)만 바로 보이고 피해는 방장에게 보냄 (죽음은 방장이 알려 줌)
   puppetHit(dmg, info) {
+    if (this.D.boss) return this.bossPuppetHit(dmg, info);
     const zone = info.zone || info.proxy?.userData.zone || 'body';
     if (info.dir) {
       const d = (this.lastDir ||= V()); d.copy(info.dir).setY(0); if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
@@ -213,6 +221,13 @@ export class Zombie {
     if (pt && zone === 'plate') this.M.c.effects?.impact(pt, info.dir ? info.dir.clone().negate() : V(0, 1, 0));
     else if (pt && !info.burn) this.M.bleed(this, pt, info.dir, zone, false);
     this.M.cs?.puppetHit(this, dmg, info, zone);
+    return false;
+  }
+  bossPuppetHit(dmg, info) {
+    if (info.dir) { const d = (this.lastDir ||= V()); d.copy(info.dir).setY(0); if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize().applyAxisAngle(UPV, -this.yaw); d.x *= Math.sign(this.root.scale.x); }
+    const part = info.blast ? null : partOf(this, info), on = part && this.pl[part].on, z0 = info.zone || info.proxy?.userData.zone || 'body', zone = on ? 'plate' : z0 === 'plate' ? 'body' : z0;
+    if (on && (info.gun ?? 0) < 3 && !info.burn) this.M.onBoss?.(this, 'bounce', part);
+    bossHitFx(this, info, info.blast ? 'plate' : zone); this.M.cs?.puppetHit(this, dmg, info, zone, part ? PART_IDS.indexOf(part) + 10 : 0);
     return false;
   }
   // 기가: 많이 맞으면 팔로 가림 → 앞에서 몸·머리·핵을 노린 총알은 팔뚝이 받음. 손에 체력이 따로 있어 다 닳으면 터져 나감
@@ -270,7 +285,7 @@ export class Zombie {
       this.M.gore(p, this.lastDir ? _w.copy(this.lastDir).applyAxisAngle(UPV, this.yaw) : V(0, 0.5, 0), 1, 1);
     }
     if (this.s > 1.5) this.M.c.audio.actHit?.();
-    this.M.groan(this, 1.6, true);
+    this.M.groan(this, 1.6, true); if (this.D.boss) this.M.onBoss?.(this, 'dead');
   }
   // 사람 크기 · 가까운 좀비: 정해진 동작 대신 래그돌로 축 늘어짐 (병사와 같은 물리 · 동시에 몇 구까지만, 나머지는 동작으로)
   limp() {
@@ -298,7 +313,7 @@ export class Zombie {
     const H = this.lastHit || {}, L = this.lastDir, K = this.kind, r = Math.random();
     const dirOf = () => !L ? 'f' : Math.abs(L.x) > Math.abs(L.z) * 1.2 ? (L.x > 0 ? 'l' : 'r') : L.z > 0 ? 'f' : 'b';
     let P;
-    if (K === 'giga') P = { kind: 'kneel', dir: r < 0.7 ? 'f' : r < 0.85 ? 'l' : 'r' };
+    if (K === 'giga' || K === 'citadel') P = { kind: 'kneel', dir: r < 0.7 ? 'f' : r < 0.85 ? 'l' : 'r' };
     else if (K === 'charger') P = { kind: 'crumple', mom: this.curV * 0.5 };
     else if (K === 'hunter') P = { kind: 'tumble', dir: r < 0.5 ? 'l' : 'r', mom: this.curV * 0.32 };
     else if (H.burn) P = { kind: 'crumple', dir: r < 0.6 ? 'f' : dirOf() };
@@ -339,7 +354,7 @@ export class Zombie {
       const dP = R.dP;
       if (dP && !this.impactDone && R.stateT >= dP.ti) { this.impactDone = true; M.thud(this); }
       // 쓰러짐 동작이 끝나면 싼 정적 시체로 굳혀 오래 남기고 (밟을 수 있음) 이 객체는 다시 씀 · 타는 중이면 숯이 될 때까지 기다림
-      if (M.corpses && !this.baked && this.deadT > (dP ? dP.end + 0.2 : 2.2) && !(this.burnT > 0 && this.charS < 3)) {
+      if (M.corpses && !D.boss && !this.baked && this.deadT > (dP ? dP.end + 0.2 : 2.2) && !(this.burnT > 0 && this.charS < 3)) {
         this.baked = true;
         let ok = false; try { ok = M.corpses.add(this); } catch (e) { console.warn('corpse bake', e); }
         if (ok) { this.release(); return; }
@@ -347,6 +362,7 @@ export class Zombie {
       if (this.deadT > D.corpse) { this.root.position.y -= dt * 0.35 * this.s; if (this.deadT > D.corpse + 3.5) this.release(); }
       return;
     }
+    if (D.boss) return bossUpdate(this, dt);
     this.modeT += dt; this.atkCd -= dt; this.leapCd -= dt; this.chargeCd -= dt; this.staggerT -= dt;
     if (this.kind === 'giga') { this.dmgRate *= Math.exp(-dt * 1.2); this.coreRate *= Math.exp(-dt * 1.5); this.guardCd -= dt; this.throwCd -= dt; }
     if (this.s > 1.5) this.stun = 0;   // 섬광탄은 사람 크기만
@@ -466,7 +482,7 @@ export class Zombie {
   // 움직임 적용 (벽에 막히면 미끄러짐) · 바닥 높이 · 애니메이션
   finish(dt, want) {
     const M = this.M, D = this.D, P = this.root.position;
-    this.curV += clamp(want - this.curV, -dt * (D.charge ? 14 : 6), dt * (D.charge ? 9 : 6));
+    this.curV += clamp(want - this.curV, -dt * (D.charge ? 14 : D.boss ? 12 : 6), dt * (D.charge || D.boss ? 9 : 6));
     if (D.slime && this.curV > 0.8 && (this.slimeT -= dt) <= 0) { this.slimeT = rnd(D.slime[0], D.slime[1]); M.dropSlime(P); }   // 지나가며 아주 가끔 점액 장판
     if (this.curV > 0.01) {
       const f = this.fwd(_c), step = this.curV * dt;
@@ -478,7 +494,7 @@ export class Zombie {
       P.x += mx; P.z += mz;
       // 걸음 쿵쿵 (큰 것)
       if (D.shake && this.mode !== 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.shake * 0.25); this.stepPh = ph; }
-      else if (this.mode === 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.slime ? 0.08 : 0.35); this.stepPh = ph; }
+      else if (this.mode === 'charge') { const ph = this.rig.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) { M.shakeAt(P, D.boss ? 0.9 : D.slime ? 0.08 : 0.35); if (D.boss) { M.dust(P, 3.5, 7); M.c.audio.thump?.(P.distanceTo(M.c.camera.position) * 0.45); } } this.stepPh = ph; }
     }
     if ((this.groundT -= dt) <= 0) { this.groundT = 0.15; const g = D.noWalls ? M.groundFlat(P) : M.ground(P, this.s); if (g != null) this.gy = g; }
     P.y += (this.gy - P.y) * Math.min(1, dt * 12);
@@ -505,7 +521,9 @@ export class Zombie {
       P.set(x, y, z); this.yaw = yaw; this.curV = a.v;
       if (a.m !== this.netM || a.a !== this.netA) {
         const m = NET_MODE[a.m] || 'chase'; this.netM = a.m; this.netA = a.a; this.mode = m === 'wind' ? 'charge' : m; this.dormant = m === 'dormant';
-        if (m === 'attack') { this.alt = NET_ALT[a.a] || ''; this.hitDone = false; R.play('attack', this.alt); M.groan(this, 1.3, true); }
+        if (D.boss && m === 'wind') { R.play('attack', 'brace'); M.groan(this, 2.6, true); M.onBoss?.(this, 'charge'); }
+        else if (D.boss && m === 'stun') { this.alt = NET_ALT[a.a] || ''; R.state = ''; R.play('stun', this.alt); M.groan(this, 2.2, true); }
+        else if (m === 'attack') { this.alt = NET_ALT[a.a] || ''; this.hitDone = false; R.play('attack', this.alt); M.groan(this, 1.3, true); }
         else if (m === 'guard') { R.play('guard'); M.groan(this, 1.4, true); }
         else if (m === 'stun') { R.play('stun'); if (D.charge) { M.dust(P, D.slime ? 1.2 : 3, D.slime ? 6 : 12); M.shakeAt(P, D.slime ? 0.35 : 1.1); } }
         else if (m === 'dormant' || m === 'wind') R.play('idle');
@@ -514,13 +532,14 @@ export class Zombie {
       if (B.length > 8) B.splice(0, B.length - 8);
     }
     if (this.mode === 'chase' || (this.mode === 'charge' && NET_MODE[this.netM] !== 'wind')) R.play('walk');
+    if (D.boss) bossPuppet(this, dt);
     // 내려찍기 · 발 구르기: 판정 순간에 먼지 · 흔들림만
     if (this.mode === 'attack' && D.aoe && !this.hitDone && R.stateT >= (this.alt === 'stomp' ? 0.92 : D.hitAt)) {
       this.hitDone = true; const c = _w.copy(P).addScaledVector(this.fwd(_c), this.alt === 'stomp' ? 0.25 * this.s : D.reach * 0.62);
       M.dust(c, D.aoe * 0.5, 8); M.shakeAt(c, D.shake || 0.4); M.c.audio.thump?.(c.distanceTo(M.c.camera.position) * 0.5);
     }
     if ((this.groanT -= dt) <= 0) { this.groanT = rnd(5, 12) * (this.kind === 'walker' ? 1 : 0.7); if (!this.dormant) M.groan(this, 1); }
-    if (D.shake && this.curV > 0.1) { const ph = R.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) M.shakeAt(P, D.shake * 0.25); this.stepPh = ph; }
+    if (D.shake && this.curV > 0.1) { const ph = R.phase; if ((ph < 0.5) !== (this.stepPh < 0.5)) { const run = D.boss && this.curV > 6; M.shakeAt(P, run ? 0.9 : D.shake * 0.25); if (run) { M.dust(P, 3.5, 7); M.c.audio.thump?.(P.distanceTo(M.c.camera.position) * 0.45); } } this.stepPh = ph; }
     this.rig.root.position.y = P.y; this.root.rotation.y = this.yaw;
     this.rigAcc += dt;
     const d2 = this.s < 1.5 ? P.distanceToSquared(M.c.camera.position) : 0, every = d2 > 3600 ? 3 : d2 > 900 ? 2 : 1;
@@ -546,16 +565,16 @@ export class Zombies {
   constructor(ctx) {
     this.c = ctx; this.list = []; this.hitMeshes = []; this.version = 0;
     this.Z = {}; this.spec = {}; this.loading = null; this.tgt = V(); this.on = false;
-    this.rags = 0; this.alpha = null; this.groanCd = 0; this.onKill = null; this.onGiga = null; this.rocks = []; this.slimes = [];
+    this.rags = 0; this.alpha = null; this.groanCd = 0; this.onKill = null; this.onGiga = null; this.onBoss = null; this.rocks = []; this.slimes = []; this.boss = null; this.waves = [];
   }
   // 구운 뼈대 모델 불러오기 (한 번만)
-  load(kinds = KINDS) {
-    return this.loading ||= (async () => {
-      for (const k of kinds) {
-        try { this.Z[k] = await loadRigged(k); const tmp = new RiggedZombie(this.Z[k]); this.spec[k] = proxySpec(this.Z[k], tmp.meshes[0].geometry); }
-        catch (e) { console.warn('zombie load', k, e); }
-      }
-    })();
+  load(kinds = KINDS.filter(k => !ZDEF[k].boss)) { return this.loading ||= this.loadKinds(kinds); }
+  loadBoss() { return this.bossLoading ||= (this.loading || Promise.resolve()).then(() => this.loadKinds(KINDS.filter(k => ZDEF[k].boss))); }   // 보스가 나오는 난이도에서만
+  async loadKinds(kinds) {
+    for (const k of kinds) {
+      try { this.Z[k] = await loadRigged(k); const tmp = new RiggedZombie(this.Z[k]); this.spec[k] = proxySpec(this.Z[k], tmp.meshes[0].geometry); }
+      catch (e) { console.warn('zombie load', k, e); }
+    }
   }
   ready(k) { return !!this.spec[k]; }
   spawn(kind, pos, yaw = 0, opt = {}) {
@@ -573,11 +592,12 @@ export class Zombies {
   // 총소리·폭발: 반경 안의 잠든 좀비를 깨움
   noise(p, r) { this.cs?.noise(p, r); for (const z of this.list) if (z.alive && z.dormant && !z.still && z.root.position.distanceTo(p) < r * (z.s > 1.5 ? 1.4 : 1)) { z.dormant = false; z.rayT = 0; } }
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
-  clear() { for (const z of this.list) z.release(); this.on = false; this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } for (const L of this.slimes) { L.on = false; L.m.visible = false; } }
+  clear() { for (const z of this.list) z.release(); this.on = false; bossClear(this); this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } for (const L of this.slimes) { L.on = false; L.m.visible = false; } }
   afterStep() { if (this.rags) for (const z of this.list) z.rag?.snap(); }
   update(dt, alpha = null) {
     this.alpha = alpha;
     if (this.slimes.length) this.updateSlimes(dt);
+    if (this.boss || this.waves.length || this.debris?.L.length) bossTick(this, dt);
     if (!this.list.length) return;
     const { player } = this.c, p = player.position();
     this.tgt.set(p.x, player.feetY(), p.z);
@@ -641,6 +661,7 @@ export class Zombies {
     if (!h || h.point.y > P.y + 0.15) return null;
     return h.point.y;
   }
+  floorAt(x, z, y = 0) { if (this.c.ground) return this.c.ground(x, z); const h = this.ray({ x, y: y + 3, z }, DOWN, 30); return h ? h.point.y : y; }
   ground(P, s) {
     const h = this.ray({ x: P.x, y: P.y + 1.0, z: P.z }, DOWN, 3.5);
     if (!h) return this.c.ground ? this.c.ground(P.x, P.z) : null;

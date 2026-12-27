@@ -318,7 +318,7 @@ export class Hud {
       c.save(); c.translate(f.x, f.z); c.rotate(-f.rot); c.fillStyle = f.c; c.fillRect(-f.w / 2, -f.d / 2, f.w, f.d); c.restore();
     }
     c.fillStyle = '#ff4b3a';
-    if (!dummies.noDots) for (const d of (dummies.targets || dummies.list)) if (d.alive && d.root.visible) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, 0.9, 0, Math.PI * 2); c.fill(); }
+    if (!dummies.noDots) for (const d of (dummies.targets || dummies.list)) if (d.alive && d.root.visible) { c.beginPath(); c.arc(d.root.position.x, d.root.position.z, d.D?.boss ? 3.4 : 0.9, 0, Math.PI * 2); c.fill(); }
     c.restore();
     // 플레이어 화살표
     c.translate(W / 2, W / 2);

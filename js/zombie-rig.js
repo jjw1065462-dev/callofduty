@@ -19,8 +19,8 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const grid = new THREE.GridHelper(200, 400, 0x4c5257, 0x3d4247); grid.position.y = 0.002; scene.add(grid);
 
 const orbit = { yaw: 0.7, pitch: 0.12, dist: 4.4, target: new THREE.Vector3(0, 0.95, 0) };
-const SPEED = { walker: [0.75, 0.75], hunter: [1.6, 6], high: [1.4, 3.4], armor: [0.8, 1.3], warrior: [1.4, 2.6], dash: [1.8, 7.2], bruiser: [1.8, 2.6], charger: [2.5, 13], giga: [2.2, 3] };
-const CAM = { walker: [4.4, 0.95], hunter: [4.4, 0.8], high: [6.2, 1.4], armor: [4.4, 0.95], warrior: [7, 1.6], dash: [6.4, 1.3], bruiser: [8, 1.8], charger: [16, 3.2], giga: [26, 6.5] };
+const SPEED = { walker: [0.75, 0.75], hunter: [1.6, 6], high: [1.4, 3.4], armor: [0.8, 1.3], warrior: [1.4, 2.6], dash: [1.8, 7.2], bruiser: [1.8, 2.6], charger: [2.5, 13], giga: [2.2, 3], citadel: [2.6, 15] };
+const CAM = { walker: [4.4, 0.95], hunter: [4.4, 0.8], high: [6.2, 1.4], armor: [4.4, 0.95], warrior: [7, 1.6], dash: [6.4, 1.3], bruiser: [8, 1.8], charger: [16, 3.2], giga: [26, 6.5], citadel: [46, 8] };
 let kind = 'walker', run = false;
 const cache = {};
 let Z = null, main = null, helper = null, horde = [], mode = 'idle', slow = false;
@@ -71,6 +71,7 @@ $('#tBones').onclick = () => {
 let GHOST = null; const ghost = () => { for (const m of main.meshes) m.userData.mat ??= m.material; return GHOST || (GHOST = Object.assign(main.meshes[0].material.clone(), { transparent: true, opacity: 0.35, depthWrite: false })); };
 $('#tSlow').onclick = () => { slow = !slow; $('#tSlow').classList.toggle('on', slow); };
 
+let lk = '', LK = 1;
 let last = performance.now(), acc = 0, frames = 0, fps = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -92,7 +93,8 @@ function loop(now) {
   const t = orbit.target, d = orbit.dist;
   camera.position.set(t.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * d, t.y + Math.sin(orbit.pitch) * d, t.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * d);
   camera.lookAt(t);
-  sun.position.set(t.x - 3, 6, t.z + 4); sun.target.position.copy(t);
+  if (lk !== kind) { lk = kind; LK = Math.max(1, CAM[kind][0] / 7); const c = sun.shadow.camera, r = 6 * LK; c.left = c.bottom = -r; c.right = c.top = r; c.far = 30 * LK; c.updateProjectionMatrix(); sun.shadow.normalBias = 0.02 * LK; }   // 큰 놈은 조명 · 그림자 범위도 크게
+  sun.position.set(t.x - 3 * LK, 6 * LK, t.z + 4 * LK); sun.target.position.copy(t);
   renderer.render(scene, camera);
   fpsT += dt; fpsN++; if (fpsT > 0.5) { stat.textContent = `${Math.round(fpsN / fpsT)} fps · 그리기 ${renderer.info.render.calls} · 삼각형 ${(renderer.info.render.triangles / 1000).toFixed(0)}k`; fpsT = 0; fpsN = 0; }
 }
@@ -118,6 +120,6 @@ canvas.addEventListener('pointerup', (e) => {
   }
 });
 canvas.addEventListener('pointercancel', (e) => ptr.delete(e.pointerId));
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist = Math.max(1.2, Math.min(30, orbit.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); orbit.dist = Math.max(1.2, Math.min(60, orbit.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
 window.__rig = { freeze: false, get main() { return main; }, setMode, setKind, orbit, get horde() { return horde; } };
 init().catch(e => { $('#loading').textContent = '불러오기 실패: ' + e.message; console.error(e); });

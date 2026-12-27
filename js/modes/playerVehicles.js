@@ -41,7 +41,7 @@ export const PVEH = {
 };
 const ROLE = { drive: '운전석', pass: '승객석', hmg: '중기관총 사수', gunner: '포수석', post: '사수' };
 // 들이받을 때 상대 체급: 0 그냥 치임 · 1 하이 워커(차도 조금 다침) · 2~4 큰 놈 (차가 크게 다치고 튕겨 나옴)
-const MASS = { soldier: 0, walker: 0, hunter: 0, high: 1, armor: 0, warrior: 1, dash: 1, bruiser: 2, charger: 3, giga: 4 };
+const MASS = { soldier: 0, walker: 0, hunter: 0, high: 1, armor: 0, warrior: 1, dash: 1, bruiser: 2, charger: 3, giga: 4, citadel: 5 };
 const HEAVY_K = [0, 0, 0.55, 1.0, 1.6];
 const RAG_EYE = 0.45;   // 튕겨 나갈 때 카메라 중심 (몸통 위)
 
@@ -168,7 +168,7 @@ export class PlayerVehicles {
   // 착지 자리에 있던 것: 깔림
   crush(p, D) {
     const { dummies, player } = this.c, r = Math.max(D.len, D.wid) / 2 + 0.4;
-    for (const t of dummies.targets) if (t.alive && t.root.visible && t.root.position.distanceTo(p) < r + (t.D?.r || 0.3)) { const k = t.hit(3000, { blast: p.clone(), k: 1, force: 4, dir: V(0, -1, 0), stagger: 8 }); if (k) this.c.onKill?.(t); }
+    for (const t of dummies.targets) if (t.alive && t.root.visible && t.root.position.distanceTo(p) < r + (t.D?.r || 0.3)) { const k = t.hit(3000, { gun: 3, blast: p.clone(), k: 1, force: 4, dir: V(0, -1, 0), stagger: 8 }); if (k) this.c.onKill?.(t); }
     const pp = player.position(); if (!player.dead && !this.ride && Math.hypot(pp.x - p.x, pp.z - p.z) < r && Math.abs(player.feetY() - p.y) < 3) { player.damage(500, performance.now(), 'crash'); player.lastCause = 'grenade'; }
   }
   model(kind) { if (SKIN.ready && JEEP_SEATS[kind]) PVEH[kind].seats.forEach((s, i) => { s.p = JEEP_SEATS[kind][i]; }); return kind === 'ltank' ? lightTankModel() : kind === 'bike' ? bikeModel() : buggyModel(kind); }

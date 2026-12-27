@@ -3,6 +3,7 @@
 //   다리·팔은 두 관절 IK (발이 땅에 붙어 미끄러지지 않게), 몸통·머리는 각도로
 //   모델 좌표: +z 앞, +x 왼쪽, 발바닥 y=0
 import * as THREE from 'three';
+import { plateSet, PlateMesh } from './bossArmor.js';
 import { bodyMaterial, loadZombie, extraMesh } from './zombieMesh.js';
 
 // 가장 가까운 뼈 (뼈 선분까지 거리)
@@ -18,7 +19,7 @@ function nearestBone(rig, p, only) {
   }
   return best;
 }
-const GLOW = { bruiser: 1, charger: 1, giga: 1 };
+const GLOW = { bruiser: 1, charger: 1, giga: 1, citadel: 1 };
 const LIKE_WALKER = { walker: 1, armor: 1 };   // 워커와 같은 사람 크기 동작을 쓰는 종류
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
@@ -76,7 +77,11 @@ function geometry(z) {   // 구역(바탕·얼굴·손 상세)을 한 기하로 
   GEO.set(z, g); return g;
 }
 
-export async function loadRigged(id, base) { return loadZombie(id + '_rig', base); }
+const HAS_ARMOR = { citadel: 1 };   // 떼어 낼 수 있는 장갑 조각 파일이 따로 있는 종류
+export async function loadRigged(id, base) {
+  if (!HAS_ARMOR[id]) return loadZombie(id + '_rig', base);
+  const [z, a] = await Promise.all([loadZombie(id + '_rig', base), loadZombie(id + '_armor', base)]); z.armor = a; return z;
+}
 
 export class RiggedZombie {
   constructor(z) {
@@ -105,6 +110,8 @@ export class RiggedZombie {
       const m = extraMesh(e, false); if (!m) continue;
       const wrap = new THREE.Group(), from = info[bn].from; wrap.position.set(-from.x, -from.y, -from.z); wrap.add(m); B[bn].add(wrap);
     }
+    this.plates = null;
+    if (z.armor) { this.plates = {}; for (const P of plateSet(z.armor)) { const f = info[P.bone].from, M = this.plates[P.id] = new PlateMesh(P); M.mesh.position.set(-f.x, -f.y, -f.z); B[P.bone].add(M.mesh); } }
     this.hipY = info.hips.from.y;
     this.rest = {
       ankleL: info.footL.from.clone(), ankleR: info.footR.from.clone(),
@@ -254,7 +261,7 @@ export class RiggedZombie {
   //   mom: 달리던 힘으로 앞으로 미끄러지는 거리(m) · tw: 넘어지며 비틀림 · v: 변형 난수 (팔 놓는 자리 등)
   deathPlan() {
     if (this.dP) return this.dP;
-    const a = this.alt && typeof this.alt === 'object' ? this.alt : {}, K = a.kind || (this.kind === 'giga' ? 'kneel' : 'crumple');
+    const a = this.alt && typeof this.alt === 'object' ? this.alt : {}, K = a.kind || (this.kind === 'giga' || this.kind === 'citadel' ? 'kneel' : 'crumple');
     const P = { dir: a.dir || 'f', kind: K, mom: a.mom || 0, tw: a.tw ?? (Math.random() - 0.5) * 0.9, v: a.v ?? Math.random() };
     //            무릎 꺾이는 시간 tb · 넘어지기 시작 t0 · 꺾여 내려가는 비율 buck · 넘어지는 시간 tf
     const TT = { topple: [0.3, 0.12, 0.1, 0.66], crumple: [0.5, 0.4, 0.4, 0.58], limp: [0.18, 0.06, 0.36, 0.5], blown: [0.01, 0, 0, 0.5], kneel: [1.0, 1.5, 0.42, 1.2], tumble: [0.01, 0, 0, 0.45] }[K] || [0.3, 0.12, 0.1, 0.66];
@@ -383,7 +390,7 @@ export class RiggedZombie {
       handL: this.st.handL ? { abs: this.st.handL.clone() } : null, handR: this.st.handR ? { abs: this.st.handR.clone() } : null,
     };
     // 숨쉬기 · 흔들림
-    const br = Math.sin(t * (K === 'giga' ? 0.7 : 1.4) + sd);
+    const br = Math.sin(t * (K === 'giga' || K === 'citadel' ? 0.7 : 1.4) + sd);
     O.chest[0] += 0.03 * br; O.root.y += 0.008 * s * br; O.head[2] += 0.06 * Math.sin(t * 0.8 + sd * 2); O.head[1] += 0.12 * Math.sin(t * 0.37 + sd);
     O.jaw = 0.05 * Math.max(0, Math.sin(t * 1.9 + sd));
     if (K === 'hunter') { O.hips[0] += 0.35; O.chest[0] += 0.12; O.head[0] -= 0.35; O.root.y -= 0.1 * s; }   // 헌터: 늘 몸을 낮춤
@@ -552,6 +559,7 @@ export class RiggedZombie {
   }
   // 차저: 벽에 부딪혀 멍함 (2.4초) · 다른 종류는 휘청
   stunG(O, T) {
+    if (this.kind === 'citadel') return this.stunBoss(O, T);
     const s = this.s, k = Math.exp(-T * 0.8) * (1 - Math.exp(-T * 10));
     O.hips[2] += 0.12 * k * Math.sin(T * 4.5); O.chest[2] += 0.1 * k * Math.sin(T * 4.5 + 1); O.head[1] += 0.5 * k * Math.sin(T * 7); O.head[0] += 0.25 * k;
     O.root.y -= 0.06 * s * k; O.root.z -= 0.08 * s * k * (1 - sstep(0, 0.4, T)); O.jaw += 0.4 * k;
@@ -610,6 +618,79 @@ export class RiggedZombie {
     O.jaw = Math.max(O.jaw, 0.3 * up + 0.7 * th);
   }
 
+  // ───── 시타델 워커 (보스) ─────
+  //   걷기: 온몸으로 쿵쿵 (어깨를 크게 흔듦) · 돌진: 투구를 앞세우고 몸을 낮춰 두 팔을 저으며 달림
+  walk_citadel(O, ph) {
+    const s = this.s, v = this.speed, run = clamp((v - 4) / 10, 0, 1), duty = lerp(0.64, 0.4, run), L = this.stride(), a = ph * Math.PI * 2, c = Math.cos(a);
+    const fl = this.gait(this.st.footL, ph, duty, L, (0.09 + 0.12 * run) * s), fr = this.gait(this.st.footR, ph + 0.5, duty, L, (0.09 + 0.12 * run) * s);
+    O.footL.p = fl.p; O.footR.p = fr.p; O.footL.pitch = fl.st ? this.rp.footPitch : 0.2 + 0.5 * run; O.footR.pitch = fr.st ? this.rp.footPitch : 0.2 + 0.5 * run;
+    O.root.y += -0.05 * s - 0.1 * s * run + (0.02 + 0.03 * run) * s * Math.cos(a * 2); O.root.x += 0.05 * s * Math.sin(a) * (1 - run * 0.6);
+    O.hips[2] += 0.07 * Math.sin(a) * (1 - run * 0.5); O.hips[1] += 0.12 * Math.sin(a + 0.4); O.spine[1] -= 0.1 * Math.sin(a + 0.4); O.chest[1] -= 0.12 * Math.sin(a + 0.3); O.chest[2] -= 0.07 * Math.sin(a) * (1 - run * 0.5);
+    O.hips[0] += 0.05 + 0.22 * run; O.spine[0] += 0.24 * run; O.chest[0] += 0.05 + 0.16 * run; O.neck[0] += 0.04 - 0.1 * run; O.head[0] += -0.05 - 0.12 * run; O.jaw += 0.2 * run;
+    const A = (0.13 + 0.24 * run) * s;
+    O.handL = { off: this.rp.off[1].clone().add(new THREE.Vector3(0.03 * s, (0.04 + 0.26 * run * Math.max(0, -c)) * s, -A * c - 0.05 * s * run)), pole: new THREE.Vector3(0.7, 0.1, -1), hand: -0.15 };
+    O.handR = { off: this.rp.off[-1].clone().add(new THREE.Vector3(-0.03 * s, (0.04 + 0.26 * run * Math.max(0, c)) * s, A * c - 0.05 * s * run)), pole: new THREE.Vector3(-0.7, 0.1, -1), hand: -0.15 };
+  }
+  //   alt: 'slam' 두 주먹 내려찍기(2.6초, 1.2초 충격 → 충격파) · 'stomp' 발 구르기(2초, 0.9초) · 'sweep' 팔 휘두르기(2.2초, 0.8~1.15초)
+  //        'brace' 돌진 준비(1.4초) · 'roar' 포효(3.2초) · 'rise' 땅을 뚫고 올라옴(5초)
+  atk_citadel(O, T) {
+    const s = this.s, I = this.info, W = (x, y, z) => new THREE.Vector3(x * s, y * s, z * s), alt = this.alt;
+    const rest = (sd) => this.rp.off[sd].clone().add(I[sd > 0 ? 'uarmL' : 'uarmR'].from), HK = [['handL', 1], ['handR', -1]];
+    if (alt === 'stomp') {
+      const up = sstep(0, 0.76, T) * (1 - sstep(0.8, 0.9, T)), down = sstep(0.8, 0.9, T) * (1 - sstep(1.3, 2.0, T));
+      O.footL.p.y += 0.34 * s * up; O.footL.p.z += 0.2 * s * Math.max(up, down); O.footL.pitch = lerp(this.rp.footPitch, 0.1, up);
+      O.spine[0] += -0.14 * up + 0.22 * down; O.hips[2] -= 0.1 * up; O.root.x -= 0.06 * s * up; O.root.y -= 0.08 * s * down;
+      for (const [k, sd] of HK) O[k] = { off: this.rp.off[sd].clone().add(W(sd * 0.14 * up, 0.26 * up, 0.1 * down)), pole: new THREE.Vector3(sd, 0.2, -0.8) };
+      O.jaw = Math.max(O.jaw, 0.6 * down + 0.3 * up); return;
+    }
+    if (alt === 'brace') {
+      const k = sstep(0, 0.45, T), sc = Math.sin(clamp((T - 0.35) / 0.42, 0, 2) * Math.PI);
+      O.root.y -= 0.17 * s * k; O.root.z -= 0.1 * s * k; O.hips[0] += 0.24 * k; O.spine[0] += 0.26 * k; O.chest[0] += 0.14 * k; O.head[0] -= 0.2 * k; O.head[2] += 0.05 * Math.sin(T * 30) * k;
+      O.footL.p.z += 0.14 * s * k; O.footR.p.z -= (0.26 + 0.12 * sc) * s * k; O.footR.p.y += 0.07 * s * Math.max(0, sc) * k; O.footR.pitch += 0.35 * k;
+      for (const [h, sd] of HK) O[h] = { off: this.rp.off[sd].clone().lerp(W(sd * 0.34, -0.62, -0.32), k), pole: new THREE.Vector3(sd, 0.4, -0.6) };
+      O.jaw = Math.max(O.jaw, 0.45 * k); return;
+    }
+    if (alt === 'roar' || alt === 'rise') {
+      const T0 = alt === 'rise' ? 3.3 : 0, t = T - T0, len = alt === 'rise' ? 1.7 : 3.2;
+      const k = sstep(0, 0.55, t) * (1 - sstep(len - 0.6, len, t)), j = Math.sin(this.t * 41) * 0.022 * k;
+      if (alt === 'rise') {   // 두 주먹이 먼저 땅을 뚫고 나와 짚고, 몸을 끌어올림
+        const u = sstep(0.7, 3.2, T), dep = 1.8 * s * (1 - u), hv = Math.sin(u * Math.PI);
+        O.root.y -= dep; O.footL.p.y -= dep; O.footR.p.y -= dep; O.root.z -= 0.25 * s * hv; O.hips[0] += 0.3 * hv; O.spine[0] += 0.35 * hv; O.chest[0] += 0.2 * hv; O.head[0] -= 0.45 * hv; O.chest[2] += 0.12 * Math.sin(u * 9) * hv; O.jaw += 0.35 * hv;
+        const rel = sstep(2.9, 3.5, T); for (const [h, sd] of HK) { const pop = sstep(sd > 0 ? 0 : 0.35, sd > 0 ? 0.3 : 0.65, T); O[h] = { abs: W(sd * 0.72, lerp(-0.6, 0.2, pop), 0.42).lerp(rest(sd), rel), pole: new THREE.Vector3(sd, 0.6, -0.5), hand: -0.5 * (1 - rel) }; }
+      }
+      O.hips[0] -= 0.06 * k; O.spine[0] -= 0.2 * k; O.chest[0] -= 0.24 * k; O.neck[0] -= 0.14 * k; O.head[0] -= 0.3 * k; O.head[1] *= 1 - k; O.head[2] += j * 2; O.chest[2] += j; O.root.y -= 0.05 * s * k;
+      if (k > 0.001) for (const [h, sd] of HK) { const b = O[h]?.abs ? O[h].abs.clone() : rest(sd); O[h] = { abs: b.lerp(W(sd * (1.12 + j), 0.92 + j, 0.22), k), pole: new THREE.Vector3(sd * 0.5, -0.2, -1), hand: -0.4 * k }; }
+      O.footL.p.x += 0.05 * s * k; O.footR.p.x -= 0.05 * s * k; O.jaw = Math.max(O.jaw, 0.68 * k + j); return;
+    }
+    if (alt === 'sweep') {
+      const w = sstep(0, 0.7, T), sw = sstep(0.75, 1.2, T), back = 1 - sstep(1.4, 2.2, T), ang = lerp(lerp(0, -2.1, w), 1.2, sw), rr = 0.86 * s;
+      const hand = new THREE.Vector3(Math.sin(ang) * rr, (0.8 - 0.35 * Math.sin(sw * Math.PI)) * s, Math.cos(ang) * rr);
+      O.handR = { abs: rest(-1).lerp(hand, back * Math.max(w, sw)), pole: new THREE.Vector3(-0.6, 0.6, -0.5) };
+      O.chest[1] += back * lerp(lerp(0, -0.5, w), 0.55, sw); O.spine[1] += back * lerp(lerp(0, -0.25, w), 0.3, sw); O.hips[1] += back * lerp(lerp(0, -0.1, w), 0.15, sw);
+      O.spine[0] += 0.25 * back * Math.sin(sw * Math.PI); O.root.y -= 0.09 * s * back * Math.max(w, sw); O.footL.p.z += 0.12 * s * back * w; O.jaw = Math.max(O.jaw, 0.5 * back * w); return;
+    }
+    // slam
+    const up = sstep(0, 0.95, T) * (1 - sstep(1.04, 1.2, T)), dn = sstep(1.04, 1.2, T) * (1 - sstep(1.75, 2.6, T));
+    for (const [k, sd] of HK) O[k] = { abs: rest(sd).lerp(W(sd * 0.2, 2.12, 0.0), up).lerp(W(sd * 0.27, 0.3, 0.98), dn), pole: new THREE.Vector3(sd, 0.3 * up, -0.5), hand: -0.35 * dn };
+    O.hips[0] += -0.06 * up + 0.42 * dn; O.spine[0] += -0.24 * up + 0.42 * dn; O.chest[0] += -0.2 * up + 0.26 * dn; O.neck[0] -= 0.1 * dn; O.head[0] += 0.05 * up - 0.42 * dn;
+    O.root.y += 0.03 * s * up - 0.24 * s * dn; O.root.z += -0.06 * s * up + 0.02 * s * dn; O.footR.p.z -= 0.16 * s * Math.max(up * 0.5, dn); O.footL.p.z += 0.12 * s * Math.max(up * 0.6, dn);
+    O.jaw = Math.max(O.jaw, 0.4 * up + 0.65 * dn);
+  }
+  //   장갑이 깨짐: 휘청(2초) · alt 'kneel' 다리 장갑이 깨지거나 머리를 크게 맞음: 한쪽 무릎을 꿇고 주먹으로 버팀(4.4초)
+  stunBoss(O, T) {
+    const s = this.s, I = this.info, W = (x, y, z) => new THREE.Vector3(x * s, y * s, z * s);
+    if (this.alt === 'kneel') {
+      const k = sstep(0, 0.5, T) * (1 - sstep(3.5, 4.4, T)), br = Math.sin(T * 5) * k;
+      O.root.y -= 0.3 * s * k; O.root.z += 0.05 * s * k; O.footL.p.z += 0.26 * s * k; O.footR.p.z -= 0.34 * s * k; O.footR.pitch = lerp(O.footR.pitch, 1.2, k); O.footR.p.y += 0.05 * s * k;
+      O.hips[0] += 0.26 * k; O.spine[0] += 0.22 * k + 0.03 * br; O.chest[0] += 0.12 * k; O.chest[2] -= 0.08 * k; O.head[0] += 0.18 * k + 0.05 * br;
+      const r = this.rp.off[-1].clone().add(I.uarmR.from); O.handR = { abs: r.lerp(W(-0.5, 0.24, 0.72), k), pole: new THREE.Vector3(-1, 0.3, -0.4), hand: -0.4 * k };
+      O.handL = { off: this.rp.off[1].clone().add(W(0.05 * k, 0.12 * k, 0.12 * k)) }; O.jaw += 0.35 * k + 0.1 * br; return;
+    }
+    const k = sstep(0, 0.12, T) * (1 - sstep(0.9, 2.0, T)), w = Math.sin(T * 6) * k;
+    O.spine[0] -= 0.3 * k; O.chest[0] -= 0.22 * k; O.head[0] -= 0.25 * k; O.chest[2] += 0.12 * w; O.hips[2] += 0.08 * w; O.root.z -= 0.14 * s * k; O.root.y -= 0.07 * s * k; O.footR.p.z -= 0.26 * s * k; O.jaw += 0.5 * k;
+    for (const [h, sd] of [['handL', 1], ['handR', -1]]) O[h] = { off: this.rp.off[sd].clone().add(W(sd * 0.2 * k, 0.3 * k, 0.1 * w * sd)), pole: new THREE.Vector3(sd, 0, -0.8) };
+  }
+
   // 쓰러짐: 헌터·브루저·기가 → fall() · 차저 → 배를 깔고 주저앉으며 미끄러짐
   deathG(O, T) {
     if (this.kind !== 'charger') return this.fall(O, T, this.deathPlan());
@@ -661,7 +742,7 @@ export class RiggedZombie {
   }
 }
 const IDQ = new THREE.Quaternion();
-const LIE = { walker: 0.15, armor: 0.17, warrior: 0.23, dash: 0.25, hunter: 0.17, high: 0.17, bruiser: 0.3, charger: 0.34, giga: 0.22 };   // 누웠을 때 엉덩이 높이 (사람 단위)
+const LIE = { walker: 0.15, armor: 0.17, warrior: 0.23, dash: 0.25, hunter: 0.17, high: 0.17, bruiser: 0.3, charger: 0.34, giga: 0.22, citadel: 0.34 };   // 누웠을 때 엉덩이 높이 (사람 단위)
 const DIRS = { f: [1, 0], b: [-1, 0], l: [0, 1], r: [0, -1] };
 // 디자인 자세 좀비의 서 있는 자리 (사람 단위): 발목 · 땅 짚는 손목
 const STANCE = {
@@ -672,8 +753,9 @@ const STANCE = {
   bruiser: { footL: [0.22, 0.1, 0.04], footR: [-0.22, 0.1, -0.06] },
   charger: { footL: [0.27, 0.14, -0.72], footR: [-0.27, 0.14, -0.76], handL: [0.52, 0.28, 0.55], handR: [-0.52, 0.28, 0.52] },
   giga: { footL: [0.17, 0.09, 0.04], footR: [-0.17, 0.09, -0.05] },
+  citadel: { footL: [0.29, 0.13, -0.08], footR: [-0.29, 0.13, -0.18] },
 };
 // 걸음 빈도(초당 주기): 속도가 빠를수록 잦게, 큰 것일수록 느리게
-export function gaitFreq(kind, v) { return ({ hunter: 1.1 + 0.32 * v, high: 0.7 + 0.22 * v, warrior: 0.55 + 0.21 * v, dash: 0.62 + 0.23 * v, bruiser: 0.55 + 0.22 * v, charger: 0.45 + 0.16 * v, giga: 0.26 + 0.1 * v })[kind] || 1; }
+export function gaitFreq(kind, v) { return ({ hunter: 1.1 + 0.32 * v, high: 0.7 + 0.22 * v, warrior: 0.55 + 0.21 * v, dash: 0.62 + 0.23 * v, bruiser: 0.55 + 0.22 * v, charger: 0.45 + 0.16 * v, giga: 0.26 + 0.1 * v, citadel: 0.2 + 0.082 * v })[kind] || 1; }
 export const DUTY = 0.62;                // 한 걸음 주기 중 발이 땅을 딛는 비율
 export const STRIDE = 1.1;               // 한 주기(왼발·오른발 한 번씩)에 나아가는 거리(m) → 주기 = STRIDE / 속도

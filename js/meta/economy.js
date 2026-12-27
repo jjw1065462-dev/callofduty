@@ -17,7 +17,7 @@ export const START = { primary: ['rifle'], secondary: ['pistol'], grenade: ['gre
 export const CUR = { credits: '킬 크레딧', tokens: '미션 토큰', coins: '코인' };
 
 // 킬 크레딧: 잡은 적 · 샘플 하나 · 임무 성공(난이도마다) · 급습 성공(등급마다)
-export const CREDIT = { bruiser: 3, warrior: 4, charger: 15, giga: 70, sample: 25, win: 20, winDiff: 10, raid: { S: 60, A: 50, B: 40, C: 30, D: 20 } };
+export const CREDIT = { bruiser: 3, warrior: 4, charger: 15, giga: 70, citadel: 300, sample: 25, win: 20, winDiff: 10, raid: { S: 60, A: 50, B: 40, C: 30, D: 20 } };
 // 패스 등급: 같은 등급은 값이 같음
 export const GRADES = { basic: { name: '기본', price: 0 }, epic: { name: '에픽', price: 2000 }, legend: { name: '전설', price: 3000 } };
 
@@ -239,7 +239,7 @@ export class Economy {
   finish(kind, r, rec) {
     // 샘플: 탈출에 성공해야 남음 (r.samples) · 크레딧도 주고 격납고 강화에도 씀
     const smp = r.samples | 0, C = CREDIT;
-    let credits = smp * C.sample; for (const k of ['bruiser', 'warrior', 'charger', 'giga']) credits += (rec[k] | 0) * C[k];
+    let credits = smp * C.sample; for (const k of ['bruiser', 'warrior', 'charger', 'giga', 'citadel']) credits += (rec[k] | 0) * C[k];
     if (r.ok) credits += kind === 'pve' ? C.win + (r.diff | 0) * C.winDiff : kind === 'raid' ? C.raid[r.grade] || 0 : 0;
     const coins = coinsFor(kind, r);
     this.e.credits += credits; this.e.coins += coins; this.e.samples += smp;

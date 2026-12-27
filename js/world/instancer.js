@@ -18,7 +18,7 @@ export function mergeByMaterial(root, swap = null) {
     if (!buckets.has(mat)) buckets.set(mat, { list: [], cast: false });
     const b = buckets.get(mat); b.list.push([o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)]); b.cast ||= o.castShadow;
   });
-  return [...buckets].map(([material, b]) => ({ material, geometry: concat(b.list), cast: b.cast }));
+  const on = PARTS.on; PARTS.on = false; const out = [...buckets].map(([material, b]) => ({ material, geometry: concat(b.list), cast: b.cast })); PARTS.on = on; return out;
 }
 // 무늬 없는 단색 재질 → 같은 거칠기·금속성끼리 정점 색 재질 하나로 묶는 열쇠 (아니면 null)
 //   색만 다른 단색 부품이 재질마다 따로 그려지던 것을 한 번에 (그리기 호출 감소)
@@ -40,6 +40,8 @@ export function vcMat(key) {
 // 기하 목록 → 인덱스 기하 하나. 항목: 기하 또는 [기하, 변환 행렬, 정점 색(기하에 색이 없을 때 채울 색)]
 //   네 번째 값: UV 배율 (무늬 반복 크기가 다른 재질을 한 재질로 묶을 때)
 //   (행렬식이 음수면 = 거울 부품 → 삼각형 방향을 되돌림)
+//   PARTS.on 이면 조각마다 색인 구간 · 가운데 · 크기를 geometry.userData.parts 에 적어 둠 (보스가 그 자리만 부술 수 있게: world/wreck.js)
+export const PARTS = { on: false };
 const _n3 = new THREE.Matrix3(), _v = new THREE.Vector3();
 export function concat(items) {
   items = items.map(it => Array.isArray(it) ? it : [it, null]);
@@ -49,8 +51,10 @@ export function concat(items) {
   const hasCol = items.some(([g, , col]) => g.attributes.color || col);
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = hasCol ? new Float32Array(nv * 3).fill(1) : null;
   const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const pa_ = PARTS.on ? { at: new Uint32Array(items.length + 1), c: new Float32Array(items.length * 4) } : null; let pi = 0;
   let vo = 0, io = 0;
   for (const [g, m, col, us = 1] of items) {
+    if (pa_) { if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere; _v.copy(s.center); if (m) _v.applyMatrix4(m); pa_.at[pi] = io; _v.toArray(pa_.c, pi * 4); pa_.c[pi++ * 4 + 3] = s.radius * (m ? m.getMaxScaleOnAxis() : 1); }
     const A = g.attributes, c = A.position.count, pa = A.position, na = A.normal, ua = A.uv, ca = A.color;
     if (m) _n3.getNormalMatrix(m);
     for (let i = 0; i < c; i++) {
@@ -70,6 +74,7 @@ export function concat(items) {
   out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   if (C) out.setAttribute('color', new THREE.BufferAttribute(C, 3));
   out.setIndex(new THREE.BufferAttribute(I, 1));
+  if (pa_) { pa_.at[pi] = io; out.userData.parts = pa_; }
   out.computeBoundingSphere();
   return out;
 }

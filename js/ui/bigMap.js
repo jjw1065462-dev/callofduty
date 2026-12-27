@@ -88,7 +88,7 @@ export class BigMap {
   show(on) {
     if (on === this.open) return;
     this.open = on; this.el.hidden = !on; this.keys.clear();
-    if (on) { this.fit(true); this.draw(); }
+    if (on) { const n = this.level.wreck?.log.length | 0; if (n !== (this.wreckN | 0)) { this.wreckN = n; this.bake(); } this.fit(true); this.draw(); }   // 보스가 무너뜨린 건물이 있으면 다시 그림
   }
   toggle() { this.show(!this.open); }
   update(dt) {

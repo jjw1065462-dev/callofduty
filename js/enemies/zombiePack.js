@@ -2,7 +2,7 @@
 // ───── 미리 구운 파일 ─────
 // 형식: 'ZMB1' + u32 머리 JSON 길이 + JSON + (구역마다) pos i16×3 · nor i8×4 · col u8×4 · 재질별 index u32
 export function packZombie(z) {
-  const head = { id: z.id, scale: z.scale, extras: z.extras, joints: z.joints, rig: z.rig || null, regions: [] }, chunks = [];
+  const head = { id: z.id, scale: z.scale, extras: z.extras, joints: z.joints, rig: z.rig || null, ...(z.plates ? { plates: z.plates } : {}), regions: [] }, chunks = [];
   for (const r of z.regions) {
     const n = r.pos.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], r.pos[i * 3 + a]); hi[a] = Math.max(hi[a], r.pos[i * 3 + a]); }
@@ -40,5 +40,5 @@ export function unpackZombie(ab) {
     const skin = R.skin ? take(Uint8Array, R.n * 8, 1) : null;
     return { step: R.step, pos, nor, col, rough, emit, idx, skin };
   });
-  return { id: head.id, scale: head.scale, extras: head.extras, joints: head.joints, rig: head.rig, regions };
+  return { id: head.id, scale: head.scale, extras: head.extras, joints: head.joints, rig: head.rig, plates: head.plates || null, regions };
 }

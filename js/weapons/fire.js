@@ -60,7 +60,7 @@ export class Fire {
       if (perp > 0.55 + along * F.cone + fat) continue;
       const len = _d.length();
       if (physics.ray(origin, _d.clone().divideScalar(len), Math.max(0, len - 0.5 - fat), player.collider, PLAYER_QUERY)) continue;
-      this.damage(d, w.damage * (fat ? F.huge || 1 : 1), dir, src);
+      this.damage(d, w.damage * (fat ? F.huge || 1 : 1), dir, src, { gun: w.pen ?? 0, at: _c.clone() });
       this.ignite(d, F.burn, F.hot);
     }
   }
@@ -139,10 +139,10 @@ export class Fire {
       if (n) effects.emit(p, { life: 0.12, size: [0.42, 0.25], tex: 'spark', additive: true, color: 0xfff8dc });
     }
   }
-  damage(d, dmg, dir, src) {
+  damage(d, dmg, dir, src, more = null) {
     const { stats, hud, audio } = this.c;
     const live = d.alive;
-    const killed = d.hit(dmg * this.dmgMul, { dir, zone: 'body', force: 0.4, burn: true, stagger: 0 });
+    const killed = d.hit(dmg * this.dmgMul, { dir, zone: 'body', force: 0.4, burn: true, stagger: 0, ...more });
     if (live && killed) { stats.kills++; hud.kill(false, src); audio.kill(); hud.hitmarker(true, false); }
     else if (live && (this.markCd -= 1) <= 0) { this.markCd = 3; hud.hitmarker(false, false); }
     return killed;

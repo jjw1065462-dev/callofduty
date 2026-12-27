@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PLAYER_QUERY } from '../physics.js';
 
-const BIG = { giga: 1, charger: 0.8, bruiser: 0.5, warrior: 0.3 };   // 조준선에서 조금 벗어나도 큰 적부터 잡음
+const BIG = { citadel: 1, giga: 1, charger: 0.8, bruiser: 0.5, warrior: 0.3 };   // 조준선에서 조금 벗어나도 큰 적부터 잡음
 const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 // 미사일이 노릴 자리 (몸 한가운데) · 죽었거나 사라졌으면 null

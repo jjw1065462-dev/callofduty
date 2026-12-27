@@ -81,7 +81,7 @@ export function makeTools({ scene, physics, k, L, kit, rand, gy, LITE, bio }) {
     const q = new Q(); if (r) q.setFromEuler(_e.set(r[0], r[1], r[2]));
     if (show) B.add(ubox(w, h, d), new M4().compose(new V3(cx, cy, cz), q, new V3(1, 1, 1)), m.mat || m, shadow);
     if (collide) physics.world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(cx, cy, cz).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
-    if (map) k.footprints.push({ x: cx, z: cz, w, d, rot: r ? r[1] : 0, c: map });
+    if (map) k.footprints.push({ x: cx, z: cz, w, d, rot: r ? r[1] : 0, c: map, keep: !show });   // keep: 보스가 못 부숨 (모습이 땅에 붙은 잔해 더미)
   };
 
   // ───── 잔해 조각 · 철근: 칸(100m)마다 인스턴싱 ─────

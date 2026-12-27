@@ -6,6 +6,7 @@
 //   목표 · 증원 · 탈출 사건은 strike.applyNet 에서 처리
 import * as THREE from 'three';
 import { KINDS, VAR_OF, NET_MODE, NET_ALT } from '../enemies/zombies.js';
+import { BRACE, PART_IDS } from '../enemies/boss.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -91,9 +92,9 @@ export class CoopStrike {
       dv.setUint8(o++, Math.max(0, KINDS.indexOf(z.kind)) | ((z.variant ? vl.indexOf(z.variant) + 1 : 0) << 4));   // 아래 4칸 종류(최대 16) · 위 4칸 변종
       dv.setInt16(o, I16(P.x * 20)); dv.setInt16(o + 2, I16(P.y * 50)); dv.setInt16(o + 4, I16(P.z * 20)); o += 6;
       dv.setUint8(o++, Math.round((((z.yaw % TAU) + TAU) % TAU) / TAU * 256) & 255);
-      let m = z.dormant ? 5 : NET_MODE.indexOf(z.mode); if (z.mode === 'charge' && z.modeT < 0.6) m = 6; if (m < 0) m = 0;
+      let m = z.dormant ? 5 : NET_MODE.indexOf(z.mode); if (z.mode === 'charge' && z.modeT < (z.D.boss ? BRACE : 0.6)) m = 6; if (m < 0) m = 0;
       dv.setUint8(o++, m | (Math.max(0, NET_ALT.indexOf(z.alt || '')) << 4));
-      dv.setUint8(o++, Math.min(255, Math.round((z.curV || 0) * 20)));
+      dv.setUint8(o++, Math.min(255, Math.round((z.curV || 0) * (z.D.boss ? 10 : 20))));
       dv.setUint8(o++, (z.lost?.[1] ? 1 : 0) | (z.lost?.[-1] ? 2 : 0) | (z.burnT > 0 ? 4 : 0));
     }
     const b = b64(buf);
@@ -124,21 +125,23 @@ export class CoopStrike {
         z.puppet = true; z.nb = []; this.byNid.set(nid, z);
       }
       if (!z.alive) continue;
+      if (z.D.boss) z.vk = 2;
       const B = z.nb; if (B.length && t <= B[B.length - 1].t) continue;   // 순서가 뒤바뀐 묶음은 버림
-      B.push({ t, x, y, z: zz, yaw, v, m: mm & 15, a: mm >> 4 }); z.seenT = now;
+      B.push({ t, x, y, z: zz, yaw, v: v * (z.vk || 1), m: mm & 15, a: mm >> 4 }); z.seenT = now;
       if (z.kind === 'giga') for (const sd of [1, -1]) if ((fl & (sd > 0 ? 1 : 2)) && !z.lost[sd]) z.burstHand(sd);
     }
   }
 
   // ───── 참가자: 꼭두각시를 맞힘 → 모아서 방장에게 (0.05초마다, 같은 좀비 · 부위는 피해를 합침) ─────
-  puppetHit(z, dmg, info, zone) {
+  puppetHit(z, dmg, info, zone, part = 0) {
     if (this.mute || !(dmg > 0)) return;
-    const fl = (info.blast ? 1 : 0) | (info.burn ? 2 : 0) | (info.melee ? 4 : 0) | (info.gun & 3) << 3, key = z.nid * 256 + ZONES.indexOf(zone) * 32 + fl;   // 8 · 16: 장갑 관통(0~3)
+    const fl = (info.blast ? 1 : 0) | (info.burn ? 2 : 0) | (info.melee ? 4 : 0) | ((info.gun ?? (z.D.boss ? info.blast ? 2 : info.melee ? 1 : 0 : 0)) & 3) << 3 | (info.one ? 32 : 0), key = `${z.nid},${zone},${fl},${part}`;   // 8 · 16: 장갑 관통(0~3) · 32: 직격 (보스 부위 하나에만)
     let h = this.hitQ.get(key);
     if (!h) this.hitQ.set(key, h = { nid: z.nid, zone, fl, dmg: 0, k: 0, st: 0, arm: 0, dir: null, pt: null });
-    h.dmg += dmg; h.k = Math.max(h.k, info.k || 0); h.st = Math.max(h.st, info.stagger ?? 1); h.arm = info.proxy?.userData?.arm || h.arm;
+    h.dmg += dmg; h.k = Math.max(h.k, info.k || 0); h.st = Math.max(h.st, info.stagger ?? 1); h.arm = part || info.proxy?.userData?.arm || h.arm;
     if (info.dir) h.dir = [r2(info.dir.x), r2(info.dir.z)];
-    if (info.point) h.pt = [r2(info.point.x), r2(info.point.y), r2(info.point.z)];
+    if (z.D.boss && info.blast?.x != null) h.pt = [r2(info.blast.x), r2(info.blast.y), r2(info.blast.z)];   // 보스: 터진 자리로 부위를 가림
+    else if (info.point) h.pt = [r2(info.point.x), r2(info.point.y), r2(info.point.z)];
   }
   flushHits() {
     if (!this.hitQ.size) return;
@@ -152,7 +155,7 @@ export class CoopStrike {
     for (const [nid, dmg, zi, fl, k, st, arm, dir, pt] of m.h || []) {
       const z = Z.find(q => q.nid === nid && q.alive && !q.puppet); if (!z) continue;
       const zone = ZONES[zi] || 'body', point = pt ? V(pt[0], pt[1], pt[2]) : null;
-      const info = { zone, k, stagger: st, dir: dir ? V(dir[0], 0, dir[1]) : null, point, blast: fl & 1 ? (point || z.root.position.clone()) : null, burn: !!(fl & 2), melee: !!(fl & 4), gun: fl >> 3 & 3, proxy: arm ? { userData: { zone, arm } } : null };
+      const info = { zone, k, stagger: st, dir: dir ? V(dir[0], 0, dir[1]) : null, point, blast: fl & 1 ? (point || z.root.position.clone()) : null, burn: !!(fl & 2), melee: !!(fl & 4), gun: fl >> 3 & 3, one: !!(fl & 32), bpart: arm >= 10 ? PART_IDS[arm - 10] : null, proxy: arm && arm < 10 ? { userData: { zone, arm } } : null };
       z.killBy = m.from; z.hit(dmg, info); z.killBy = 0;
     }
   }

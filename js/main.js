@@ -10,6 +10,9 @@ import { setupGunSkins } from './weapons/gunSkins.js';
 import { setupGloves } from './assets/arms.js';
 import { buildLevel, makeFarCull } from './world/level.js';
 import { batchStatic } from './world/batch.js';
+import { PARTS } from './world/instancer.js';
+import { Wreck } from './world/wreck.js';
+import { BossHud } from './ui/bossHud.js';
 import { setupLighting } from './world/lighting.js';
 import { Night } from './world/night.js';
 import { buildHarbor } from './world/harbor.js';
@@ -84,7 +87,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.62.2';
+export const VERSION = '0.63.0';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -156,6 +159,7 @@ async function boot() {
   const CUR_MIS = ZONE && !TUTC ? missionById(new URLSearchParams(location.search).get('mis'), BUILT_DIFF) : null;   // 작전 지도에서 고른 임무 (주소의 mis)
   // 환경: 임무를 고른 주의 환경 (숲 · 해안 · 설원 · 산악 · 사막 · 평원 · 늪지 · 도심). ?bio= 는 시험용
   const BIO = TUTC ? BIOMES.desert : ZONE ? BIOMES[new URLSearchParams(location.search).get('bio')] || biomeOf(CUR_MIS ? STATES[CUR_MIS.st].e : 'city') : null;
+  const WRECK = ZONE && !TUTC && BUILT_DIFF >= 8; PARTS.on = WRECK;   // 보스가 나오는 난이도: 배경을 부술 수 있게 조각 목록을 적어 둠
   const zoneOpt = { seed: SEED, ruin: DIFFS[BUILT_DIFF].ruin, mp: MPMAP, bio: BIO, renderer, quality: settings.quality };
   const level = RAID ? await buildRaidLevel(scene, physics, M, kit, { seed: SEED, map: RMAP }) : TUTC ? await (await import('./world/zone/camp.js')).buildCamp(scene, physics, M, kit, { bio: BIO, renderer, quality: settings.quality }) : ZONE ? await (await import('./world/zone/wild.js')).buildWild(scene, physics, M, kit, zoneOpt) : buildLevel(scene, physics, M, kit, { campaign: CAMP, ship: SHIPMAP });
   mark('도시: 조명');
@@ -168,6 +172,7 @@ async function boot() {
   // 정적 배치: 같은 재질의 작은 배경 부품을 구역마다 한 메시로 (그리기 호출 감소) → 먼 구역 숨기기 목록도 다시
   mark('도시: 배치');
   const bt = batchStatic(scene, ZONE ? { cell: 64 } : undefined);
+  PARTS.on = false; if (WRECK) { level.wreck = new Wreck({ scene, physics, level, ground: level.ground, keep: () => [] }); level.wreck.scan(); }
   if (CAMP) level.farCull = makeFarCull(scene);
   if (ZONE) level.farCull = makeFarCull(scene, { dist: BIO.id === 'city' ? (LITE ? 110 : 230) : LITE ? 170 : 320, top: LITE ? 5 : 3, rel: true });   // 넓은 폐허: 낮은 잔해만 멀리서 숨김 (건물 뼈대는 끝까지 보임)
   console.info(`정적 배치: 메시 ${bt.before}개 → ${bt.after}개`);
@@ -177,7 +182,7 @@ async function boot() {
   //   실행 중에 정점을 고치는 기하(동적 사용)·keepCpu 표시는 제외
   if (device.isTouch) scene.traverse(o => {
     if (!o.isMesh || o.isSkinnedMesh || o.userData.keepCpu || !o.geometry) return;
-    const at = [...Object.values(o.geometry.attributes), o.geometry.index].filter(Boolean);
+    const at = [...Object.values(o.geometry.attributes), o.geometry.userData.parts ? null : o.geometry.index].filter(Boolean);   // 부술 수 있는 배경: 색인은 남겨 둠
     if (at.some(a => a.usage !== THREE.StaticDrawUsage || a.isInterleavedBufferAttribute)) return;
     const g = o.geometry;   // 화면 밖 거르기·그림자에 쓰는 경계는 배열을 버리기 전에 미리 계산
     if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
@@ -338,7 +343,7 @@ async function boot() {
   let missionDef = null;
   // ───── 강습 작전 (PvE, 캠페인 맵) ─────
   const strike = new StrikeOps({ kit, soldiers: dummies, player, weapons, hud, audio, camera, physics, level, stats, effects, scene, comms, objective,
-    explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res) });
+    explode: (t, p, i) => explode(t, p, i), launch: launchP, onEnd: (res) => pveEnd(res), onBossDown: () => { runK.citadel = (runK.citadel | 0) + 1; } });   // 보스: 분대 모두의 전과
   // ───── 급습 작전 (실내 근접 전술 · 이 맵에서만 문이 있음) ─────
   const people = RAID ? new RaidPeople({ level, physics, player, camera, hud, audio, dummies, civs, kids, effects, onFinish: () => raidFinish(), onBan: (by) => raidEnd('kid', by) }) : null;
   const raidPlan = RAID ? new RaidPlan({ level, audio }) : null;
@@ -358,6 +363,8 @@ async function boot() {
   // ───── 좀비 (강습 작전 2번): 병사와 같은 표적 목록으로 총·폭발·불·조준 보조에 걸림 ─────
   const zombies = new Zombies({ ground: ZONE ? level.ground : null, scene, physics, player, camera, effects, audio, onPlayerHit: (dmg, from, kind) => playerHit(dmg, from, kind), onSlime: () => { if ((zombies.slimeSaid = (zombies.slimeSaid | 0) + 1) <= 3) hud.toast('점액을 밟음 — 움직임이 느려지고 달릴 수 없음', 1.8); } });
   dummies.setExtra(zombies); strike.c.zombies = zombies;
+  const bossHud = level.wreck ? new BossHud() : null;
+  if (level.wreck) Object.assign(level.wreck.o, { effects, audio, player, camera, hurt: (dmg, from) => playerHit(dmg, from, 'blast'), keep: () => strike.wreckKeep(), items: () => strike.items });
   // ───── 적 차량 (강습 작전 1번): 장갑차 · 전차 ─────
   const vehicles = new Vehicles({ scene, physics, effects, audio, player, camera, hud, stats, explode: (t, p) => explode(t, p), hurt: (dmg, from) => playerHit(dmg, from), inPlay: (x, z) => strike.cfg.inPlay(x, z) });
   strike.c.vehicles = vehicles; ctx.vehicles = vehicles;
@@ -604,7 +611,7 @@ async function boot() {
   //   + 재화 (킬 크레딧 · 코인) · 매일 미션 진행 (미션 토큰)
   let runK = {};   // 이번 판에 잡은 좀비 종류별 수
   let runBoom = 0;   // 폭파 숙련 증강 (내 폭발 피해 +)
-  zombies && (zombies.onKill = (z) => { if (!z.killBy) runK[z.kind] = (runK[z.kind] | 0) + 1; });   // 멀티: 동료가 잡은 건 그 사람 몫
+  zombies && (zombies.onKill = (z) => { if (!z.killBy && !z.D.boss) runK[z.kind] = (runK[z.kind] | 0) + 1; });   // 멀티: 동료가 잡은 건 그 사람 몫
   let leftKey = '';   // 급습 HUD: 남은 용의자 · 민간인
   const AAR = new AfterAction({ audio });
   // 판에서 나가기: 받은 보상이 있으면 정산 화면을 먼저 보여 주고 감
@@ -756,7 +763,7 @@ async function boot() {
   };
   const cs = new CoopStrike({ net: () => coop?.net, strike, zombies, player,
     onHurt: (dmg, from, kind) => playerHit(dmg, from, kind),
-    onKillCredit: (z, head) => { stats.kills++; if (head) stats.heads++; audio.kill(head); hud.kill(head, weapons.current || 'rifle'); hud.hitmarker(true, head); if (z) runK[z.kind] = (runK[z.kind] | 0) + 1; },
+    onKillCredit: (z, head) => { stats.kills++; if (head) stats.heads++; audio.kill(head); hud.kill(head, weapons.current || 'rifle'); hud.hitmarker(true, head); if (z && !z.D.boss) runK[z.kind] = (runK[z.kind] | 0) + 1; },
     onGo: (x, z) => guestGo(x, z),
     onEarly: (m) => { if (m.k === 'go') coopGo = [m.x, m.z]; },
     onHello: (slot) => cs.send(strike.syncState(), slot),
@@ -783,7 +790,7 @@ async function boot() {
     const bar = (k, t) => { $('loadFill').style.width = Math.round(k * 100) + '%'; $('loadText').textContent = t; };
     (async () => {
       bar(0.05, '분대와 함께 작전 지역으로…'); await nextFrame();
-      bar(0.15, '감염체 정보 받는 중…'); await zombies.load();
+      bar(0.15, '감염체 정보 받는 중…'); await zombies.load(); if (level.wreck) await zombies.loadBoss();
       await warmUp(renderer, camera, post.composer?.readBuffer || null, [[strike.ins.root, scene, true], [strike.root, scene, true]], (k) => bar(0.3 + k * 0.4, '수송기 준비 중… ' + Math.round(k * 100) + '%'));
       bar(0.75, '부대 배치 중…'); await nextFrame();
       physics.world.step();
@@ -837,7 +844,7 @@ async function boot() {
       const bar = (k, t) => { $('loadFill').style.width = Math.round(k * 100) + '%'; $('loadText').textContent = t; };
       (async () => {
         bar(0.05, '작전 지역으로 이동 중…'); await nextFrame();
-        if (variant === 'zombie') { bar(0.15, '감염체 정보 받는 중…'); await zombies.load(); }
+        if (variant === 'zombie') { bar(0.15, '감염체 정보 받는 중…'); await zombies.load(); if (level.wreck) await zombies.loadBoss(); }
         await warmUp(renderer, camera, post.composer?.readBuffer || null, [[strike.ins.root, scene, true], [strike.root, scene, true]], (k) => bar(0.3 + k * 0.4, '수송기 준비 중… ' + Math.round(k * 100) + '%'));
         bar(0.75, '부대 배치 중…'); await nextFrame();
         physics.world.step();   // 바로 출격(로딩 직후)이면 물리 광선 구조가 아직 비어 있음 → 목표 · 강하 지점 계산 전에 갱신
@@ -1480,7 +1487,7 @@ async function boot() {
       // 직격 (로켓 · 점착 수류탄): 맞은 대상 하나에 큰 피해 — 차량은 관통(pen)과 장갑 비교
       if (!ghost) {
       if (W.direct && info.dummy?.alive) {
-        const d = info.dummy, killed = d.hit(W.direct * boost, { blast: pos, k: 1, force: 5, dir: info.dir ? info.dir.clone() : d.root.position.clone().sub(pos), stagger: 6 });
+        const d = info.dummy, killed = d.hit(W.direct * boost, { blast: pos, k: 1, force: 5, dir: info.dir ? info.dir.clone() : d.root.position.clone().sub(pos), stagger: 6, gun: W.pen ?? 2, one: true });
         if (killed) { stats.kills++; hud.kill(false, type); audio.kill(); }
         if (killed || W.solo) fresh.add(d);
         hud.hitmarker(killed, false);
@@ -1495,9 +1502,9 @@ async function boot() {
         const dd = d.blastPoint ? d.blastPoint(pos, tmp) : d.chest(tmp).distanceTo(pos);
         if (dd < W.radius && (dd < (W.noLos || 0) || los(src, tmp))) {
           const k = 1 - dd / W.radius;
-          const heavy = W.vsHeavy != null && (d.kind === 'charger' || d.kind === 'giga') ? W.vsHeavy : 1;
+          const heavy = W.vsHeavy != null && (d.kind === 'charger' || d.kind === 'giga' || d.kind === 'citadel') ? W.vsHeavy : 1;
           // 피해: 약 4.3m 안은 거의 즉사, 그 밖은 다쳐서 쓰러지거나 총을 놓침
-          const killed = d.hit(W.damage * Math.pow(k, curve) * heavy * boost, { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos) });
+          const killed = d.hit(W.damage * Math.pow(k, curve) * heavy * boost, { blast: pos, k, force: 1.3 + 3.2 * k, dir: tmp.clone().sub(pos), gun: W.pen ?? 2 });
           if (killed) { stats.kills++; fresh.add(d); hud.kill(false, type); audio.kill(); }
           else if (W.burn) weapons.fire.ignite(d, W.burn);
           if (mine) hud.hitmarker(killed, false);
@@ -1569,7 +1576,7 @@ async function boot() {
       if (!d.alive || !d.root.visible || skip.has(d)) continue;
       const c = d.chest(tmp), v = c.clone().sub(pos), L = v.length(); if (L > C.len || L < 0.01) continue;
       if (v.dot(f) / L < cosA || !los(src, c)) continue;
-      const k = 1 - L / C.len, killed = d.hit(C.damage * (0.35 + 0.65 * k) * boost, { blast: pos, k, force: C.force * (0.4 + k), dir: v.clone().normalize(), stagger: 5 });
+      const k = 1 - L / C.len, killed = d.hit(C.damage * (0.35 + 0.65 * k) * boost, { blast: pos, k, force: C.force * (0.4 + k), dir: v.clone().normalize(), stagger: 5, gun: W.pen ?? 2 });
       if (killed) { stats.kills++; hud.kill(false, type); audio.kill(); }
       hud.hitmarker(killed, false);
     }
@@ -1834,7 +1841,7 @@ async function boot() {
     pveh.update(dt, { fire: fire && !callBlock, alpha: acc / STEP, input });
     updateBooms(dt);
     dummies.update(dt, player.position(), acc / STEP);   // 래그돌: 물리 단계 사이를 보간해서 부드럽게
-    zombies.update(dt, acc / STEP);
+    zombies.update(dt, acc / STEP); if (level.wreck?.act.length) level.wreck.update(dt); bossHud?.update(dt, zombies.boss);
     mission.update(dt);
     raid.update(dt);
     if (rtut) { rCourse.update(dt); comms.update(dt, { yaw: player.yaw, eye: camera.position, target: null }); }

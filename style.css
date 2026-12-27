@@ -136,6 +136,18 @@ kbd { display: inline-block; min-width: 1.8em; padding: 1px 6px; margin: 0 2px; 
 #toast.on { opacity: 1; }
 #toast.bad { padding: 8px 16px; color: #fff; background: rgba(150,24,18,.86); border-left: 4px solid #ff6a55; }
 #waveBanner { position: absolute; left: 50%; top: calc(56px + var(--sat)); transform: translateX(-50%); font-weight: 800; font-size: 16px; letter-spacing: .04em; padding: 4px 14px; border-radius: 4px; background: rgba(0,0,0,.35); white-space: nowrap; }
+/* 보스 체력 막대 */
+#bossBar { position: absolute; left: 50%; top: calc(100px + var(--sat)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(440px, max(230px, 100vw - 920px)); padding: 5px 12px 6px 8px; background: linear-gradient(90deg, rgba(10,8,7,.72), rgba(10,8,7,.5)); border-left: 3px solid #d8492f; border-radius: 3px; pointer-events: none; }
+#bossBar[hidden] { display: none; }
+#bossBar svg { width: 34px; height: 47px; flex: none; }
+#bossBar path { stroke: rgba(0,0,0,.7); stroke-width: 1.2; transition: fill .2s; }
+#bossBar .a0 { fill: #c9c4b6; } #bossBar .a1 { fill: #d9b24a; } #bossBar .a2 { fill: #e07a2c; } #bossBar .a3 { fill: #5a0f0a; stroke: #ff4a30; }
+#bossBar > div { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: baseline; }
+#bossBar b { font-size: 14px; font-weight: 800; letter-spacing: .06em; color: #f4efe6; white-space: nowrap; } #bossBar span { font-size: 12px; color: #d9d2c4; white-space: nowrap; }
+#bossBar i { grid-column: 1 / -1; position: relative; display: block; height: 9px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.22); border-radius: 2px; overflow: hidden; }
+#bossBar u, #bossBar s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; } #bossBar s { background: #f1d8a0; } #bossBar u { background: linear-gradient(#e85a3c, #a3261a); z-index: 1; }
+body.bossOn #hud #waveBanner { top: calc(166px + var(--sat)); } body.bossOn #hud #toast { top: max(28%, 206px); }
+body.touchUI #bossBar { top: calc(148px + var(--sat)); width: min(400px, 37vw); } body.touchUI.bossOn #hud #waveBanner { top: calc(214px + var(--sat)); } body.touchUI.bossOn #hud #toast { top: max(28%, 254px); }
 #waveBanner.big { animation: waveIn 1.6s ease-out; }
 @keyframes waveIn { 0% { transform: translateX(-50%) scale(2.2); color: #f0b429; opacity: 0; } 15% { opacity: 1; } 60% { transform: translateX(-50%) scale(1.6); color: #f0b429; } 100% { transform: translateX(-50%) scale(1); } }
 #fps { position: absolute; left: 50%; top: calc(6px + var(--sat)); transform: translateX(-50%); font: 12px ui-monospace, Menlo, monospace; color: var(--hud-dim); }
@@ -751,6 +763,10 @@ body.phone #slots { top: calc(96px + var(--sat)); bottom: auto; right: calc(10px
 body.phone #compass { top: calc(56px + var(--sat)); width: 220px; }
 body.phone #mTimer { top: calc(86px + var(--sat)); transform: translateX(-50%) scale(.6); transform-origin: top center; }
 body.phone #waveBanner { top: calc(130px + var(--sat)); }
+/* 보스가 있을 때: 작전 시간은 왼쪽 위 빈자리로 비켜 주고 그 자리에 체력 막대 */
+body.phone.bossOn #mTimer { left: calc(222px + var(--sal)); top: calc(8px + var(--sat)); }
+body.phone #bossBar { top: calc(91px + var(--sat)); width: min(300px, 38vw); gap: 7px; padding: 3px 9px 4px 6px; } body.phone #bossBar svg { width: 24px; height: 33px; } body.phone #bossBar b { font-size: 12px; } body.phone #bossBar span { font-size: 10.5px; } body.phone #bossBar i { height: 7px; } body.phone #bossBar > div { gap: 2px 8px; }
+body.phone.bossOn #hud #waveBanner { top: calc(136px + var(--sat)); } body.phone.bossOn #hud #toast { top: 172px; }
 body.phone #radio { font-size: 12px; max-width: 46vw; }
 body.phone #pvCalls { left: calc(50% - 14px); } body.phone #pvCalls .pvCall { width: 52px; } body.phone #pvCalls .pvCall b { font-size: 9px; letter-spacing: -.07em; }
 
