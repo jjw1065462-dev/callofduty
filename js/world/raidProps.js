@@ -111,7 +111,7 @@ export class RaidProps {
 // ───── 그림: EXIT 표지 · 성조기 ─────
 let exT = null, flM = null;
 const exitTex = () => { if (exT) return exT; const c = document.createElement('canvas'); c.width = 176; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#16100e'; x.fillRect(0, 0, 176, 96); x.fillStyle = '#ff2b1c'; x.font = '800 66px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', 88, 52, 156); exT = new THREE.CanvasTexture(c); exT.colorSpace = THREE.SRGBColorSpace; return exT; };
-const flagMat = () => {
+export const flagMat = () => {
   if (flM) return flM; const c = document.createElement('canvas'), W = c.width = 494, H = c.height = 260, x = c.getContext('2d'), s = H / 13; for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#efece4' : '#a3202c'; x.fillRect(0, i * s, W, s + 1); }
   const uw = W * 0.4, uh = s * 7; x.fillStyle = '#24305c'; x.fillRect(0, 0, uw, uh); x.fillStyle = '#f2f0ea';
   for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) { const cx = uw * (r % 2 ? (k + 1) / 6 : (k + 0.5) / 6), cy = uh * (r + 1) / 10; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 2.6 : 6.6; x[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.fill(); }

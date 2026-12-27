@@ -46,22 +46,23 @@ export function patchHeightFog() {
 
 // map 'zone': 격리구역 7지구 — 해 질 녘 매연 낀 하늘, 옅은 갈색 안개 (넓은 들판 끝까지 실루엣이 보이게)
 export async function setupLighting(scene, quality, renderer, map = null) {
-  const Z = map === 'zone';
+  const Z = map === 'zone', O = map === 'outpost';   // outpost: 도시 불빛이 없는 외딴 기지의 밤
   patchHeightFog();
   // 하늘: 빛 공해로 밑이 주황·갈색으로 밝은 흐린 밤하늘 (크레인·건물 실루엣이 하늘에 비쳐 보임)
   // 안개: 하늘 지평선보다 어둡게 → 먼 물체가 하늘보다 어두운 실루엣으로 남음
-  const hor = new THREE.Color(Z ? 0x5a4a3c : 0x1d2430), glow = new THREE.Color(Z ? 0x8a4a22 : 0x3a2615);
-  const fogCol = new THREE.Color(Z ? 0x4a4038 : 0x222733);
-  scene.fog = new THREE.FogExp2(fogCol, Z ? (LITE ? 0.0052 : 0.0044) : 0.0135);
+  const hor = new THREE.Color(Z ? 0x5a4a3c : O ? 0x1b232c : 0x1d2430), glow = new THREE.Color(Z ? 0x8a4a22 : O ? 0x0e1012 : 0x3a2615);
+  const fogCol = new THREE.Color(Z ? 0x4a4038 : O ? 0x151b22 : 0x222733);
+  scene.fog = new THREE.FogExp2(fogCol, Z ? (LITE ? 0.0052 : 0.0044) : O ? 0.0098 : 0.0135);
   scene.background = fogCol;
   const sunDir = (Z ? new THREE.Vector3(-0.62, 0.42, 0.66) : new THREE.Vector3(-0.42, 0.78, 0.46)).normalize();
-  const SUN = Z ? MOON * 2.2 : MOON, SKY = Z ? HEMI * 1.25 : HEMI;
+  const SUN = Z ? MOON * 2.2 : O ? MOON * 0.7 : MOON, SKY = Z ? HEMI * 1.25 : O ? HEMI * 1.55 : HEMI;
 
   const makeEnv = async () => {
   const hdr = await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(HDR);   // 반정밀도: iOS 는 32비트 실수 텍스처를 부드럽게 거르지 못함(검게 나옴)
   window.__diag?.add('단계', '도시: 하늘 HDR 받음');
   const d = hdr.image.data, h2f = THREE.DataUtils.toHalfFloat, f2h = THREE.DataUtils.fromHalfFloat;
-  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = h2f(f2h(d[i + k]) * ENV_K);
+  if (O) for (let i = 0; i < d.length; i += 4) { const l = Math.min(0.55, (f2h(d[i]) * 0.3 + f2h(d[i + 1]) * 0.55 + f2h(d[i + 2]) * 0.15) * ENV_K * 1.6); d[i] = h2f(l * 0.8); d[i + 1] = h2f(l * 0.92); d[i + 2] = h2f(l * 1.12); }   // 도시 불빛의 색 · 세기를 지움 (물웅덩이에 도시가 비치지 않게)
+  else for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = h2f(f2h(d[i + k]) * ENV_K);
   hdr.needsUpdate = true;
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -117,7 +118,7 @@ export async function setupLighting(scene, quality, renderer, map = null) {
     }
   };
   apply(quality);
-  const flash = (f) => { sun.intensity = SUN + f * 7; hemi.intensity = SKY + L.amb + f * 2.2; };   // amb: 실내 밝기 더하기 (급습 훈련장)
+  const flash = (f) => { sun.intensity = (SUN + f * 7) * L.sk; hemi.intensity = SKY * L.hk + L.amb + f * 2.2 * L.sk; };   // sk · hk: 창 없는 방 안 장면에서 달빛 · 하늘빛을 줄임 (이야기)   // amb: 실내 밝기 더하기 (급습 훈련장)
   // 넓은 맵: 달빛 그림자 범위(±62m)를 플레이어 주변으로 옮김 (그림자 칸 크기 단위로 맞춰 흔들림 방지)
   const follow = (p) => {
     const step = 124 / sun.shadow.mapSize.x * 4;
@@ -127,6 +128,6 @@ export async function setupLighting(scene, quality, renderer, map = null) {
     sun.position.copy(sunDir).multiplyScalar(80).add(sun.target.position);
   };
   // 그래픽 문맥을 잃었다 되찾으면 환경광 그림은 사라져 있음 → 다시 만듦
-  const L = { amb: 0, sun, hemi, sky, apply, sunDir, env, flash, follow, rebuildEnv: async () => { env = L.env = scene.environment = await makeEnv(); } };
+  const L = { amb: 0, sk: 1, hk: 1, sun, hemi, sky, apply, sunDir, env, flash, follow, rebuildEnv: async () => { env = L.env = scene.environment = await makeEnv(); } };
   return L;
 }
