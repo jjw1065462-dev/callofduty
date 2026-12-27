@@ -33,6 +33,7 @@ export function prologue1({ level, lite, phone, story }) {
   const def = {
     id: 'p1', no: 0, map: 'zone', story: 'p1', title: '잔향의 항로', sub: '프롤로그', place: '중대 전초기지 에코', time: '22:40',
     desc: '본편으로부터 6년 전. 비 내리는 밤, 소대장 레이스가 마지막 순찰을 나선다. 무전 너머에는 통신 담당 헤이즈 하사가 있다. 근무가 끝나면 같이 따뜻한 것을 마시기로 했다.',
+    next: { t: '다음: 본편 1 · 항만 잠입', url: '?map=campaign&go=bt' },
     view: [24, 5.2, 41, 0.86, -0.12],
     start: [...P(...OP.start), HP], groups, squad: SQUAD, live: story,
     steps: [

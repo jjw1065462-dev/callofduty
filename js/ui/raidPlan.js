@@ -276,6 +276,6 @@ export function showRaidResult(r) {
   $('resBest').innerHTML = !r.ok ? (r.best ? `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : '건물을 확보해야 기록이 남습니다')
     : !r.best ? '<span class="newRec">첫 확보</span> 이 기록이 최고 기록으로 저장됐습니다'
       : r.isNew ? `<span class="newRec">신기록</span> 이전 최고 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}` : `최고 기록 ${r.best.grade} · ${r.best.total}점 · ${fmtT(r.best.time)}`;
-  $('btnResNext').hidden = true; $('btnResQuit').textContent = '로비로'; $('btnResRetry').textContent = r.mp ? '방으로' : '새 배치로 다시';
+  $('btnResNext').hidden = true; $('btnResRetry').classList.add('primary'); $('btnResQuit').textContent = '로비로'; $('btnResRetry').textContent = r.mp ? '방으로' : '새 배치로 다시';
   const el = $('result'); el.classList.add('raid'); el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
 }

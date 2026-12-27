@@ -21,7 +21,7 @@ export class Cast {
     if (this.set) return this; const o = this.st.o, far = [o.rect.x0 - 60, -80, o.rect.z1 + 100];
     for (const d of this.defs) {
       if (d.body && d.look?.person && !d.cut) { d.cut = true; const P = d.look.person, no = new THREE.MeshBasicMaterial({ visible: false }); d.look = { ...d.look, person: { ...P, id: (P.id || '') + 'cut', geo: below(P.geo, P.mats, 1.52), mats: P.mats.map(m => /head|helmet|opacity/i.test(m.name) ? no : m) } }; }
-      const S = new Soldiers(o.scene, this.st.body(d), [{ p: far, yaw: 0 }], { physics: o.physics, effects: null }); if (this.set) this.set.addMore(S.list); else this.set = S; const s = S.list[0]; s.def = d; s.brain = new Idle(); s.manual = s.keep = true; s.ring.visible = false; s.phase = this.set.list.length * 2.3; if (!d.rifle) { s.rifle.visible = false; s.disarmed = true; }
+      const S = new Soldiers(o.scene, d.tpl || this.st.body(d), [{ p: far, yaw: 0 }], { physics: o.physics, effects: null }); if (this.set) this.set.addMore(S.list); else this.set = S; const s = S.list[0]; s.def = d; s.brain = new Idle(); s.manual = s.keep = true; s.ring.visible = false; s.phase = this.set.list.length * 2.3; if (!d.rifle) { s.rifle.visible = false; s.disarmed = true; }
       s.actor?.clear();
     }
     this.list = this.set.list; this.set.ai = true; this.hide(); return this;

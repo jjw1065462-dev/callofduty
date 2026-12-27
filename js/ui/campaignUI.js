@@ -172,10 +172,10 @@ export class CampaignLobby {
 // ───── 결과 보고 ─────
 export function showResult(def, res, prevBest) {
   const MED = res.medal;
-  $('btnResNext').hidden = false; $('btnResQuit').textContent = '작전 목록'; $('btnResRetry').textContent = '다시 하기'; $('result').classList.remove('raid');   // 급습 결과 화면과 같은 틀
+  $('btnResNext').hidden = false; $('btnResNext').textContent = '다음 작전 · 준비 중'; $('btnResNext').disabled = !def.next; $('btnResNext').classList.toggle('primary', !!def.next); $('btnResRetry').classList.toggle('primary', !def.next); $('btnResQuit').textContent = '작전 목록'; $('btnResRetry').textContent = '다시 하기'; $('result').classList.remove('raid');   // 급습 결과 화면과 같은 틀
   { const st = document.querySelector('#result .dbStamp'); st.textContent = '작전 성공'; st.classList.remove('fail'); }
-  $('resKicker').textContent = `${def.story ? def.sub : `작전 ${String(def.no).padStart(2, '0')}`} · 결과 보고`;
-  if (def.story) { $('btnResQuit').textContent = '로비로'; $('btnResNext').textContent = '다음 이야기 · 준비 중'; $('btnResRetry').textContent = '처음부터 다시'; }
+  $('resKicker').textContent = `${def.story ? def.sub : def.chapter || `작전 ${String(def.no).padStart(2, '0')}`} · 결과 보고`;
+  if (def.story || def.chapter) { $('btnResQuit').textContent = '로비로'; $('btnResNext').textContent = def.next?.t || '다음 이야기 · 준비 중'; $('btnResRetry').textContent = '처음부터 다시'; }
   $('resTitle').textContent = def.title;
   $('resMedal').innerHTML = medalSVG(MED);
   $('resMedalName').innerHTML = `<b>${MEDAL_NAME[MED]} 훈장</b><span>${{ gold: '완벽한 작전 수행', silver: '임무 완수', bronze: '고전 끝의 임무 완수' }[MED]}</span>`;

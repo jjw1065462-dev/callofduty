@@ -35,7 +35,7 @@ class MgNest {
 }
 
 // 소대의 소총: 밝은 회색 개머리판 · 탄창을 어둡게 (같은 그림을 쓰되 밝은 곳만 눌러 줌)
-function darkGun(rifle) {
+export function darkGun(rifle) {
   const g = rifle.clone(), M = new Map(); g.traverse(o => { if (!o.isMesh || !o.material?.map) return; let m = M.get(o.material); if (!m) { m = o.material.clone(); const old = o.material.onBeforeCompile; m.onBeforeCompile = function (sh, r) { old?.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float gl = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb *= 1. - .8 * smoothstep(.1, .42, gl); }'); }; m.customProgramCacheKey = () => 'sqgun'; M.set(o.material, m); } o.material = m; }); return g;
 }
 
