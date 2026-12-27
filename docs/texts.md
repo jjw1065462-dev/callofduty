@@ -3024,291 +3024,291 @@ T1451 | 베어
 _기타 게임 문구_
 
 T1452 | 헤이즈
-↳ 이름 — `{ id: 'hayes', name:` (js/campaign/prologue.js:14)
+↳ 이름 — `{ id: 'hayes', name:` (js/campaign/prologue.js:19)
 T1453 | 헤이즈 중사
-↳ 이름 — `{ id: 'hayes', name: '헤이즈', full:` (js/campaign/prologue.js:14)
+↳ 이름 — `{ id: 'hayes', name: '헤이즈', full:` (js/campaign/prologue.js:19)
 T1454 | 부소대장
-↳ 역할 — ` id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role:` (js/campaign/prologue.js:14)
+↳ 역할 — ` id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role:` (js/campaign/prologue.js:19)
 T1455 | 휘태커
-↳ 이름 — `{ id: 'whitaker', name:` (js/campaign/prologue.js:16)
+↳ 이름 — `{ id: 'whitaker', name:` (js/campaign/prologue.js:21)
 T1456 | 휘태커 하사
-↳ 이름 — `{ id: 'whitaker', name: '휘태커', full:` (js/campaign/prologue.js:16)
+↳ 이름 — `{ id: 'whitaker', name: '휘태커', full:` (js/campaign/prologue.js:21)
 T1457 | 분대장
-↳ 역할 — `: 'whitaker', name: '휘태커', full: '휘태커 하사', role:` (js/campaign/prologue.js:16)
+↳ 역할 — `: 'whitaker', name: '휘태커', full: '휘태커 하사', role:` (js/campaign/prologue.js:21)
 T1458 | 파커
-↳ 이름 — `{ id: 'parker', name:` (js/campaign/prologue.js:18)
+↳ 이름 — `{ id: 'parker', name:` (js/campaign/prologue.js:23)
 T1459 | 파커 상병
-↳ 이름 — `{ id: 'parker', name: '파커', full:` (js/campaign/prologue.js:18)
+↳ 이름 — `{ id: 'parker', name: '파커', full:` (js/campaign/prologue.js:23)
 T1460 | 정찰병
-↳ 역할 — `{ id: 'parker', name: '파커', full: '파커 상병', role:` (js/campaign/prologue.js:18)
+↳ 역할 — `{ id: 'parker', name: '파커', full: '파커 상병', role:` (js/campaign/prologue.js:23)
 T1461 | 콜린스
-↳ 이름 — `{ id: 'collins', name:` (js/campaign/prologue.js:20)
+↳ 이름 — `{ id: 'collins', name:` (js/campaign/prologue.js:25)
 T1462 | 콜린스 이병
-↳ 이름 — `{ id: 'collins', name: '콜린스', full:` (js/campaign/prologue.js:20)
+↳ 이름 — `{ id: 'collins', name: '콜린스', full:` (js/campaign/prologue.js:25)
 T1463 | 소총수
-↳ 역할 — `d: 'collins', name: '콜린스', full: '콜린스 이병', role:` (js/campaign/prologue.js:20)
+↳ 역할 — `d: 'collins', name: '콜린스', full: '콜린스 이병', role:` (js/campaign/prologue.js:25)
 T1464 | 오티즈
-↳ 이름 — `{ id: 'ortiz', name:` (js/campaign/prologue.js:22)
+↳ 이름 — `{ id: 'ortiz', name:` (js/campaign/prologue.js:27)
 T1465 | 오티즈 병장
-↳ 이름 — `{ id: 'ortiz', name: '오티즈', full:` (js/campaign/prologue.js:22)
+↳ 이름 — `{ id: 'ortiz', name: '오티즈', full:` (js/campaign/prologue.js:27)
 T1466 | 의무병
-↳ 역할 — ` id: 'ortiz', name: '오티즈', full: '오티즈 병장', role:` (js/campaign/prologue.js:22)
+↳ 역할 — ` id: 'ortiz', name: '오티즈', full: '오티즈 병장', role:` (js/campaign/prologue.js:27)
 T1467 | 로하스
-↳ 이름 — `{ id: 'rojas', name:` (js/campaign/prologue.js:24)
+↳ 이름 — `{ id: 'rojas', name:` (js/campaign/prologue.js:29)
 T1468 | 로하스 상병
-↳ 이름 — `{ id: 'rojas', name: '로하스', full:` (js/campaign/prologue.js:24)
+↳ 이름 — `{ id: 'rojas', name: '로하스', full:` (js/campaign/prologue.js:29)
 T1469 | 소총수
-↳ 역할 — ` id: 'rojas', name: '로하스', full: '로하스 상병', role:` (js/campaign/prologue.js:24)
+↳ 역할 — ` id: 'rojas', name: '로하스', full: '로하스 상병', role:` (js/campaign/prologue.js:29)
 T1470 | 그랜트
-↳ 이름 — `{ id: 'grant', name:` (js/campaign/prologue.js:26)
+↳ 이름 — `{ id: 'grant', name:` (js/campaign/prologue.js:31)
 T1471 | 그랜트 일병
-↳ 이름 — `{ id: 'grant', name: '그랜트', full:` (js/campaign/prologue.js:26)
+↳ 이름 — `{ id: 'grant', name: '그랜트', full:` (js/campaign/prologue.js:31)
 T1472 | 통신병
-↳ 역할 — ` id: 'grant', name: '그랜트', full: '그랜트 일병', role:` (js/campaign/prologue.js:26)
+↳ 역할 — ` id: 'grant', name: '그랜트', full: '그랜트 일병', role:` (js/campaign/prologue.js:31)
 T1473 | 베넷
-↳ 이름 — `{ id: 'bennett', name:` (js/campaign/prologue.js:28)
+↳ 이름 — `{ id: 'bennett', name:` (js/campaign/prologue.js:33)
 T1474 | 베넷 상병
-↳ 이름 — `{ id: 'bennett', name: '베넷', full:` (js/campaign/prologue.js:28)
+↳ 이름 — `{ id: 'bennett', name: '베넷', full:` (js/campaign/prologue.js:33)
 T1475 | 유탄수
-↳ 역할 — ` id: 'bennett', name: '베넷', full: '베넷 상병', role:` (js/campaign/prologue.js:28)
+↳ 역할 — ` id: 'bennett', name: '베넷', full: '베넷 상병', role:` (js/campaign/prologue.js:33)
 T1476 | 맥케이
-↳ 이름 — `{ id: 'mckay', name:` (js/campaign/prologue.js:30)
+↳ 이름 — `{ id: 'mckay', name:` (js/campaign/prologue.js:35)
 T1477 | 맥케이 일병
-↳ 이름 — `{ id: 'mckay', name: '맥케이', full:` (js/campaign/prologue.js:30)
+↳ 이름 — `{ id: 'mckay', name: '맥케이', full:` (js/campaign/prologue.js:35)
 T1478 | 기관총 사수
-↳ 역할 — ` id: 'mckay', name: '맥케이', full: '맥케이 일병', role:` (js/campaign/prologue.js:30)
+↳ 역할 — ` id: 'mckay', name: '맥케이', full: '맥케이 일병', role:` (js/campaign/prologue.js:35)
 T1479 | 도일
-↳ 문구 — `...[['doyle',` (js/campaign/prologue.js:32)
+↳ 문구 — `...[['doyle',` (js/campaign/prologue.js:37)
 T1480 | 하퍼
-↳ 문구 — `...[['doyle', '도일', 's04+m16', 1.0], ['harper',` (js/campaign/prologue.js:32)
+↳ 문구 — `...[['doyle', '도일', 's04+m16', 1.0], ['harper',` (js/campaign/prologue.js:37)
 T1481 | 웹
-↳ 문구 — `.0], ['harper', '하퍼', 's01+m08', 0.97], ['webb',` (js/campaign/prologue.js:32)
+↳ 문구 — `.0], ['harper', '하퍼', 's01+m08', 0.97], ['webb',` (js/campaign/prologue.js:37)
 T1482 | 리드
-↳ 문구 — ` 0.97], ['webb', '웹', 's03+o01', 1.03], ['reed',` (js/campaign/prologue.js:32)
+↳ 문구 — ` 0.97], ['webb', '웹', 's03+o01', 1.03], ['reed',` (js/campaign/prologue.js:37)
 T1483 |  일병
-↳ 문구 — ` name, face, h], i) => ({ id, name, full: name +` (js/campaign/prologue.js:32)
+↳ 문구 — ` name, face, h], i) => ({ id, name, full: name +` (js/campaign/prologue.js:37)
 T1484 | 2분대
-↳ 역할 — `h], i) => ({ id, name, full: name + ' 일병', role:` (js/campaign/prologue.js:32)
+↳ 역할 — `h], i) => ({ id, name, full: name + ' 일병', role:` (js/campaign/prologue.js:37)
 T1485 | 대대 본부
-↳ 문구 — `const HQ =` (js/campaign/prologue.js:35)
+↳ 문구 — `const HQ =` (js/campaign/prologue.js:40)
 T1486 | 헤이즈 중사
-↳ 문구 — `const HQ = '대대 본부', H =` (js/campaign/prologue.js:35)
+↳ 문구 — `const HQ = '대대 본부', H =` (js/campaign/prologue.js:40)
 T1487 | 휘태커 하사
-↳ 문구 — `const HQ = '대대 본부', H = '헤이즈 중사', W =` (js/campaign/prologue.js:35)
+↳ 문구 — `const HQ = '대대 본부', H = '헤이즈 중사', W =` (js/campaign/prologue.js:40)
 T1488 | 레이스
-↳ 문구 — `t HQ = '대대 본부', H = '헤이즈 중사', W = '휘태커 하사', ME =` (js/campaign/prologue.js:35)
+↳ 문구 — `t HQ = '대대 본부', H = '헤이즈 중사', W = '휘태커 하사', ME =` (js/campaign/prologue.js:40)
 T1489 | 오티즈 병장
-↳ 문구 — `부', H = '헤이즈 중사', W = '휘태커 하사', ME = '레이스', OZ =` (js/campaign/prologue.js:35)
+↳ 문구 — `부', H = '헤이즈 중사', W = '휘태커 하사', ME = '레이스', OZ =` (js/campaign/prologue.js:40)
 T1490 | 콜린스 이병
-↳ 문구 — `', W = '휘태커 하사', ME = '레이스', OZ = '오티즈 병장', CO =` (js/campaign/prologue.js:35)
+↳ 문구 — `', W = '휘태커 하사', ME = '레이스', OZ = '오티즈 병장', CO =` (js/campaign/prologue.js:40)
 T1491 | 그랜트 일병
-↳ 문구 — `, ME = '레이스', OZ = '오티즈 병장', CO = '콜린스 이병', GR =` (js/campaign/prologue.js:35)
+↳ 문구 — `, ME = '레이스', OZ = '오티즈 병장', CO = '콜린스 이병', GR =` (js/campaign/prologue.js:40)
 T1492 | 콜드웰
-↳ 문구 — `Z = '오티즈 병장', CO = '콜린스 이병', GR = '그랜트 일병', EN =` (js/campaign/prologue.js:35)
+↳ 문구 — `Z = '오티즈 병장', CO = '콜린스 이병', GR = '그랜트 일병', EN =` (js/campaign/prologue.js:40)
 T1493 | 에즈라 콜드웰
-↳ 이름 — ` cz - 2.2], yaw: PI, leash: 10, vip: true, name:` (js/campaign/prologue.js:51)
+↳ 이름 — ` cz - 2.2], yaw: PI, leash: 10, vip: true, name:` (js/campaign/prologue.js:56)
 T1494 | 무장 조직 카론 · 지휘관
-↳ 역할 — `PI, leash: 10, vip: true, name: '에즈라 콜드웰', role:` (js/campaign/prologue.js:51)
+↳ 역할 — `PI, leash: 10, vip: true, name: '에즈라 콜드웰', role:` (js/campaign/prologue.js:56)
 T1495 | 해로 크릭
-↳ 제목 — `d: 'p1', no: 0, map: 'zone', story: 'p1', title:` (js/campaign/prologue.js:56)
+↳ 제목 — `d: 'p1', no: 0, map: 'zone', story: 'p1', title:` (js/campaign/prologue.js:61)
 T1496 | 프롤로그 1부
-↳ 부제 — `, map: 'zone', story: 'p1', title: '해로 크릭', sub:` (js/campaign/prologue.js:56)
+↳ 부제 — `, map: 'zone', story: 'p1', title: '해로 크릭', sub:` (js/campaign/prologue.js:61)
 T1497 | 버지니아주 해로 크릭
-↳ 작전 장소 — `ry: 'p1', title: '해로 크릭', sub: '프롤로그 1부', place:` (js/campaign/prologue.js:56)
+↳ 작전 장소 — `ry: 'p1', title: '해로 크릭', sub: '프롤로그 1부', place:` (js/campaign/prologue.js:61)
 T1498 | 갓 임관한 레이스 소위가 부소대장 헤이즈 중사와 함께 2소대를 이끌고 첫 전투에 나선다. 본대가 지나갈 길을 여덟 시까지 열어야 한다. 돌아올 거라고 생각하는 사람은 아무도 없다.
-↳ 설명 — `desc:` (js/campaign/prologue.js:57)
+↳ 설명 — `desc:` (js/campaign/prologue.js:62)
 T1499 | 해로 크릭
-↳ 문구 — `{ cp: [...P(...FT.start), 0], act: [1,` (js/campaign/prologue.js:61)
+↳ 문구 — `{ cp: [...P(...FT.start), 0], act: [1,` (js/campaign/prologue.js:66)
 T1500 | 소대를 이끌고 출발선까지 전진
-↳ 목표 표시 — `rt), 0], act: [1, '해로 크릭', 'HARROW CREEK'], obj:` (js/campaign/prologue.js:61)
+↳ 목표 표시 — `rt), 0], act: [1, '해로 크릭', 'HARROW CREEK'], obj:` (js/campaign/prologue.js:66)
 T1501 | 소대, 레이스 소위님 뒤로 붙어! 간격 벌리고!
-↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:62)
+↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:67)
 T1502 | 소위님, H 를 누르면 저희를 원하는 자리로 보내실 수 있습니다. 한 번 더 누르면 다시 따라붙습니다.
-↳ 무전 대사 — `radio: [[H, '소대, 레이스 소위님 뒤로 붙어! 간격 벌리고!'], [H,` (js/campaign/prologue.js:62)
+↳ 무전 대사 — `radio: [[H, '소대, 레이스 소위님 뒤로 붙어! 간격 벌리고!'], [H,` (js/campaign/prologue.js:67)
 T1503 | 들판을 건너 1차 방어선의 적 제압
-↳ 목표 표시 — `{ cp: [...P(roadX(114), 113), 0], obj:` (js/campaign/prologue.js:63)
+↳ 목표 표시 — `{ cp: [...P(roadX(114), 113), 0], obj:` (js/campaign/prologue.js:68)
 T1504 | 왼쪽 참호에 기관총 하나, 오른쪽에 하나. 포탄 구덩이랑 잔해를 타고 가야 합니다. 큰길로 뛰면 다 죽습니다.
-↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:64)
+↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:69)
 T1505 | 두 조로 나눈다. 한 조가 쏘면 한 조가 뛴다. 출발!
-↳ 무전 대사 — `나. 포탄 구덩이랑 잔해를 타고 가야 합니다. 큰길로 뛰면 다 죽습니다.'], [ME,` (js/campaign/prologue.js:64)
+↳ 무전 대사 — `나. 포탄 구덩이랑 잔해를 타고 가야 합니다. 큰길로 뛰면 다 죽습니다.'], [ME,` (js/campaign/prologue.js:69)
 T1506 | 절반 왔습니다! 멈추지 마십시오!
-↳ 무전 대사 — `triggers: [{ reach: [0, 84, 16], radio: [[H,` (js/campaign/prologue.js:65)
+↳ 무전 대사 — `triggers: [{ reach: [0, 84, 16], radio: [[H,` (js/campaign/prologue.js:70)
 T1507 | 수류탄! 참호 안으로 던져!
-↳ 무전 대사 — `지 마십시오!']] }, { reach: [0, 62, 18], radio: [[ME,` (js/campaign/prologue.js:65)
+↳ 무전 대사 — `지 마십시오!']] }, { reach: [0, 62, 18], radio: [[ME,` (js/campaign/prologue.js:70)
 T1508 | 1차 방어선 확보! …처음치고는 나쁘지 않으십니다, 소위님.
-↳ 무전 대사 — ` radio: [[ME, '수류탄! 참호 안으로 던져!']] }], done: [[H,` (js/campaign/prologue.js:65)
+↳ 무전 대사 — ` radio: [[ME, '수류탄! 참호 안으로 던져!']] }], done: [[H,` (js/campaign/prologue.js:70)
 T1509 | 마을 큰길로 진입
-↳ 목표 표시 — `{ cp: [...P(roadX(34) + 1, 33), 0], obj:` (js/campaign/prologue.js:66)
+↳ 목표 표시 — `{ cp: [...P(roadX(34) + 1, 33), 0], obj:` (js/campaign/prologue.js:71)
 T1510 | 2소대, 본대가 출발했다. 여덟 시까지 해로 크릭 다리 북쪽 장벽을 치워라. 지원 병력은 없다.
-↳ 무전 대사 — `radio: [[HQ,` (js/campaign/prologue.js:67)
+↳ 무전 대사 — `radio: [[HQ,` (js/campaign/prologue.js:72)
 T1511 | 너무 조용한데요, 소위님. 새소리도 안 들려요.
-↳ 무전 대사 — `덟 시까지 해로 크릭 다리 북쪽 장벽을 치워라. 지원 병력은 없다.', 6], [CO,` (js/campaign/prologue.js:67)
+↳ 무전 대사 — `덟 시까지 해로 크릭 다리 북쪽 장벽을 치워라. 지원 병력은 없다.', 6], [CO,` (js/campaign/prologue.js:72)
 T1512 | 콜린스, 입은 닫고 창문을 봐. …소위님은 제 옆에서 떨어지지 마십시오.
-↳ 무전 대사 — `다.', 6], [CO, '너무 조용한데요, 소위님. 새소리도 안 들려요.'], [H,` (js/campaign/prologue.js:67)
+↳ 무전 대사 — `다.', 6], [CO, '너무 조용한데요, 소위님. 새소리도 안 들려요.'], [H,` (js/campaign/prologue.js:72)
 T1513 | 매복에서 살아남기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:68)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:73)
 T1514 | 사격 중지! 사격 중지! …정리됐습니다. 소대, 인원 보고!
-↳ 목표 표시 — `mbush'], until: { kill: ['ambush'] }, done: [[W,` (js/campaign/prologue.js:68)
+↳ 목표 표시 — `mbush'], until: { kill: ['ambush'] }, done: [[W,` (js/campaign/prologue.js:73)
 T1515 | 콜린스에게 가기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:69)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:74)
 T1516 | 마을 북쪽 다리로 이동
-↳ 목표 표시 — `{ cp: [...P(roadX(-8), -8), 0], obj:` (js/campaign/prologue.js:70)
+↳ 목표 표시 — `{ cp: [...P(roadX(-8), -8), 0], obj:` (js/campaign/prologue.js:75)
 T1517 | 소위님, 본부입니다. 매복은 예상했던 일이라고… 계속 진행하랍니다.
-↳ 무전 대사 — `radio: [[GR,` (js/campaign/prologue.js:71)
+↳ 무전 대사 — `radio: [[GR,` (js/campaign/prologue.js:76)
 T1518 | …예상했는데 말을 안 했다는 거군. 알았다고 전해.
-↳ 무전 대사 — `, '소위님, 본부입니다. 매복은 예상했던 일이라고… 계속 진행하랍니다.'], [ME,` (js/campaign/prologue.js:71)
+↳ 무전 대사 — `, '소위님, 본부입니다. 매복은 예상했던 일이라고… 계속 진행하랍니다.'], [ME,` (js/campaign/prologue.js:76)
 T1519 | 개울 건너편 진지 제압
-↳ 목표 표시 — `{ cp: [...P(FT.bridge.x, -39), 0], obj:` (js/campaign/prologue.js:72)
+↳ 목표 표시 — `{ cp: [...P(FT.bridge.x, -39), 0], obj:` (js/campaign/prologue.js:77)
 T1520 | 건너편 콘크리트 벙커, 다리 오른쪽에 기관총! 다리 위는 숨을 데가 없습니다. 먼저 눌러 놓고 건너야 합니다.
-↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:73)
+↳ 무전 대사 — `radio: [[H,` (js/campaign/prologue.js:78)
 T1521 | 여기서 화력으로 누른다. 기관총이 조용해지면 내가 먼저 건너겠다.
-↳ 무전 대사 — `기관총! 다리 위는 숨을 데가 없습니다. 먼저 눌러 놓고 건너야 합니다.'], [ME,` (js/campaign/prologue.js:73)
+↳ 무전 대사 — `기관총! 다리 위는 숨을 데가 없습니다. 먼저 눌러 놓고 건너야 합니다.'], [ME,` (js/campaign/prologue.js:78)
 T1522 | 장벽에 폭약 설치
-↳ 목표 표시 — `{ cp: [...P(roadX(-78), -77), 0], obj:` (js/campaign/prologue.js:74)
+↳ 목표 표시 — `{ cp: [...P(roadX(-78), -77), 0], obj:` (js/campaign/prologue.js:79)
 T1523 | 장벽만 치우면 본대가 지나갈 수 있습니다. 폭약을 붙여 주십시오. 연결은 제가 합니다, 뛰지는 못해도 손은 멀쩡합니다.
-↳ 무전 대사 — `ge'], until: { interact: 'charge' }, radio: [[H,` (js/campaign/prologue.js:74)
+↳ 무전 대사 — `ge'], until: { interact: 'charge' }, radio: [[H,` (js/campaign/prologue.js:79)
 T1524 | 헤이즈가 폭약을 연결할 때까지 장벽 지키기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:75)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:80)
 T1525 | 폭약 연결
-↳ 항목 이름 — `[bx, bz - 14], until: { hold: { time: 38, label:` (js/campaign/prologue.js:75)
+↳ 항목 이름 — `[bx, bz - 14], until: { hold: { time: 38, label:` (js/campaign/prologue.js:80)
 T1526 | 적 예비대가 내려옵니다! 제가 연결하는 동안 앞을 막아 주십시오!
-↳ 무전 대사 — `e ? 4 : 6, gap: 2.4, minD: 18 } } }, radio: [[H,` (js/campaign/prologue.js:75)
+↳ 무전 대사 — `e ? 4 : 6, gap: 2.4, minD: 18 } } }, radio: [[H,` (js/campaign/prologue.js:80)
 T1527 | 연결됐습니다! 소위님, 먼저 다리로 가십시오! 바로 따라갑니다!
-↳ 무전 대사 — `비대가 내려옵니다! 제가 연결하는 동안 앞을 막아 주십시오!']], done: [[H,` (js/campaign/prologue.js:75)
+↳ 무전 대사 — `비대가 내려옵니다! 제가 연결하는 동안 앞을 막아 주십시오!']], done: [[H,` (js/campaign/prologue.js:80)
 T1528 | 장벽에서 물러나기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:76)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:81)
 T1529 | 소위님! 다리로 물러나셔야 터뜨립니다!
-↳ 무전 대사 — ` -57, 5.5] }, triggers: [{ after: 9, radio: [[H,` (js/campaign/prologue.js:76)
+↳ 무전 대사 — ` -57, 5.5] }, triggers: [{ after: 9, radio: [[H,` (js/campaign/prologue.js:81)
 T1530 | 2차 매복에서 살아남기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:77)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:82)
 T1531 | 정리됐습니다! 소위님, 부소대장님이…
-↳ 목표 표시 — `ush2'], until: { kill: ['ambush2'] }, done: [[W,` (js/campaign/prologue.js:77)
+↳ 목표 표시 — `ush2'], until: { kill: ['ambush2'] }, done: [[W,` (js/campaign/prologue.js:82)
 T1532 | 헤이즈에게 가기
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:78)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:83)
 T1533 | 격발기를 눌러 장벽 폭파
-↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:79)
+↳ 목표 표시 — `{ obj:` (js/campaign/prologue.js:84)
 T1534 | 남은 표적
-↳ 문구 — `{ cp: [...P(roadX(-90), -91), 0], act: [2,` (js/campaign/prologue.js:81)
+↳ 문구 — `{ cp: [...P(roadX(-90), -91), 0], act: [2,` (js/campaign/prologue.js:86)
 T1535 | 예비 진지 돌파
-↳ 목표 표시 — `0], act: [2, '남은 표적', 'HIGH-VALUE TARGET'], obj:` (js/campaign/prologue.js:81)
+↳ 목표 표시 — `0], act: [2, '남은 표적', 'HIGH-VALUE TARGET'], obj:` (js/campaign/prologue.js:86)
 T1536 | 2소대, 지휘소는 특수부대 표적이다. 그 자리에서 대기하라. 반복한다, 대기하라.
-↳ 무전 대사 — `radio: [[HQ,` (js/campaign/prologue.js:82)
+↳ 무전 대사 — `radio: [[HQ,` (js/campaign/prologue.js:87)
 T1537 | 본부, 감도가 나쁩니다. 다시 말해 주십시오.
-↳ 무전 대사 — `지휘소는 특수부대 표적이다. 그 자리에서 대기하라. 반복한다, 대기하라.'], [ME,` (js/campaign/prologue.js:82)
+↳ 무전 대사 — `지휘소는 특수부대 표적이다. 그 자리에서 대기하라. 반복한다, 대기하라.'], [ME,` (js/campaign/prologue.js:87)
 T1538 | …소위님, 감도는 다섯에 다섯입니다.
-↳ 무전 대사 — ` 대기하라.'], [ME, '본부, 감도가 나쁩니다. 다시 말해 주십시오.'], [W,` (js/campaign/prologue.js:82)
+↳ 무전 대사 — ` 대기하라.'], [ME, '본부, 감도가 나쁩니다. 다시 말해 주십시오.'], [W,` (js/campaign/prologue.js:87)
 T1539 | 예비 진지 정리. 다음이 마지막입니다.
-↳ 무전 대사 — `십시오.'], [W, '…소위님, 감도는 다섯에 다섯입니다.']], done: [[W,` (js/campaign/prologue.js:82)
+↳ 무전 대사 — `십시오.'], [W, '…소위님, 감도는 다섯에 다섯입니다.']], done: [[W,` (js/campaign/prologue.js:87)
 T1540 | 적 지휘소로 진입
-↳ 목표 표시 — `{ cp: [...P(roadX(-134), -133), 0], obj:` (js/campaign/prologue.js:83)
+↳ 목표 표시 — `{ cp: [...P(roadX(-134), -133), 0], obj:` (js/campaign/prologue.js:88)
 T1541 | 전 병력, 헬기가 올 때까지 농장을 지켜라. 저 소대는 이제 세 명뿐이다.
-↳ 무전 대사 — `], until: { reach: [gx, -146, 7] }, radio: [[EN,` (js/campaign/prologue.js:83)
+↳ 무전 대사 — `], until: { reach: [gx, -146, 7] }, radio: [[EN,` (js/campaign/prologue.js:88)
 T1542 | 세 명이나 남았지.
-↳ 무전 대사 — `까지 농장을 지켜라. 저 소대는 이제 세 명뿐이다.', null, true], [ME,` (js/campaign/prologue.js:83)
+↳ 무전 대사 — `까지 농장을 지켜라. 저 소대는 이제 세 명뿐이다.', null, true], [ME,` (js/campaign/prologue.js:88)
 T1543 | 농장의 호위 병력 제압
-↳ 목표 표시 — `{ cp: [...P(gx, -143), 0], obj:` (js/campaign/prologue.js:84)
+↳ 목표 표시 — `{ cp: [...P(gx, -143), 0], obj:` (js/campaign/prologue.js:89)
 T1544 | 왼쪽은 헛간, 오른쪽은 망루! 한꺼번에 들어가지 마십시오!
-↳ 무전 대사 — ` ['yard'] }, triggers: [{ after: 14, radio: [[W,` (js/campaign/prologue.js:84)
+↳ 무전 대사 — ` ['yard'] }, triggers: [{ after: 14, radio: [[W,` (js/campaign/prologue.js:89)
 T1545 | 본채에서 콜드웰 사살
-↳ 목표 표시 — `{ cp: [...P(4, -172), 0], obj:` (js/campaign/prologue.js:85)
+↳ 목표 표시 — `{ cp: [...P(4, -172), 0], obj:` (js/campaign/prologue.js:90)
 T1546 | 내가 본채로 들어간다. 둘은 앞뒤 문을 막아. 아무도 내보내지 마라.
-↳ 무전 대사 — `radio: [[ME,` (js/campaign/prologue.js:86)
+↳ 무전 대사 — `radio: [[ME,` (js/campaign/prologue.js:91)
 T1547 | …조심하십시오, 소위님.
-↳ 무전 대사 — `, '내가 본채로 들어간다. 둘은 앞뒤 문을 막아. 아무도 내보내지 마라.'], [W,` (js/campaign/prologue.js:86)
+↳ 무전 대사 — `, '내가 본채로 들어간다. 둘은 앞뒤 문을 막아. 아무도 내보내지 마라.'], [W,` (js/campaign/prologue.js:91)
 T1548 | 표적 사살. 콜드웰은 죽었다.
-↳ 무전 대사 — `도 내보내지 마라.'], [W, '…조심하십시오, 소위님.']], done: [[ME,` (js/campaign/prologue.js:86)
+↳ 무전 대사 — `도 내보내지 마라.'], [W, '…조심하십시오, 소위님.']], done: [[ME,` (js/campaign/prologue.js:91)
 T1549 | …해내셨습니다. 정말로 해내셨어요.
-↳ 무전 대사 — `오, 소위님.']], done: [[ME, '표적 사살. 콜드웰은 죽었다.'], [W,` (js/campaign/prologue.js:86)
+↳ 무전 대사 — `오, 소위님.']], done: [[ME, '표적 사살. 콜드웰은 죽었다.'], [W,` (js/campaign/prologue.js:91)
 T1550 | 격발기 누르기
-↳ 항목 이름 — `os: V(...P(bx, bz + 14)), enabled: false, label:` (js/campaign/prologue.js:95)
+↳ 항목 이름 — `os: V(...P(bx, bz + 14)), enabled: false, label:` (js/campaign/prologue.js:100)
 T1551 | 폭파
-↳ 상호작용·항목 이름 — `z + 14)), enabled: false, label: '격발기 누르기', act:` (js/campaign/prologue.js:95)
+↳ 상호작용·항목 이름 — `z + 14)), enabled: false, label: '격발기 누르기', act:` (js/campaign/prologue.js:100)
 T1552 | 소위님! 소위님, 일어나세요! 여기 있으면…
-↳ 무전 대사 — `[1.4, () => s.say(CO,` (js/campaign/prologue.js:145)
+↳ 무전 대사 — `[1.4, () => s.say(CO,` (js/campaign/prologue.js:150)
 T1553 | 매복이다! 양쪽 건물! 엄폐해! 엄폐!
-↳ 무전 대사 — `[4.6, () => s.say(W,` (js/campaign/prologue.js:153)
+↳ 무전 대사 — `[4.6, () => s.say(W,` (js/campaign/prologue.js:158)
 T1554 | 레이스! …레이스, 나 봐! 정신 차려!
-↳ 문구 — `.position.z)), crouch: true, aim: 0 }; s.line(H,` (js/campaign/prologue.js:154)
+↳ 문구 — `.position.z)), crouch: true, aim: 0 }; s.line(H,` (js/campaign/prologue.js:159)
 T1555 | 헤이즈! 맞았어?
-↳ 문구 — `[7.5, () => s.line(ME,` (js/campaign/prologue.js:158)
+↳ 문구 — `[7.5, () => s.line(ME,` (js/campaign/prologue.js:163)
 T1556 | …스친 겁니다. 움직이십시오, 소위님. 어서!
-↳ 문구 — `[9.2, () => { s.line(H,` (js/campaign/prologue.js:159)
+↳ 문구 — `[9.2, () => { s.line(H,` (js/campaign/prologue.js:164)
 T1557 | 콜린스! 나 봐, 눈 감지 마! 지혈하고 있어, 괜찮아!
-↳ 무전 대사 — `on(V()).add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ,` (js/campaign/prologue.js:162)
+↳ 무전 대사 — `on(V()).add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ,` (js/campaign/prologue.js:167)
 T1558 | 맥케이! 베넷! …대답이 없습니다! 2분대도 안 보입니다!
-↳ 무전 대사 — `[16, () => s.say(GR,` (js/campaign/prologue.js:164)
+↳ 무전 대사 — `[16, () => s.say(GR,` (js/campaign/prologue.js:169)
 T1559 | 숨이… 숨이 안 쉬어져요…
-↳ 무전 대사 — `[22, () => s.say(CO,` (js/campaign/prologue.js:165)
+↳ 무전 대사 — `[22, () => s.say(CO,` (js/campaign/prologue.js:170)
 T1560 | 소위님! 여기로 와 주십시오! 콜린스가…
-↳ 무전 대사 — `s.say(OZ,` (js/campaign/prologue.js:172)
+↳ 무전 대사 — `s.say(OZ,` (js/campaign/prologue.js:177)
 T1561 | 소위님… 다들… 괜찮습니까?
-↳ 문구 — `[0.6, () => s.line(CO,` (js/campaign/prologue.js:177)
+↳ 문구 — `[0.6, () => s.line(CO,` (js/campaign/prologue.js:182)
 T1562 | 다 괜찮아. 말하지 마, 콜린스. 후송차가 오고 있다.
-↳ 문구 — `[3.8, () => s.line(ME,` (js/campaign/prologue.js:178)
+↳ 문구 — `[3.8, () => s.line(ME,` (js/campaign/prologue.js:183)
 T1563 | 동생한테… 졸업식… 못 가서 미안하다고…
-↳ 문구 — `o.reach = hand; cl.actor.cough = 0.3; s.line(CO,` (js/campaign/prologue.js:179)
+↳ 문구 — `o.reach = hand; cl.actor.cough = 0.3; s.line(CO,` (js/campaign/prologue.js:184)
 T1564 | …맥이 없습니다. 전사했습니다.
-↳ 문구 — `aim: 0, look: [face().x, face().z] }; s.line(OZ,` (js/campaign/prologue.js:181)
+↳ 문구 — `aim: 0, look: [face().x, face().z] }; s.line(OZ,` (js/campaign/prologue.js:186)
 T1565 | 2분대
-↳ 문구 — `des(a.def.id)), n = L.filter(a => a.def.role ===` (js/campaign/prologue.js:182)
+↳ 문구 — `des(a.def.id)), n = L.filter(a => a.def.role ===` (js/campaign/prologue.js:187)
 T1566 | 전사 · 
-↳ 화면 알림 — ` => a.def.role === '2분대').length; s.o.hud.toast(` (js/campaign/prologue.js:182)
+↳ 화면 알림 — ` => a.def.role === '2분대').length; s.o.hud.toast(` (js/campaign/prologue.js:187)
 T1567 | 2분대
-↳ 화면 알림 — `hud.toast('전사 · ' + L.filter(a => a.def.role !==` (js/campaign/prologue.js:182)
+↳ 화면 알림 — `hud.toast('전사 · ' + L.filter(a => a.def.role !==` (js/campaign/prologue.js:187)
 T1568 |  외 2분대 ${n}명
-↳ 화면 알림 — `= '2분대').map(a => a.def.name).join(' · ') + (n ?` (js/campaign/prologue.js:182)
+↳ 화면 알림 — `= '2분대').map(a => a.def.name).join(' · ') + (n ?` (js/campaign/prologue.js:187)
 T1569 | 중사님… 가슴이 피투성이입니다. 보여 주십시오.
-↳ 문구 — `.4, look: [h.x, h.z], stop: 0.3 }); } s.line(OZ,` (js/campaign/prologue.js:183)
+↳ 문구 — `.4, look: [h.x, h.z], stop: 0.3 }); } s.line(OZ,` (js/campaign/prologue.js:188)
 T1570 | 스친 거라니까. 콜린스나 덮어 줘, 오티즈.
-↳ 문구 — `{ if (hy?.actor) hy.actor.cough = 0.1; s.line(H,` (js/campaign/prologue.js:185)
+↳ 문구 — `{ if (hy?.actor) hy.actor.cough = 0.1; s.line(H,` (js/campaign/prologue.js:190)
 T1571 | 소위님… 폐를 뚫었습니다. 지금 후송하지 못하면… 한 시간도 어렵습니다.
-↳ 문구 — `[22, () => s.line(OZ,` (js/campaign/prologue.js:186)
+↳ 문구 — `[22, () => s.line(OZ,` (js/campaign/prologue.js:191)
 T1572 | 다 들립니다. …걸을 수 있습니다. 사십 분 뒤면 본대가 이 길로 들어옵니다.
-↳ 문구 — `{ if (hy?.actor) hy.actor.cough = 0.2; s.line(H,` (js/campaign/prologue.js:187)
+↳ 문구 — `{ if (hy?.actor) hy.actor.cough = 0.2; s.line(H,` (js/campaign/prologue.js:192)
 T1573 | …내 옆에서 떨어지지 마.
-↳ 문구 — `apons.cineDown = 0; b.noTags = false; s.line(ME,` (js/campaign/prologue.js:189)
+↳ 문구 — `apons.cineDown = 0; b.noTags = false; s.line(ME,` (js/campaign/prologue.js:194)
 T1574 | 그거, 제가 하려던 말입니다.
-↳ 문구 — `[33.2, () => s.line(H,` (js/campaign/prologue.js:190)
+↳ 문구 — `[33.2, () => s.line(H,` (js/campaign/prologue.js:195)
 T1575 | 아까… 이름으로 부른 건 잊어 주십시오.
-↳ 이름 — `!hy?.alive) return; s.seq([[0.5, () => s.line(H,` (js/campaign/prologue.js:196)
+↳ 이름 — `!hy?.alive) return; s.seq([[0.5, () => s.line(H,` (js/campaign/prologue.js:201)
 T1576 | 싫은데.
-↳ 이름 — `으로 부른 건 잊어 주십시오.', 2.8)], [3.8, () => s.line(ME,` (js/campaign/prologue.js:196)
+↳ 이름 — `으로 부른 건 잊어 주십시오.', 2.8)], [3.8, () => s.line(ME,` (js/campaign/prologue.js:201)
 T1577 | …명령 불복종으로 적어 두겠습니다.
-↳ 이름 — `{ if (hy.actor) hy.actor.cough = 0.15; s.line(H,` (js/campaign/prologue.js:196)
+↳ 이름 — `{ if (hy.actor) hy.actor.cough = 0.15; s.line(H,` (js/campaign/prologue.js:201)
 T1578 | 본부! 본부! 2차 매복이다! 지원을…
-↳ 무전 대사 — `[0.9, () => s.say(GR,` (js/campaign/prologue.js:218)
+↳ 무전 대사 — `[0.9, () => s.say(GR,` (js/campaign/prologue.js:223)
 T1579 | 레이스!
-↳ 문구 — `ot, { run: true, sp: 5, stop: 0.35 }); s.line(H,` (js/campaign/prologue.js:219)
+↳ 문구 — `ot, { run: true, sp: 5, stop: 0.35 }); s.line(H,` (js/campaign/prologue.js:224)
 T1580 | 헤이즈!!
-↳ 문구 — `[4.4, () => { s.line(ME,` (js/campaign/prologue.js:223)
+↳ 문구 — `[4.4, () => { s.line(ME,` (js/campaign/prologue.js:228)
 T1581 | 양쪽 둑이다! 개울 밑에서 올라온다! 소위님, 응사하십시오!
-↳ 무전 대사 — `layer.locked = 0; weapons.cineDown = 0; s.say(W,` (js/campaign/prologue.js:225)
+↳ 무전 대사 — `layer.locked = 0; weapons.cineDown = 0; s.say(W,` (js/campaign/prologue.js:230)
 T1582 | 중사님! 제가 누르고 있습니다! 소위님, 놈들을 막아 주십시오!
-↳ 무전 대사 — `belly().add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ,` (js/campaign/prologue.js:226)
+↳ 무전 대사 — `belly().add(V(0, 0.12, 0)), d: 0.52 }; s.say(OZ,` (js/campaign/prologue.js:231)
 T1583 | 소위님… 중사님이 찾으십니다.
-↳ 무전 대사 — `s.say(OZ,` (js/campaign/prologue.js:235)
+↳ 무전 대사 — `s.say(OZ,` (js/campaign/prologue.js:240)
 T1584 | 오티즈… 됐어. 그만해.
-↳ 문구 — `[0.8, () => s.line(H,` (js/campaign/prologue.js:239)
+↳ 문구 — `[0.8, () => s.line(H,` (js/campaign/prologue.js:244)
 T1585 | 격발기… 여기요. 직접 누르셔야 합니다.
-↳ 문구 — `?.clacker?.(hy); hy.actor.cough = 0.3; s.line(H,` (js/campaign/prologue.js:240)
+↳ 문구 — `?.clacker?.(hy); hy.actor.cough = 0.3; s.line(H,` (js/campaign/prologue.js:245)
 T1586 | 받았어. 이제 버텨, 헤이즈. 명령이야.
-↳ 문구 — `[7.2, () => s.line(ME,` (js/campaign/prologue.js:242)
+↳ 문구 — `[7.2, () => s.line(ME,` (js/campaign/prologue.js:247)
 T1587 | …그 명령은 못 지키겠습니다.
-↳ 문구 — `[10.6, () => { hy.actor.cough = 0.2; s.line(H,` (js/campaign/prologue.js:243)
+↳ 문구 — `[10.6, () => { hy.actor.cough = 0.2; s.line(H,` (js/campaign/prologue.js:248)
 T1588 | 커피… 두 잔 산다고 하셨는데.
-↳ 문구 — `[14.0, () => s.line(H,` (js/campaign/prologue.js:244)
+↳ 문구 — `[14.0, () => s.line(H,` (js/campaign/prologue.js:249)
 T1589 | 살게. 몇 잔이든 살 테니까… 눈 감지 마.
-↳ 문구 — `7.2, () => { hy.actor.o.reach = hand; s.line(ME,` (js/campaign/prologue.js:245)
+↳ 문구 — `7.2, () => { hy.actor.o.reach = hand; s.line(ME,` (js/campaign/prologue.js:250)
 T1590 | …살아서 가요, 레이스.
-↳ 문구 — `[21.0, () => { hy.actor.cough = 0.4; s.line(H,` (js/campaign/prologue.js:246)
+↳ 문구 — `[21.0, () => { hy.actor.cough = 0.4; s.line(H,` (js/campaign/prologue.js:251)
 T1591 | …중사님. 중사님!
-↳ 문구 — `aim: 0, look: [face().x, face().z] }; s.line(OZ,` (js/campaign/prologue.js:248)
+↳ 문구 — `aim: 0, look: [face().x, face().z] }; s.line(OZ,` (js/campaign/prologue.js:253)
 T1592 | 전사 · 로하스 · 그랜트 · 헤이즈 중사 — 남은 사람 셋
-↳ 화면 알림 — `b.kill('hayes', { quiet: true }); s.o.hud.toast(` (js/campaign/prologue.js:249)
+↳ 화면 알림 — `b.kill('hayes', { quiet: true }); s.o.hud.toast(` (js/campaign/prologue.js:254)
 T1593 | 소위님… 본대가 다리 앞까지 왔습니다.
-↳ 무전 대사 — `전사 · 로하스 · 그랜트 · 헤이즈 중사 — 남은 사람 셋', 6); s.say(W,` (js/campaign/prologue.js:249)
+↳ 무전 대사 — `전사 · 로하스 · 그랜트 · 헤이즈 중사 — 남은 사람 셋', 6); s.say(W,` (js/campaign/prologue.js:254)
 T1594 | …모두 엎드려.
-↳ 무전 대사 — `st(), pl = s.o.player, c = s.o.camera; s.say(ME,` (js/campaign/prologue.js:254)
+↳ 무전 대사 — `st(), pl = s.o.player, c = s.o.camera; s.say(ME,` (js/campaign/prologue.js:259)
 
 ## js/campaign/scenes1.js
 _기타 게임 문구_
@@ -3448,21 +3448,21 @@ T1657 | 계급  대위
 _기타 게임 문구_
 
 T1658 | 레이스
-↳ 화면 문구 — ` = text; this.sub.classList.toggle('me', who ===` (js/campaign/story.js:65)
+↳ 화면 문구 — ` = text; this.sub.classList.toggle('me', who ===` (js/campaign/story.js:66)
 T1659 | ${s.def.name}, 맞았습니다! 누가 좀 가 봐!
-↳ 무전 대사 — `this.battle.up[0]; if (m) this.say(m.def.full, [` (js/campaign/story.js:71)
+↳ 무전 대사 — `this.battle.up[0]; if (m) this.say(m.def.full, [` (js/campaign/story.js:72)
 T1660 | ${s.def.name} 쓰러졌습니다! 의무병!
-↳ 무전 대사 — `(m.def.full, ['${s.def.name}, 맞았습니다! 누가 좀 가 봐!',` (js/campaign/story.js:71)
+↳ 무전 대사 — `(m.def.full, ['${s.def.name}, 맞았습니다! 누가 좀 가 봐!',` (js/campaign/story.js:72)
 T1661 | ${s.def.name}이 피를 흘립니다. 엄호해!
-↳ 무전 대사 — `맞았습니다! 누가 좀 가 봐!', '${s.def.name} 쓰러졌습니다! 의무병!',` (js/campaign/story.js:71)
+↳ 무전 대사 — `맞았습니다! 누가 좀 가 봐!', '${s.def.name} 쓰러졌습니다! 의무병!',` (js/campaign/story.js:72)
 T1662 | ${s.def.name}… 숨이 멎었습니다.
-↳ 무전 대사 — `; if (m) setTimeout(() => this.say(m.def.full, [` (js/campaign/story.js:73)
+↳ 무전 대사 — `; if (m) setTimeout(() => this.say(m.def.full, [` (js/campaign/story.js:74)
 T1663 | ${s.def.name}을 잃었습니다, 소위님.
-↳ 무전 대사 — `his.say(m.def.full, ['${s.def.name}… 숨이 멎었습니다.',` (js/campaign/story.js:73)
+↳ 무전 대사 — `his.say(m.def.full, ['${s.def.name}… 숨이 멎었습니다.',` (js/campaign/story.js:74)
 T1664 | ${s.def.name}… 젠장. 계속 갑시다.
-↳ 무전 대사 — `name}… 숨이 멎었습니다.', '${s.def.name}을 잃었습니다, 소위님.',` (js/campaign/story.js:73)
+↳ 무전 대사 — `name}… 숨이 멎었습니다.', '${s.def.name}을 잃었습니다, 소위님.',` (js/campaign/story.js:74)
 T1665 | 전사 · ${s.def.full || s.def.name}
-↳ 무전 대사 — `or(Math.random() * 3)]), 900); this.o.hud.toast(` (js/campaign/story.js:73)
+↳ 무전 대사 — `or(Math.random() * 3)]), 900); this.o.hud.toast(` (js/campaign/story.js:74)
 
 ## js/enemies/boss.js
 _기타 게임 문구_
@@ -3496,7 +3496,7 @@ T1677 | 오른쪽 정강이
 _기타 게임 문구_
 
 T1678 | );\n  };\n  m.customProgramCacheKey = () => 'clothDye' + (kef ? 'K' : low ? 'L' : 'H');\n  return m;\n}\n\n// 병사 조끼만 떼어 낸 그물 (사람 모델의 뼈대 번호로). soldier: 장비를 입힌 병사 템플릿, tpl: 사람을 입힐 템플릿\nexport function vestFrom(soldier, tpl, lod = 1) {\n  const src = soldier.layerCtx.root.getObjectByName('gear_cloth'); if (!src) return null;\n  const ls = wornLods(src.geometry) || [src.geometry], g = ls[Math.min(lod, ls.length - 1)], A = g.attributes, ix = g.index.array, gid = A.gid.array;\n  const to = new Map(), idx = []; for (let f = 0; f < ix.length; f += 3) if (Math.round(gid[ix[f]]) === GEAR_ID.vest) for (let k = 0; k < 3; k++) { const v = ix[f + k]; if (!to.has(v)) to.set(v, to.size); idx.push(to.get(v)); }\n  if (!idx.length) return null;\n  const n = to.size, o = new THREE.BufferGeometry(), B0 = soldier.layerCtx.skeleton.bones, by = new Map(tpl.layerCtx.skeleton.bones.map((b, i) => [b.name, i])), map = B0.map(b => { for (let q = b; q; q = q.parent) if (by.has(q.name)) return by.get(q.name); return 0; });\n  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), G = new Float32Array(n).fill(GEAR_ID.vest);\n  for (const [v, i] of to) {\n    for (let k = 0; k < 3; k++) { N[i * 3 + k] = A.normal.array[v * 3 + k]; P[i * 3 + k] = A.position.array[v * 3 + k] + N[i * 3 + k] * 0.006; }\n    U[i * 2] = A.uv.array[v * 2]; U[i * 2 + 1] = A.uv.array[v * 2 + 1];\n    for (let k = 0; k < 4; k++) { SI[i * 4 + k] = map[A.skinIndex.array[v * 4 + k]]; SW[i * 4 + k] = A.skinWeight.array[v * 4 + k] / 255; }\n  }\n  o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.BufferAttribute(U, 2));\n  o.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); o.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); o.setAttribute('gid', new THREE.BufferAttribute(G, 1)); o.setIndex(idx);\n  o.computeBoundingSphere();\n  return { geo: o, mat: src.material };\n}\nconst VTINT = [[0, 0, 0, 0], [0.3, 0.22, 0.12, 0.85], [0.1, 0.12, 0.07, 0.9], [0.2, 0.19, 0.16, 0.85]], vmats = [];   // 조끼 색: 검정 · 모래 · 국방 · 회갈\n\n// 복제한 병사 모델의 몸을 사람으로 바꿔 입힘 (같은 뼈대에 묶음)\nexport function wearPerson(model, fit, dye = null, vest = null) {\n  const body = model.getObjectByName('soldierBody');\n  const old = body.children.find(o => o.isSkinnedMesh);\n  // dye: 같은 모델을 두 번 쓸 때 옷(몸) 재질만 다른 색으로\n  const dyed = (q) => { const c = q.clone(); c.color.set(dye); return c; };\n  //   { c: 옷 색, k: 케피예 색 } 이면 손 · 신발은 두고 옷만 (중동 맵)\n  const mats = dye == null ? fit.mats : typeof dye === 'object' ? fit.mats.map(q => /keff/i.test(q.name) ? (dye.k ? clothDye(q, dye.k) : q) : q.name === 'body' && dye.c ? clothDye(q, dye.c, fit.id === 'a05') : q)\n    : fit.mats.map(q => /head|opacity/i.test(q.name) ? q : dyed(q));\n  const m = new THREE.SkinnedMesh(fit.geo, mats);\n  m.name = 'person'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;\n  for (const o of [...body.children]) body.remove(o);\n  body.add(m); m.bind(old.skeleton, old.bindMatrix); Eyes.on(m);\n  if (vest) {\n    const { geo, mat, tint } = vest, t = tint % VTINT.length, z = () => new THREE.Vector4(0, 0, 0, 0);\n    if (!vmats[t]) { const U = { uTint: { value: [z(), z(), new THREE.Vector4(...VTINT[t]), z(), z(), z()] }, uVest: { value: 1 } }; vmats[t] = mat.clone(); vmats[t].onBeforeCompile = (sh) => wornHook(sh, U); vmats[t].customProgramCacheKey = () => 'wornTint'; }\n    const v = new THREE.SkinnedMesh(geo, vmats[t]); v.name = 'vestOnly'; v.castShadow = v.receiveShadow = true; v.frustumCulled = false; body.add(v); v.bind(old.skeleton, old.bindMatrix);\n  }\n  return m;\n}\n
-↳ 문구 — `0.3)'}; if (!hand) diffuseColor.rgb *= uDye; }'}` (js/enemies/people.js:160)
+↳ 문구 — `0.3)'}; if (!hand) diffuseColor.rgb *= uDye; }'}` (js/enemies/people.js:164)
 
 ## js/enemies/vehicles.js
 _기타 게임 문구_

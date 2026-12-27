@@ -9,9 +9,14 @@ import { PLAYER_QUERY } from '../physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // 2소대 1분대 (key: 이야기 끝까지 살아 있어야 하는 사람)
+// 헤이즈의 뼈대: 캐릭터 시트에서 잰 관절 자리 (키 1.70m, T포즈, 왼쪽만)
+const HAYES = { hk: 0.94, hand: 0.94, pocket: [-0.075, 0, -0.125], J: {
+  Hips: [0, 0.915, -0.018], Spine: [0, 0.998, -0.016], Spine1: [0, 1.105, -0.016], Spine2: [0, 1.232, -0.008], Neck: [0, 1.412, -0.006], Head: [0, 1.549, -0.046], HeadTop_End: [0, 1.72, -0.02],
+  LeftShoulder: [-0.06, 1.388, 0.008], LeftArm: [-0.16, 1.352, 0.016], LeftForeArm: [-0.422, 1.352, 0.016], LeftHand: [-0.662, 1.352, 0.016],
+  LeftUpLeg: [-0.094, 0.865, -0.014], LeftLeg: [-0.106, 0.476, -0.01], LeftFoot: [-0.112, 0.092, 0.03], LeftToeBase: [-0.132, 0.013, -0.098], LeftToe_End: [-0.143, 0.014, -0.16] } };
 //   체격: h 키 · sh 어깨 너비 · girth 몸통 너비/두께 · 팔 · 다리 · 목 굵기, habit: 서 있는 버릇과 총 드는 법 (soldier.js habitPose)
 export const SQUAD = [
-  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's07+s20', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 0.945, sh: 0.86, girth: { w: 0.94, d: 0.97, waist: [0.94, 0.94], hip: [1, 1.02], arm: 0.9, fore: 0.9, hand: 0.88, foot: 0.95, leg: 1, shin: 0.96, neck: 0.8, head: 0.99 },   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
+  { id: 'hayes', name: '헤이즈', full: '헤이즈 중사', role: '부소대장', face: 's07+s21', hair: true, bare: true, woman: true, key: true, hp: 130, dmg: 1.1, h: 1, sh: 1, girth: { head: 1 }, frame: HAYES,   // 레이스의 부관: 허리를 곧게 펴고 늘 앞을 살핌, 총은 허리 앞에 낮게
     habit: { lean: -0.02, turn: 0.08, head: [0, 0.05, 0], look: 0.75, hip: [-0.02, 0.015], feet: [-0.05, -0.08, 0.04, 0.05], carry: { down: 0.68, yaw: 0.7, roll: 0.3, at: [0, -0.1, 0] } } },
   { id: 'whitaker', name: '휘태커', full: '휘태커 하사', role: '분대장', face: 's01', key: true, hp: 130, dmg: 1.15, h: 0.995, sh: 1.06, girth: { w: 1.09, d: 1.13, arm: 1.12, leg: 1.07, neck: 1.08 },   // 다부진 고참: 발을 넓게, 총구를 낮게
     habit: { lean: -0.03, head: [0.02, 0, 0], look: 0.35, hip: [0, 0.03], feet: [-0.07, -0.02, 0.07, 0.03], carry: { down: 0.82, yaw: 0.42, roll: 0.2 } } },

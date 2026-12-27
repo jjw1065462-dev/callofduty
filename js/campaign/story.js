@@ -5,6 +5,7 @@ import { Battle } from './battle.js';
 import { act, layRifle } from './act.js';
 import { Cutscene } from './cutscene.js';
 import { loadPerson, fitPerson, swapHead, bareHead } from '../enemies/people.js';
+import { personFrame } from '../enemies/operatorModel.js';
 import { postModel } from '../assets/postModel.js';
 import { R } from '../physics.js';
 
@@ -52,12 +53,12 @@ export class Story {
   // 소대원 얼굴 · 몸 (실사 군인 모델): def.face = '몸' | '몸+머리' (people.js swapHead). 못 받으면 기본 병사 몸으로
   async dress(defs) {
     if (this.o.lite) defs = defs.filter(d => !d.pc);
-    const T = this.o.civTpl, get = async (id, g) => fitPerson(await loadPerson(id), T, g); if (!T) return;
-    await Promise.all(defs.map(async (d) => { if (!d.face || d.look) return; try { const [a, b] = d.face.split('+'), A = await get(a, d.girth || null), B = b && await get(b, d.woman ? d.girth : null); let p = B ? swapHead(A, B, !!d.hair) : A; if (B && /^m/.test(b)) { const i = p.mats.length - 1, m = p.mats[i] = p.mats[i].clone(); m.color.set(d.tone || 0xd9c4b0); }   // 민간인 얼굴: 햇볕에 그을린 피부로
+    const T0 = this.o.civTpl, get = async (id, g, T) => fitPerson(await loadPerson(id), T, g); if (!T0) return;
+    await Promise.all(defs.map(async (d) => { if (!d.face || d.look) return; try { const T = d.frame ? (this.frames ||= new Map()).get(d.id) || this.frames.set(d.id, personFrame(T0, d.frame, d.id)).get(d.id) : T0, [a, b] = d.face.split('+'), A = await get(a, d.girth || null, T), B = b && await get(b, d.woman ? d.girth : null, T); let p = B ? swapHead(A, B, !!d.hair) : A; if (B && /^m/.test(b)) { const i = p.mats.length - 1, m = p.mats[i] = p.mats[i].clone(); m.color.set(d.tone || 0xd9c4b0); }   // 민간인 얼굴: 햇볕에 그을린 피부로
       if (d.bare) p = bareHead(p);   // 헬멧을 쓰지 않은 대원
-      d.look = { person: p, h: d.h || 1, build: 'sq', dye: d.dye || null, sh: d.sh || 1, habit: d.habit || null }; } catch (e) { console.warn('소대원 모델', d.id, e); } }));
+      d.look = { person: p, h: d.h || 1, build: 'sq', dye: d.dye || null, sh: d.sh || 1, habit: d.habit || null, tpl: d.frame ? { ...T, rifle: darkGun(T.rifle) } : null }; } catch (e) { console.warn('소대원 모델', d.id, e); } }));
   }
-  body(def) { return def.look ? { looks: [def.look], byBuild: { sq: this.sq ||= { ...this.o.civTpl, rifle: darkGun(this.o.civTpl.rifle) } } } : this.o.tpl; }
+  body(def) { return def.look ? { looks: [def.look], byBuild: { sq: def.look.tpl || (this.sq ||= { ...this.o.civTpl, rifle: darkGun(this.o.civTpl.rifle) }) } } : this.o.tpl; }
   // ───── 대본 도구 ─────
   seq(list, key = null) { if (key) this.seqs = this.seqs.filter(q => q.key !== key); this.seqs.push({ t: 0, list: [...list].sort((a, b) => a[0] - b[0]), key }); }
   say(who, text, dur = null, hostile = null) { this.o.comms.triggerRadioComms(who, text, dur, hostile); }
