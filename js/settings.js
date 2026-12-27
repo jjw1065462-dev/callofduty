@@ -51,9 +51,14 @@ if (forceLow) settings.quality = 'low';
 export const sessionLow = forceLow;
 
 // 테스트 모드 암호 코드: 맞게 넣은 기기에서만 켜 둘 수 있음 (예전에 켜 둔 것도 다시 넣어야 함)
-const TEST_KEY = 2347997513, codeHash = (s) => { let h = 2166136261; for (const c of 'cf.test.' + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return h >>> 0; };
+const TEST_KEY = 2347997513, codeHash = (s, salt = 'cf.test.') => { let h = 2166136261; for (const c of salt + s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return h >>> 0; };
 if (settings.testKey !== TEST_KEY) settings.unlockAll = false;
 export function enterTest(code) { if (codeHash(String(code)) !== TEST_KEY) return false; settings.testKey = TEST_KEY; setSetting('unlockAll', true); return true; }
+// 캠페인 잠금 (다듬는 동안): 암호 코드를 넣어야 들어감. 이 창을 닫을 때까지만 기억 (장마다 페이지가 새로 열리므로)
+export const CAMP_CODE = true;   // false 로 바꾸면 잠금이 없어짐
+const CAMP_KEY = 2878112630, CAMP_SS = 'cityfront.camp'; let campOk = false;
+export const campOpen = () => { if (!CAMP_CODE || campOk) return true; try { return sessionStorage.getItem(CAMP_SS) === String(CAMP_KEY); } catch (e) { return false; } };
+export function enterCamp(code) { if (codeHash(String(code), 'cf.camp.') !== CAMP_KEY) return false; campOk = true; try { sessionStorage.setItem(CAMP_SS, String(CAMP_KEY)); } catch (e) { /* 저장소 사용 불가: 이 페이지에서만 */ } return true; }
 delete settings.strongRecoil;   // v0.58.1: 반동을 줄이는 설정을 없앰 (모두 같은 반동)
 
 const subs = new Set();

@@ -1,7 +1,8 @@
 // CITY FRONT — 진입점, 게임 루프
 import * as THREE from 'three';
 import { initPhysics, Physics, PLAYER_QUERY, PLAYER_GROUPS } from './physics.js';
-import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHONE, sessionLow, holdSetting } from './settings.js';
+import { settings, onSettings, setSetting, device, loadBest, saveBest, LITE, PHONE, sessionLow, holdSetting, campOpen, enterCamp } from './settings.js';
+import { askCode } from './ui/codePad.js';
 import { Input } from './input.js';
 import { createMaterials } from './world/textures.js';
 import { createAssetKit } from './assets/index.js';
@@ -87,7 +88,7 @@ import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.68.2';
+export const VERSION = '0.68.3';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -128,7 +129,14 @@ war.onSent = (c) => { if (c.mo) eco.joinOrder(c.mo); };
 account.ready.then(() => war.sync(true));
 const loadStep = async (p, text) => { mark(text); $('loadFill').style.width = p * 100 + '%'; $('loadText').textContent = text; await nextFrame(); };
 
+// 캠페인 잠금: 로비의 CAMPAIGN 과 캠페인 주소(이야기 맵 · 항구 맵)로 바로 들어올 때 암호 코드를 물어봄
+const askCamp = () => campOpen() ? Promise.resolve(true) : askCode({ title: '캠페인 잠금', text: '지금 다듬는 중입니다<br>암호 코드 4자리를 입력하세요', check: enterCamp });
+
 async function boot() {
+  if ((STORY || CAMPUI) && !campOpen()) {   // 맵을 받기 전에 먼저 물어보고, 취소하면 로비로
+    $('loadText').textContent = '캠페인 잠금';
+    if (!await askCamp()) { location.replace(location.pathname); return; }
+  }
   await loadStep(0.1, '물리 엔진 준비 중…');
   await initPhysics();
   await loadStep(0.35, '그래픽 준비 중…');
@@ -1424,7 +1432,7 @@ async function boot() {
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
   const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '세계 수호 · 병사', raid: '현장 진압', pvez: '세계 수호', coop: '합동 정찰 · 같이 하기' };
-  let oprBackTo = 'camp';   // 대원 선택 화면에서 돌아갈 로비 패널
+  let oprBackTo = 'ops';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
     const panel0 = panel; panel = id;
     for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.classList.toggle('sel', b.dataset.panel === id);
@@ -1497,7 +1505,9 @@ async function boot() {
   hangar = setupHangarUI(eco, { audio, onChange: () => showBest() });
   onSettings((k) => { if (k === 'unlockAll' || k === '*') refreshEco(); });
   account.onChange = () => refreshEco();
-  for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
+  for (const b of document.querySelectorAll('#clMenu [data-panel]')) b.addEventListener('click', () => { if (b.dataset.panel === 'camp' && !campOpen()) { audio.init(); askCamp().then(ok => { campMark(); if (ok) setPanel('camp'); }); return; } if (b.dataset.panel === 'pass') ecoUI?.toStore(); setPanel(b.dataset.panel); });
+  campMark();
+  function campMark() { document.querySelector('#clMenu [data-panel="camp"]').classList.toggle('locked', !campOpen()); }
   const lobbyGo = (pt) => {
     if (panel === 'camp') { const c = chapter(); if (c.soon) { audio.hudBlip?.(0); hud.toast('다음 업데이트에서 이어집니다', 2.2); } else location.href = location.pathname + (c.url || '?map=zone&story=' + c.id); }
     else if (panel === 'ops') { if (opSel === 'pvez') { audio.init(); tryFull(); openWarMap({ pointer: pt }); } else start(opSel, pt); }
