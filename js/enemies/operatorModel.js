@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { clone as skClone } from '../../lib/jsm/utils/SkeletonUtils.js';
 import { registerLods } from '../gear-worn.js';
 import { LITE, PHONE } from '../settings.js';
+import { loadTextureAsync } from '../assets/texLoad.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), MX = 'mixamorig';
 export const OP_BODY = {   // hk: 키 비율(1.8m 기준) · sit: 바닥에 앉을 때 엉덩이 관절 높이 · curl: 총열을 감싸는 왼손가락을 더 굽히는 정도 (손이 클수록) · pocket: 개머리판을 대는 자리 (오른 어깨 관절 기준)
@@ -20,15 +21,15 @@ const get = (f, k) => fetch(u(f)).then(r => { if (!r.ok) throw new Error(f + ' '
 // 그물 · 재질 (사람마다 한 번)
 function loadBody(id) {
   if (!data.has(id)) data.set(id, (async () => {
-    const small = LITE || PHONE ? '1' : '', tl = new THREE.TextureLoader();
-    const [M, buf, map, normalMap] = await Promise.all([man ??= get('body.json', 'json'), get(`body_${id}.bin`, 'arrayBuffer'), tl.loadAsync(u(`body_${id}_c${small}.jpg`)), tl.loadAsync(u(`body_${id}_n${small}.jpg`))]);
+    const small = LITE || PHONE ? '1' : '';
+    const [M, buf, map, normalMap] = await Promise.all([man ??= get('body.json', 'json'), get(`body_${id}.bin`, 'arrayBuffer'), loadTextureAsync(u(`body_${id}_c${small}.jpg`), { flipY: false, srgb: true }), loadTextureAsync(u(`body_${id}_n${small}.jpg`), { flipY: false })]);
     const m = M.ops[id], n = m.n, A = (T, c) => { const a = new T(buf, o, n * c); o += a.byteLength; return a; }; let o = 0;
     const q = A(Uint16Array, 4), uv = A(Uint16Array, 2), nn = A(Int8Array, 4), si = A(Uint8Array, 4), sw = A(Uint8Array, 4), pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = m.min[k] + (m.max[k] - m.min[k]) * q[i * 4 + k] / 65535;
     const at = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nn, 4, true), uv: new THREE.BufferAttribute(uv, 2, true), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) };
     const lods = m.idx.map(c => { const g = new THREE.BufferGeometry(); Object.assign(g.attributes, at); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, o, c), 1)); o += c * 2; g.boundingSphere = new THREE.Sphere(V(0, m.max[1] / 2, 0), m.max[1]); return g; });
     registerLods(lods);
-    map.flipY = normalMap.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = small ? 2 : 8;
+    map.anisotropy = small ? 2 : 8;
     const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.84, metalness: 0, side: THREE.DoubleSide }); mat.normalScale.set(0.9, -0.9); mat.color.setScalar(1.25); mat.envMapIntensity = 0.6;
     return { id, lods, mat, J: m.J, bones: M.bones };
   })().catch(e => { data.delete(id); throw e; }));

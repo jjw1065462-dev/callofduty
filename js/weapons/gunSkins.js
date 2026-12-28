@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { roundBox } from '../assets/geo.js';
 import { WEAPONS } from './config.js';
+import { loadTextureAsync } from '../assets/texLoad.js';
 
 const BASE = new URL('../../assets/guns/', import.meta.url).href;
 const PARTS = ['mag', 'slide', 'pump', 'bolt', 'spin', 'pin', 'head', 'm0', 'm1', 'm2', 'm3'];   // m0 ~ m3: 4연장 발사기의 미사일 머리
@@ -124,16 +125,10 @@ const HARD = {
   },
 };
 const cache = new Map();   // 파일 이름 → Promise<{ parts, mat }>
-let texLoader = null, gltf = null, half = false, aniso = 4;
+let gltf = null, half = false, aniso = 4;
 export function setupGunSkins({ touch = false, anisotropy = 4 } = {}) { half = touch; aniso = anisotropy; }
 
-function texture(url, srgb) {
-  texLoader ??= new THREE.TextureLoader();
-  return texLoader.loadAsync(url).then((t) => {
-    if (half) { const im = t.image, c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; }
-    t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
-  });
-}
+function texture(url, srgb) { return loadTextureAsync(url, { small: half, flipY: false, srgb, aniso }); }
 export function loadSkin(file) {
   if (!cache.has(file)) {
     gltf ??= new GLTFLoader();

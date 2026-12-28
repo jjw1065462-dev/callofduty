@@ -8,16 +8,13 @@ function canvas(w, h = w) { const c = document.createElement('canvas'); c.width 
 function noise(ctx, w, h, cells, alpha, r, color = '#000', light = '#fff') {
   const [s, sc] = canvas(cells, cells);
   const img = sc.createImageData(cells, cells);
-  for (let i = 0; i < cells * cells; i++) { const v = r() * 255; img.data.set([v, v, v, 255], i * 4); }
+  for (let i = 0, d = img.data; i < cells * cells; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = r() * 255; d[i * 4 + 3] = 255; }
   sc.putImageData(img, 0, 0);
-  const [t, tc] = canvas(w * 3, h * 3);
-  tc.imageSmoothingEnabled = true;
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) tc.drawImage(s, x * w, y * h, w, h);
   // 밝은 부분은 light 색, 어두운 부분은 color 색으로 섞음
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.globalCompositeOperation = 'overlay';
-  ctx.drawImage(t, w, h, w, h, 0, 0, w, h);
+  ctx.drawImage(s, 0, 0, w, h);
   ctx.restore();
 }
 function speckle(ctx, w, h, count, r, colors, size = 1.5) {

@@ -6,19 +6,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../../lib/jsm/loaders/GLTFLoader.js';
 import { nightTown } from './raid/backdrop.js';
 import { LITE } from '../settings.js';
+import { loadTexture } from '../assets/texLoad.js';
 
 const BASE = new URL('../../assets/props/', import.meta.url).href;
 
-// 질감 한 장 (flipY 끔: GLB 좌표). 터치 기기에서는 절반 크기로 줄여 올리고 CPU 사본을 버림
+// 질감 한 장 (flipY 끔: GLB 좌표). 터치 기기에서는 절반 크기 판을 받고 CPU 사본을 버림
 export function atlasMat(pbr, name, o = {}) {
-  const T = (k, srgb) => {
-    const t = pbr.loader.load(BASE + name + '_' + k + '.jpg', (t) => {
-      pbr.dropAfterUpload(t);
-      const im = t.image; if (!im || !(k === 'diff' ? pbr.maxSize : pbr.auxMax)) return;
-      const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true;
-    });
-    t.flipY = false; t.anisotropy = pbr.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
-  };
+  const T = (k, srgb) => loadTexture(BASE + name + '_' + k + '.jpg', { small: !!(k === 'diff' ? pbr.maxSize : pbr.auxMax), flipY: false, srgb, aniso: pbr.aniso, onLoad: (t) => pbr.dropAfterUpload(t) });
   const arm = T('arm');
   const m = new THREE.MeshStandardMaterial({ map: T('diff', true), normalMap: o.normalMap === null ? null : T('nor'), roughnessMap: arm, metalnessMap: arm, aoMap: arm, roughness: 1, metalness: 1, ...o });
   m.name = 'props:' + name; return m;

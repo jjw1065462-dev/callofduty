@@ -2,6 +2,7 @@
 // assets/tex/<이름>/{diff,nor,arm}.jpg   arm = R: AO, G: 거칠기, B: 금속성
 import * as THREE from 'three';
 import { device } from '../settings.js';
+import { loadTexture, texUrl } from './texLoad.js';
 
 const BASE = new URL('../../assets/tex/', import.meta.url).href;
 // 화면을 가장 넓게 차지하는 재질(부두 바닥·컨테이너): 터치 기기에서도 원본 1024 그대로
@@ -27,23 +28,15 @@ export class PBRLibrary {
     t.onUpdate = () => {
       t.onUpdate = null;
       if (canvas) { t.image.width = t.image.height = 1; return; }
-      const c = document.createElement('canvas'); c.width = c.height = 1; t.image = c;
+      const c = document.createElement('canvas'), d = t.image; c.width = c.height = 1; t.image = c; d?.close?.();
     };
   }
   texture(name, kind, srgb) {
     const key = name + '/' + kind;
     if (!this.tex.has(key)) {
       const max = HERO.has(name) && !(this.auxMax && !this.maxSize) ? 0 : kind === 'diff' ? this.maxSize : this.auxMax;   // 화면을 넓게 차지하는 재질은 줄이지 않음
-      const t = this.loader.load(BASE + key + '.jpg', (t) => {
-        this.dropAfterUpload(t);
-        const im = t.image; if (!max || !im || Math.max(im.width, im.height) <= max) return;
-        const k = max / Math.max(im.width, im.height), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        t.image = c; t.needsUpdate = true;
-      });
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso;
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      const t = loadTexture(BASE + key + '.jpg', { small: !!max, srgb, aniso: this.aniso, onLoad: (t) => this.dropAfterUpload(t) });   // 줄일 것은 미리 구워 둔 절반 크기 판을 받음
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
       this.tex.set(key, t);
     }
     return this.tex.get(key);
@@ -115,8 +108,8 @@ export class PBRLibrary {
       }
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.emissiveMap]) { t.needsUpdate = true; this.dropAfterUpload(t, true); }
     };
-    const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
-    this.pending.push(Promise.all([load(BASE + set + '/diff.jpg'), load(BASE + set + '/nor.jpg')]).then(([d, n]) => draw(d, n)).catch(() => {}));
+    const load = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = rej; im.src = u; });
+    this.pending.push(Promise.all([load(texUrl(BASE + set + '/diff.jpg', !!this.maxSize)), load(texUrl(BASE + set + '/nor.jpg', !!this.maxSize))]).then(([d, n]) => draw(d, n)).catch(() => {}));
     xe.fillStyle = '#000'; xe.fillRect(0, 0, W, H);
     xm.fillStyle = '#8a857c'; xm.fillRect(0, 0, W, H); xn.fillStyle = 'rgb(128,128,255)'; xn.fillRect(0, 0, W, H);
     if (gate) {

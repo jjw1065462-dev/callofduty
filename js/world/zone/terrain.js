@@ -10,7 +10,7 @@ const CH = 34, NC = 8;                        // 덩어리(칸 34개 = 85m) 8 ×
 export const HUV = `vec2 huv(vec2 p) { return (p + ${(TE + TS / 2).toFixed(3)}) / ${(TS * TN).toFixed(3)}; }`;   // 높이 그림 좌표
 const BIO = new URL('../../../assets/bio/', import.meta.url).href;
 export const bioUrl = (p) => BIO + p;
-export const loadImage = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('그림을 받지 못함: ' + u)); im.src = u; });
+export const loadImage = (u) => new Promise((res, rej) => { const im = new Image(); im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => rej(new Error('그림을 받지 못함: ' + u)); im.src = u; });
 
 export class Terrain {
   constructor(bio, noise) {

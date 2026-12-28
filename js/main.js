@@ -34,6 +34,8 @@ import { CorpseField } from './enemies/corpseField.js';
 import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
+import { releaseBitmaps } from './assets/texLoad.js';
+import { keepFiles } from './fileCache.js';
 import { Soldiers, Soldier, seatedFigure, voiceHook, setLodView } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
@@ -214,7 +216,7 @@ async function boot() {
   // 격리구역(좀비) 맵에는 병사가 나오지 않음 → 병사 모델 6벌을 불러오지 않음 (휴대폰 메모리 약 100MB 절약 · 로딩도 빨라짐)
   // 이야기 맵: 적도 아군과 같은 실사 모델 (campaign/foes.js). 못 받으면 예전 병사로
   const storyTpl = STORY ? await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }) : null, foeM = STORY ? await import('./campaign/foes.js') : null, foeSet = STORY ? await foeM.foeSet(storyTpl, LITE).catch(e => { console.warn('적 모델', e); return null; }) : null;
-  const soldierSet = foeSet || (ZONE && !STORY) ? foeSet || { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [6, 16] : settings.quality === 'medium' ? [5, 13] : RAID && LITE ? [3.5, 8] : [4, 10], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
+  const soldierSet = foeSet || (ZONE && !STORY) ? foeSet || { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [6, 16] : settings.quality === 'medium' ? [5, 13] : RAID && LITE ? [3.5, 8] : [4, 10], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : LITE ? ['athletic', 'broad'] : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
   const plainN = RAID ? level.raid.cfg.plain ?? Math.min(LITE || RMP ? 5 : 6, Math.ceil(level.dummySpots.length * 0.6)) : 0;   // 급습: 용의자 열에 여섯쯤은 사복 (나머지는 무장 조직원 차림)
   const ARAB = RAID && level.raid.cfg.folk === 'arab';   // 중동 맵: 용의자 · 민간인 모두 아랍인
   const dummies = new Soldiers(scene, soldierSet, (ZONE && !STORY) || ARAB ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
@@ -2176,6 +2178,8 @@ async function boot() {
     } }
   await loadStep(1, firstTut ? '튜토리얼 준비 중…' : '완료');
   $('loading').hidden = true; bootDone = true; if (ctxLost) onLost();
+  setInterval(() => { if (!ctxLost) releaseBitmaps(renderer); }, 700);   // 올라간 그림의 CPU 사본을 조금씩 비움
+  setTimeout(() => keepFiles().catch(e => console.warn('파일 보관', e)), 2500);
   window.__diag?.ok();
   // 캠페인 첫 방문: 인트로 → 임무 1 바로 시작. 그 뒤로는 임무 선택 로비
   menu.show('title');
@@ -2206,7 +2210,7 @@ async function boot() {
 //   그래픽 문맥을 잃으면 페이지를 새로 불러오므로 다시 올릴 일 없음
 function releaseTexCpu(renderer, roots) {
   const one = document.createElement('canvas'); one.width = one.height = 1;
-  const drop = (t) => { const d = t.source.data; if (d && (d.width || 0) * (d.height || 0) > 4 && !d.data) t.source.data = one; };
+  const drop = (t) => { const d = t.source.data; if (d && (d.width || 0) * (d.height || 0) > 4 && !d.data) { t.source.data = one; d.close?.(); } };
   const seen = new Set(); let n = 0;
   for (const root of roots) root.traverse(o => {
     const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];

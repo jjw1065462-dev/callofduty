@@ -4,6 +4,7 @@
 //   - 텍스처: assets/gear/worn/<key>.jpg (사진에서 쓰는 칸만 잘라 줄인 것), 재질 팔레트 pal.jpg
 // 런타임에 피부 층을 만들거나 몸에 맞추는 계산이 없어서 몇 초 → 수백 ms
 import * as THREE from 'three';
+import { loadTextureAsync } from './assets/texLoad.js';
 
 export const GEAR_VS = `#include <skinning_pars_vertex>
 attribute vec3 p0; attribute vec3 w0; attribute vec3 w1; attribute float inr;
@@ -71,8 +72,7 @@ export function openCaps(P0, idx, open) {
   return new (idx.constructor)(keep);
 }
 
-const texLoader = new THREE.TextureLoader();
-export const loadTex = (u) => new Promise((ok, no) => texLoader.load(u, (t) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; ok(t); }, undefined, no));
+export const loadTex = (u) => loadTextureAsync(u, { aniso: 8 });
 // 장비 시트 파일 (<key>.json/.bin): 모양 · 사진 가중치 · 면
 export async function loadGearSrc(key, base = 'assets/gear/') {
   const [meta, buf] = await Promise.all([fetch(`${base}${key}.json`).then(r => r.json()), fetch(`${base}${key}.bin`).then(r => r.arrayBuffer())]);

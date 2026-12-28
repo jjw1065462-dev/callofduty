@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLOVE, GLOVE_BIN, GLOVE_COL } from './gloveData.js';
 import { GRIPS } from './gripPoses.js';
+import { loadTexture } from './texLoad.js';
 
 const DEG = Math.PI / 180;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -75,7 +76,7 @@ let GTEX = null, HALF = false;
 export function setupGloves({ touch = false } = {}) { HALF = touch; }   // 터치 기기: 장갑 질감을 절반 크기로 올림
 function gloveTextures() {
   if (GTEX) return GTEX;
-  const L = new THREE.TextureLoader(), t = (n, srgb) => { const x = L.load(new URL(`../../assets/arms/glove_${n}.jpg`, import.meta.url).href, (o) => { if (!HALF) return; const im = o.image, c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); o.image = c; o.needsUpdate = true; }); x.flipY = false; x.anisotropy = 4; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+  const t = (n, srgb) => loadTexture(new URL(`../../assets/arms/glove_${n}.jpg`, import.meta.url).href, { small: HALF, flipY: false, srgb, aniso: 4 });
   return GTEX = { d: t('d', true), n: t('n'), r: t('r') };
 }
 let GMAT = null;

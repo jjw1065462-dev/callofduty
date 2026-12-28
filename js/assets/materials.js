@@ -11,10 +11,8 @@ function tileNoise(ctx, w, h, cells, alpha, r, mode = 'overlay') {
   const img = sc.createImageData(cells, cells);
   for (let i = 0; i < cells * cells; i++) { const v = r() * 255; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
   sc.putImageData(img, 0, 0);
-  const [t, tc] = cv(w * 3, h * 3);
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) tc.drawImage(s, x * w, y * h, w, h);
   ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = mode;
-  ctx.drawImage(t, w, h, w, h, 0, 0, w, h); ctx.restore();
+  ctx.drawImage(s, 0, 0, w, h); ctx.restore();
 }
 function blotch(ctx, w, h, n, r, color, r0, r1) {
   for (let i = 0; i < n; i++) {
@@ -41,12 +39,14 @@ function normalFromHeight(hc, strength) {
   const w = hc.width, h = hc.height;
   const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
   const [c, x] = cv(w, h); const out = x.createImageData(w, h);
-  const H = (i, j) => src[(((j + h) % h) * w + ((i + w) % w)) * 4] / 255;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const dx = (H(i + 1, j - 1) + 2 * H(i + 1, j) + H(i + 1, j + 1)) - (H(i - 1, j - 1) + 2 * H(i - 1, j) + H(i - 1, j + 1));
-    const dy = (H(i - 1, j + 1) + 2 * H(i, j + 1) + H(i + 1, j + 1)) - (H(i - 1, j - 1) + 2 * H(i, j - 1) + H(i + 1, j - 1));
-    let nx = -dx * strength, ny = dy * strength, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-    const k = (j * w + i) * 4; out.data[k] = (nx * 0.5 + 0.5) * 255; out.data[k + 1] = (ny * 0.5 + 0.5) * 255; out.data[k + 2] = nz * 255; out.data[k + 3] = 255;
+  const H = new Float32Array(w * h), D = out.data; for (let k = 0; k < w * h; k++) H[k] = src[k * 4] / 255;
+  for (let j = 0; j < h; j++) {
+    const u = ((j + h - 1) % h) * w, m = j * w, d = ((j + 1) % h) * w;
+    for (let i = 0; i < w; i++) {
+      const l = (i + w - 1) % w, r = (i + 1) % w, ul = H[u + l], ur = H[u + r], dl = H[d + l], dr = H[d + r];
+      const nx = -((ur + 2 * H[m + r] + dr) - (ul + 2 * H[m + l] + dl)) * strength, ny = ((dl + 2 * H[d + i] + dr) - (ul + 2 * H[u + i] + ur)) * strength, q = 1 / Math.sqrt(nx * nx + ny * ny + 1), k = (m + i) * 4;
+      D[k] = (nx * q * 0.5 + 0.5) * 255; D[k + 1] = (ny * q * 0.5 + 0.5) * 255; D[k + 2] = q * 255; D[k + 3] = 255;
+    }
   }
   x.putImageData(out, 0, 0); return c;
 }

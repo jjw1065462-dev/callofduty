@@ -2,6 +2,7 @@
 //   넘어지는 기둥 · 도는 접시 · 포탑 머리 · 뚜껑 · 손잡이는 따로 구워 둔 조각이라 예전 연출이 그대로 돌아감
 import * as THREE from 'three';
 import { SKIN } from './vehicleSkins.js';
+import { loadTexture } from './texLoad.js';
 import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -147,7 +148,7 @@ export function mound(g) { part(g, 'fac/roots', 0, -0.1, 0, 0.3, [1.05, 0.95, 1.
 // 살 · 힘줄 · 뼈에 주름진 가죽 요철 (게임에 이미 있는 CC0 질감)
 let wrinkT = null;
 export function wrinkle(flesh, vein, bone) {
-  if (!wrinkT) { const ld = new THREE.TextureLoader(), base = new URL('../../assets/tex/brown_leather/', import.meta.url).href; wrinkT = ['nor', 'diff'].map(k => { const t = ld.load(base + k + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3); t.anisotropy = 4; if (k === 'diff') t.colorSpace = THREE.SRGBColorSpace; return t; }); }
+  if (!wrinkT) { const base = new URL('../../assets/tex/brown_leather/', import.meta.url).href; wrinkT = ['nor', 'diff'].map(k => { const t = loadTexture(base + k + '.jpg', { small: !!SKIN.pbr?.maxSize, srgb: k === 'diff', aniso: 4 }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3); return t; }); }
   for (const [m, n, r] of [[flesh, 2.2, 0.5], [vein, 1.6, 0.55], [bone, 0.8, 0.7]]) { m.normalMap = wrinkT[0]; m.normalScale.set(n, n); m.roughness = r; }
   flesh.map = wrinkT[1]; flesh.color.setRGB(6.5, 4.2, 4.4);
 }
