@@ -169,7 +169,7 @@ export class Post {
       // 접촉 그림자 계산용 깊이/법선 그림에서 연기·불꽃·자국 같은 반투명 효과는 뺌 (안 빼면 연기가 어두운 네모로 보임)
       const post = this, ctr = new THREE.Vector3();
       const isFar = (o) => {   // 넓은 맵: 접촉 그림자가 안 보일 만큼 먼 물체는 이 계산에서 다시 그리지 않음
-        if (!post.aoFar || !o.isMesh || o.isSkinnedMesh) return false; const s = o.boundingSphere || o.geometry.boundingSphere; if (!s) return false;
+        if (!post.aoFar || !o.isMesh || (o.isSkinnedMesh && !o.frustumCulled)) return false; const s = o.boundingSphere || o.geometry.boundingSphere; if (!s) return false;
         ctr.copy(s.center).applyMatrix4(o.matrixWorld); return ctr.distanceTo(post.camera.position) - s.radius * o.matrixWorld.getMaxScaleOnAxis() > post.aoFar;
       };
       // 보이는 것만 훑고, 숨긴 것만 되돌림 (물체 1만여 개를 매 프레임 두 번씩 다 훑던 것). userData.aoWhole: 뼈까지 내려가 볼 필요 없는 묶음 (좀비)

@@ -66,6 +66,12 @@ const WOUNDS = 8;                  // 병사 한 명에 남는 총상 자국 수
 // 맞거나 쓰러질 때 부르는 소리 (main.js 가 채움): fn(병사, 'hurt' | 'dead' | 'quiet')
 export const voiceHook = { fn: null };
 
+// 보는 눈의 확대: k = 화면 확대율(1 = 기본 시야각), 조준경을 들면 렌즈 안(cos 이내)은 kl → 멀어도 크게 보이는 병사는 자세한 모델로
+export const lodView = { k: 1, kl: 1, cos: 2, x: 0, z: -1 };
+export function setLodView(cam, lens, v) {
+  const L = lodView; L.k = Math.min(1, Math.tan(cam.fov * Math.PI / 360) / 0.767); L.kl = lens?.on ? Math.min(L.k, Math.tan(lens.fov * Math.PI / 360) / 0.767) : L.k;
+  L.cos = lens?.on ? Math.cos(Math.min(1.5, lens.fov * Math.PI / 200)) : 2; cam.getWorldDirection(v); const h = Math.hypot(v.x, v.z) || 1; L.x = v.x / h; L.z = v.z / h;
+}
 export class Soldier {
   // opts: { physics, effects } (없으면 래그돌 대신 간단히 넘어짐)
   constructor(scene, tpl, spot, idx, opts = {}) {
@@ -680,14 +686,26 @@ export class Soldier {
     }
   }
 
+  // 살아 있는 동안은 화면(그림자는 빛의 범위) 밖이면 안 그림: 몸 가운데 반경 3m 공. 쓰러지면 래그돌이 멀리 갈 수 있어 늘 그림
+  setCull(on) {
+    this.cullOn = on;
+    if (!this.cullM) {
+      this.cullM = []; const s = new THREE.Vector3(), c = new THREE.Vector3();
+      this.root.updateWorldMatrix(true, true);
+      this.model.traverse(o => { if (!o.isSkinnedMesh || o.frustumCulled) return; o.getWorldScale(s); o.boundingSphere = new THREE.Sphere(o.worldToLocal(c.copy(this.root.position).setY(this.root.position.y + 1)).clone(), 3 / Math.max(1e-6, Math.min(s.x, s.y, s.z))); this.cullM.push(o); });
+    }
+    for (const o of this.cullM) o.frustumCulled = on;
+  }
   update(dt, playerPos, alpha = null) {
     const eye = this.lodEye || playerPos;   // lodEye: 겨누는 점과 보는 눈이 다를 때 (동료 · 로비 대원)
     if (this.lodN > 1 && eye) {   // 사진 장비: 거리별 면 수 단계 (가까이 원래 · n1~ 30% · n2~ 8%, 그래픽 품질별), 경계에서 깜빡이지 않게 1.5m 여유
-      const d = Math.hypot(this.root.position.x - eye.x, this.root.position.z - eye.z), cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
+      const dx = this.root.position.x - eye.x, dz = this.root.position.z - eye.z, d0 = Math.hypot(dx, dz), V = lodView, cur = this.lod, [n1, n2] = this.tpl.lodDist || [12, 30];
+      const d = d0 * (d0 > 4 && dx * V.x + dz * V.z > d0 * V.cos ? V.kl : V.k);
       let l = d < n1 ? 0 : d < n2 ? 1 : 2;
       if (l !== cur && Math.abs(d - (Math.max(l, cur) === 1 ? n1 : n2)) < 1.5) l = cur;
       if (l !== cur) { this.lod = l; setWornLod(this.model, l); }
     }
+    if (this.alive !== this.cullOn) this.setCull(this.alive);
     this.growWounds(dt);
     if (this.gibs.length) this.syncGibs();
     if (!this.alive) {

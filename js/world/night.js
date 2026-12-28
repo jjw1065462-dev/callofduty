@@ -196,6 +196,7 @@ export class Night {
       if (cast) {
         shadows--; s.castShadow = true; s.shadow.mapSize.set(512, 512);
         s.shadow.bias = -0.0008; s.shadow.normalBias = 0.04; s.shadow.camera.near = 0.6;
+        s.shadow.autoUpdate = false; s.shadow.needsUpdate = true;   // 차례로 갱신 (shadowTurn)
       }
       scene.add(s, s.target); this.spots.push(s);
       this.assign(s, l);
@@ -224,7 +225,22 @@ export class Night {
     s.distance = l.dist || (l.indoor ? 8 : 30 * hk); s.angle = l.angle || (l.indoor ? 1.3 : 1.12);   // dist: 여러 층 건물 — 아래층까지 비치지 않게 짧게
     s.position.copy(l.head).y -= 0.1;
     if (l.aim) s.target.position.set(...l.aim); else s.target.position.set(l.head.x, l.ty ?? (l.head.y < -5 ? l.head.y - (l.h || 3) : 0), l.head.z); s.target.updateMatrixWorld();   // 지하 단지 조명은 그 층 바닥을 비춤 (ty: 비출 바닥 높이)
-    if (s.castShadow) { s.shadow.camera.far = l.dist || (l.indoor ? 9 : 26 * hk); s.shadow.camera.updateProjectionMatrix(); }
+    if (s.castShadow) { s.shadow.camera.far = l.dist || (l.indoor ? 9 : 26 * hk); s.shadow.camera.updateProjectionMatrix(); s.shadow.needsUpdate = true; }
+  }
+  // 그림자 갱신 차례: 화면에 빛이 닿는 등만, 가장 가까운 등은 매번 · 나머지는 한 번에 하나씩 (등마다 장면을 한 번 더 그리므로)
+  shadowTurn(cam, all = false) {
+    const L = (this._cast ??= this.spots.filter(s => s.castShadow)); if (!L.length) return;
+    if (all) { for (const s of L) s.shadow.needsUpdate = true; return; }
+    const F = this._sf ??= new THREE.Frustum(), M = this._sm ??= new THREE.Matrix4(), S = this._ss ??= new THREE.Sphere(), on = this._son ??= [];
+    F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); on.length = 0; let near = null, nd = Infinity;
+    for (const s of L) {
+      if (!(s.intensity > 0)) continue;
+      S.center.copy(s.position); S.radius = s.distance || 30; if (!F.intersectsSphere(S)) continue;
+      const d = s.position.distanceToSquared(cam.position); on.push(s); if (d < nd) { nd = d; near = s; }
+    }
+    if (!near) return;
+    near.shadow.needsUpdate = true; on.splice(on.indexOf(near), 1);
+    if (on.length) on[(this._st = ((this._st ?? -1) + 1)) % on.length].shadow.needsUpdate = true;
   }
   // 카메라에 가까운 가로등에 광원 배정 (그림자 광원은 그림자 표시된 가로등 먼저), 멀리 있는 번짐·원뿔은 숨김
   updatePool(cam, fwd) {

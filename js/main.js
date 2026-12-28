@@ -34,7 +34,7 @@ import { CorpseField } from './enemies/corpseField.js';
 import { SHIP } from './world/ship.js';
 import { Post } from './fx/post.js';
 import { Player } from './player/controller.js';
-import { Soldiers, Soldier, seatedFigure, voiceHook } from './enemies/soldier.js';
+import { Soldiers, Soldier, seatedFigure, voiceHook, setLodView } from './enemies/soldier.js';
 import { DIFFICULTY } from './enemies/ai.js';
 import { loadSoldierTemplate, loadSoldierSet } from './enemies/soldierModel.js';
 import { PBRLibrary } from './assets/pbr.js';
@@ -91,6 +91,7 @@ import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan
 
 export const VERSION = '0.68.4';
 window.__cfVersion = VERSION;
+const _lv = new THREE.Vector3();
 const ZLOD = { high: [7, 16, 34], medium: [5, 12, 26], low: [4, 9, 20] };   // 좀비를 단순한 모델로 바꾸는 거리(m, 화질별)
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -213,7 +214,7 @@ async function boot() {
   // 격리구역(좀비) 맵에는 병사가 나오지 않음 → 병사 모델 6벌을 불러오지 않음 (휴대폰 메모리 약 100MB 절약 · 로딩도 빨라짐)
   // 이야기 맵: 적도 아군과 같은 실사 모델 (campaign/foes.js). 못 받으면 예전 병사로
   const storyTpl = STORY ? await loadSoldierTemplate(kit, pbr, { variant: 'civ', build: 'athletic' }) : null, foeM = STORY ? await import('./campaign/foes.js') : null, foeSet = STORY ? await foeM.foeSet(storyTpl, LITE).catch(e => { console.warn('적 모델', e); return null; }) : null;
-  const soldierSet = foeSet || (ZONE && !STORY) ? foeSet || { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [18, 45] : settings.quality === 'medium' ? (RAID && LITE ? [7, 20] : [14, 36]) : RAID && LITE ? [4.5, 14] : [8, 24], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
+  const soldierSet = foeSet || (ZONE && !STORY) ? foeSet || { byBuild: {}, looks: null, rifle: null, goreReady: null } : await loadSoldierSet(kit, pbr, { uniform: !new URLSearchParams(location.search).has('classic'), atlasSize: settings.quality === 'high' || (settings.quality === 'medium' && !LITE) ? 2048 : 1024, lodDist: settings.quality === 'high' ? [6, 16] : settings.quality === 'medium' ? [5, 13] : RAID && LITE ? [3.5, 8] : [4, 10], gore: !LITE, builds: RAID ? (level.raid.cfg.folk === 'arab' ? ['athletic'] : ['athletic', 'broad']) : null });   // 체형 4가지 × 병사별 인종·얼굴·키·장비;
   const plainN = RAID ? level.raid.cfg.plain ?? Math.min(LITE || RMP ? 5 : 6, Math.ceil(level.dummySpots.length * 0.6)) : 0;   // 급습: 용의자 열에 여섯쯤은 사복 (나머지는 무장 조직원 차림)
   const ARAB = RAID && level.raid.cfg.folk === 'arab';   // 중동 맵: 용의자 · 민간인 모두 아랍인
   const dummies = new Soldiers(scene, soldierSet, (ZONE && !STORY) || ARAB ? [] : plainN ? level.dummySpots.slice(plainN) : level.dummySpots, { physics, effects: null });
@@ -318,7 +319,8 @@ async function boot() {
   ctx.onThrowFx = (key, o, v, fuse) => cfx.thrown(key, o, v, fuse);
   mark('후처리');
   const post = new Post(renderer, scene, camera, weapons.vmScene, weapons.vmCam); ctx.lens = () => post.lens;
-  if (ZONE) { post.aoFar = 45; post.dayGrade = BIO.grade || {}; post.applyDay(); }
+  post.aoFar = 45;   // 이보다 먼 물체의 접촉 그림자는 눈에 안 보임 → 계산에서 뺌
+  if (ZONE) { post.dayGrade = BIO.grade || {}; post.applyDay(); }
   // ───── 교전 모드: 적 AI ─────
   let gameMode = 'range';
   const hearR = () => (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).hear;
@@ -2067,18 +2069,19 @@ async function boot() {
       else if (deadT > 3 && gameMode !== 'campaign') { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
-    if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; }
+    if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn(camera); }
     if (CAMP || ZONE) { light.follow(camera.position); level.tick?.(dt, camera.position); level.farCull(camera.position, dt); }
     if (farHorde) { const zOp = state === 'playing' && strike.active && strike.variant === 'zombie' && !strike.over;
       farHorde.update(dt, camera.position, zOp && !cs.guest ? promote : null, zOp ? Math.min(0.6, 0.18 + strike.t / 900) : 0); }
     if (RAID) level.raid.tick?.(now, night);
-    if (RAID && level.raid.cull(camera)) { night.poolT = 0; renderer.shadowMap.needsUpdate = true; }   // 급습: 지금 층만 그림
+    if (RAID && level.raid.cull(camera)) { night.poolT = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn(camera, true); }   // 급습: 지금 층만 그림
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     BTS?.update(dt, camera);
     post.update(dt);
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
     const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan' || state === 'rplan';   // 작전 지도도 화면을 다 덮음
     const far = RAID && people?.on && !lobbyPic ? [...people.hideFar(), ...(avatars.list.size ? avatars.hideFar(level.raid) : [])] : null;   // 숨긴 층의 사람은 그리는 동안만 감춤 (판정은 그대로)
+    setLodView(camera, post.lens, _lv);
     if (!lobbyPic) zombies.lod(camera, ZLOD[settings.quality] || ZLOD.medium, post.lens);
     if (!lobbyPic) post.render(state !== 'title' && !tutAsk && (state !== 'intro' || !!(story ? story.cut.fp : cine?.fp)) && !(state === 'playing' && strike.ins.hideVM));
     if (far) for (const r of far) r.visible = true;
