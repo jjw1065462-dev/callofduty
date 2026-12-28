@@ -2,6 +2,7 @@
 //   넘어지는 기둥 · 도는 접시 · 포탑 머리 · 뚜껑 · 손잡이는 따로 구워 둔 조각이라 예전 연출이 그대로 돌아감
 import * as THREE from 'three';
 import { SKIN } from './vehicleSkins.js';
+import { mergeGeometries } from '../../lib/jsm/utils/BufferGeometryUtils.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const C = (r, g = r, b = r) => new THREE.Color(r, g, b);
@@ -13,6 +14,20 @@ const bead = (p, color, r, x, y, z) => mesh(p, new THREE.SphereGeometry(r, 10, 8
 const pole = (p, r, h, x, y, z, c = 0x4a4f4c) => { const o = mesh(p, new THREE.CylinderGeometry(r * 0.8, r, h, 8), std(c, { metalness: 0.65 }), x, y + h / 2, z); o.castShadow = true; return o; };
 const part = (...a) => SKIN.part(...a);
 export const facReady = () => SKIN.fac;
+// 한 묶음 안에서 같은 재질을 쓰는 조각을 한 덩어리로 (그리기 횟수 줄이기). 하위 그룹(쓰러지는 기둥 · 도는 접시 · 뚜껑)은 저마다 따로 · 불빛 구슬은 그대로
+export function fuse(root) {
+  const groups = []; root.traverse(o => { if (!o.isMesh) groups.push(o); });
+  for (const g of groups) {
+    const by = new Map();
+    for (const o of g.children) { if (!o.isMesh || o.isSkinnedMesh || o.children.length || o.material.isMeshBasicMaterial || o.material.transparent || !o.geometry.attributes.color || !o.geometry.index) continue; const k = o.material.uuid + o.castShadow + o.receiveShadow; (by.get(k) || by.set(k, []).get(k)).push(o); }
+    for (const L of by.values()) {
+      if (L.length < 2) continue;
+      const mg = mergeGeometries(L.map(o => { o.updateMatrix(); return o.geometry.clone().applyMatrix4(o.matrix); })); if (!mg) continue;
+      const m = new THREE.Mesh(mg, L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; for (const o of L) g.remove(o); g.add(m);
+    }
+  }
+  return root;
+}
 
 const OLIVE = C(0.62, 0.68, 0.5);
 // 통신 중계탑: 철탑 · 발전기 · 장비 상자 · 연료
@@ -24,7 +39,7 @@ export function relaySkin() {
   for (let i = 0; i < 3; i++) part(g, i ? 'street/barrelBlue' : 'street/barrelRust', -2.7 + i * 0.64, 0, -0.5 + (i % 2) * 0.12, i * 1.3);
   part(g, 'fac/jerry', -1.6, 0, 0.35, 0.7); part(g, 'fac/jerry', -1.95, 0, 0.55, -0.3, 1, OLIVE);
   const scr = mesh(g, new THREE.PlaneGeometry(0.16, 0.05), glow(0x40ff90), 3.36, 0.71, 1.92, 0, 0.1);
-  return { g, mast, lamp, lights: [lamp, lamp2, scr], plant: V(3.5, 0.6, 2.1) };
+  return { g: fuse(g), mast, lamp, lights: [lamp, lamp2, scr], plant: V(3.5, 0.6, 2.1) };
 }
 // 전파 방해 트레일러: 견인 발전기 + 신축 기둥 위 접시 · 채찍 안테나 (기둥째 쓰러짐)
 export function jammerSkin() {
@@ -35,7 +50,7 @@ export function jammerSkin() {
   mesh(top, new THREE.BoxGeometry(1.7, 0.07, 0.07), steel, 0, 0.04, -0.12).castShadow = true;
   for (let i = 0; i < 4; i++) mesh(top, new THREE.CylinderGeometry(0.008, 0.018, 1.5 + (i % 2) * 0.4, 5), steel, -0.8 + i * 0.533, 0.8 + (i % 2) * 0.2, -0.12).castShadow = true;
   const lamp = bead(top, 0xff2020, 0.08, 0.27, 1.62, -0.12), scr = mesh(g, new THREE.PlaneGeometry(0.42, 0.2), glow(0x40ff90), 0.35, 1.2, 0.53);
-  return { g, mast, lamp, lights: [lamp, scr], plant: V(-0.2, 0.75, 1.4) };
+  return { g: fuse(g), mast, lamp, lights: [lamp, scr], plant: V(-0.2, 0.75, 1.4) };
 }
 // 적 막사: 야전 천막 · 무전기 · 안테나 · 탄약 상자
 export function tentSkin() {
@@ -44,7 +59,7 @@ export function tentSkin() {
   const mast = grp(g, 2.95, 0.7, 0.35); pole(mast, 0.022, 3.0, 0, 0, 0, 0x23272a); const lamp = bead(mast, 0xff3020, 0.05, 0, 3.05, 0);
   for (const [x, z, r] of [[-1.5, 3.05, 0.1], [-0.3, 3.15, -0.2]]) part(g, 'street/ammoCrate', x, 0, z, r, 0.8);
   part(g, 'fac/jerry', 2.7, 0, -0.5, 0.4, 1, OLIVE);
-  return { g, mast, lamp, lights: [lamp], plant: V(3.3, 0.6, 0.6) };
+  return { g: fuse(g), mast, lamp, lights: [lamp], plant: V(3.3, 0.6, 0.6) };
 }
 // 자동 포탑: 받침 · 회전 머리 · 감지기 묶음 + 쌍열 기관포 (로켓형은 4연장 발사관 · 개틀링형은 도는 6연장 총열). mz = 피치 축 기준 총구 · spin = 도는 총열
 export function turretSkin(rocket, gat = false) {
@@ -57,7 +72,7 @@ export function turretSkin(rocket, gat = false) {
     const arm = mesh(pitch, new THREE.BoxGeometry(0.3, 0.09, 0.2), std(0x33372f), 0.3, 0.0, -0.12); arm.castShadow = true;
   } else part(pitch, 'fac/sentryGun', 0, -PY, Z - PZ);
   const eye = mesh(head, new THREE.BoxGeometry(0.1, 0.035, 0.02), glow(0x5dff8a), -0.12, 0.33, -0.36);
-  return { g, head, pitch, eye, spin, mz: rocket ? V(0.55, 0, -0.75) : gat ? V(0.46, 0.02, -1.2) : V(0.31, 0.04, -1.62) };
+  return { g: fuse(g), head, pitch, eye, spin, mz: rocket ? V(0.55, 0, -0.75) : gat ? V(0.46, 0.02, -1.2) : V(0.31, 0.04, -1.62) };
 }
 // 항공 폭탄 (앞 = -z). 네이팜은 밝은 회녹색 · 굵은 통
 export function bombSkin(napalm) { const g = new THREE.Group(); part(g, 'fac/bomb', 0, 0, 0, Math.PI, napalm ? [1.45, 1.45, 0.95] : 1, napalm ? C(1.7, 1.65, 1.4) : C(1)); return g; }
@@ -70,7 +85,7 @@ export function terminalSkin() {
   const g = new THREE.Group(); part(g, 'fac/crate', 0, 0, 0, 0, [1.12, 1.55, 1.2]); part(g, 'fac/console', 0, 0.89, 0.06); part(g, 'fac/genset', 0, 0, 0.72, 0, 0.28); part(g, 'fac/radio', 0.95, 0, 0.1, -0.35);
   pole(g, 0.03, 1.75, -0.72, 0, 0.35); part(g, 'fac/dish', -0.72, 1.95, 0.32, 0.5, 0.34);
   pole(g, 0.018, 2.3, 0.72, 0, 0.4, 0x23272a); const lamp = bead(g, 0xffb020, 0.05, 0.72, 2.34, 0.4);
-  return { g, lamp };
+  return { g: fuse(g), lamp };
 }
 export function canisterSkin() {
   const g = new THREE.Group(); part(g, 'fac/canister', 0, 0.02, 0, 0, [0.42, 0.4, 0.42], C(1.6));
@@ -82,39 +97,39 @@ export function valveSkin() {
   for (const s of [-1, 1]) { part(g, 'fac/pipe', s * 0.72, 0.42, 0, 0, [1.9, 0.62, 1.9]).rotation.z = Math.PI / 2; const f = mesh(g, new THREE.BoxGeometry(0.16, 0.3, 0.46), std(0x34383a), s * 1.05, 0.15, 0); f.castShadow = true; }
   part(g, 'fac/valve', 0, y - 0.13, 0, 0, 1.25); const hub = grp(g, -0.078, y - 0.13, 0.38); hub.rotation.x = Math.PI / 2;
   const wheel = grp(hub); part(wheel, 'fac/valveWheel', 0, 0, 0, 0, 1.25).rotation.x = -Math.PI / 2;
-  const lamp = mesh(g, new THREE.BoxGeometry(0.08, 0.08, 0.08), glow(0xffb020), 0.32, 1.12, 0.12); return { g, wheel, lamp };
+  const lamp = mesh(g, new THREE.BoxGeometry(0.08, 0.08, 0.08), glow(0xffb020), 0.32, 1.12, 0.12); return { g: fuse(g), wheel, lamp };
 }
 export function generatorSkin() {
   const g = new THREE.Group(), dark = std(0x1b1d1e), sockets = []; part(g, 'fac/genset');
   pole(g, 0.07, 0.75, 0.95, 1.6, -0.3, 0x2a2c2d);
   const lamp = mesh(g, new THREE.BoxGeometry(0.09, 0.09, 0.05), glow(0xff3020), 0.12, 1.45, 0.72);
   for (const x of [-0.75, -0.35]) { mesh(g, new THREE.CylinderGeometry(0.12, 0.13, 0.12, 14), dark, x, 1.72, 0.2); sockets.push(mesh(g, new THREE.CylinderGeometry(0.085, 0.085, 0.03, 14), glow(0x403020), x, 1.79, 0.2)); }
-  return { g, lamp, sockets, exhaust: V(0.95, 2.45, -0.3) };
+  return { g: fuse(g), lamp, sockets, exhaust: V(0.95, 2.45, -0.3) };
 }
 export function fuelCellSkin() { const g = new THREE.Group(); part(g, 'fac/jerry', 0, 0, 0, 0, 1.08, C(1.15, 3.2, 0.6)); mesh(g, new THREE.BoxGeometry(0.2, 0.05, 0.235), glow(0xffd84a), 0, 0.2, 0); return g; }
 export function dishSkin() {
   const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const a = i * 1.257; bag(g, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3, -a + Math.PI / 2, i); } bag(g, 0, 0.17, 0.05, 0.4, 1); pole(g, 0.07, 1.8, 0, 0, 0);
   const wheel = grp(g, 0, 1.95, 0); part(wheel, 'fac/dish', 0, 0.12, -0.05, 0, 0.5);
-  const lamp = mesh(g, new THREE.BoxGeometry(0.08, 0.08, 0.08), glow(0xffb020), 0.12, 1.2, 0.06); return { g, wheel, lamp };
+  const lamp = mesh(g, new THREE.BoxGeometry(0.08, 0.08, 0.08), glow(0xffb020), 0.12, 1.2, 0.06); return { g: fuse(g), wheel, lamp };
 }
 // 착륙 유도등: 삼각대 위 탐조등 (켜지면 천천히 돎)
 export function beaconLightSkin() {
   const g = new THREE.Group(), dark = std(0x26292b);
   for (let i = 0; i < 3; i++) { const a = i * 2.09, x = Math.cos(a), z = Math.sin(a), l = mesh(g, new THREE.CylinderGeometry(0.02, 0.025, 0.95, 6), dark, x * 0.2, 0.42, z * 0.2); l.quaternion.setFromUnitVectors(V(0, 1, 0), V(-x * 0.38, 0.85, -z * 0.38).normalize()); l.castShadow = true; }
   const wheel = grp(g, 0, 1.1, 0); part(wheel, 'fac/searchArm', 0, 0, 0); part(wheel, 'fac/search');
-  const lamp = mesh(wheel, new THREE.CircleGeometry(0.2, 20), glow(0x553311), 0, 0, -0.225, 0, Math.PI, 0); return { g, wheel, lamp };
+  const lamp = mesh(wheel, new THREE.CircleGeometry(0.2, 20), glow(0x553311), 0, 0, -0.225, 0, Math.PI, 0); return { g: fuse(g), wheel, lamp };
 }
 export function junctionSkin() {
   const g = new THREE.Group();
   for (const z of [-0.7, 0.7]) { for (const x of [-3, 0, 3]) part(g, 'fac/pipe', x, 0.8, z, 0, [3.9, 1.54, 3.9]).rotation.z = Math.PI / 2; for (const x of [-3.6, 3.6]) mesh(g, new THREE.BoxGeometry(0.34, 0.5, 0.95), std(0x5c5a54, { metalness: 0, roughness: 0.95 }), x, 0.25, z).castShadow = true; }
   for (const x of [-1.35, 1.35]) { part(g, 'fac/pipe', x, 0.8, 0, 0, [3.0, 0.7, 3.0]).rotation.x = Math.PI / 2; part(g, 'fac/valve', x, 1.55, 0, x < 0 ? Math.PI : 0, 1.9); part(g, 'fac/valveWheel', x - 0.118 * Math.sign(x), 1.55, Math.sign(x) * 0.576, x < 0 ? Math.PI : 0, 1.9); }
   part(g, 'fac/crate', 0, 0, 1.55); part(g, 'fac/radio', 0, 0.58, 1.55, Math.PI);
-  const lamp = bead(g, 0xffb020, 0.05, 0.25, 0.8, 1.7); return { g, lamp };
+  const lamp = bead(g, 0xffb020, 0.05, 0.25, 0.8, 1.7); return { g: fuse(g), lamp };
 }
 export function crateSkin() { const g = new THREE.Group(); part(g, 'street/ammoCrate', 0, 0, 0, 0, [0.6, 0.76, 0.78]); mesh(g, new THREE.BoxGeometry(0.24, 0.05, 0.015), glow(0xff5a2a), 0, 0.26, 0.205); return g; }
 export function poiSkin() {
   const g = new THREE.Group(); part(g, 'fac/crate', 0, 0, 0, 0, 1.08); const lid = grp(g, 0, 0.58, 0); part(lid, 'fac/crateLid', 0, -0.58, 0, 0, 1.08);
-  const lamp = bead(g, 0x4fc3ff, 0.045, 0.42, 0.68, 0.2); return { g, lid, lamp };
+  const lamp = bead(g, 0x4fc3ff, 0.045, 0.42, 0.68, 0.2); return { g: fuse(g), lid, lamp };
 }
 // 화물 낙하산: 겉천 + 줄. canopy 를 세로로 접으면 쓰러지는 모습 (천마다 투명도가 달라 재질은 복사)
 export function canopySkin(D, H) {

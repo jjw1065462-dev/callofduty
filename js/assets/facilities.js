@@ -286,7 +286,7 @@ export function nestModel() {
     const o = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false })); o.position.set(x, y, z); o.scale.y = 0.85; mast.add(o); lights.push(o);
     const t = add(mast, new THREE.TorusGeometry(r * 0.95, r * 0.18, 6, 14), vein, x, y, z); t.lookAt(x * 2, y * 1.2, z * 2);
   }
-  merge(mast);
+  merge(mast); SK.fuse(g);
   return { g: shadows(g), mast, lights, plant: V(1.9, 0.5, 1.4) };
 }
 

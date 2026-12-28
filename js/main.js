@@ -2069,12 +2069,12 @@ async function boot() {
       else if (deadT > 3 && gameMode !== 'campaign') { player.respawn(); dummies.calm(); menu.hideAll(); state = 'playing'; input.active = true; } }
     }
     // 해는 고정 → 그림자는 움직이는 물체(표적·소품)만 반영되면 되므로 몇 프레임마다 갱신
-    if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn(camera); }
+    if (++shadowTick >= (settings.quality === 'high' ? 2 : device.isTouch ? 4 : 3)) { shadowTick = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn?.(camera); }
     if (CAMP || ZONE) { light.follow(camera.position); level.tick?.(dt, camera.position); level.farCull(camera.position, dt); }
     if (farHorde) { const zOp = state === 'playing' && strike.active && strike.variant === 'zombie' && !strike.over;
       farHorde.update(dt, camera.position, zOp && !cs.guest ? promote : null, zOp ? Math.min(0.6, 0.18 + strike.t / 900) : 0); }
     if (RAID) level.raid.tick?.(now, night);
-    if (RAID && level.raid.cull(camera)) { night.poolT = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn(camera, true); }   // 급습: 지금 층만 그림
+    if (RAID && level.raid.cull(camera)) { night.poolT = 0; renderer.shadowMap.needsUpdate = true; night.shadowTurn?.(camera, true); }   // 급습: 지금 층만 그림
     night.update(dt, camera, { audio, vm: weapons.vmLights, muzzle: effects.flashLight.intensity }); harbor.update(dt, audio);
     BTS?.update(dt, camera);
     post.update(dt);
@@ -2082,6 +2082,7 @@ async function boot() {
     const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan' || state === 'rplan';   // 작전 지도도 화면을 다 덮음
     const far = RAID && people?.on && !lobbyPic ? [...people.hideFar(), ...(avatars.list.size ? avatars.hideFar(level.raid) : [])] : null;   // 숨긴 층의 사람은 그리는 동안만 감춤 (판정은 그대로)
     setLodView(camera, post.lens, _lv);
+    if (strike.active) strike.tiny(camera, renderer.domElement.height * (post.lens.on ? Math.max(1, Math.tan(camera.fov * Math.PI / 360) / Math.tan(post.lens.fov * Math.PI / 360)) : 1), dt);
     if (!lobbyPic) zombies.lod(camera, ZLOD[settings.quality] || ZLOD.medium, post.lens);
     if (!lobbyPic) post.render(state !== 'title' && !tutAsk && (state !== 'intro' || !!(story ? story.cut.fp : cine?.fp)) && !(state === 'playing' && strike.ins.hideVM));
     if (far) for (const r of far) r.visible = true;

@@ -1894,6 +1894,16 @@ export class StrikeOps {
 
   // ───── 매 프레임 ─────
   // fire: 사격 버튼(지정 확정용)
+  // 화면에서 1픽셀도 안 되는 작은 부품(표시등 · 손잡이 등)은 안 그림. visible 은 연출이 쓰므로 레이어로 끔. H: 그리는 세로 픽셀 수
+  tiny(cam, H, dt) {
+    if ((this._tn = (this._tn || 0) - dt) > 0 || !this.root.visible) return; this._tn = 0.35;
+    const c = cam.position, K = H / (2 * Math.tan(cam.fov * Math.PI / 360)) / 0.6;
+    this.root.traverseVisible(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return;
+      const g = o.geometry, e = o.matrixWorld.elements; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere, r = (s.radius + s.center.length()) * o.matrixWorld.getMaxScaleOnAxis();
+      if (r > 1.2) return; const on = Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z) < Math.max(20, r * K) ? 1 : 0; if (o.layers.mask !== on) o.layers.mask = on;
+    });
+  }
   update(dt, { fire = false } = {}) {
     if (!this.active) return;
     const { player, hud, camera, comms, objective, soldiers, effects } = this.c;
