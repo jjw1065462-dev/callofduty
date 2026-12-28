@@ -84,11 +84,12 @@ import { Avatars } from './net/avatars.js';
 import { loadOperator, operatorNow, preloadOperator } from './enemies/operatorModel.js';
 import { CoopFx } from './net/coopFx.js';
 import { setupCoop } from './net/coopUI.js';
+import { earlyRoom, myName } from './net/early.js';
 import { CoopRaid } from './net/coopRaid.js';
 import { CoopStrike, withSeed } from './net/coopStrike.js';
 import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan.js';
 
-export const VERSION = '0.68.3';
+export const VERSION = '0.68.4';
 window.__cfVersion = VERSION;
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
@@ -137,6 +138,7 @@ async function boot() {
     $('loadText').textContent = '캠페인 잠금';
     if (!await askCamp()) { location.replace(location.pathname); return; }
   }
+  await earlyRoom({ name: myName(account.nick), op: opById(settings.operator).id, ver: VERSION });   // 방 주소로 열렸으면 맵을 불러오기 전에 먼저 접속 (맵이 다르면 여기서 바로 맞는 맵으로)
   await loadStep(0.1, '물리 엔진 준비 중…');
   await initPhysics();
   await loadStep(0.35, '그래픽 준비 중…');
@@ -869,7 +871,7 @@ async function boot() {
     if (mode === 'rtut' || mode === 'raid' && !cp && !coop.net?.active && !tutDone('raid')) { if (TRAIN) raidTutAsk(pointerType); else location.href = location.pathname + '?map=raid&rm=train&op=rtut' + goTail(pointerType); return; }
     if (mode === 'coop') {   // 같이 하기: 방 화면 (출격은 방장이 방에서)
       if (CAMPUI || TRAIN) { location.href = location.pathname + '?op=coop' + goTail(pointerType); return; }   // 캠페인 · 훈련 맵 말고
-      coop.open(); return;
+      if (opSel !== 'coop') coop.pick(opSel); coop.open(); return;
     }
     if (mode === 'raid') {   // 급습 작전: 실내 맵에서만 (다른 맵이면 불러옴)
       if (!RAID) { location.href = raidUrl(getRaidMap(), pointerType); return; }
@@ -1336,7 +1338,7 @@ async function boot() {
   // 이 맵의 임무를 이미 깼는지
   const misDone = () => { if (!CUR_MIS) return false; const q = eco.opState(CUR_MIS.st, CUR_MIS.diff, CUR_MIS.ar); return q.gen !== CUR_MIS.gen || !!(q.mask >> CUR_MIS.i & 1); };
   const coop = setupCoop({ ver: VERSION, account, settings, audio,
-    mapOp: () => RAID ? { map: 'raid', rm: RMAP, seed: SEED, mp: RMP ? 1 : 0 } : ({ map: ZONE ? 'zone' : '', seed: ZONE ? SEED : 0, diff: ZONE ? BUILT_DIFF : 0, mp: MPMAP ? 1 : 0, mis: CUR_MIS ? CUR_MIS.id : '' }),
+    mapOp: () => RAID ? { map: 'raid', rm: RMAP, seed: SEED, mp: RMP ? 1 : 0 } : ({ map: ZONE ? 'zone' : CAMPUI ? MAPID : '', seed: ZONE ? SEED : 0, diff: ZONE ? BUILT_DIFF : 0, mp: MPMAP ? 1 : 0, mis: CUR_MIS ? CUR_MIS.id : '' }),
     onStart: (net) => { menu.hideAll(); const pt = device.isTouch ? 'touch' : coop.pt; if (net?.op?.mode === 'pvez') beginCoopStrike(net.op, pt); else if (net?.op?.mode === 'raid' && RMP) beginRaidCo(net.op, pt); else beginCoop(pt); },
     onEnd: () => { raidPlan?.close(); if ((gameMode === 'coop' || cs.on || cr.on) && state !== 'title' && state !== 'result') quit(); },
     onMsg: (m) => { if (!cfx.onMsg(m) && !cr.onMsg(m)) cs.onMsg(m); }, onZs: (m) => (m.r ? cr : cs).onZs(m),
@@ -1419,7 +1421,7 @@ async function boot() {
     pve: { sub: '포트 그레이헤이븐 // PVE', bdg: 'PvE', line: true, desc: '수송기에서 낙하산으로 강하해 무장 병력의 거점을 무너뜨리고 헬기로 탈출하는 작전.', foot: [] },
     raid: { maps: true, sub: '', bdg: 'NEW', desc: 'TF-09 가 무장 조직이 차지한 건물에 들어가 현장을 진압합니다. 먼저 한 번 외치고, 따르면 수갑. 안 따르거나, 적이 한 번이라도 쏘면 사살해도 됩니다. 몇 발만 맞아도 쓰러지니 문과 모퉁이를 천천히 여세요. 용의자는 작은 건물에 5~11명, 협동 권장 건물에 20명 이상.', foot: [['조작', 'F 외치기 · 문 · 수갑 · 보고 · 회수 / G 배터링 램 / Q·E 기울이기 / T 손전등'], ['인원', '1~4명 (멀티는 같이 하기)']] },
     pvez: { war: true, sub: '미국 50개 주 // PVE', bdg: 'NEW', desc: '작전 지도에서 주와 도시, 난이도, 임무를 고르고 낙하산으로 강하합니다. 몰려드는 감염체를 뚫고 목표를 끝낸 뒤 헬기로 탈출하세요. 한 작전의 임무를 이어서 깰수록 미션 토큰을 더 많이 줍니다.' },
-    coop: { sub: '멀티 // 시험판 M1', bdg: 'MULTI', desc: '방을 만들고 6자리 코드로 친구를 불러 같은 맵을 함께 돌아다닙니다. 서로의 대원 · 움직임 · 조준 · 핑을 확인하는 시험 단계 (적 · 목표 없음).', foot: [['인원', '최대 4명'], ['맵', ZONE ? '격리구역 7지구' : '포트 발틱'], ['연결', 'P2P']] },
+    coop: { sub: '멀티 // 최대 4명', bdg: 'MULTI', desc: '친구에게 받은 방 코드를 넣으면 방장의 작전으로 바로 들어갑니다. 방을 만들 때는 세계 수호 · 현장 진압 · 합동 정찰 가운데 고릅니다.', foot: [['인원', '최대 4명'], ['작전', '방장을 따라감'], ['연결', 'P2P']] },
   };
   const drawOpDetail = () => {
     const I = OPINFO[opSel];
@@ -1431,7 +1433,7 @@ async function boot() {
     $('clStartT').textContent = I.war ? '작전 지도 [SPACE]' : opSel === 'coop' ? '같이 하기 [SPACE]' : 'DEPLOY [SPACE]'; $('clStartS').textContent = I.war ? '지역 · 난이도 · 임무 고르기' : opSel === 'coop' ? '방 만들기 · 코드로 참가' : `${OPN[opSel]} 시작`;
     $('opdFoot').innerHTML = foot.map(([k, v]) => `${k}: <b>${v}</b>`).join('<i>|</i>');
   };
-  const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '세계 수호 · 병사', raid: '현장 진압', pvez: '세계 수호', coop: '합동 정찰 · 같이 하기' };
+  const OPS = ['raid', 'pvez', 'coop', 'range'], OPN = { range: '사격장', pve: '세계 수호 · 병사', raid: '현장 진압', pvez: '세계 수호', coop: '같이 하기' };
   let oprBackTo = 'ops';   // 대원 선택 화면에서 돌아갈 로비 패널
   const setPanel = (id) => {
     const panel0 = panel; panel = id;
@@ -2185,6 +2187,7 @@ async function boot() {
       q.delete('go'); q.delete('pt'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));   // 새로고침하면 로비로
       start(op, pt);
     } }
+  coop.ready();   // 방 주소로 열렸으면: 불러오는 동안 붙어 둔 방으로
   if (firstTut) tutWelcome();
   if (TUTC && state === 'title') campAsk();
   if (STORY && state === 'title') storyAsk(); else if (CHAP && state === 'title') chapAsk();

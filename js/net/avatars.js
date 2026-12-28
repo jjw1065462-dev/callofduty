@@ -164,7 +164,7 @@ export class Avatars {
     const now = performance.now();
     // 명단에 맞춰 만들기 · 지우기
     const want = new Map(net.roster.filter(r => r.slot !== net.slot).map(r => [r.slot, r]));
-    for (const [s, a] of this.list) if (!want.has(s)) { a.dispose(); this.list.delete(s); }
+    for (const [s, a] of this.list) if (!want.has(s)) { a.dispose(); this.list.delete(s); this.offs.delete(s); }   // offs: 같은 자리에 다른 기기가 앉으면 시계가 다름
     for (const [s, r] of want) { let a = this.list.get(s); if (!a) this.list.set(s, a = new Avatar(this.scene, this.tpl, s, r, this.physics)); else a.setInfo(r); }
     const doLos = (this.losT -= dt) <= 0; if (doLos) this.losT = 0.25;
     let lit = null, litD = 1e9;
