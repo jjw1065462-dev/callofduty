@@ -92,27 +92,32 @@ export class Comms {
   setAlarm(on) { this.alarm = on ? 1 : 0; this.alarmEl.classList.toggle('on', !!on); }
 
   // ───── 나침반: 시선 방향 눈금 + 목표 방향 (마름모 + 거리) ─────
+  //   눈금 · 글자는 한 바퀴 띠로 한 번만 그려 두고 보이는 만큼 옮겨 찍음 (매 프레임 글자를 새로 그리던 것). 바뀐 게 없으면 그대로 둠
+  strip() {
+    if (this.stripC) return this.stripC;
+    const W = 840, H = 64, k = W / (Math.PI * 0.75), full = Math.round(Math.PI * 2 * k), c = document.createElement('canvas'); c.width = full + W; c.height = H; const x = c.getContext('2d'); x.textAlign = 'center';
+    for (let n = -5; n <= 28; n++) {   // 앞뒤로 겹쳐 그려 어디서 잘라도 이어짐
+      const d = ((n * 15) % 360 + 360) % 360, px = W / 2 + n * 15 * Math.PI / 180 * k, big = d % 45 === 0; if (px < -30 || px > c.width + 30) continue;
+      x.fillStyle = '#e8ecef'; x.fillRect(px - 1, big ? 30 : 34, 2, big ? 12 : 8);
+      if (big) { x.font = `${d % 90 ? 600 : 800} ${d % 90 ? 15 : 18}px system-ui, sans-serif`; x.fillStyle = d === 0 ? '#f0b429' : '#e8ecef'; x.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][d / 45], px, 27); }
+      else { x.font = '500 11px system-ui, sans-serif'; x.fillText(String(d), px, 26); }
+    }
+    const fade = this.cc.createLinearGradient(0, 0, W, 0), back = this.cc.createLinearGradient(0, 0, W, 0);
+    fade.addColorStop(0, 'rgba(0,0,0,.25)'); fade.addColorStop(0.5, '#000'); fade.addColorStop(1, 'rgba(0,0,0,.25)');
+    back.addColorStop(0, 'rgba(0,0,0,0)'); back.addColorStop(0.15, 'rgba(0,0,0,.32)'); back.addColorStop(0.85, 'rgba(0,0,0,.32)'); back.addColorStop(1, 'rgba(0,0,0,0)');
+    return this.stripC = { c, k, full, fade, back };
+  }
   drawCompass(yaw, eye, target) {
     const c = this.cc, W = 840, H = 64, mid = W / 2, span = Math.PI * 0.75;   // 화면 폭 = 135°
-    c.clearRect(0, 0, W, H);
     // 바라보는 방위 (북 = -z 기준 시계 방향, 동 = +x: 큰 지도와 같음). 시점 yaw 0 은 북쪽을 봄
-    const head = Math.atan2(-Math.sin(yaw), Math.cos(yaw));
+    const head = Math.atan2(-Math.sin(yaw), Math.cos(yaw)), key = Math.round(head * 700) + (target ? '|' + Math.round(Math.atan2(target[0] - eye.x, eye.z - target[2]) * 350) + '|' + Math.round(Math.hypot(target[0] - eye.x, target[2] - eye.z)) : '');
+    if (key === this.cKey) return; this.cKey = key;
     const X = (ang) => { let d = ang - head; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) > span / 2 ? null : mid + d / (span / 2) * mid; };
-    const g = c.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.15, 'rgba(0,0,0,.32)'); g.addColorStop(0.85, 'rgba(0,0,0,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.fillRect(0, 14, W, 30);
-    c.textAlign = 'center';
-    for (let d = 0; d < 360; d += 15) {
-      const x = X(d * Math.PI / 180); if (x == null) continue;
-      const fade = 1 - Math.abs(x - mid) / mid;
-      const big = d % 45 === 0;
-      c.globalAlpha = 0.25 + fade * 0.75;
-      c.fillStyle = '#e8ecef';
-      c.fillRect(x - 1, big ? 30 : 34, 2, big ? 12 : 8);
-      if (big) { c.font = `${d % 90 ? 600 : 800} ${d % 90 ? 15 : 18}px system-ui, sans-serif`; c.fillStyle = d === 0 ? '#f0b429' : '#e8ecef'; c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][d / 45], x, 27); }
-      else { c.font = '500 11px system-ui, sans-serif'; c.fillText(String(d), x, 26); }
-    }
-    c.globalAlpha = 1;
+    const S = this.strip(), sx = ((head < 0 ? head + Math.PI * 2 : head) * S.k) % S.full;
+    c.globalCompositeOperation = 'copy'; c.drawImage(S.c, sx, 0, W, H, 0, 0, W, H);
+    c.globalCompositeOperation = 'destination-in'; c.fillStyle = S.fade; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'destination-over'; c.fillStyle = S.back; c.fillRect(0, 14, W, 30);
+    c.globalCompositeOperation = 'source-over'; c.textAlign = 'center';
     c.fillStyle = '#f0b429'; c.beginPath(); c.moveTo(mid - 6, 48); c.lineTo(mid + 6, 48); c.lineTo(mid, 42); c.fill();   // 가운데 표시
     if (target) {
       const dx = target[0] - eye.x, dz = target[2] - eye.z, dist = Math.hypot(dx, dz);

@@ -9,6 +9,7 @@ import { reaction, blastPower } from './stagger.js';
 import { Ragdoll, RagBind } from './ragdoll.js';
 import { PLAYER_QUERY } from '../physics.js';
 import { LITE } from '../settings.js';
+import { lazyHit } from './proxy.js';
 import { PLATE_MUL } from '../weapons/config.js';
 import { plateProxies, bossSpawn, bossHit, bossHitFx, bossUpdate, bossPuppet, bossTick, bossClear, partOf, BRACE, PART_IDS } from './boss.js';
 
@@ -113,7 +114,7 @@ function nearest(bones, bf, p) {
 export class Zombie {
   constructor(M, kind, Z, spec) {
     this.M = M; this.kind = kind; this.D = ZDEF[kind];
-    this.rig = new RiggedZombie(Z); this.root = this.rig.root; this.root.visible = false;
+    this.rig = new RiggedZombie(Z); this.root = this.rig.root; this.root.visible = false; this.root.userData.aoWhole = true;
     this.body = this.rig.meshes[0];
     if (LITE && Z.scale < 1.5) this.body.castShadow = false;   // 아이패드판: 사람 크기 무리는 그림자 없이
     this.hitMeshes = [];
@@ -121,7 +122,7 @@ export class Zombie {
       const m = new THREE.Mesh(P.geo, HITMAT); m.position.copy(P.local); m.quaternion.copy(P.q);
       m.userData.dummy = this; m.userData.zone = P.zone; m.userData.bone = P.bone; m.userData.part = P.part; m.name = 'hit'; m.layers.set(31);
       const ab = /^(uarm|farm|hand)([LR])$/.exec(P.bone); if (ab) m.userData.arm = ab[2] === 'L' ? 1 : -1;
-      this.rig.bone[P.bone].add(m); this.hitMeshes.push(m);
+      this.rig.bone[P.bone].add(m); this.hitMeshes.push(lazyHit(m));
     }
     this.alive = false; this.held = false; this.ragdoll = null; this.stun = 0; this.burnT = 0;
     this.brain = { on: true, state: 'combat', aware: 1, lostT: 0 };   // 칼: '눈치 못 챔' 즉사 판정 막기
@@ -594,6 +595,18 @@ export class Zombies {
   alive(kind = null) { let n = 0; for (const z of this.list) if (z.alive && (!kind || z.kind === kind)) n++; return n; }
   clear() { for (const z of this.list) z.release(); this.on = false; bossClear(this); this.corpses?.clear(); for (const R of this.rocks) { R.on = false; R.m.visible = false; } for (const L of this.slimes) { L.on = false; L.m.visible = false; } }
   afterStep() { if (this.rags) for (const z of this.list) z.rag?.snap(); }
+  // 그리기 직전: 화면에서 작게 보이는 좀비는 단순한 모델로 (조준경으로 확대하면 그 안의 좀비는 다시 자세히)
+  lod(cam, dist, lens = null) {
+    if (!this.list.length) return;
+    const k0 = Math.tan(cam.fov * Math.PI / 360) / 0.767, kl = lens?.on ? Math.tan(lens.fov * Math.PI / 360) / 0.767 : k0, cone = lens?.on ? Math.cos(Math.min(1.5, lens.fov * Math.PI / 200)) : 2, f = cam.getWorldDirection(_w), c = cam.position;
+    for (const z of this.list) {
+      if (!z.root.visible) continue;
+      const P = z.root.position, dx = P.x - c.x, dy = P.y - c.y, dz = P.z - c.z, d = Math.hypot(dx, dy, dz), s = Math.max(1, z.s);
+      const q = d * (d < 6 * s || (dx * f.x + dy * f.y + dz * f.z) < d * cone ? k0 : kl) / s, cur = z.rig.lod, up = (i) => dist[i] * (cur > i ? 0.92 : 1);   // 경계에서 깜빡이지 않게
+      const l = q < up(0) ? 0 : q < up(1) ? 1 : q < up(2) ? 2 : 3;
+      z.rig.setLod(l, l > 2 || (l > 1 && !z.variant && !z.rig.glow));
+    }
+  }
   update(dt, alpha = null) {
     this.alpha = alpha;
     if (this.slimes.length) this.updateSlimes(dt);

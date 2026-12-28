@@ -112,7 +112,9 @@ export function extraMesh(e, glowEyes) {
       const curve = new THREE.CatmullRomCurve3([V(e.a), ...e.pts.map(V)]), L = curve.getLength(), n = Math.ceil(L / (link * 1.15));
       for (let i = 0; i <= n; i++) pts.push(curve.getPointAt(i / n));
     }
+    const low = new THREE.TorusGeometry(link * 0.5, link * 0.16, 3, 6); low.scale(1, 1.5, 1);   // 멀리서 쓰는 단순한 고리
     const im = new THREE.InstancedMesh(geo, M.iron, pts.length - 1), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+    im.userData.low = low; im.userData.full = geo;
     for (let i = 0; i < pts.length - 1; i++) {
       const d = pts[i + 1].clone().sub(pts[i]).normalize();
       q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); q2.setFromAxisAngle(d, i % 2 ? Math.PI / 2 : 0); q.premultiply(q2);
@@ -145,11 +147,12 @@ export function zombieObject(z) {
   return root;
 }
 
-export async function loadZombie(id, base = './assets/models/zombies/') {
+export async function loadZombie(id, base) { return unpackZombie(await readZombieFile(id, base)); }
+export async function readZombieFile(id, base = './assets/models/zombies/') {
   const r = await fetch(base + id + '.bin.gz');
   if (!r.ok) throw new Error('no baked ' + id);
   let ab = await r.arrayBuffer();
   const u = new Uint8Array(ab, 0, 2);
   if (u[0] === 0x1f && u[1] === 0x8b) ab = await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();   // 서버가 안 풀어 줬으면 직접
-  return unpackZombie(ab);
+  return ab;
 }

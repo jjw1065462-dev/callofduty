@@ -11,6 +11,7 @@ import { Brain } from './ai.js';
 import { dressSoldier } from './soldierModel.js';
 import { wearPerson } from './people.js';
 import { setWornLod, wornLodCount, dressWorn } from '../gear-worn.js';
+import { lazyHit } from './proxy.js';
 import { AnatomyRig } from './anatomy.js';
 import { Gore } from './gore.js';
 import { freezeCorpse, disposeCorpse } from './corpse.js';
@@ -137,7 +138,7 @@ export class Soldier {
     this.lod = 0; this.lodN = tpl.uniform || tpl.lods ? wornLodCount(this.model) : 1;
 
     this.hitMeshes = [];
-    this.model.traverse(o => { if (o.name === 'hit') { o.userData.dummy = this; this.hitMeshes.push(o); } });
+    this.model.traverse(o => { if (o.name === 'hit') { o.userData.dummy = this; this.hitMeshes.push(lazyHit(o)); } });
 
     // 표적 표시용 바닥 원 (사격장)
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 28), new THREE.MeshBasicMaterial({ color: 0xf0b429, transparent: true, opacity: 0.35, depthWrite: false }));

@@ -57,8 +57,9 @@ export class CorpseField {
     this._c = new THREE.Color(); this._o = new THREE.Vector3();
   }
   low(mesh, cell) {
-    let g = LOW.get(mesh.geometry);
-    if (!g) { g = decimate(mesh.geometry, cell); LOW.set(mesh.geometry, g); }
+    const src = mesh.geometry.userData.base || mesh.geometry;   // 저면수 단계로 그리던 중이어도 원래 모델에서
+    let g = LOW.get(src);
+    if (!g) { g = decimate(src, cell); LOW.set(src, g); }
     return g;
   }
   // z: 쓰러짐 동작이 끝난 좀비 (Zombie). 시체를 굳혀 남김 → 좀비 객체는 바로 다시 쓸 수 있음

@@ -91,6 +91,7 @@ import { RaidPlan, showRaidResult, opName, ARMOR_KIT, fmtT } from './ui/raidPlan
 
 export const VERSION = '0.68.4';
 window.__cfVersion = VERSION;
+const ZLOD = { high: [7, 16, 34], medium: [5, 12, 26], low: [4, 9, 20] };   // 좀비를 단순한 모델로 바꾸는 거리(m, 화질별)
 const STEP = 1 / 60;
 const FLOOR = 0.7;   // 자동 해상도 최저 배율 (v0.7.33: 아이패드판 0.5 → 화면이 뭉개져 알아볼 수 없어서 올림)
 const NOAUTO = new URLSearchParams(location.search).has('noauto');   // 시험용: 자동 화질 낮춤 끔
@@ -2078,6 +2079,7 @@ async function boot() {
     // 로비에서 배경 그림이 화면을 덮고 있으면 3D 장면은 그리지 않음 (배터리 · 발열)
     const lobbyPic = (state === 'title' && !$('title').hidden) || state === 'plan' || state === 'rplan';   // 작전 지도도 화면을 다 덮음
     const far = RAID && people?.on && !lobbyPic ? [...people.hideFar(), ...(avatars.list.size ? avatars.hideFar(level.raid) : [])] : null;   // 숨긴 층의 사람은 그리는 동안만 감춤 (판정은 그대로)
+    if (!lobbyPic) zombies.lod(camera, ZLOD[settings.quality] || ZLOD.medium, post.lens);
     if (!lobbyPic) post.render(state !== 'title' && !tutAsk && (state !== 'intro' || !!(story ? story.cut.fp : cine?.fp)) && !(state === 'playing' && strike.ins.hideVM));
     if (far) for (const r of far) r.visible = true;
     post.lens.on = false;   // 렌즈는 매 프레임 placeCamera 가 다시 켬

@@ -172,13 +172,16 @@ export class Post {
         if (!post.aoFar || !o.isMesh || o.isSkinnedMesh) return false; const s = o.boundingSphere || o.geometry.boundingSphere; if (!s) return false;
         ctr.copy(s.center).applyMatrix4(o.matrixWorld); return ctr.distanceTo(post.camera.position) - s.radius * o.matrixWorld.getMaxScaleOnAxis() > post.aoFar;
       };
-      ao.overrideVisibility = function () {
-        const cache = this._visibilityCache;
-        this.scene.traverse((o) => {
-          cache.set(o, o.visible);
-          if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.material && (o.material.depthWrite === false || o.material.alphaTest > 0)) || (o.visible && isFar(o))) o.visible = false;   // 오려 낸 그림(잎 · 풀 · 철망)은 이 그림에서 네모 판으로 나옴 → 뺌
-        });
+      // 보이는 것만 훑고, 숨긴 것만 되돌림 (물체 1만여 개를 매 프레임 두 번씩 다 훑던 것). userData.aoWhole: 뼈까지 내려가 볼 필요 없는 묶음 (좀비)
+      const hid = [];
+      const walk = (o) => {
+        if (!o.visible) return;
+        if (o.userData.aoWhole) { if (post.aoFar && ctr.copy(o.position).distanceTo(post.camera.position) > post.aoFar + 8) { hid.push(o); o.visible = false; } return; }
+        if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (o.material && (o.material.depthWrite === false || o.material.alphaTest > 0)) || isFar(o)) { hid.push(o); o.visible = false; return; }   // 오려 낸 그림(잎 · 풀 · 철망)은 이 그림에서 네모 판으로 나옴 → 뺌
+        const c = o.children; for (let i = 0, n = c.length; i < n; i++) walk(c[i]);
       };
+      ao.overrideVisibility = function () { hid.length = 0; walk(this.scene); };
+      ao.restoreVisibility = function () { for (const o of hid) o.visible = true; hid.length = 0; };
       c.addPass(ao); this.ao = ao;
     }
     c.addPass(this.lens);   // 접촉 그림자 뒤 · 손 모델 앞

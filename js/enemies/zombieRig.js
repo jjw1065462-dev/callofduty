@@ -4,7 +4,7 @@
 //   모델 좌표: +z 앞, +x 왼쪽, 발바닥 y=0
 import * as THREE from 'three';
 import { plateSet, PlateMesh } from './bossArmor.js';
-import { bodyMaterial, loadZombie, extraMesh } from './zombieMesh.js';
+import { bodyMaterial, loadZombie, extraMesh, readZombieFile } from './zombieMesh.js';
 
 // 가장 가까운 뼈 (뼈 선분까지 거리)
 const MINI = ['hips', 'spine', 'chest', 'neck', 'thighL', 'thighR'];
@@ -40,7 +40,7 @@ function geometry(z) {   // 구역(바탕·얼굴·손 상세)을 한 기하로 
   let g = GEO.get(z); if (g) return g;
   const N = z.regions.reduce((n, r) => n + r.pos.length / 3, 0), NI = z.regions.reduce((n, r) => n + r.idx.length, 0);
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), rough = new Float32Array(N), emit = new Float32Array(N);
-  const si = new Uint16Array(N * 4), sw = new Float32Array(N * 4), idx = new Uint32Array(NI);
+  const si = new Uint16Array(N * 4), sw = new Float32Array(N * 4), idx = N < 65536 ? new Uint16Array(NI) : new Uint32Array(NI);
   let o = 0, oi = 0;
   for (const r of z.regions) {
     const n = r.pos.length / 3;
@@ -59,6 +59,9 @@ function geometry(z) {   // 구역(바탕·얼굴·손 상세)을 한 기하로 
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6;   // 움직여도 잘리지 않게
+  // 거리별 저면수 단계: 정점은 함께 쓰고 면 목록만 다름
+  const lods = [g];
+  for (const ix of z.lods || []) { const q = new THREE.BufferGeometry(); Object.assign(q.attributes, g.attributes); q.setIndex(new THREE.BufferAttribute(ix, 1)); q.boundingSphere = g.boundingSphere; q.userData.base = g; lods.push(q); }
   // 눈알: 붙을 뼈마다 한 기하로 (그 뼈의 기본 위치 기준). 본 머리 눈 → head, 기가 몸의 작은 머리 눈 → 가까운 몸통 뼈
   const eyes = {};
   for (const e of z.extras) if (e.type === 'eye') {
@@ -73,14 +76,23 @@ function geometry(z) {   // 구역(바탕·얼굴·손 상세)을 한 기하로 
     const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); eg.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); eg.setIndex(I);
     eyeGeo[bn] = eg;
   }
-  g = { body: g, eyes: eyeGeo };
+  g = { body: g, eyes: eyeGeo, lods };
   GEO.set(z, g); return g;
 }
 
 const HAS_ARMOR = { citadel: 1 };   // 떼어 낼 수 있는 장갑 조각 파일이 따로 있는 종류
 export async function loadRigged(id, base) {
-  if (!HAS_ARMOR[id]) return loadZombie(id + '_rig', base);
-  const [z, a] = await Promise.all([loadZombie(id + '_rig', base), loadZombie(id + '_armor', base)]); z.armor = a; return z;
+  const [z, L, a] = await Promise.all([loadZombie(id + '_rig', base), loadLods(base), HAS_ARMOR[id] ? loadZombie(id + '_armor', base) : null]);
+  if (a) z.armor = a; z.lods = L?.[id] || null; return z;
+}
+// 멀리 있을 때 쓰는 면 목록 (tools/zombie_lod.mjs). 없으면 늘 원래 모델
+let LODS = null;
+function loadLods(base) {
+  return LODS ||= readZombieFile('lod', base).then(ab => {
+    const n = new DataView(ab).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n))), out = {};
+    for (const id in head.k) out[id] = head.k[id].map(([o, c]) => { const u = new Uint16Array(ab.slice(4 + n + o * 2, 4 + n + (o + c) * 2)); for (let i = 1; i < c; i++) u[i] += u[i - 1]; return u; });
+    return out;
+  }).catch(e => { console.warn('zombie lod', e); return null; });
 }
 
 export class RiggedZombie {
@@ -100,15 +112,17 @@ export class RiggedZombie {
     this.skeleton = new THREE.Skeleton(this.bones);
     const G = geometry(z);
     const body = new THREE.SkinnedMesh(G.body, bodyMaterial()); body.castShadow = true; body.receiveShadow = true;
+    body.boundingSphere = G.body.boundingSphere;   // 안 주면 처음 보일 때 정점마다 뼈를 계산해 잠깐 멈춤
     root.add(body); body.bind(this.skeleton); this.meshes = [body];
-    this.eyes = []; this.eyeBase = GLOW[z.id] ? glowEyeMat() : eyeMat();
+    this.geos = G.lods; this.lod = 0; this.tops = defs.filter(d => !d.parent).map(d => B[d.name]); this.chains = [];
+    this.eyes = []; this.glow = !!GLOW[z.id]; this.eyeBase = this.glow ? glowEyeMat() : eyeMat();
     for (const bn in G.eyes) { const m = new THREE.Mesh(G.eyes[bn], this.eyeBase); B[bn].add(m); this.eyes.push(m); }
     // 부속 (사슬·철근·벨트·컨테이너 조각): 가까운 뼈에 붙임
     for (const e of z.extras) {
       if (e.type === 'eye') continue;
       const anchor = e.a && e.b ? e.a.map((v, i) => (v + e.b[i]) / 2) : e.a || e.t, bn = nearestBone(z.rig, anchor);
       const m = extraMesh(e, false); if (!m) continue;
-      const wrap = new THREE.Group(), from = info[bn].from; wrap.position.set(-from.x, -from.y, -from.z); wrap.add(m); B[bn].add(wrap);
+      const wrap = new THREE.Group(), from = info[bn].from; wrap.position.set(-from.x, -from.y, -from.z); wrap.add(m); B[bn].add(wrap); m.traverse(o => { if (o.userData.low) this.chains.push(o); });
     }
     this.plates = null;
     if (z.armor) { this.plates = {}; for (const P of plateSet(z.armor)) { const f = info[P.bone].from, M = this.plates[P.id] = new PlateMesh(P); M.mesh.position.set(-f.x, -f.y, -f.z); B[P.bone].add(M.mesh); } }
@@ -140,6 +154,12 @@ export class RiggedZombie {
     this.Q = {}; this.P = {};
   }
 
+  // 거리별 단계: 0 원래 · 1~3 점점 단순하게. far: 눈 · 부속까지 안 그림 (장갑 조각이 달린 보스는 늘 그림)
+  setLod(l, far) {
+    l = Math.min(l, this.geos.length - 1);
+    if (l !== this.lod) { const lo = l > 0; if (lo !== this.lod > 0) for (const c of this.chains) c.geometry = lo ? c.userData.low : c.userData.full; this.lod = l; this.meshes[0].geometry = this.geos[l]; }
+    if (!this.plates) for (const b of this.tops) b.visible = !far;
+  }
   // 상태: 'idle' | 'walk' | 'attack' | 'dead'
   play(state, alt = '') { if (state === this.state && state !== 'attack') return; this.state = state; this.stateT = 0; this.alt = alt; if (state === 'dead') this.dP = null; if (state === 'attack') this.atkSd = Math.random() < 0.5 ? 1 : -1; }
   // 피격: dir = 총알이 날아간 방향 (모델 좌표), k = 1 움찔 · 1.6 휘청
